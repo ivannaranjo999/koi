@@ -6,8 +6,15 @@ import pytest
 
 from conftest import git, settle
 from test_engine import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 pytestmark = pytest.mark.usefixtures("manual_release")
+
+
+@pytest.fixture(autouse=True)
+def old_workflow(cfg):
+    """The full check runs after the tester passes."""
+    cfg.workflow = old_roles()
 
 
 def _flow(cfg, auto_merge=True, **git_cfg):

@@ -99,7 +99,7 @@ def test_planner_prompt_and_split_children_carry_hotfix(cfg):
     assert "hotfix: true" in (Path(koi.__file__).parent / "roles" / "planner.md").read_text()
 
     def agent(role, spec, verdicts=None):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             d.mkdir(parents=True, exist_ok=True)
             (d / "01-a.md").write_text("---\ntitle: part a\nhotfix: true\nrole: programmer\n---\n## Goal\na\n")

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from koi.web import api_board
 from koi.web.assets import page_source
 from koi.workflow import default_workflow
+from koi.workflow import default_workflow
 from workflows import old_roles
 
 
@@ -32,7 +33,7 @@ def test_idle_card_under_the_default_workflow():
 
 
 def test_building_card_uses_the_planners_coding_role_and_done_has_none():
-    wf = old_roles()
+    wf = default_workflow()
     assert api_board.role_tag(tk("in_progress", "uiux"), None, wf) == "uiux"
     assert api_board.role_tag(tk("done"), None, wf) is None
 

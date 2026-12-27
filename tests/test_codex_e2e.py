@@ -25,7 +25,7 @@ def test_fake_codex_is_executable():
 
 def test_project_tool_codex_runs_a_stage(cfg):
     cfg.tool = "codex"
-    cfg.models.small = "gpt-test"
+    cfg.models.small = cfg.models.medium = cfg.models.large = "gpt-test"
     e = codex_engine(cfg, LocalRunner())
     t = planned(e)
     run = run_stage(e, t.id)

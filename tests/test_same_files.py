@@ -8,12 +8,13 @@ import pytest
 from koi import cli, config as config_mod, ops, paths, projects, same_files
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
+from workflows import old_roles
 
 
 def _engine(cfg, cap=1, script=happy_agent, parallel=4):
     cfg.limits.max_same_file = cap
     cfg.billing.max_parallel = parallel
-    cfg.roles["programmer"].max_parallel = parallel
+    cfg.roles["builder"].max_parallel = parallel
     return make_engine(cfg, script, FixedBudget(parallel))
 
 
@@ -88,7 +89,7 @@ def test_second_ticket_waits_until_the_first_has_merged(cfg):
     a, b, c = _planned(e, "A", "src/a.py"), _planned(e, "B", "src/a.py"), _planned(e, "C", "src/c.py")
     e.tick()
     assert {tid for _, tid in e.runner.started} == {a.id, c.id}
-    for status in ("in_progress", "review", "testing", "ready_to_merge"):
+    for status in ("in_progress", "review", "ready_to_merge"):
         e.board.update(a.id, status=status, branch="koi/a")
         assert b.id not in _can_start(e), status
     r = _waits(e, b.id)
@@ -131,6 +132,7 @@ def test_union_files_and_tickets_without_touches_never_wait(cfg):
 
 # ------------------------------------------------------------------ planning ahead
 def test_a_blocked_plan_does_not_stop_planning(cfg):
+    cfg.workflow = old_roles()
     cfg.limits.plan_ahead = 1
     e = _engine(cfg)
     h = _holder(e, "src/a.py")

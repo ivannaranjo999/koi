@@ -3,7 +3,9 @@
 import pytest
 
 from conftest import git, write_result
+from koi import detect
 from test_engine import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 pytestmark = pytest.mark.usefixtures("manual_release")
 
@@ -37,6 +39,7 @@ def test_fixed_models_win(cfg):
 
 
 def test_planner_complexity_is_recorded_and_used(cfg):
+    cfg.workflow = old_roles()
     def agent(role, spec):
         if role == "planner":
             write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "small", "summary": "p"})
@@ -52,11 +55,11 @@ def test_planner_complexity_is_recorded_and_used(cfg):
 
 
 # ---------------------------------------------------------------- autonomy
-def test_agent_question_goes_to_planner_not_human(cfg):
+def test_agent_question_goes_back_to_the_ideas_stage_not_to_a_human(cfg):
     asked = []
 
     def agent(role, spec):
-        if role == "programmer" and not asked:
+        if role == "builder" and not asked:
             asked.append(1)
             write_result(spec, {"status": "needs_human", "questions": ["blue or green?"], "summary": "?"})
         else:
@@ -69,13 +72,13 @@ def test_agent_question_goes_to_planner_not_human(cfg):
     assert t.status == "ready_to_merge"
     assert t.meta["replans"] == 1
     roles = [r for r, _ in e.runner.started]
-    assert roles[:4] == ["planner", "programmer", "planner", "programmer"]
+    assert roles == ["builder", "builder", "reviewer"]
     assert any(h.name.endswith("coordinator.md") for h in e.board.handoffs(t.id))
 
 
 def test_human_only_questions_still_reach_the_human(cfg):
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             write_result(spec, {"status": "needs_human", "human_only": True, "questions": ["spend $500?"]})
         else:
             happy_agent(role, spec)
@@ -90,7 +93,7 @@ def test_stuck_ticket_is_replanned_then_escalated(cfg):
     cfg.limits.max_replans = 1
 
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "out" / "stream.jsonl").write_text(""); (spec.workdir / "out" / "exit_code").write_text("1")  # always crashes
         else:
             happy_agent(role, spec)
@@ -101,7 +104,7 @@ def test_stuck_ticket_is_replanned_then_escalated(cfg):
     t = e.board.get(t.id)
     assert t.status == "needs_human"
     assert t.meta["replans"] == 1
-    assert [r for r, _ in e.runner.started].count("planner") == 2
+    assert [r for r, _ in e.runner.started]== ["builder"] * 2 * cfg.limits.max_attempts  # both plans were tried
 
 
 # -------------------------------------------------------------- auto-merge
@@ -123,7 +126,7 @@ def test_auto_merge_pushes_to_main_and_cleans_up(cfg, tmp_path):
     run_until_quiet(e)
     t = e.board.get(t.id)
     assert t.status == "done" and t.meta["merged"]
-    assert e.runner.verified == ["python3 -m pytest -q"]
+    assert e.runner.verified == [detect.parallel_verify("python3 -m pytest -q", detect.verify_cpu_count(cfg.limits.verify_cpus))]
     assert "feature.py" in git("ls-tree", "--name-only", "main", cwd=remote)
     heads = git("ls-remote", "--heads", str(remote), cwd=cfg.repo)
     assert "koi/" not in heads  # merged branch deleted
@@ -139,7 +142,7 @@ def test_failed_verification_sends_ticket_back(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     e.runner.verify_result = (1, "1 failed")
     t = e.board.create("Breaks main")
-    for _ in range(4):  # planner, programmer, reviewer, tester
+    for _ in range(2):  # builder, reviewer
         e.tick()
     e.tick()
     t = e.board.get(t.id)
@@ -153,7 +156,7 @@ def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path):
     cfg.limits.conflict_resolver = False  # today's path; the resolver is tested in test_conflicts.py
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Conflicts")
-    for _ in range(3):  # planner, programmer, reviewer started / finished
+    for _ in range(2):  # builder finished, reviewer started
         e.tick()
     # meanwhile someone changes the same file on main
     other = tmp_path / "other"
@@ -167,7 +170,7 @@ def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path):
     for _ in range(3):
         e.tick()
     t = e.board.get(t.id)
-    assert t.status in ("in_progress", "review", "testing")
+    assert t.status in ("in_progress", "review")
     assert any("Merge conflict" in h.read_text() for h in e.board.handoffs(t.id))
 
 

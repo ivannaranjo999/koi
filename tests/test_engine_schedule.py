@@ -5,15 +5,16 @@ from koi import ops
 
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 
-def _programmers(e):
-    return [tid for role, tid in e.runner.started if role == "programmer"]
+def _builders(e):
+    return [tid for role, tid in e.runner.started if role == "builder"]
 
 
 def _parallel_cfg(cfg, n=4):
     cfg.billing.max_parallel = n
-    cfg.roles["programmer"].max_parallel = n
+    cfg.roles["builder"].max_parallel = n
 
 
 def test_overlapping_touches_run_in_parallel(cfg):
@@ -22,7 +23,7 @@ def test_overlapping_touches_run_in_parallel(cfg):
     a = e.board.create("A", status="planned", role="programmer", touches=["src/*.py"])
     b = e.board.create("B", status="planned", role="programmer", touches=["src/a.py"])
     e.tick()
-    assert set(_programmers(e)) == {a.id, b.id}
+    assert set(_builders(e)) == {a.id, b.id}
 
 
 def test_max_same_file_caps_in_flight_tickets(cfg):
@@ -32,12 +33,12 @@ def test_max_same_file_caps_in_flight_tickets(cfg):
     e = make_engine(cfg, happy_agent, FixedBudget(4))
     ts = [e.board.create(n, status="planned", role="programmer", touches=["src/a.py"]) for n in "ABC"]
     e.tick()
-    assert set(_programmers(e)) == {ts[0].id, ts[1].id}
+    assert set(_builders(e)) == {ts[0].id, ts[1].id}
     for _ in range(40):
         e.tick()
-        if ts[2].id in _programmers(e):
+        if ts[2].id in _builders(e):
             break
-    assert ts[2].id in _programmers(e)
+    assert ts[2].id in _builders(e)
 
 
 def test_equal_priority_prefers_non_overlapping_but_priority_wins(cfg):
@@ -77,7 +78,7 @@ def test_union_file_touches_never_overlap(cfg):
     a = e.board.create("A", status="planned", role="programmer", touches=["CHANGELOG.md"])
     b = e.board.create("B", status="planned", role="programmer", touches=["CHANGELOG.md"])
     e.tick()
-    assert set(_programmers(e)) == {a.id, b.id}
+    assert set(_builders(e)) == {a.id, b.id}
 
 
 def test_shares_with_lists_in_flight_overlaps(cfg):
@@ -109,18 +110,18 @@ def test_plan_queue_never_holds_a_ticket_back_with_answers():
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
     cfg.billing.max_parallel = 3
-    cfg.roles["programmer"].max_parallel = 3
+    cfg.roles["builder"].max_parallel = 3
     e = make_engine(cfg, happy_agent, FixedBudget(3))
     a = e.board.create("A", status="planned", role="programmer", touches=["src/a.py"])
     b = e.board.create("B", status="planned", role="programmer", touches=["docs/*.md"])
     c = e.board.create("C", status="planned", role="programmer")
     e.tick()
-    assert set(_programmers(e)) == {a.id, b.id, c.id}
+    assert set(_builders(e)) == {a.id, b.id, c.id}
 
 
 def test_touches_from_split_and_planner_result(cfg):
     def agent(role, spec):
-        if role == "planner":
+        if role == "builder":
             out = spec.workdir / "out"
             if spec.ticket_id == "T-1":
                 (out / "tickets").mkdir(parents=True, exist_ok=True)
@@ -139,6 +140,7 @@ def test_touches_from_split_and_planner_result(cfg):
 
 # ------------------------------------------------------- just-in-time planning
 def _plan_only(cfg, n=8, plan_ahead=1):
+    cfg.workflow = old_roles()
     cfg.limits.plan_ahead = plan_ahead
     cfg.roles["programmer"].max_parallel = 0  # keep planned tickets planned
     e = make_engine(cfg, happy_agent)
@@ -198,29 +200,27 @@ def test_priority_before_stage_for_non_bug_tickets(cfg):
 def test_same_priority_closer_to_done_first(cfg):
     _parallel_cfg(cfg)
     e = make_engine(cfg, happy_agent, FixedBudget(4))
-    early = e.board.create("Early", status="in_progress", role="programmer", priority=3, branch="koi/e")
-    mid = e.board.create("Mid", status="review", role="reviewer", priority=3, branch="koi/m")
-    late = e.board.create("Late", status="testing", role="tester", priority=3, branch="koi/l")
+    early = e.board.create("Early", status="planned", role="programmer", priority=3)
+    mid = e.board.create("Mid", status="in_progress", role="programmer", priority=3, branch="koi/m")
+    late = e.board.create("Late", status="review", role="reviewer", priority=3, branch="koi/l")
     order = [t.id for t, _ in e.candidates()]
     assert order.index(late.id) < order.index(mid.id) < order.index(early.id)
 
 
-def test_same_priority_testing_before_planned(cfg):
+def test_same_priority_review_before_planned(cfg):
     _parallel_cfg(cfg)
     cfg.billing.max_parallel = 1
     e = make_engine(cfg, happy_agent, FixedBudget(1))
     e.board.create("Ready", status="planned", role="programmer", priority=2)
-    testing = e.board.create("Testing", status="testing", role="tester", priority=2, branch="koi/t")
-    assert [t.id for t, _ in e.candidates()][0] == testing.id
+    review = e.board.create("Review", status="review", role="reviewer", priority=2, branch="koi/t")
+    assert [t.id for t, _ in e.candidates()][0] == review.id
 
 
 def test_backlog_and_planned_stay_priority_ordered(cfg):
     _parallel_cfg(cfg)
-    cfg.roles["planner"].max_parallel = 4
-    cfg.limits.plan_ahead = 5  # the planned ticket must not keep the priority-3 idea waiting
     e = make_engine(cfg, happy_agent, FixedBudget(4))
-    p3 = e.board.create("P3", status="backlog", role="planner", priority=3)
-    p1 = e.board.create("P1", status="backlog", role="planner", priority=1)
+    p3 = e.board.create("P3", status="backlog", priority=3)
+    p1 = e.board.create("P1", status="backlog", priority=1)
     planned = e.board.create("Planned", status="planned", role="programmer", priority=2)
     order = [t.id for t, _ in e.candidates()]
     # planned has no advantage over backlog: pure priority order (p1, planned p2, p3)
@@ -269,6 +269,7 @@ def test_finish_first_reserves_slot_while_resolver_waits(cfg):
 
 
 def test_max_merging_blocks_new_builds_but_not_planning(cfg):
+    cfg.workflow = old_roles()
     cfg.billing.max_parallel = 3
     cfg.limits.max_merging = 1
     cfg.limits.plan_ahead = 10
@@ -312,7 +313,7 @@ def test_start_run_turn_cap_learned_stage_and_fixed(cfg):
     # no history: floor x complexity factor, shown in the run_started event
     seen = []
     e = _cap_engine(cfg, seen)
-    base = cfg.roles["programmer"].max_turns
+    base = cfg.roles["builder"].max_turns
     _planned(e)
     e.tick()
     assert seen[-1] >= base and seen[-1] <= 3 * base
@@ -334,5 +335,5 @@ def test_start_run_learn_turns_false_uses_role_cap(cfg):
     e = _cap_engine(cfg, seen)
     _planned(e)
     e.tick()
-    assert seen == [cfg.roles["programmer"].max_turns]
+    assert seen == [cfg.roles["builder"].max_turns]
     assert "fixed role cap" in str(_started_event(e))

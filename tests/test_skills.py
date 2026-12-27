@@ -136,7 +136,7 @@ def test_prompt_block_only_with_skills():
 
 def test_engine_copies_skills_and_lists_them(cfg, folder):
     mk(folder, "alpha")
-    cfg.skills.roles = {"programmer": ["alpha"]}
+    cfg.skills.roles = {"builder": ["alpha"]}
     seen = {}
 
     def agent(role, spec):
@@ -147,5 +147,5 @@ def test_engine_copies_skills_and_lists_them(cfg, folder):
     e = make_engine(cfg, agent)
     e.board.create("Add feature")
     run_until_quiet(e)
-    assert seen["programmer"][0] and "Skills available in this run" in seen["programmer"][1]
+    assert seen["builder"][0] and "Skills available in this run" in seen["builder"][1]
     assert not seen["reviewer"][0] and "Skills available" not in seen["reviewer"][1]

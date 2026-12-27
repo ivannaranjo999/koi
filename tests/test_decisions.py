@@ -8,6 +8,7 @@ from conftest import git, settle, write_result
 from test_conflicts import _replace, _scenario, resolving_agent
 from test_engine import FixedBudget, happy_agent, make_engine, run_until_quiet
 from test_release import _auto_setup, changelog_agent
+from workflows import old_roles
 
 
 def kinds(e, tid=None):
@@ -37,6 +38,7 @@ def test_old_database_without_the_table_opens(tmp_path):
 
 
 def test_flow_records_start_model_split_and_merge(cfg):
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature")
     run_until_quiet(e)
@@ -48,7 +50,7 @@ def test_flow_records_start_model_split_and_merge(cfg):
 
 def test_split_records_children(cfg):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             (d / "01-a.md").write_text("---\ntitle: A\nrole: programmer\n---\n## Plan\nx\n")
             write_result(spec, {"status": "success", "summary": "split"})
@@ -63,7 +65,7 @@ def test_split_records_children(cfg):
 
 def test_failure_retry_and_needs_human(cfg):
     def failing(role, spec):
-        if role == "planner":
+        if role == "builder":
             write_result(spec, {"status": "failed", "summary": "nope"})
 
     cfg.limits.max_attempts = 2
