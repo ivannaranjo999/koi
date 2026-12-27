@@ -276,7 +276,7 @@ def _args_config(s) -> None:
 
 
 def _args_models(s) -> None:
-    s.add_argument("--role", help="only this role (planner, programmer, ...)")
+    s.add_argument("--role", help="only this role (builder, reviewer, ...)")
     s.add_argument("-a", "--all", action="store_true",
                    help="every table (scores, effort, damage, escalations) with all rows")
     s.add_argument("--json", action="store_true", help="machine-readable output")

@@ -26,7 +26,7 @@ def _part(n: int, one: str, detail: str) -> str:
 
 
 def _rejecter(d: dict | None) -> str:
-    """`reviewer haiku, run 727`, `tests failed, tester haiku, run 616` or, without a run, the reason alone."""
+    """`reviewer haiku, run 727`, `requested changes, reviewer haiku, run 616` or, without a run, the reason alone."""
     if d is None:
         return ""
     data = d["data"]

@@ -60,9 +60,6 @@ def _use(e, how, tid):
     if how == "landing":
         e._landing = tid
         return lambda: setattr(e, "_landing", None)
-    if how == "check":
-        e._checks.add(tid)
-        return e._checks.clear
     name, key, ctx = {"refresh": ("_refreshing", tid, {}), "parked": ("_parked_merge", tid, {}),
                       "merge": ("_merges", tid, {"members": [tid]}),
                       "member": ("_merges", "T-099", {"members": ["T-099", tid]})}[how]
@@ -70,7 +67,7 @@ def _use(e, how, tid):
     return getattr(e, name).clear
 
 
-@pytest.mark.parametrize("how", ["run", "refresh", "check", "merge", "member", "parked", "landing"])
+@pytest.mark.parametrize("how", ["run", "refresh", "merge", "member", "parked", "landing"])
 def test_a_branch_in_use_waits(cfg, how):
     e = running_engine(cfg)
     git("branch", "koi/T-001-x", cwd=cfg.repo)

@@ -15,9 +15,8 @@ WORDS = {
     "ai_outage": "AI service",
     "agents_total": "agents busy", "no_slot": "agents busy", "usage_slow": "usage", "mcp_wait": "MCP",
     "start_retry": "retry", "role_limit": "role limit", "resolver_reserved": "resolver", "wip_full": "merge queue",
-    "depends_on": "other ticket", "plan_ahead": "planned enough", "same_files": "same files", "pingpong": "same files",
-    "image_rebuild": "image build", "ticket_budget": "budget", "check_running": "checking", "check_slot": "check queue",
-    "check_waiting": "check queue", "check_retry": "check retry", "check_lane": "same files", "no_role": "no agent",
+    "depends_on": "other ticket", "same_files": "same files", "pingpong": "same files",
+    "image_rebuild": "image build", "ticket_budget": "budget", "no_role": "no agent",
     "merge_lane": "merge queue", "merge_check": "verifying", "parked_resolver": "resolver",
     "ships_with": "other ticket", "approval": "you: OK", "auto_merge_off": "you: merge", "merge_retry": "merge retry",
     "no_branch": "no branch", "release_wait": "release", "release_failed": "release failed",
@@ -25,7 +24,7 @@ WORDS = {
     "landing": "landing", "merging": "merging",  # merge queue stages with no queue code
 }
 _FREE_SLOT = ("no_slot", "agents_total")
-_WAIT_LABELS = {"usage_slow": "paced", "check_running": "check queue", "merge_check": "merge queue"}
+_WAIT_LABELS = {"usage_slow": "paced", "merge_check": "merge queue"}
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
                "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
                "no_work": "no work", "full": "full speed", "held": "waiting", "usage_pause": "usage"}
@@ -35,7 +34,7 @@ SYMBOLS = {"on": ("●", "*"), "off": ("‖", "="), "you": ("!", "!"), "failed":
            "now": ("▸", ">"), "waits": ("·", ".")}  # (UTF-8, ASCII); always printed next to a word
 # Codes whose `data` names the blocking tickets. Two or more ids are shown only where the ticket is the reason
 # itself; for shared files several holders are the word "same files".
-_IDS_OF = {"depends_on": "deps", "ships_with": "partners", "same_files": "holders", "check_lane": "waits_for"}
+_IDS_OF = {"depends_on": "deps", "ships_with": "partners", "same_files": "holders"}
 _ALWAYS_IDS = ("depends_on", "ships_with")
 STATES = ("ok", "slow", "stop")
 # Codes of `run_warnings`: a running agent that may be stuck; worst first.
@@ -93,7 +92,7 @@ def line_word(stage: str, blocked: list | None = None) -> str:
     ids = [str(x) for x in blocked or [] if x]
     if ids:
         return ids[0] + (f" +{len(ids) - 1}" if len(ids) > 1 else "")
-    code = {"waiting_check": "check_slot", "checking": "check_running", "waiting_merge": "merge_lane"}.get(stage, stage)
+    code = "merge_lane" if stage == "waiting_merge" else stage
     return WORDS.get(code) or code.replace("_", " ")
 
 

@@ -61,8 +61,6 @@ def test_js_words_come_from_the_server():
 def test_merge_line_words_and_alert_lines():
     assert glance.line_word("waiting_merge", ["T-1", "T-2"]) == "T-1 +1"
     assert glance.line_word("waiting_merge") == "merge queue"
-    assert glance.line_word("waiting_check") == "check queue"
-    assert glance.line_word("checking") == "checking"
     assert glance.line_word("landing") == "landing"
     assert glance.line_word("merging") == "merging"
     page = (Path(__file__).parents[1] / "docs" / "glance.md").read_text(encoding="utf-8")

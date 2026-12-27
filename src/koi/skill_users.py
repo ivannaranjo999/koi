@@ -1,7 +1,7 @@
 """Who gets each skill: the role lists and stage overrides of a project, applied the way the engine starts runs.
 
-A role list alone does not tell it: a stage can override it, and a workflow may never run that role (`default` builds
-with `builder`, so a skill of `programmer` reaches nobody there)."""
+A role list alone does not tell it: a stage can override it, and a workflow may never run that role (a list left over
+for `programmer`, a role koi no longer has, reaches nobody)."""
 
 from __future__ import annotations
 

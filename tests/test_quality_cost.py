@@ -22,10 +22,10 @@ def add(store, role, model, n, cost, size="medium", risk="normal", days_ago=1, *
 
 
 def test_routing_change_times_runs_per_week(cfg, store):
-    add(store, "programmer", "sonnet", 25, 1.0)
-    add(store, "programmer", "opus", 5, 3.0)
-    add(store, "programmer", "sonnet", 9, 50.0, days_ago=40)  # too old
-    add(store, "programmer", "haiku", 9, 0.1, size="small")  # not lifted
+    add(store, "reviewer", "sonnet", 25, 1.0)
+    add(store, "reviewer", "opus", 5, 3.0)
+    add(store, "reviewer", "sonnet", 9, 50.0, days_ago=40)  # too old
+    add(store, "reviewer", "haiku", 9, 0.1, size="small")  # not lifted
     add(store, "tester", "haiku", 9, 0.1)
     est = quality_cost.estimate(store, cfg)
     assert est["bias"] == "quality" and len(est["rows"]) == 1
@@ -43,25 +43,25 @@ def test_before_is_what_learning_would_pick(cfg, store):
 
 
 def test_fallback_to_other_sizes_and_unknown(cfg, store):
-    add(store, "programmer", "sonnet", 30, 1.0)
+    add(store, "reviewer", "sonnet", 30, 1.0)
     assert quality_cost.estimate(store, cfg)["total_week_delta"] is None  # no opus run at all
-    add(store, "programmer", "opus", 2, 2.0, size="small")
+    add(store, "reviewer", "opus", 2, 2.0, size="small")
     r = quality_cost.estimate(store, cfg)["rows"][0]
     assert r["approx"] and r["cost_after"] == 2.0 and r["week_delta"] == pytest.approx(7)
 
 
 def test_escalated_runs_are_not_extra_work(cfg, store):
-    add(store, "programmer", "sonnet", 30, 1.0)
-    add(store, "programmer", "opus", 30, 2.0, escalated=1)
+    add(store, "reviewer", "sonnet", 30, 1.0)
+    add(store, "reviewer", "opus", 30, 2.0, escalated=1)
     assert quality_cost.estimate(store, cfg)["rows"][0]["runs_per_week"] == pytest.approx(7)
 
 
 def test_no_rows_without_a_change(cfg, store):
-    add(store, "programmer", "sonnet", 10, 1.0)
+    add(store, "reviewer", "sonnet", 10, 1.0)
     add(store, "reviewer", "sonnet", 10, 1.0)
     assert [r["role"] for r in quality_cost.estimate(store, cfg, role="reviewer")["rows"]] == ["reviewer"]
     cfg.roles["reviewer"].model = "sonnet"  # fixed by the user
-    cfg.models = _build_models({"routing": {"programmer": {"medium": "medium"}}})
+    cfg.models = _build_models({"routing": {"reviewer": {"medium": "medium"}}})
     est = quality_cost.estimate(store, cfg)
     assert est["rows"] == [] and est["total_week_delta"] == 0
     cfg.models = _build_models({"quality_bias": "cost"})

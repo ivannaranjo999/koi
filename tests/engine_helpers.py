@@ -33,7 +33,7 @@ def make_engine(cfg, script, budget=None):
 def happy_agent(role, spec, verdicts=None):
     repo = spec.workdir / "repo"
     if role == "planner":
-        write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\nstep 1\n")
+        write_result(spec, {"status": "success", "summary": "plan"}, "# plan\nstep 1\n")
     elif role in ("programmer", "builder"):
         (repo / "feature.py").write_text(f"print('hi')  # run {spec.run_id}\n")
         git("add", ".", cwd=repo)

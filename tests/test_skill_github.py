@@ -178,3 +178,14 @@ def test_folder_kai_cannot_see(monkeypatch, tmp_path, capsys):
     src.mkdir(parents=True)
     (src / "SKILL.md").write_text(SKILL)
     assert run("add", str(src)) == 0
+
+
+def test_a_disk_error_is_a_message_and_copies_nothing(hub, monkeypatch, capsys):
+    def broken(found, folder):
+        raise FileExistsError(17, "File exists", "readme.md")
+    monkeypatch.setattr(skill_github, "write", broken)
+    monkeypatch.setattr(prompt, "interactive", lambda args=None: True)
+    monkeypatch.setattr(prompt, "confirm", lambda *a, **k: True)
+    assert run("add", URL)
+    assert "cannot write the files of pond" in capsys.readouterr().err
+    assert not (paths.skills_dir() / "pond").exists()

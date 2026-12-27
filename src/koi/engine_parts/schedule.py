@@ -45,7 +45,6 @@ class ScheduleMixin:
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
-        self._check_holds()  # first: full checks also run while koi is paused, so a pause is not what they wait for
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
@@ -63,9 +62,6 @@ class ScheduleMixin:
         per_role: dict[str, int] = {}
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
-        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow,
-                                    same_files.planning_credit(self.cfg, tickets))
-        waiting_ids = {t.id for t in waiting}
         # tickets that hold their files; a fresh ticket waits when max_same_file of them share a file with it
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = same_files.holders(self.cfg, tickets)
@@ -102,9 +98,7 @@ class ScheduleMixin:
         for t in tickets:
             if t.id in busy:
                 continue
-            if self.store.get(f"check:{t.id}"):
-                continue  # explained by _check_holds
-            elif self.ready(t, tickets):
+            if self.ready(t, tickets):
                 remaining.append(t)
             elif t.status in self.active:
                 open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
@@ -170,10 +164,6 @@ class ScheduleMixin:
                            clears_when="when both landed", data={"pair": held_by})
                 self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
-                continue
-            if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
-                self._hold("plan_ahead", f"enough tickets are planned ahead, limit {self.cfg.limits.plan_ahead} (limits.plan_ahead)",
-                           t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
                 self._hold("ticket_budget", "the ticket budget is used up", t.id)

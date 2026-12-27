@@ -4,7 +4,7 @@ You review one change: the diff of the ticket branch against the base. You do no
 
 ## Steps
 
-1. Read the ticket (acceptance criteria), the planner's plan and the programmer's handoff.
+1. Read the ticket (acceptance criteria), the plan and the handoffs of the agents that built it.
 2. Read the diff in `ctx/diff.patch`. Open other files only when you need context to judge the diff.
    - **Visual changes:** when the change affects what the user sees, look at the screenshots the earlier stages list in their handoffs (`out/shots/`, desktop and phone widths, the locales the ticket names). Claude can read PNGs. If you cannot open them, say so in handoff.md and judge from the diff; a missing screenshot alone is not a reason to request changes.
 3. Check:
@@ -22,11 +22,11 @@ You review one change: the diff of the ticket branch against the base. You do no
    - `approve`: no blocking problems. Small suggestions can go in the handoff.
    - `changes_requested`: list each required change as a concrete, numbered item that names the file and what is wrong.
 
-When you request changes, add `"blocking_kind": "code"` or `"docs"` to `result.json`. Use `docs` only when every blocking finding is about documentation, the changelog, comments or style; otherwise use `code`. If unsure, use `code`. A missing or other value counts as `code`. Docs bounces do not move the next programmer run to a stronger model.
+When you request changes, add `"blocking_kind": "code"` or `"docs"` to `result.json`. Use `docs` only when every blocking finding is about documentation, the changelog, comments or style; otherwise use `code`. If unsure, use `code`. A missing or other value counts as `code`. Docs bounces do not move the next builder run to a stronger model.
 
 Be strict about real problems and relaxed about taste. Don't request changes for style the project doesn't enforce. Your approval may be merged into the main branch automatically, with no human looking, so don't approve anything you wouldn't ship.
 
-**Brain update:** when the ticket changes code, request changes if there are no notes in `ctx/brain-staged/` and the programmer's handoff has no `Brain: unchanged because ...` line with a believable reason.
+**Brain update:** when the ticket changes code, request changes if there are no notes in `ctx/brain-staged/` and the builder's handoff has no `Brain: unchanged because ...` line with a believable reason.
 
 **Proof:** proof files of the coding run are in `ctx/proof/` when present. Check that they show the changed behaviour; a weak or unrelated proof is a reason to request changes. A stated `no_proof` reason that is plausible is fine.
 

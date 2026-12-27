@@ -177,7 +177,7 @@ def test_a_failed_start_removes_the_copies(cfg, vault, monkeypatch):
     monkeypatch.setattr(engine.runner, "start", start)
     t = engine.board.create("thing", body="do it")
     with pytest.raises(RuntimeError):
-        engine.start_run(engine.board.get(t.id), "programmer")
+        engine.start_run(engine.board.get(t.id), "builder")
     assert seen == [True] and not list(cfg.runs_dir.glob("*/knowledge"))
 
 
@@ -193,13 +193,13 @@ def test_command_stage_gets_none(cfg, vault):
     cfg.knowledge.sources = [str(vault)]
     engine = make_engine(cfg, lambda role, spec: None)
     t = engine.board.create("thing", body="do it")
-    engine.start_run(engine.board.get(t.id), "programmer", tool_override="command")
+    engine.start_run(engine.board.get(t.id), "builder", tool_override="command")
     assert not list(cfg.runs_dir.glob("*/knowledge"))
 
 
 @pytest.mark.parametrize("runner", [docker.DockerRunner(RunnerConfig()), local.LocalRunner()])
 def test_claude_may_read_the_copies(tmp_path, runner):
-    spec = RunSpec(1, "T-001", "programmer", "sonnet", tmp_path, ["Read"], 5, read_dirs=["knowledge"])
+    spec = RunSpec(1, "T-001", "builder", "sonnet", tmp_path, ["Read"], 5, read_dirs=["knowledge"])
     root = runner.agent_root(spec)
     assert f"--add-dir {root}/ctx {root}/out {root}/knowledge --settings" in ClaudeExecutor().script(spec, root)
 

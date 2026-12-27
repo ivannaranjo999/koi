@@ -1,12 +1,16 @@
 """Who gets a skill, and how many runs got and opened it (T-534)."""
 import json
+from pathlib import Path
 
 import pytest
 
 from engine_helpers import happy_agent, make_engine
 from koi import cli, config as config_mod, feed_words, projects, skill_runs, skill_users, skills
+from koi.board import Ticket
+from koi.engine_parts.common import run_stage
 from koi.store import Store
-from koi.workflow import default_workflow, preset
+from koi.workflow import default_workflow
+from workflows import own_planner
 
 
 def add(name):
@@ -29,8 +33,19 @@ def test_role_lists_and_stage_overrides(cfg):
     assert got["b"].idle == ["reviewer"]
     assert got["b"].gets == ["architect", "builder (in_progress)", "uiux (in_progress)"]
     assert got["a"].gets == ["uiux (backlog, planned)"]
-    cfg.workflow = preset("standard")
-    assert skill_users.of_project(cfg)["a"].gets == ["programmer", "uiux"]
+    cfg.skills.roles["builder"] = ["a"]
+    cfg.workflow = default_workflow()
+    assert skill_users.of_project(cfg)["a"].gets == ["builder", "uiux"]
+
+
+def test_run_stage_keeps_the_default_stage_for_a_role_out_of_place():
+    """The rule `skill ls` and the engine share: a role the ticket's stage does not run gets the default's stage."""
+    wf = default_workflow()
+    ticket = lambda status: Ticket(Path(), {"status": status, "role": "programmer"}, "")  # noqa: E731
+    assert run_stage(ticket("backlog"), wf, "reviewer").id == "review"
+    assert run_stage(ticket("review"), wf, "uiux").writes_code
+    assert run_stage(ticket("in_progress"), wf, "uiux").id == "in_progress"
+    assert run_stage(ticket("nowhere"), wf).id == "nowhere"
 
 
 def test_words():
@@ -71,8 +86,8 @@ def _stream(spec, path):
 def test_engine_counts_runs(cfg):
     for n in ("pond", "other"):
         add(n)
-    cfg.workflow = preset("standard")
-    cfg.skills.roles = {"planner": ["pond", "other"], "programmer": ["pond"]}
+    own_planner(cfg)
+    cfg.skills.roles = {"planner": ["pond", "other"], "builder": ["pond"]}
 
     def agent(role, spec, *a):
         happy_agent(role, spec)
@@ -86,7 +101,7 @@ def test_engine_counts_runs(cfg):
     e.tick()
     counts = skill_users.recent([cfg])
     assert counts["other"] == (1, 0, 0)
-    assert counts["pond"] == (2, 1, 1)  # the programmer got it too and still runs
+    assert counts["pond"] == (2, 1, 1)  # the builder got it too and still runs
     assert not e.store.events_of_kind("skills_error")
 
 

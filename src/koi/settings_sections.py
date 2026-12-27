@@ -88,22 +88,17 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background "
                            "(merges are always tested one at a time)",
                            {"min": 1}),
-        "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
-                       "without AI. Above 1 only tickets with different files are checked side by side. Each uses verify_cpus; "
-                       "several at once slow each other down until they time out",
-                       {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
-        "max_merging": ("int", "limits", "tickets waiting in Merging above which no new programmer/uiux run starts "
+        "max_merging": ("int", "limits", "tickets waiting in Merging above which no new builder/uiux run starts "
                         "(finish before starting)", {"min": 0}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
-                              "before the programmer", {}),
+                              "before the builder", {}),
         "max_resolver_runs": ("int", "limits", "conflict resolver runs per ticket, successful ones included, never "
                               "reset; at the limit the ticket merges first without a resolver and a remaining "
                               "conflict goes to a human (0 = unlimited)", {"min": 0}),
-        "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
+        "max_replans": ("int", "limits", "times the builder re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
-        "plan_ahead": ("int", "limits", "planned-but-not-started tickets per project", {"min": 1}),
         "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file; new projects get 1", {"min": 1}),
         "tick_seconds": ("int", "limits", "seconds between engine ticks", {"min": 1}),
         "remote_sync_minutes": ("int", "limits", "minutes between fetches of the remote", {"min": 0}),
@@ -139,9 +134,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                                  "stops at once); the full suite always follows; with more than 10 related files "
                                  "only the full suite", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
-        "check_command": ("str", "commands", "full check koi runs once on the ticket branch after the tester passes, "
-                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else commands.verify; off: none; merge skips its verify only when the check ran it)", {}),
-        "check_timeout_min": ("int", "git", "minutes the check may run (0: verify_timeout_min)", {"min": 0}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
         "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
@@ -150,11 +142,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "small": ("str", "models", "Claude model of the small tier", {}),
         "medium": ("str", "models", "Claude model of the medium tier", {}),
         "large": ("str", "models", "Claude model of the large tier", {}),
-        "default_complexity": ("enum", "models", "complexity of tickets the planner has not rated",
+        "default_complexity": ("enum", "models", "complexity of tickets no agent has rated",
                                {"choices": config_mod.TIERS}),
         "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
         "escalate_after": ("int", "models", "failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up", {"min": 1}),
-        "quality_bias": ("enum", "models", "where code is written and reviewed (builder, programmer, reviewer), cost: cheapest "
+        "quality_bias": ("enum", "models", "where code is written and reviewed (builder, reviewer), cost: cheapest "
                          "good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets. "
                          "`koi models` shows the expected cost", {"choices": quality_bias.BIASES}),
     }),
@@ -201,11 +193,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                   "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
                   "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
         "design_guide": ("bool", "skills", "put a design guide (Anthropic's `frontend-design`, or your own skill of that "
-                         "name) in the prompt of builder, programmer and uiux runs whose ticket changes a user "
+                         "name) in the prompt of builder and uiux runs whose ticket changes a user "
                          "interface; about 2,300 tokens per run", {}),
     }),
     "lane": (config_mod.LaneConfig, {
-        "solo": ("bool", "lane", "a ticket rated `complexity: small` and `risk: normal` is built by one programmer run "
+        "solo": ("bool", "lane", "a ticket rated `complexity: small` and `risk: normal` is built by one builder run "
                  "(plan, build, test) and the reviewer is skipped per solo_review; test and merge gates stay. Medium, "
                  "large and sensitive tickets keep the full pipeline", {}),
         "solo_review": ("enum", "lane", "when a solo-lane ticket is still reviewed: always, never, or "
@@ -224,7 +216,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_open": ("int", "auto_ideas", "no new autogenerated ticket while this many are open", {"min": 0}),
         "max_per_day": ("int", "auto_ideas", "most autogenerated tickets filed per day", {"min": 0}),
         "outcome_streak": ("int", "auto_ideas", "this many unverified/skipped/failed outcomes of one routine in a row "
-                           "(e.g. the full check: CI parity not verified) raise a health alert; a success clears it", {"min": 1}),
+                           "(e.g. a test sweep that fails) raise a health alert; a success clears it", {"min": 1}),
     }),
     "issues": (config_mod.IssuesConfig, {
         "mode": ("enum", "issues", "off: nothing is sent; mirror: keep one issue per ticket current (needs a token)",

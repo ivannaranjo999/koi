@@ -65,7 +65,7 @@ def test_any_other_wait_is_not_idle(held, other):
 def test_waiting_for_the_budget_of_another_tool_counts_too(held):
     _, e, _ = held
     t = e.board.create("On codex")
-    _tick(e, 2)  # in the tick that starts the pause a ticket may still show its older reason (plan_ahead)
+    _tick(e, 2)  # in the tick that starts the pause a ticket may still show its older reason
     assert e._only_waits_for_tokens()
     for r in [r for r in e.reasons.all() if t.id in r.tickets]:
         e.reasons.remove(r)

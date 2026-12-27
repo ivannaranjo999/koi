@@ -111,7 +111,10 @@ def _add_github(args, given: str) -> int:
             return 1
     with tempfile.TemporaryDirectory(prefix="koi-skill-") as tmp:
         folder = Path(tmp) / found.name
-        skill_github.write(found, folder)
+        try:
+            skill_github.write(found, folder)
+        except OSError as e:  # for example two names that this disk takes for one
+            raise fail(f"cannot write the files of {found.name}: {e}; nothing was copied")
         return _install(folder, {"url": found.url, "commit": found.commit, "ref": found.ref, "licence": found.licence,
                                  "added": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
 

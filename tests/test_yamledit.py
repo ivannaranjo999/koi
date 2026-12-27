@@ -55,11 +55,11 @@ def test_insert_missing_key_at_end_of_section():
 
 def test_insert_missing_section_appended():
     t = template()
-    new = y.set_value(t, "roles.programmer.model", "opus")
+    new = y.set_value(t, "roles.builder.model", "opus")
     assert new.startswith(t)
-    assert new[len(t):] == "\nroles:\n  programmer:\n    model: opus\n"
+    assert new[len(t):] == "\nroles:\n  builder:\n    model: opus\n"
     cfg = config_mod.load(_tmp_yaml(new), with_secrets=False)
-    assert cfg.roles["programmer"].model == "opus" and cfg.roles["programmer"].max_parallel == 2
+    assert cfg.roles["builder"].model == "opus" and cfg.roles["builder"].max_parallel == 2
 
 
 def test_insert_nested_into_existing_section():

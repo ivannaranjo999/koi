@@ -113,7 +113,7 @@ def test_broken_done_ticket_does_not_break_tick_or_release_list(cfg):
 def test_ticket_broken_while_agent_runs_fails_the_run(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Fragile")
-    e.tick()  # planner starts
+    e.tick()  # builder starts
     assert e.store.active_runs()
     t.path.write_text(f"---\nid: {t.id}\ntitle: [a\n---\n")  # hand-broken while the agent runs
     for _ in range(3):

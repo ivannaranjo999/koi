@@ -8,9 +8,8 @@ import pytest
 from koi import arch_review
 from koi.board import Ticket
 from koi.engine_parts.common import role_for
-from koi.plan_queue import plan_queue
 from koi.workflow import Stage, Workflow, parse_workflow, preset
-from workflows import old_roles, short
+from workflows import planner_roles, short
 
 NOW = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)
 DAY = dt.timedelta(days=1)
@@ -55,7 +54,7 @@ def test_skip_reason(tickets, changed, why):
     assert got is None if why is None else why in got
 
 
-@pytest.mark.parametrize("wf", [preset("default"), preset("design"), old_roles(), parse_workflow(short())],
+@pytest.mark.parametrize("wf", [preset("default"), preset("design"), planner_roles(), parse_workflow(short())],
                          ids=["default", "design", "old roles", "short"])
 def test_the_architect_runs_the_review_in_the_first_stage_only(wf):
     assert role_for(review(), wf) == "architect"
@@ -73,14 +72,6 @@ def test_the_first_stages_own_settings_do_not_reach_the_architect():
         (["architect"], "auto", None, None, None, [], "codex")
     wf.stages[1].tool = "command"
     assert arch_review.stage_for(review(status="make"), wf).tool is None
-
-
-def test_a_review_neither_waits_for_nor_uses_up_the_planning_queue():
-    wf = old_roles()
-    idea, planned = ticket("T-2", priority=3), ticket("T-3", "planned")
-    allowed, waiting = plan_queue([review(), idea], {"T-1"}, 1, wf)
-    assert [t.id for t in allowed] == ["T-2"] and not waiting
-    assert "T-1" not in [t.id for t in plan_queue([review(), planned], set(), 1, wf)[1]]
 
 
 def test_cleanup_none_without_a_ticket(tmp_path):

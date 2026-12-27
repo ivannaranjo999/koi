@@ -5,7 +5,7 @@ from koi import ops
 
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
+from workflows import own_planner
 
 
 def _builders(e):
@@ -90,24 +90,6 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
     assert f"shares src/*.py with {h.id} (will merge)" in ops.show_text(cfg, e.board, e.store, t.id)
 
 
-def test_plan_queue_priority_1_2_skips_plan_ahead():
-    from types import SimpleNamespace as N
-    def tk(i, p):
-        return N(id=f"T-{i}", number=i, priority=p, status="backlog", meta={}, depends_on=[])
-    ts = [tk(1, 3), tk(2, 3), tk(3, 2), tk(4, 1)]
-    allowed, waiting = ops.plan_queue(ts, set(), 1)
-    assert [t.id for t in allowed] == ["T-4", "T-3"]
-    assert [t.id for t in waiting] == ["T-1", "T-2"]
-
-
-def test_plan_queue_never_holds_back_a_ticket_planned_before():
-    from types import SimpleNamespace as N
-    ts = [N(id=f"T-{i}", number=i, priority=3, status="backlog", meta=m, depends_on=[])
-          for i, m in ((1, {}), (2, {}), (3, {"replans": 1}))]
-    allowed, waiting = ops.plan_queue(ts, set(), 1)
-    assert [t.id for t in allowed + waiting] == ["T-1", "T-2"]  # T-3 is no fresh idea: not limited
-
-
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
     cfg.billing.max_parallel = 3
     cfg.roles["builder"].max_parallel = 3
@@ -119,7 +101,7 @@ def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
     assert set(_builders(e)) == {a.id, b.id, c.id}
 
 
-def test_touches_from_split_and_planner_result(cfg):
+def test_touches_from_split_and_builder_result(cfg):
     def agent(role, spec):
         if role == "builder":
             out = spec.workdir / "out"
@@ -138,54 +120,16 @@ def test_touches_from_split_and_planner_result(cfg):
     assert e.board.get("T-3").touches == ["a/*.py"]
 
 
-# ------------------------------------------------------- just-in-time planning
-def _plan_only(cfg, n=8, plan_ahead=1):
-    cfg.workflow = old_roles()
-    cfg.limits.plan_ahead = plan_ahead
-    cfg.roles["programmer"].max_parallel = 0  # keep planned tickets planned
+# ------------------------------------------------------- a planning stage of your own
+def test_an_own_planner_plans_every_idea_in_priority_order(cfg):
+    """No cap on how much is planned ahead: only the role limit holds an idea."""
+    own_planner(cfg)
+    cfg.roles["builder"].max_parallel = 0  # keep planned tickets planned
     e = make_engine(cfg, happy_agent)
-    for i in range(n):
-        e.board.create(f"Idea {i}", status="backlog", priority=3 if i != 5 else 1)
-    return e
-
-
-def _planners(e):
-    return [tid for role, tid in e.runner.started if role == "planner"]
-
-
-def test_plan_ahead_one_plans_a_single_ticket_until_it_starts(cfg):
-    e = _plan_only(cfg)
-    run_until_quiet(e, 5)
-    assert _planners(e) == ["T-6"]  # priority 1 first
-    assert e.board.get("T-6").status == "planned"
-    e.board.update("T-6", status="in_progress")  # a programmer started on it
-    run_until_quiet(e, 3)
-    assert _planners(e) == ["T-6", "T-1"]  # then by age
-    run_until_quiet(e, 3)
-    assert len(_planners(e)) == 2
-
-
-def test_plan_ahead_three_and_split_children_take_slots(cfg):
-    e = _plan_only(cfg, plan_ahead=3)
-    run_until_quiet(e, 5)
-    assert _planners(e) == ["T-6", "T-1", "T-2"]
-
-
-def test_planned_split_child_holds_a_slot(cfg):
-    e = _plan_only(cfg, n=3, plan_ahead=2)
-    e.board.create("Child", status="planned", role="programmer", parent="T-1")
-    run_until_quiet(e, 3)
-    assert len(_planners(e)) == 1
-
-
-def test_replans_are_not_limited(cfg):
-    e = _plan_only(cfg, n=2)
-    run_until_quiet(e, 3)
-    assert _planners(e) == ["T-1"]
-    e.board.create("Stuck", status="backlog", replans=1)
-    run_until_quiet(e, 3)
-    assert "T-3" in _planners(e) and "T-2" not in _planners(e)
-
+    ideas = [e.board.create(f"Idea {p}", priority=p) for p in (3, 4, 1)]
+    run_until_quiet(e, 8)
+    assert [tid for role, tid in e.runner.started if role == "planner"] == ["T-3", "T-1", "T-2"]
+    assert {e.board.get(t.id).status for t in ideas} == {"planned"}
 
 
 def test_priority_before_stage_for_non_bug_tickets(cfg):
@@ -269,10 +213,9 @@ def test_finish_first_reserves_slot_while_resolver_waits(cfg):
 
 
 def test_max_merging_blocks_new_builds_but_not_planning(cfg):
-    cfg.workflow = old_roles()
+    own_planner(cfg)
     cfg.billing.max_parallel = 3
     cfg.limits.max_merging = 1
-    cfg.limits.plan_ahead = 10
     e = make_engine(cfg, happy_agent, FixedBudget(3))
     for n in range(2):
         e.board.create(f"M{n}", status="ready_to_merge", role="programmer", branch=f"koi/m{n}")

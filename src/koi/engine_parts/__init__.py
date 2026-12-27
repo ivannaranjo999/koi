@@ -13,8 +13,8 @@
 - shipping.py: ShippingMixin (ship groups, ping-pong pairs, publish, identity, agent env).
 - hotfix.py: HotfixMixin (hotfix lane merge, tag, merge back).
 - merge.py: MergeMixin (merge queue: merge, merge context, rules, verify, background polling).
-- merge_complete.py: MergeCompleteMixin (merge completion: merge from, remerge, reuse check, complete merge).
-- run_start.py, runs.py, outcomes.py, checks.py, verdicts.py: RunStartMixin, RunsMixin, OutcomesMixin, ChecksMixin, VerdictsMixin (run lifecycle, stage outcomes, full check, verdicts).
+- merge_complete.py: MergeCompleteMixin (merge completion: land, start over, or send back).
+- run_start.py, runs.py, outcomes.py, verdicts.py: RunStartMixin, RunsMixin, OutcomesMixin, VerdictsMixin (run lifecycle, stage outcomes, verdicts).
 - proof_gate.py: ProofGate (collects proof of coding runs; no review without proof or a reason).
 - activity.py: ActivityMixin (the one list of what runs now, with and without AI).
 - person_stops.py: PersonStopsMixin (stops the work on a ticket a person closed, paused or moved away).

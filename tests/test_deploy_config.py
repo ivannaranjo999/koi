@@ -87,15 +87,14 @@ def test_projects_without_deploy_load_as_before(proj):
 
 
 def test_deploy_next_to_old_and_new_command_names(proj):
-    path = write(proj, {"deploy": RAW, "check": "make full"})
+    path = write(proj, {"deploy": RAW})
     raw = yaml.safe_load(path.read_text())
     raw["git"]["verify_command"] = "make test"
     path.write_text(yaml.safe_dump(raw, sort_keys=False))
     cfg = config_mod.load(proj)
-    assert (cfg.git.verify_command, cfg.git.check_command) == ("make test", "make full")
+    assert cfg.git.verify_command == "make test"
     assert list(cfg.deploy) == ["dev", "prod"]
     settings.set_value("project", proj, "git.verify_command", "make t2")  # moves the old name next to deploy
-    settings.reset_to_default("project", proj, "commands.check")
     cfg = config_mod.load(proj)
     assert cfg.git.verify_command == "make t2" and list(cfg.deploy) == ["dev", "prod"]
 

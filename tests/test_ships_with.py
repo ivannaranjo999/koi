@@ -88,7 +88,6 @@ def test_ship_group_is_symmetric_transitive_and_ordered(cfg):
 
 
 def test_partner_not_ready_nothing_merges_then_all_merge_once(cfg, tmp_path, monkeypatch):
-    cfg.git.check_command = "off"  # these tests are about the merge-time verify
     remote = _with_remote(cfg, tmp_path)
     cfg.git.verify_command = "make test"
     pushes = _count_pushes(monkeypatch)
@@ -148,7 +147,6 @@ def test_group_conflict_pushes_nothing_and_routes_the_conflicting_ticket(cfg, tm
 
 
 def test_group_verify_failure_pushes_nothing_and_bounces_the_last(cfg, tmp_path, monkeypatch):
-    cfg.git.check_command = "off"  # these tests are about the merge-time verify
     remote = _with_remote(cfg, tmp_path)
     cfg.git.verify_command = "make test"
     pushes = _count_pushes(monkeypatch)
@@ -206,8 +204,7 @@ def test_split_import_maps_ships_with_symmetrically(cfg):
 def test_role_prompts_teach_ships_with_and_backward_compatibility():
     from koi import prompts
 
-    planner = prompts.system_prompt("planner")
-    assert "ships_with: [02]" in planner and "old AND the new" in planner
-    for role in ("reviewer", "tester"):
-        text = prompts.system_prompt(role)
-        assert "old format" in text and "ships_with" in text
+    builder = prompts.system_prompt("builder")
+    assert "ships_with: [02]" in builder and "keep working with existing user data" in builder
+    reviewer = prompts.system_prompt("reviewer")
+    assert "old format" in reviewer and "ships_with" in reviewer

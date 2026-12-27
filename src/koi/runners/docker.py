@@ -37,7 +37,7 @@ PACKAGES = "/koi-packages"  # an agent run's package cache
 
 
 def _cache_args() -> list[str]:
-    """A host folder kept between full checks for downloads only: CI pythons fetched by uv and pip's wheel cache.
+    """A host folder kept between `koi ci-check` runs for downloads only: CI pythons fetched by uv and pip's wheel cache.
     Each check still builds fresh venvs in a fresh clone; without it every check downloaded them again."""
     from koi import paths
 

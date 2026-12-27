@@ -23,7 +23,7 @@ class ModelsMixin:
         """(rejections, failed attempts, re-plans) that count for `role`. Merge conflicts never do."""
         return (int(t.meta.get("bounces") or 0) if role in BUILD_ROLES else 0,
                 int(t.meta.get("attempts") or 0),
-                int(t.meta.get("replans") or 0) if role in ("planner", "builder") else 0)  # the builder also re-plans
+                int(t.meta.get("replans") or 0) if role == "builder" else 0)  # it re-plans
 
     def _repeats(self, t: Ticket, role: str) -> bool:
         """The stage runs again: after a failure, out of turns, an outage, or (build roles) for a rebase."""
@@ -44,7 +44,7 @@ class ModelsMixin:
         """The kept tier floor of `role` on this ticket (`min_tiers[role]`; the old single `min_tier` counts for the current role)."""
         floors = t.meta.get("min_tiers")
         kept = floors.get(role) if isinstance(floors, dict) else None
-        if kept not in TIERS and (role == t.role or role in BUILD_ROLES):
+        if kept not in TIERS and role in BUILD_ROLES:
             kept = t.meta.get("min_tier")
         return TIERS.index(kept) if kept in TIERS else None
 
@@ -99,8 +99,8 @@ class ModelsMixin:
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
             return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
-        if self.cfg.roles[role].model != "auto":
-            return self.cfg.models.fixed(self.cfg.roles[role].model, tool), f"fixed by {role} config", False
+        if self._role_cfg(role).model != "auto":
+            return self.cfg.models.fixed(self._role_cfg(role).model, tool), f"fixed by {role} config", False
         m = self.cfg.models
         names = m.names(tool)
         label = [shown(x, tool) for x in names]
@@ -120,7 +120,7 @@ class ModelsMixin:
             try:
                 if self._repeats(t, role):
                     origin = escalation.origin(self.store, t, role, tool, complexity, risk,
-                                               over_replans=role in ("planner", "builder"))
+                                               over_replans=role == "builder")
                 table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
                                           harm=self._harm(), damage_weight=lc.damage_weight)
                 roll = self._explore_roll()

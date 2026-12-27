@@ -36,20 +36,19 @@ global reasons with `blocks: release`.
 without AI. `running` in the snapshot is that list, and `koi ls --queue`, the notes of `koi ls` and `koi status`, the
 dashboard's Queue tab, the ticket view and the badge on the board cards all read it from there.
 
-Work without AI has one label everywhere: `full tests · no AI · 4 min` (`activities.label`; the terminal and the browser
+Work without AI has one label everywhere: `merge tests · no AI · 4 min` (`activities.label`; the terminal and the browser
 add the time from `since`). A ticket that waits has one too, `waiting · paced` or `waiting for a free slot`
 (`queue_places.waits`, words of [glance.md](glance.md)), so a card without a tag never means "unknown".
 
 Each entry also has `ticket` (null for work that belongs to no ticket, whose `id` is then a name such as `deploy-dev`),
 `role` (the kind), `doing` (the plain words), `label` (`doing` with `no AI`; null for an agent), `ai`, `model`, `since` and `activity` (tickets that ship together have
 one entry each with the same `activity`: one merge). `now.work` counts the work without AI per kind, e.g.
-`{"check": 1, "merge": 1}`; `now.agents_used` counts AI agents only.
+`{"sweep": 1, "merge": 1}`; `now.agents_used` counts AI agents only.
 
 | kind | what runs | card says |
 | --- | --- | --- |
 | an agent's role | an AI run | role and model |
 | the stage's id | a [command stage](workflow.md) of the workflow, whatever its name | command stage: the id |
-| `check` | the full check | full tests |
 | `merge` | conflict rules, the tests of a merge or hotfix, the push | resolving conflicts (rules), merge tests, merging |
 | `refresh` | the work branch is merged into the ticket's branch | refreshing branch |
 | `deploy` | a deploy from `commands.deploy` or its health check; no ticket | - |
@@ -63,13 +62,11 @@ all slots can be busy with fewer agents than `agents_max`. A push and most idle 
 
 ### Merge queue (T-446)
 
-`merge_queue` lists the tickets in line for the full check and the merge, in order: every `ready_to_merge` ticket and
-every `testing` ticket whose full check is pending. Each entry is `{pos, id, title, stage, text, blocked_by}`:
+`merge_queue` lists the tickets in line for the merge, in order: every `ready_to_merge` ticket. Each entry is `{pos, id, title, stage, text, blocked_by}`:
 
-- `pos` counts from 1; `text` is the ticket's recorded reason; `blocked_by` lists the tickets it waits for (same files,
-  `ships_with` partners, or the merge in the lane). The first `waiting_check` entry with an empty `blocked_by` is
-  the next check koi starts (one in a short wait after a failed try, `check_retry`, is skipped until the wait ends).
-- `stage`, first in line first: `landing`, `merging`, `checking`, `waiting_merge`, `waiting_check`. Inside a stage:
+- `pos` counts from 1; `text` is the ticket's recorded reason; `blocked_by` lists the tickets it waits for (`ships_with`
+  partners, or the merge in the lane).
+- `stage`, first in line first: `landing`, `merging`, `waiting_merge`. Inside a stage:
   bugs and hotfixes, then priority, then ticket number. Waiting merges use the merge order (`merge_queue.merge_rank`):
   resolver budget spent first, conflicted after clean. Only a merge already parked for a conflict counts as conflicted
   here, and ping-pong pairs are not paired up, so such a merge can land later than its number says.
@@ -102,13 +99,13 @@ and the reason's own text. All server text goes in as text nodes.
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
 `limit_reasons.summary` picks the main one. `koi status` and Telegram's `/status` show its short word; `koi ls --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
-`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
-programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
+`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
+builder 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
   `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
-- The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
+- The limit that holds the most tickets leads.
 - A failed start (`start_retry`) is no limit: it is listed under `WAITS FOR` only, and Telegram says `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only; `now.work` counts the rest.
@@ -147,16 +144,10 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `resolver_reserved` | the free slot is kept for the conflict resolver |
 | `wip_full` | more than `limits.max_merging` tickets in Merging |
 | `depends_on` | open `depends_on` tickets |
-| `plan_ahead` | enough tickets planned ahead |
 | `same_files` | `limits.max_same_file` tickets already hold a file it touches; `text` names the file and the ticket, e.g. `src/a.py (T-003 has it first)` (`data`: `files`, `holders`, `cap`) |
 | `pingpong` | files of a pair that conflicted twice |
 | `image_rebuild` | the agent image is being rebuilt |
 | `ticket_budget` | the per-ticket budget is used up |
-| `check_running` | the full check runs in the background |
-| `check_slot` | all `limits.max_checks` full checks in use; `text` names the tickets that hold them |
-| `check_lane` | its full check waits for a merge or check that changes the same files |
-| `check_waiting` | nothing else holds its full check, it starts when its turn comes (e.g. its branch is being updated); `text` has its number in the merge queue |
-| `check_retry` | its full check starts again shortly (it timed out, or Docker was down) |
 | `no_role` | the stage has no agent |
 | `approval` | an approve stage waits for your OK; `text` has the gate id and the commands |
 | `status:<status>` | e.g. `status:needs_human`: a person must move it on |
@@ -170,7 +161,7 @@ A ticket's merge reasons come in this order of checks.
 | --- | --- |
 | `no_branch` | ready to merge but no branch (blocks: merge) |
 | `merge_check` | its merge is prepared; the verify command runs in the background |
-| `merge_lane` | one lane: another ticket is landing or merging, or a running full check changes the same files (`data.checks`; else `data.waits_for`) |
+| `merge_lane` | one lane: another ticket is landing or merging (`data.waits_for`) |
 | `parked_resolver` | conflict; waits for the conflict resolver (`clears_when` has the resolver blocker) |
 | `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
 | `auto_merge_off` | `git.auto_merge` is false: needs you to merge |

@@ -1,7 +1,7 @@
 import pytest
 
 from koi import board, workflow as w
-from workflows import old_roles, short
+from workflows import planner_roles, short
 
 
 def _stages(*specs):
@@ -18,7 +18,7 @@ def _ok():
 
 def test_default_ids_match_board_statuses():
     stages = [s for s in board.STATUSES if s not in ("needs_human", "paused", "split", "dropped")]
-    assert old_roles().ids == stages
+    assert planner_roles().ids == [s for s in stages if s != "testing"]
     assert w.default_workflow().ids == [s for s in stages if s != "testing"]
 
 
@@ -128,9 +128,9 @@ def test_stage_tool_must_be_a_name():
 
 
 def test_depth_counts_from_planned_on():
-    wf = old_roles()
-    assert [wf.depth(i) for i in ["backlog", "planned", "in_progress", "review", "testing", "ready_to_merge"]] \
-        == [0, 0, 1, 2, 3, 4]
+    wf = planner_roles()
+    assert [wf.depth(i) for i in ["backlog", "planned", "in_progress", "review", "ready_to_merge"]] \
+        == [0, 0, 1, 2, 3]
     assert wf.depth("needs_human") == 0  # not a workflow status
     assert wf.depth("unknown") == 0
 

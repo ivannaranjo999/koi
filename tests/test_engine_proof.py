@@ -6,7 +6,7 @@ from koi import paths, proof
 
 from conftest import git, write_result
 from engine_helpers import _planned, happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
+from workflows import planner_roles
 
 REASON = "docs only, nothing to run"
 
@@ -17,7 +17,7 @@ def agent(proofs=(), result=None, uiux_proof=False):
 
     def script(role, spec):
         seen["prompts"].setdefault(role, []).append((spec.workdir / "ctx" / "prompt.md").read_text())
-        if role in ("reviewer", "tester"):
+        if role == "reviewer":
             d = spec.workdir / "ctx" / "proof"
             seen["ctx"][role] = sorted(p.name for p in d.iterdir()) if d.is_dir() else []
         if role not in ("builder", "programmer", "uiux"):
@@ -69,11 +69,11 @@ def test_proof_is_kept_noted_and_shown_to_the_reviewer(cfg):
     assert seen["ctx"] == {"reviewer": ["run.txt"]}
 
 
-def test_proof_is_shown_to_the_tester(cfg):
-    cfg.workflow = old_roles()
+def test_proof_is_shown_to_the_reviewer(cfg):
+    cfg.workflow = planner_roles()
     script, seen = agent(proofs=[True])
     run(cfg, script)
-    assert seen["ctx"] == {"reviewer": ["run.txt"], "tester": ["run.txt"]}
+    assert seen["ctx"] == {"reviewer": ["run.txt"]}
 
 
 def test_require_without_proof_counts_an_attempt_then_passes_with_it(cfg):
@@ -132,7 +132,7 @@ def test_first_coding_role_proof_counts_for_the_round(cfg):
 
 
 def test_solo_lane_is_gated(cfg):
-    cfg.workflow = old_roles()
+    cfg.workflow = planner_roles()
     cfg.lane.solo = True
     script, _ = agent()
     e, t = run(cfg, script, complexity="small")

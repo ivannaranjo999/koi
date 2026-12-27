@@ -3,9 +3,10 @@
 import shutil
 
 
+import pytest
+
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 
 # ------------------------------------------------------------------ project brain
@@ -136,8 +137,7 @@ def test_brain_disabled_adds_nothing(cfg):
     assert not (cfg.brain_dir / "Log.md").exists()
 
 
-def test_planner_brain_areas_land_in_meta_and_drive_assemble(cfg):
-    cfg.workflow = old_roles()
+def test_builder_brain_areas_land_in_meta_and_drive_assemble(cfg):
     (cfg.brain_dir).mkdir()
     (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
     for a in ("Engine", "Board"):
@@ -147,17 +147,16 @@ def test_planner_brain_areas_land_in_meta_and_drive_assemble(cfg):
     def agent(role, spec):
         brain = spec.workdir / "ctx" / "brain"
         seen[role] = sorted(p.name for p in brain.iterdir()) if brain.exists() else []
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan",
-                                "brain_areas": ["Board", "../evil", "Board", 5, {"x": 1}]}, "# plan\n")
-        else:
-            happy_agent(role, spec)
+        happy_agent(role, spec)
+        if role == "builder":
+            write_result(spec, {"status": "success", "summary": "built",
+                                "brain_areas": ["Board", "../evil", "Board", 5, {"x": 1}]}, "# built\n")
 
     e = make_engine(cfg, agent)
     t = e.board.create("Add feature")
     run_until_quiet(e)
     assert e.board.get(t.id).meta["brain_areas"] == ["Board", "5"]
-    assert seen["programmer"] == ["Brief.md", "Map - Board.md"]
+    assert seen["reviewer"] == ["Brief.md", "Map - Board.md"]
 
 
 def test_split_ticket_keeps_brain_areas(cfg):
@@ -176,47 +175,17 @@ def test_split_ticket_keeps_brain_areas(cfg):
     assert kids and kids[0].meta["brain_areas"] == ["Engine"]
 
 
-def test_planner_prompt_flags_missing_brain_only(cfg):
-    cfg.workflow = old_roles()
-    prompts_seen = {}
-
+@pytest.mark.parametrize("ticket, result", [({}, {"complexity": "large"}), ({"complexity": "large"}, {})])
+def test_a_large_coding_ticket_is_stored_as_medium(cfg, ticket, result):
+    """Rated large by the builder, or by a person before it."""
     def agent(role, spec):
-        prompts_seen.setdefault(role, (spec.workdir / "ctx" / "prompt.md").read_text())
         happy_agent(role, spec)
+        if role == "builder":
+            write_result(spec, {"status": "success", "summary": "built", **result}, "# built\n")
 
     e = make_engine(cfg, agent)
-    e.board.create("Add feature")
-    run_until_quiet(e)
-    assert "no brain yet" in prompts_seen["planner"]
-    assert "no brain yet" not in prompts_seen["programmer"]
-
-    cfg.brain_dir.mkdir()
-    (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
-    prompts_seen.clear()
-    e.board.create("Another")
-    run_until_quiet(e)
-    assert "no brain yet" not in prompts_seen["planner"]
-
-    cfg.brain.enabled = False
-    (cfg.brain_dir / "Brief.md").unlink()
-    prompts_seen.clear()
-    e.board.create("Third")
-    run_until_quiet(e)
-    assert "no brain yet" not in prompts_seen["planner"]
-
-
-def test_planner_large_coding_ticket_is_stored_as_medium(cfg):
-    cfg.workflow = old_roles()
-    def agent(role, spec):
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "large",
-                                "summary": "plan"}, "# plan\n")
-        else:
-            happy_agent(role, spec)
-
-    e = make_engine(cfg, agent)
-    t = e.board.create("Big idea")
-    e.tick()  # start planner
+    t = e.board.create("Big idea", **ticket)
+    e.tick()  # start builder
     e.tick()  # collect result
     assert e.board.get(t.id).meta["complexity"] == "medium"
 
@@ -239,32 +208,16 @@ def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
     assert got == {"Huge": "medium", "Screen": "medium", "Tiny": "small"}
 
 
-def test_planner_ticket_inherited_large_is_clamped(cfg):
-    cfg.workflow = old_roles()
-    def agent(role, spec):
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\n")
-        else:
-            happy_agent(role, spec)
-
-    e = make_engine(cfg, agent)
-    t = e.board.create("Rated large by a human", complexity="large")
-    e.tick()
-    e.tick()
-    assert e.board.get(t.id).meta["complexity"] == "medium"
-
-
 def test_every_role_prompt_mentions_the_brain():
     from koi import prompts
-    for role in ("planner", "programmer", "uiux", "reviewer", "tester"):
+    for role in ("builder", "uiux", "reviewer"):
         text = prompts.system_prompt(role)
         assert "ctx/brain" in text
         assert "Brief.md" in text
     assert "stale map rows" in prompts.system_prompt("reviewer")
     assert "ctx/brain-staged/" in prompts.system_prompt("reviewer")
-    for role in ("programmer", "uiux", "tester"):
-        assert "ctx/brain-staged/" in prompts.system_prompt(role)
-    assert "brain_areas" in prompts.system_prompt("planner")
+    assert "ctx/brain-staged/" in prompts.system_prompt("uiux")
+    assert "brain_areas" in prompts.system_prompt("builder")
 
 
 def test_commits_are_authored_by_plain_koi_for_every_role(cfg):

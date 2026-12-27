@@ -21,7 +21,7 @@ def _boom(*a, **k):
 def _started(cfg, agent=happy_agent):
     e = make_engine(cfg, agent)
     t = _planned(e)
-    e.start_run(t, "programmer")
+    e.start_run(t, "builder")
     run = e.store.active_runs()[0]
     assert _dirs(e, run) == ["repo", "home"]
     return e, t.id, run
@@ -107,7 +107,7 @@ def test_failed_start_removes_copies(cfg, monkeypatch):
     e = make_engine(cfg, happy_agent)
     monkeypatch.setattr(e.runner, "start", _boom)
     with pytest.raises(RuntimeError):
-        e.start_run(_planned(e), "programmer")
+        e.start_run(_planned(e), "builder")
     assert _dirs(e, e.store.runs()[0]) == []
 
 

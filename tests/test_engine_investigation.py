@@ -10,7 +10,7 @@ def _run(cfg, tmp_path, result, text="root cause: X", tickets=False):
     if tickets:
         (out / "tickets").mkdir()
         (out / "tickets" / "01-a.md").write_text("---\ntitle: A\n---\nbody\n")
-    e._after_planner(e.board.get(t.id), {"status": "success", **result}, tmp_path)
+    e._split_from(e.board.get(t.id), {"status": "success", **result}, tmp_path)
     return e, t.id
 
 
@@ -19,7 +19,7 @@ def test_investigation_written_before_log_and_replaced(cfg, tmp_path):
     body = e.board.get(tid).body
     assert "## Investigation\nroot cause: X" in body and body.index("## Investigation") < body.index("## Log")
     (tmp_path / "out" / "investigation.md").write_text("second")
-    e._after_planner(e.board.get(tid), {"status": "success"}, tmp_path)
+    e._split_from(e.board.get(tid), {"status": "success"}, tmp_path)
     body = e.board.get(tid).body
     assert body.count("## Investigation") == 1 and "second" in body and "root cause: X" not in body
 

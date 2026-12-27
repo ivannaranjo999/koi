@@ -190,27 +190,6 @@ def models(rows) -> dict:
             "escalated_opus_cost": sum(m["escalated_cost"] for k, m in per.items() if "opus" in k)}
 
 
-def verify_saved_min(store, since_iso: str | None = None) -> float:
-    """Minutes of merge verify that reuse of a koi check saved (sum of `saved_s` of merge decisions in the window)."""
-    total = 0.0
-    try:
-        rows = store.decisions(None, 100000)
-    except Exception:  # noqa: BLE001
-        return 0.0
-    since = _parse(since_iso)
-    for d in rows:
-        data = d.get("data")
-        if d.get("kind") != "merge" or not isinstance(data, dict):
-            continue
-        s = data.get("saved_s")
-        if not isinstance(s, (int, float)) or isinstance(s, bool):
-            continue
-        if since is not None and ((_parse(d.get("ts")) or since) < since):
-            continue
-        total += float(s)
-    return round(total / 60, 1)
-
-
 def ticket_resolver(store, tid: str, max_runs: int = 0) -> dict | None:
     """Resolver effort of one ticket (None without runs): counter `resolver_runs:<id>`, else resolver `runs` rows."""
     import json
@@ -249,8 +228,7 @@ def resolver_block(store, since_iso: str | None = None, now: dt.datetime | None 
 def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None,
            work_branch: str | None = None) -> dict:
     rows = _runs(store, since_iso)
-    return {"verify_saved_min": verify_saved_min(store, since_iso),
-            "resolver": resolver_block(store, since_iso),
+    return {"resolver": resolver_block(store, since_iso),
             "stages": stages(rows),
             "split": split_vs_unsplit(rows, board),
             "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows),
@@ -262,12 +240,12 @@ def _na(v, fmt="{}"):
 
 
 def report_text(rep: dict) -> str:
-    saved = f"Merge verify minutes saved by reusing koi check results: {rep.get('verify_saved_min', 0)}"
+    facts = []
     if rep.get("resolver"):
-        saved += (f"\nResolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
-                  f"redone resolutions: {rep['resolver']['redone_resolutions']}")
+        facts.append(f"Resolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
+                     f"redone resolutions: {rep['resolver']['redone_resolutions']}")
     if not rep["stages"]:
-        return "Multi-agent overhead: no finished runs yet\n" + saved
+        return "\n".join(["Multi-agent overhead: no finished runs yet", *facts])
     out = ["Multi-agent overhead (no AI; cache = cache-read share of input tokens, edit = turns before first edit)"]
     for s in rep["stages"]:
         out.append(f"  {s['ticket']:<8} {s['role']:<10} runs={s['runs']:<2} tokens={s['tokens']:<9} "
@@ -283,7 +261,7 @@ def report_text(rep: dict) -> str:
                f"(${o['resolver_cost']:.2f}), conflicts={o['conflicts']}")
     for p in o["pairs"]:
         out.append(f"  {' + '.join(p['tickets'])}: {', '.join(p['shared'])}")
-    out.append(saved)
+    out += facts
     if rep.get("pipelines"):
         out.append(pipeline_compare.report_text(rep["pipelines"]))
     mo = rep.get("models")

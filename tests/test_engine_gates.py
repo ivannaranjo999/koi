@@ -5,12 +5,13 @@ import json
 import pytest
 
 from koi import gates, ops
+from koi.views import why
 from koi.workflow import Stage, parse_workflow, preset
 
 from conftest import git, write_result
 from engine_helpers import FixedBudget, make_engine, run_until_quiet
 
-CODERS = ("builder", "uiux", "programmer")
+CODERS = ("builder", "uiux")
 
 
 def script(role, spec, shot=None, extra=None):
@@ -26,6 +27,11 @@ def script(role, spec, shot=None, extra=None):
         write_result(spec, {"status": "success", "summary": "built", **(extra or {})})
     else:
         write_result(spec, {"status": "success", "verdict": "approve", "summary": "fine"})
+
+
+def marked(role, spec):
+    """An agent that marks its work as a design change."""
+    script(role, spec, extra={"design": True})
 
 
 @pytest.fixture
@@ -71,7 +77,40 @@ def test_only_design_work_is_asked_about(design):
     assert t.status == "done" and not e.asked and "gate" not in t.meta
     assert "approve: no OK needed, it is not design work" in t.body
     e, tid = start(design, lambda r, s: script(r, s, shot=True), role="programmer")  # a builder with screenshots
-    assert e.board.get(tid).status == "approve" and coders(e) == ["builder"]
+    assert e.board.get(tid).status == "done" and coders(e) == ["builder"] and not e.asked
+    said = why.ticket(design, e.board, e.store, tid, alive=True)
+    assert "it is not design work (not a uiux ticket" in " ".join(said.split())
+    e, tid = start(design, lambda r, s: script(r, s, shot=False))  # a uiux ticket without screenshots
+    assert e.board.get(tid).status == "approve" and coders(e) == ["uiux"]
+
+
+def test_a_builder_marks_its_ticket_as_a_design_change(design):
+    e, tid = start(design, marked, role="auto", status="backlog")  # an idea: nobody gave it the role uiux
+    t = e.board.get(tid)
+    assert t.status == "approve" and t.meta["design"] is True and coders(e) == ["builder"] and len(e.asked) == 1
+    for value in (False, "true", None):
+        e, tid = start(design, lambda r, s: script(r, s, extra={"design": value}), role="auto")
+        assert e.board.get(tid).status == "done" and "design" not in e.board.get(tid).meta
+
+
+def test_a_ticket_uiux_worked_on_before_another_role_is_design_work(design):
+    design.workflow.get("in_progress").roles = ["builder"]
+    e, tid = start(design, then_roles=["programmer"])
+    assert coders(e) == ["uiux", "builder"] and e.board.get(tid).role == "programmer"
+    assert e.board.get(tid).status == "approve"
+
+
+def test_a_question_from_before_the_update_stays(design):
+    """koi asked about a builder ticket because of its screenshots, then was updated."""
+    e, tid = start(design, marked, role="programmer")
+    e.board.update(tid, design=None)
+    again = make_engine(design, script)
+    run_until_quiet(again, 4)
+    t = again.board.get(tid)
+    assert t.status == "approve" and (t.meta["gate"]["id"], t.meta["gate"]["state"]) == ("G1", "open")
+    gates.answer(again.board, tid, "Less red")
+    run_until_quiet(again, 8)
+    assert again.board.get(tid).status == "approve" and again.board.get(tid).meta["gate"]["id"] == "G2"
 
 
 def test_answer_goes_to_the_agent_and_koi_asks_again(design):
@@ -81,7 +120,7 @@ def test_answer_goes_to_the_agent_and_koi_asks_again(design):
     def agent(role, spec):
         if role in CODERS:
             seen.append("\n".join(p.read_text() for p in (spec.workdir / "ctx" / "handoffs").glob("*.md")))
-        script(role, spec, shot=next(shots) if role in CODERS else None)
+        script(role, spec, shot=next(shots) if role in CODERS else None, extra=None if len(seen) > 1 else {"design": True})
 
     e, tid = start(design, agent, role="programmer")
     e.board.update(tid, attempts=1, bounces=1)
@@ -94,7 +133,7 @@ def test_answer_goes_to_the_agent_and_koi_asks_again(design):
     assert {r["id"]: r["quality"] for r in e.store.runs(tid)} == before
     run_until_quiet(e, 8)
     assert "> Bigger button\n> ## not a heading" in seen[1] and len(seen) == 2
-    t = e.board.get(tid)  # the fix has no screenshots, but the person has not said OK yet
+    t = e.board.get(tid)  # the fix has no screenshots and no mark, but the person has not said OK yet
     assert t.status == "approve" and t.meta["gate"]["id"] == "G2" and len(e.asked) == 2
     gates.approve(e.board, tid, "G2")
     run_until_quiet(e, 6)
@@ -126,7 +165,7 @@ def test_an_ok_covers_the_work_seen_and_no_later_run(design):
 
 def test_new_code_without_screenshots_asks_again_after_an_ok(design):
     shots = iter([True, False])
-    e, tid = start(design, lambda r, s: script(r, s, shot=next(shots) if r in CODERS else None), role="programmer")
+    e, tid = start(design, lambda r, s: script(r, s, shot=next(shots) if r in CODERS else None))
     gates.approve(e.board, tid, "G1")
     e.board.update(tid, status="in_progress")  # e.g. a merge conflict sent back to the agent
     run_until_quiet(e, 8)
@@ -217,7 +256,7 @@ def test_a_waiting_gate_holds_a_release_like_needs_human(design):
 
 
 def test_kind_human_is_unchanged(cfg):
-    cfg.workflow = parse_workflow([{"id": "in_progress", "roles": ["programmer"]}, {"id": "look", "kind": "human"},
+    cfg.workflow = parse_workflow([{"id": "in_progress", "roles": ["builder"]}, {"id": "look", "kind": "human"},
                                    {"id": "done", "kind": "automatic"}])
     e, tid = start(cfg, role="programmer", status="in_progress")
     t = e.board.get(tid)

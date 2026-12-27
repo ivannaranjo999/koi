@@ -15,6 +15,10 @@ def test_builder_prompt_loads_with_common():
     assert "At 80%" in text
 
 
+def test_the_builder_prompt_says_when_to_mark_a_design_change():  # a uiux ticket always is one
+    assert '"design": true' in prompts.system_prompt("builder")
+
+
 def test_diffreview_follows_reviewer():
     text = prompts.system_prompt(["reviewer", "diffreview"])
     assert text.index("# Role: reviewer") < text.index("# Add-on: diff review")

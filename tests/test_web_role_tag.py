@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from koi.web import api_board
 from koi.web.assets import page_source
 from koi.workflow import default_workflow
-from workflows import old_roles
+from workflows import planner_roles
 
 
 def tk(status, role="auto", **meta):
@@ -14,13 +14,12 @@ def tk(status, role="auto", **meta):
 
 def test_running_card_shows_role_and_model_of_the_run():
     run = {"role": "tester", "model": "sonnet"}
-    assert api_board.role_tag(tk("testing", "uiux"), run, old_roles()) == "tester · sonnet"
+    assert api_board.role_tag(tk("testing", "uiux"), run, planner_roles()) == "tester · sonnet"
 
 
 def test_idle_card_shows_next_role_of_its_column():
-    wf = old_roles()
+    wf = planner_roles()
     assert api_board.role_tag(tk("review"), None, wf) == "reviewer"
-    assert api_board.role_tag(tk("testing"), None, wf) == "tester"
     assert api_board.role_tag(tk("backlog"), None, wf) == "planner"
     assert api_board.role_tag(tk("backlog", review="architecture"), None, wf) == "architect"
 

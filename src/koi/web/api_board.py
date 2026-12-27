@@ -69,7 +69,7 @@ def merge_stage(t, store: Store, background: list | None = None) -> dict | None:
     """Where a ready-to-merge ticket is in the merge queue, or None for other tickets (no AI, read only).
 
     `background` is the engine's state.json list (kind rules | merge | hotfix | landing per ticket); a parked
-    merge is the `merge_parked:<id>` key. `no_ai` is True while no AI resolver or programmer took part."""
+    merge is the `merge_parked:<id>` key. `no_ai` is True while no AI resolver or builder took part."""
     if t.status != "ready_to_merge":
         return None
     kind = next((b.get("kind") for b in background or [] if b.get("ticket") == t.id), None)
@@ -96,7 +96,7 @@ def _now(store: Store, state: dict) -> tuple[dict, dict]:
     return activities.badges((snap or {}).get("running")), queue_places.waits(snap)
 
 
-def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None,
+def ticket_row(t, store: Store, active: dict, split_summary: str | None = None,
                wf: Workflow | None = None, merge: dict | None = None, max_resolver: int = 0,
                work: dict | None = None, wait: dict | None = None) -> dict:
     run = active.get(t.id)
@@ -108,7 +108,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
-        "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
+        "run": run_row(run) if run else None,
         "waiting_since": _iso_local(needs.answer_since(t)) or None,
         "waits_ok": bool(gates.open_gate(t)),
         "split_summary": split_summary,
@@ -116,11 +116,6 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "proof": int(t.meta.get("proof") or 0),
         "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
     }
-
-
-def _waiting_ids(cfg, tickets, active) -> set:
-    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow,
-                                         ops.planning_credit(cfg, tickets))[1]}
 
 
 def board_columns(cfg) -> list[dict]:
@@ -202,11 +197,10 @@ def project_detail(name: str) -> dict:
     store, board = Store(cfg.db_path), Board.for_config(cfg)
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
-    waiting = _waiting_ids(cfg, tickets, active)
     state = read_state()
     background = ((state.get("projects") or {}).get(name) or {}).get("background") or []
     work, waits = _now(store, state)
-    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
+    rows = [ticket_row(t, store, active, board.split_summary(t, tickets), cfg.workflow,
                        merge_stage(t, store, background), cfg.limits.max_resolver_runs, work.get(t.id), waits.get(t.id))
             for t in tickets if t.status not in CLOSED]
     return {"name": name, "broken": [broken_row(b) for b in board.broken()],
@@ -248,11 +242,10 @@ def ticket_detail(name: str, tid: str) -> dict:
         raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix: {e.hint}.")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
-    waiting = _waiting_ids(cfg, tickets, active)
     work, waits = _now(store, read_state())
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
-    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
+    return {**ticket_row(t, store, active, board.split_summary(t, tickets), cfg.workflow,
                           max_resolver=cfg.limits.max_resolver_runs, work=work.get(t.id), wait=waits.get(t.id)), "text": t.text(), "blocked": blocked_info(t),
             "split_sentence": split_groups.sentence(board.children(t.id, tickets)) if t.status == "split" else "",
             "gate": _part(warnings, "gate", lambda: gate_row(name, t), None),

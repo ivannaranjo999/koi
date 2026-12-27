@@ -93,11 +93,7 @@ def test_cli_new_hotfix(cfg, monkeypatch, capsys):
     assert B(cfg.board_dir).tickets()[-1].hotfix is False
 
 
-def test_planner_prompt_and_split_children_carry_hotfix(cfg):
-    from pathlib import Path
-    import koi
-    assert "hotfix: true" in (Path(koi.__file__).parent / "roles" / "planner.md").read_text()
-
+def test_split_children_carry_hotfix(cfg):
     def agent(role, spec, verdicts=None):
         if role == "builder":
             d = spec.workdir / "out" / "tickets"

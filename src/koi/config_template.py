@@ -42,12 +42,10 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
-  max_checks: 1             # full checks at once, only for tickets with different files (each uses verify_cpus)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
-  conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
+  conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the builder
   max_resolver_runs: 3      # resolver runs per ticket (successes count too); then a conflict needs a human (0 = unlimited)
-  plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 1          # tickets that may work on the same file at once; the others wait until it merged (CHANGELOG.md never counts)
   learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
   max_turns_cap: 0          # highest learned turn cap (0 = 3x the role's max_turns)
@@ -92,15 +90,14 @@ models:                      # koi picks per ticket: small → haiku, medium →
   medium: sonnet
   large: opus
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
-  # quality_bias: quality    # cost | balanced | quality: opus for builder, programmer and reviewer on medium and large tickets
+  # quality_bias: quality    # cost | balanced | quality: opus for builder and reviewer on medium and large tickets
   #                          # (balanced: only large; cost: cheapest good-enough model). `koi models` shows the expected cost
   # routing:                 # tier per role and ticket size; a value here wins over quality_bias, e.g.:
-  #   programmer: {{ medium: medium }}
+  #   uiux: {{ medium: large }}
   # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model
   #   codex: {{ small: NAME, medium: NAME, large: NAME }}
   # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
-  #   programmer: {{ small: low, medium: default, large: default }}
-  #   planner: {{ large: high, bug: high }}   # `bug` (planner, builder): bug tickets of any size
+  #   builder: {{ small: low, large: high, bug: high }}   # `bug` (builder only): bug tickets of any size
   # learning:                # koi learns from its own run history which model is good enough (all optional)
   #   enabled: true          # false = always use the routing above
   #   max_worse: 0.10        # a cheaper model may score this far below the best one (success rate)
@@ -113,7 +110,7 @@ brain:                       # project brain: short markdown notes agents read f
   enabled: true
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
-  # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+  # skeleton: true         # code outlines per area (no AI); kept fresh while koi is paused
 
 # knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
 #   sources:
@@ -141,5 +138,5 @@ telegram:
 #   outcome_streak: 3        # alert after this many unverified/skipped/failed routine outcomes in a row
 
 # roles:                     # override models, limits or tools per role
-#   programmer: {{ model: opus, max_parallel: 1 }}
+#   builder: {{ model: opus, max_parallel: 1 }}
 """

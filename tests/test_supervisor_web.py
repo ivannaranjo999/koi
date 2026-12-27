@@ -20,7 +20,7 @@ from koi.web.assets import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent
-from workflows import old_stages
+from workflows import planner_stages, write_planner
 
 
 @pytest.fixture
@@ -51,7 +51,8 @@ HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
 def standard(name):
     """These tests drive the planner -> tester pipeline, not the default one."""
     with paths.project_config(name).open("a") as f:
-        f.write(yaml.safe_dump({"workflow": old_stages()}))
+        f.write(yaml.safe_dump({"workflow": planner_stages()}))
+    write_planner(paths.project_roles_dir(name))
 
 
 def supervisor(usage_text=LOW, agent=happy_agent):
@@ -389,9 +390,9 @@ def test_blocked_info_for_needs_human_ticket(web):
 
 
 def test_blocked_info_without_questions_or_return_to(web):
-    tid, _ = _blocked_ticket(web, ["needs human: programmer needs a decision"])
+    tid, _ = _blocked_ticket(web, ["needs human: builder needs a decision"])
     b = _detail(web, tid)["blocked"]
-    assert b == {"reason": "programmer needs a decision", "questions": [], "return_to": None}
+    assert b == {"reason": "builder needs a decision", "questions": [], "return_to": None}
 
 
 def test_blocked_is_null_for_other_statuses(web):
@@ -531,7 +532,7 @@ def test_ticket_detail_has_split_summary(web):
 @pytest.mark.parametrize("total,expected", [(None, 6), (4, 4)])
 def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
     from koi.board import Board
-    paths.global_config().write_text("defaults:\n  billing: {max_parallel: 3}\n  roles: {programmer: {max_parallel: 3}}\n"
+    paths.global_config().write_text("defaults:\n  billing: {max_parallel: 3}\n  roles: {builder: {max_parallel: 3}}\n"
                                      + ("" if total is None else f"max_agents_total: {total}\n"))
     for name in ("alpha", "beta"):
         pdir = projects.init_project(make_repo(tmp_path, name), name, billing="api")  # no shared usage gate
@@ -708,13 +709,12 @@ def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path):
     sup, started, merged = _fin_sup(home, tmp_path, total=3, max_parallel=3)
     e = sup.engines["alpha"]
     e.cfg.limits.max_merging = 0
-    e.cfg.limits.plan_ahead = 10
     e.board.create("Merging", status="ready_to_merge", role="programmer", branch="koi/m")
     e.board.create("Build", status="planned", role="programmer", priority=1)
     e.board.create("Idea", status="backlog", priority=3)
     sup.schedule()
     roles = [s[2] for s in started]
-    assert "planner" in roles and "programmer" not in roles
+    assert "planner" in roles and "builder" not in roles
 
 
 def test_supervisor_two_projects_global_cap_reserved_for_resolver(home, tmp_path):

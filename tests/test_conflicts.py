@@ -1,4 +1,4 @@
-"""Cheap conflict resolution at merge time: plain git -> automatic rules -> resolver agent -> programmer."""
+"""Cheap conflict resolution at merge time: plain git -> automatic rules -> resolver agent -> builder."""
 
 import json
 import textwrap
@@ -255,7 +255,7 @@ def test_far_context_lines_stay_out_of_the_hunks(tmp_path):
     assert "l160" in md and "l159" not in md and "m39" in md and "m40" not in md
 
 
-def test_resolver_failure_steps_up_a_tier_then_hands_to_the_programmer(cfg, tmp_path):
+def test_resolver_failure_steps_up_a_tier_then_hands_to_the_builder(cfg, tmp_path):
     def failing(role, spec):
         write_result(spec, {"status": "failed", "summary": "cannot tell"})
 
@@ -267,7 +267,7 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_programmer(cfg, tmp_
     settle(e)
     e.check_runs()  # haiku failed -> sonnet starts
     settle(e)
-    e.check_runs()  # sonnet failed -> programmer
+    e.check_runs()  # sonnet failed -> builder
     settle(e)
     runs = sorted(e.store.runs(t.id), key=lambda r: r["id"])
     assert [(r["role"], r["model"], r["status"]) for r in runs] == [
@@ -280,7 +280,7 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_programmer(cfg, tmp_
     assert git("rev-parse", "main", cwd=remote) == before
     msgs = _events(e)
     assert sum("resolution=resolver" in m and "failed" in m for m in msgs) == 2
-    assert any("resolution=programmer" in m for m in msgs)
+    assert any("resolution=builder" in m for m in msgs)
     assert e.store.get(f"resolver:{t.id}") is None
 
 
@@ -394,9 +394,9 @@ def test_old_config_without_new_keys_gets_resolver_defaults(tmp_path, monkeypatc
         limits: {{max_bounces: 2}}
         git: {{auto_merge: true}}
         roles:
-          programmer: {{model: opus}}
+          builder: {{model: opus}}
         models:
-          routing: {{programmer: {{small: medium}}}}
+          routing: {{builder: {{small: medium}}}}
         """))
     cfg = config_mod.load("old")
     assert cfg.limits.conflict_resolver is True and cfg.git.conflict_rules == []
@@ -414,7 +414,7 @@ def test_conflict_rules_are_validated():
         raise AssertionError(f"accepted {bad!r}")
 
 
-def test_sync_gives_a_conflicting_ready_ticket_to_the_resolver_not_the_programmer(cfg, tmp_path):
+def test_sync_gives_a_conflicting_ready_ticket_to_the_resolver_not_the_builder(cfg, tmp_path):
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     e.sync_remote(force=True)

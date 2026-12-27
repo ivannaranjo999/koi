@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path, PurePosixPath
+from typing import Iterable
 
 from koi import skills
 from koi.board import Ticket
@@ -43,11 +44,19 @@ def _ui_file(name: str) -> bool:
     return path.suffix in UI_SUFFIXES or bool(UI_FOLDERS & set(path.parts))
 
 
-def is_ui(ticket: Ticket) -> bool:
-    """Whether the ticket changes how a user interface looks: by its roles, else by the files it names, and only
-    without files by clear words in its title or Goal."""
+def is_design(ticket: Ticket, ran: Iterable[str] = ()) -> bool:
+    """Whether the ticket is design work, which a `when: design` gate asks a person about: a uiux ticket (`ran`: the
+    roles that already worked on it), or one its coding agent marked with `"design": true` in result.json, because a
+    builder takes ideas that nobody gave a role. Never by pictures, files or words: those hit other tickets too."""
     then = ticket.meta.get("then_roles")
-    if "uiux" in (ticket.role, *(then if isinstance(then, list) else [then])):
+    roles = (ticket.role, *(then if isinstance(then, list) else [then]), *ran)
+    return "uiux" in roles or ticket.meta.get("design") is True
+
+
+def is_ui(ticket: Ticket) -> bool:
+    """Whether the ticket changes how a user interface looks: design work, else by the files it names, and only
+    without files by clear words in its title or Goal."""
+    if is_design(ticket):
         return True
     if ticket.touches:
         return any(_ui_file(f) for f in ticket.touches)

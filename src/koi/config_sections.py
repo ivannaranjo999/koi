@@ -49,16 +49,14 @@ class LimitsConfig:
     warn_quiet_min: int = 10  # warn when a running agent wrote nothing for this long (0 = off)
     warn_no_change_min: int = 20  # warn when an agent that writes code changed no file for this long (0 = off)
     max_attempts: int = 2  # failed runs per stage before asking a human
-    max_bounces: int = 3  # review/test rejections before re-planning
+    max_bounces: int = 3  # rejections by a review or another step before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
-    max_checks: int = 1  # full checks at once (only for tickets with different files); the others wait (no AI)
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
-    max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
-    conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
+    max_merging: int = 2  # more tickets than this waiting in Merging hold new builder/uiux starts (finish before starting)
+    conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the builder
     max_resolver_runs: int = 3  # resolver runs per ticket (any outcome but an AI service outage, never reset); then it merges without one (0 = unlimited)
-    max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
-    plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
+    max_replans: int = 1  # times the builder re-plans a stuck ticket before a human is asked
     max_same_file: int = 3  # in-flight tickets that may touch the same file: 3 for projects from before T-389, new ones get 1
     learn_turns: bool = True  # size each run's turn cap from past turns of this role and complexity (role max_turns is the floor)
     max_turns_cap: int = 0  # highest learned turn cap (0 = 3x the role's max_turns)
@@ -84,8 +82,6 @@ class GitConfig:
     verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
     verify_related_first: bool = True  # pytest verify: run the tests related to the change first, then the full suite
-    check_command: str = ""  # full check koi runs once after the tester passes; "" = auto: `koi ci-check` when CI is found, else verify_command; "off" = none
-    check_timeout_min: int = 0  # 0 = verify_timeout_min
     co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
     commit_identity: str = "human-author"  # human-author | koi-author | off: who authors commits (see coauthor.py)
     delete_merged_branch: bool = True

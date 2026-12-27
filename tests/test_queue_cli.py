@@ -38,10 +38,10 @@ def test_render_text_parts_and_unknown_code():
 
 
 def test_render_merge_queue():
-    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []},
-            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_check", "text": "no slot: T-10", "blocked_by": ["T-1"]}]
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "merging", "text": "runs", "blocked_by": []},
+            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_merge", "text": "one lane: T-1 merging", "blocked_by": ["T-1"]}]
     out = queue.render_text({**SNAP, "merge_queue": line})
-    assert "MERGING  T-1 > checking, then T-2" in out.splitlines()
+    assert "MERGING  T-1 > merging, then T-2" in out.splitlines()
     assert out.index("RUNNING") < out.index("MERGING") < out.index("NEXT")
     assert "MERGING" not in queue.render_text({**SNAP, "merge_queue": []})
     assert "MERGING" not in queue.render_text(SNAP)  # written by an older koi
@@ -68,7 +68,7 @@ def test_cli_queue(web, home, capsys):
 
 
 def test_api_and_json_carry_the_same_merge_queue(web, home, capsys):
-    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []}]
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "merging", "text": "runs", "blocked_by": []}]
     Store(load_project("webby").db_path).set("queue", json.dumps({**SNAP, "merge_queue": line}))
     assert cli.main(["-p", "webby", "queue", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["merge_queue"] == line

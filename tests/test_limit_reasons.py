@@ -42,7 +42,7 @@ def _role_limited(cfg):
     for i in range(4):
         e.board.create(f"Screen {i}", status="planned", role="uiux")
     for i in range(4):
-        e.board.create(f"Build {i}", status="planned", role="programmer")
+        e.board.create(f"Build {i}", status="planned", role="builder")
     e.tick()
     assert len(e.store.active_runs()) == 3
     return e
@@ -71,33 +71,10 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     assert want not in text and "when a uiux run ends / when a builder run ends" in text  # setting: `koi why`
 
 
-def test_check_waits_for_the_check_slot_not_an_agent(cfg, request):
-    cfg.limits.max_checks = 1
-    e = _engine(cfg)
-    a, b = (e.board.create(n, status="testing", role="tester") for n in "AB")
-    for t in (a, b):
-        e.store.set(f"check:{t.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "true", "tries": 0, "after": 0}))
-    e._checks.add(a.id)
-    done = threading.Event()
-    request.addfinalizer(done.set)
-    e.background.submit(f"check:{a.id}", lambda: done.wait(30), ticket_id=a.id)
-    e.tick()
-    snap = _snap(e)
-    assert [r["id"] for r in snap["running"]] == [a.id] and snap["now"]["agents_used"] == 0
-    g = _group(snap, "check_slot")
-    assert [x["id"] for x in g["entries"]] == [b.id]
-    assert g["entries"][0]["reasons"][0]["text"] == f"no free check slot, 1/1 in use: {a.id} (limits.max_checks)"
-    line = _sentence(e)
-    assert line == "0 of 5 agents: check slot, 1 ticket waits."
-    e.store.set("paused", "1")  # checks run while koi is paused, so the slot stays the reason
-    e.tick()
-    assert _code_of(_snap(e), b.id) == "check_slot"
-
-
 def test_no_slot_names_the_agent_total(cfg):
-    e = _engine(cfg, slots=1, planner=1, programmer=2)
+    e = _engine(cfg, slots=1, builder=2)
     for n in "AB":
-        e.board.create(n, status="planned", role="programmer")
+        e.board.create(n, status="planned", role="builder")
     e.tick()
     g = _group(_snap(e), "no_slot")
     assert g["summary"] == "Agent limit: 1/1 (billing.max_parallel)"
@@ -111,7 +88,7 @@ def test_role_limit_is_not_blamed_when_the_candidate_itself_had_no_slot(cfg):
     e.board.create("Screen", status="planned", role="uiux", priority=1)
     e.tick()
     assert [r["role"] for r in e.store.active_runs()] == ["uiux"]
-    a, b = (e.board.create(n, status="planned", role="programmer") for n in "AB")
+    a, b = (e.board.create(n, status="planned", role="builder") for n in "AB")
     e._solo_supervisor().schedule()
     e.save_queue_snapshot()
     snap = _snap(e)
@@ -119,16 +96,16 @@ def test_role_limit_is_not_blamed_when_the_candidate_itself_had_no_slot(cfg):
 
 
 def test_usage_slowdown_is_not_called_a_busy_slot(cfg):
-    e = _engine(cfg, slots=5, budget=FixedBudget(1), programmer=3)
-    a, b = (e.board.create(n, status="planned", role="programmer") for n in "AB")
+    e = _engine(cfg, slots=5, budget=FixedBudget(1), builder=3)
+    a, b = (e.board.create(n, status="planned", role="builder") for n in "AB")
     e.tick()
     snap = _snap(e)
     assert len(e.store.active_runs()) == 1 and _code_of(snap, b.id) == "usage_slow"
 
 
 def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
-    e = _engine(cfg, programmer=3)
-    a = e.board.create("A", status="planned", role="programmer")
+    e = _engine(cfg, builder=3)
+    a = e.board.create("A", status="planned", role="builder")
     monkeypatch.setattr(e, "try_start", lambda *x, **k: False)
     e.tick()
     snap = _snap(e)
@@ -159,9 +136,6 @@ def test_gate_leads_only_when_its_agents_are_used_up():
 def test_main_limit_and_the_others():
     same = {"code": "same_files", "role": "", "used": None, "limit": None, "setting": "limits.max_same_file",
             "text": "x", "count": 9}
-    check = {"code": "check_slot", "role": "", "used": 1, "limit": 1, "setting": "limits.max_checks", "text": "", "count": 99}
-    info = ops.speed_info(None, 1, 5, held=HELD + [check])
-    assert info["cause"] == "role_limit" and "also check slot" in info["detail"]  # a check holds no agent
     assert ops.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
     assert limit_reasons.summary([]) is None and limit_reasons.summary(None) is None  # old state.json
 
@@ -175,7 +149,7 @@ def test_projects_are_named_when_koi_runs_several(cfg):
 
 def test_waiting_for_an_mcp_server_is_named(cfg, monkeypatch):
     e = _engine(cfg)
-    a = e.board.create("A", status="planned", role="programmer")
+    a = e.board.create("A", status="planned", role="builder")
     monkeypatch.setattr(e, "_stage_mcp_names", lambda stage: ["docs"])
     monkeypatch.setattr(e, "_mcp_probe_submit", lambda *x: True)
     e.tick()
@@ -188,9 +162,9 @@ def test_usage_slowdown_has_the_same_headline_in_queue_and_status(cfg):
                 numbers="week 38% used, 14% of the week passed", setting="billing.pace_week_slow")
     budget = FixedBudget(1)
     budget.gate = lambda *a, **k: gate
-    e = _engine(cfg, slots=5, budget=budget, programmer=3)
+    e = _engine(cfg, slots=5, budget=budget, builder=3)
     for n in "AB":
-        e.board.create(n, status="planned", role="programmer")
+        e.board.create(n, status="planned", role="builder")
     e.tick()
     limit = _snap(e)["now"]["limit"]
     assert limit["text"] == "1 of 5 agents: week usage ahead of pace. Full speed when it catches up."

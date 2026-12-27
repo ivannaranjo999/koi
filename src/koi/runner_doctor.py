@@ -63,24 +63,8 @@ def _runtime_binary(name: str, ver: str) -> str:
     return {"python": f"python{ver}", "node": "node", "go": "go"}.get(name, name)
 
 
-def smoke_check_command(cfg: Config, runner=None) -> tuple[bool, str]:
-    """Start the CI parity runner (`koi ci-check --help`) where koi runs the check: the agent container in docker mode
-    (same mount and PYTHONPATH as the real check), the host in local mode. `(ok, reason)`; never raises (T-305)."""
-    try:
-        if runner is None:
-            from koi import runners
-            runner = runners.make(cfg)
-        code, out = runner.run_command(cfg.repo, "koi ci-check --help", 60, name=f"doctor-smoke-{os.getpid()}-{secrets.token_hex(3)}")  # unique: overlapping smokes must not collide
-    except Exception as e:  # noqa: BLE001
-        return False, f"{type(e).__name__}: {e}"[:200]
-    if code == 0:
-        return True, ""
-    tail = " ".join((out or "").split())[-160:]
-    return False, f"exit {code}" + (f": {tail}" if tail else "")
-
-
 def check_ci(cfg: Config) -> list[Check]:
-    """Informational: the verify and check commands with their source, and the CI runtime versions."""
+    """Informational: the verify command with its source, and the CI runtime versions."""
     from koi.doctor import Check
     from koi import doctor
     from koi.ci import detect_ci
@@ -96,21 +80,11 @@ def check_ci(cfg: Config) -> list[Check]:
         out.append(Check("verify command", True, f"{g.verify_command} (setting commands.verify)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
-    cmd, src = ((g.check_command, "setting commands.check") if g.check_command
-                else (det.check_command, f"detected: {det.check_source}") if det.check_command else ("", ""))
-    if cmd:
-        if cmd.split()[:2] == ["koi", "ci-check"]:
-            ok, why = doctor.smoke_check_command(cfg)
-            out.append(Check("check command", ok, f"{cmd} ({src})" + ("" if ok else f"; cannot start: {why}"),
-                             "" if ok else "run `koi system image build` (docker) or reinstall koi so `python3 -m koi.ci_parity` "
-                             "starts where koi runs the check", required=False))
-        else:
-            out.append(Check("check command", True, f"{cmd} ({src})", required=False))
     if not info.found:
         out.append(Check("ci", False, f"no CI test command found ({info.source})", required=False))
     for name, vers in info.runtimes.items():
         out.append(Check(f"ci {name}", True, "CI covers " + ", ".join(vers), required=False))
-        if cfg.runner.kind == "docker":  # the full check runs in the agent container: look there, not on the host
+        if cfg.runner.kind == "docker":  # `koi ci-check` as the verify command runs in the agent container: look there
             out += doctor._ci_runtimes_in_image(cfg, name, vers)
             continue
         missing = [v for v in vers if not shutil.which(_runtime_binary(name, v))]

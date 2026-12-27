@@ -40,14 +40,14 @@ def test_custom_role_works_without_builtin(tmp_path):
 
 def test_several_roles_concatenate_in_order_with_fixed_separator(tmp_path):
     (tmp_path / "alpha.md").write_text("ALPHA RULES\n")
-    first = prompts.system_prompt(["alpha", "tester"], tmp_path)
-    again = prompts.system_prompt(["alpha", "tester"], tmp_path)
+    first = prompts.system_prompt(["alpha", "reviewer"], tmp_path)
+    again = prompts.system_prompt(["alpha", "reviewer"], tmp_path)
     assert first == again  # byte-stable
     common = (BUILTIN / "_common.md").read_text().rstrip()
     assert first == common + "\n\n" + "ALPHA RULES" + prompts.ROLE_SEPARATOR + \
-        (BUILTIN / "tester.md").read_text().rstrip() + "\n"
-    reverse = prompts.system_prompt(["tester", "alpha"], tmp_path)
-    assert reverse.index("ALPHA RULES") > reverse.index("# Role: tester")
+        (BUILTIN / "reviewer.md").read_text().rstrip() + "\n"
+    reverse = prompts.system_prompt(["reviewer", "alpha"], tmp_path)
+    assert reverse.index("ALPHA RULES") > reverse.index("# Role: reviewer")
 
 
 def test_list_of_one_role_is_the_same_prompt_as_the_string(tmp_path):
@@ -83,7 +83,7 @@ def test_list_roles_marks_built_in_override_and_custom(tmp_path):
     rows = dict(prompts.list_roles(tmp_path))
     assert rows["reviewer"] == "override" and rows["mine"] == "custom" and rows["builder"] == "built-in"
     assert "bad name" not in rows and "_common" not in rows
-    assert dict(prompts.list_roles(None))["tester"] == "built-in"
+    assert dict(prompts.list_roles(None))["reviewer"] == "built-in" and "tester" not in dict(prompts.list_roles(None))
 
 
 def _up(**kw):

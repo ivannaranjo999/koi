@@ -13,7 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
-from koi import package_cache, pause as pause_mod, paths, proof, ui_work
+from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -21,7 +21,7 @@ from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, PLAN_ROLES, RUN_COPIES, _now, building_status
+from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
 
 
 class RunStartMixin:
@@ -124,15 +124,11 @@ class RunStartMixin:
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
 
             branch = None
-            if role not in PLAN_ROLES:
+            if role != arch_review.ROLE:  # it only reads the code
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
-            existing = t.meta.get("branch")
             author, tr = self._identity([t])
-            if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr, author)  # re-plan: see work so far
-            else:
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
+            gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -146,10 +142,8 @@ class RunStartMixin:
             has_diff = role == "reviewer"
             has_brain = False
             brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
-            brain_missing = False
             has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
-                brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
                 try:
                     areas = t.meta.get("brain_areas") or []
                     copied = brain_mod.assemble(self.cfg.brain_dir,
@@ -181,7 +175,7 @@ class RunStartMixin:
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
             has_scan = self._write_architecture(t, role, ctx, workdir / "repo")
-            if role in ("reviewer", "tester"):
+            if role == "reviewer":
                 try:
                     proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
                 except Exception as e:  # noqa: BLE001  never stops a run
@@ -242,13 +236,13 @@ class RunStartMixin:
             guide = "" if tool == "command" else self._design_guide(t, role)
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
-                                    brain_missing, has_staged_brain=has_staged,
+                                    has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
                                     knowledge=notes, house_rules=has_rules, has_data=has_data,
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
-                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
+                                    max_turns=spec.max_turns,
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills
                                             if not (guide and s.name == ui_work.GUIDE)],  # its text is in the prompt

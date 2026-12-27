@@ -71,7 +71,7 @@ def test_old_schema_database_is_migrated_and_old_runs_count_as_no_brain(cfg):
     assert store.runs("T-001")[0]["brain"] == 0
     assert Store(cfg.db_path).runs("T-001")[0]["brain"] == 0  # reopening is a no-op
 
-    rid = store.add_run("T-002", "programmer", "sonnet")
+    rid = store.add_run("T-002", "builder", "sonnet")
     store.update_run(rid, brain=1)
     assert store.run(rid)["brain"] == 1
 
@@ -79,26 +79,26 @@ def test_old_schema_database_is_migrated_and_old_runs_count_as_no_brain(cfg):
 def test_tokens_by_brain_averages_finished_runs_per_role_and_flag(env):
     cfg, store, _ = env
     since = "2026-12-01T00:00:00+00:00"
-    finished_run(store, "programmer", 1, (100, 50, 10), "2026-12-02T00:00:00+00:00")   # 160
-    finished_run(store, "programmer", 1, (200, 0, 40), "2026-12-03T00:00:00+00:00")    # 240
-    finished_run(store, "programmer", 0, (400, 0, 100), "2026-12-04T00:00:00+00:00")   # 500
+    finished_run(store, "builder", 1, (100, 50, 10), "2026-12-02T00:00:00+00:00")   # 160
+    finished_run(store, "builder", 1, (200, 0, 40), "2026-12-03T00:00:00+00:00")    # 240
+    finished_run(store, "builder", 0, (400, 0, 100), "2026-12-04T00:00:00+00:00")   # 500
     finished_run(store, "planner", 0, (10, 0, 10), "2026-11-01T00:00:00+00:00")        # before since
-    store.add_run("T-001", "programmer", "sonnet")  # still running: not counted
+    store.add_run("T-001", "builder", "sonnet")  # still running: not counted
 
     rows = {(r["role"], r["brain"]): (r["runs"], r["avg_tokens"]) for r in store.tokens_by_brain(since)}
-    assert rows == {("programmer", 0): (1, 500), ("programmer", 1): (2, 200)}
+    assert rows == {("builder", 0): (1, 500), ("builder", 1): (2, 200)}
 
 
 def test_cost_text_compares_roles_with_both_kinds_of_runs(env):
     cfg, store, board = env
     now = _now()
-    finished_run(store, "programmer", 1, (100, 0, 100), now)  # 200
-    finished_run(store, "programmer", 1, (100, 0, 100), now)  # 200
-    finished_run(store, "programmer", 0, (300, 0, 200), now)  # 500
+    finished_run(store, "builder", 1, (100, 0, 100), now)  # 200
+    finished_run(store, "builder", 1, (100, 0, 100), now)  # 200
+    finished_run(store, "builder", 0, (300, 0, 200), now)  # 500
     finished_run(store, "reviewer", 1, (10, 0, 10), now)      # only with brain: omitted
 
     text = cost_view.render(cost_view.data(cfg, store, board, "month"))
-    line = next(ln for ln in text.splitlines() if ln.strip().startswith("programmer"))
+    line = next(ln for ln in text.splitlines() if ln.strip().startswith("builder"))
     assert line.rstrip().endswith("-60%")
     rev = next(ln for ln in text.splitlines() if ln.strip().startswith("reviewer"))
     assert rev.rstrip().endswith("-")
@@ -106,9 +106,9 @@ def test_cost_text_compares_roles_with_both_kinds_of_runs(env):
 
 def test_cost_text_omits_comparison_without_both_sides(env):
     cfg, store, board = env
-    finished_run(store, "programmer", 1, (100, 0, 100), _now())
+    finished_run(store, "builder", 1, (100, 0, 100), _now())
     text = cost_view.render(cost_view.data(cfg, store, board, "month"))
-    line = next(ln for ln in text.splitlines() if ln.strip().startswith("programmer"))
+    line = next(ln for ln in text.splitlines() if ln.strip().startswith("builder"))
     assert line.rstrip().endswith("-")
 
 
@@ -128,16 +128,16 @@ def test_start_run_records_brain_only_when_brief_was_copied(cfg):
     e = Engine(cfg, runner=FakeRunner(lambda role, spec: None), budget=FixedBudget(),
                notifier=lambda *a, **k: None, store=store)
     t = e.board.create("No brain yet")
-    rid = e.start_run(e.board.get(t.id), "programmer")
+    rid = e.start_run(e.board.get(t.id), "builder")
     assert store.run(rid)["brain"] == 0
 
     cfg.brain_dir.mkdir(parents=True, exist_ok=True)
     (cfg.brain_dir / "Map.md").write_text("---\nupdated: 2026-12-08\n---\nmap only\n")
     t2 = e.board.create("Map but no brief")
-    rid = e.start_run(e.board.get(t2.id), "programmer")
+    rid = e.start_run(e.board.get(t2.id), "builder")
     assert store.run(rid)["brain"] == 0  # Brief.md is what counts
 
     (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-12-08\n---\nbrief\n")
     t3 = e.board.create("With brain")
-    rid = e.start_run(e.board.get(t3.id), "programmer")
+    rid = e.start_run(e.board.get(t3.id), "builder")
     assert store.run(rid)["brain"] == 1

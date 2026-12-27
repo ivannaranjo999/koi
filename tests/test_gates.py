@@ -10,7 +10,7 @@ from koi.mcp_assign_cli import _materialize
 
 def flow(**stage):
     """in_progress → ok (approve) → done; `stage` changes the approve stage."""
-    return [{"id": "in_progress", "roles": ["programmer"]}, {"id": "ok", "kind": "approve", **stage},
+    return [{"id": "in_progress", "roles": ["builder"]}, {"id": "ok", "kind": "approve", **stage},
             {"id": "done", "kind": "automatic"}]
 
 
@@ -72,7 +72,8 @@ def test_the_merge_stage_cannot_be_a_gate():
 
 def test_workflow_show_and_preset_written_out_keep_the_fields():
     text = cli._workflow_table(w.parse_workflow(flow(when="design", checklist=["Real phone"])))
-    assert "ok asks for your OK on design tickets (when: design); checklist:\n  - Real phone" in text
+    assert "ok (when: design) asks for your OK about design work (uiux tickets, and tickets their agent marked as a design "\
+        "change); checklist:\n  - Real phone" in text
     assert "asks for your OK" not in cli._workflow_table(w.preset("default"))
     again = w.parse_workflow(_materialize(w.preset("design"), "design"))
     assert w.validate(again) == [] and again.get("approve") == w.preset("design").get("approve")

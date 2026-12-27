@@ -8,34 +8,27 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from koi import ticket_ids
-
-SETTING = {"role_limit": "roles.{role}.max_parallel", "check_slot": "limits.max_checks",
+SETTING = {"role_limit": "roles.{role}.max_parallel",
            "wip_full": "limits.max_merging",
            "no_slot": "billing.max_parallel", "agents_total": "max_agents_total",
-           "same_files": "limits.max_same_file", "plan_ahead": "limits.plan_ahead"}
-LABEL = {"role_limit": "Role limit", "check_slot": "Check slot", "wip_full": "Merging limit",
+           "same_files": "limits.max_same_file"}
+LABEL = {"role_limit": "Role limit", "wip_full": "Merging limit",
          "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
-         "same_files": "Same-file cap", "plan_ahead": "Plan-ahead limit"}
+         "same_files": "Same-file cap"}
 # Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
 _WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
 # Waits that end by themselves when usage or budget is there again: nothing else holds the ticket (T-151).
 WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate"})
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
-# plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
 _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
-         "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1,
-         "plan_ahead": 2, "check_slot": 3}
+         "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1}
 
 
-def reason(code: str, used: int, limit: int, role: str = "", who: Iterable[str] = ()) -> dict[str, Any]:
+def reason(code: str, used: int, limit: int, role: str = "") -> dict[str, Any]:
     """`text`, `clears_when` and `data` of a limit hold, for `Engine._hold(code, tid=..., **reason(...))`."""
-    ids = ", ".join(sorted(who, key=ticket_ids.sort_key))
-    by = f": {ids}" if ids else ""
     text, clears = {
         "role_limit": (f"{role} limit: {used}/{limit} running", f"when a {role} run ends"),
-        "check_slot": (f"no free check slot, {used}/{limit} in use{by}", "when a full check ends"),
         "wip_full": (f"{used} tickets wait in Merging, limit {limit}", "when the Merging queue shrinks"),
         "no_slot": (f"all {limit} agent slots are busy", "when an agent finishes"),
         "agents_total": (f"{used} of {limit} agents in use (all projects)", "when an agent finishes"),
@@ -77,7 +70,7 @@ def held(reasons: Iterable, project: str = "") -> list[dict[str, Any]]:
 
 
 def _numbers(entries: list[dict[str, Any]]) -> str:
-    """`planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
+    """`reviewer 1/1, builder 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
     if any(e.get("limit") is None for e in entries):
         return str(entries[0].get("text") or "")
     parts = [" ".join(x for x in (e.get("project"), e.get("role"), f"{e.get('used')}/{e['limit']}") if x)

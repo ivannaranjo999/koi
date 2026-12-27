@@ -41,7 +41,7 @@ chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux k
 4. It ends with the project's settings and a short summary.
 
 If the project has a UI, or will have one, it also asks: "Do you want to see design changes before they merge?" The default is no. With yes
-it switches to the workflow [`design`](workflow.md#workflow-presets-default-and-design): design tickets and tickets with screenshots then wait for your OK.
+it switches to the workflow [`design`](workflow.md#workflow-presets-default-and-design): [design work](workflow.md#approval-gates) then waits for your OK.
 
 In an empty repository it also asks what the project is, proposes a stack and files one "Project skeleton" ticket
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.

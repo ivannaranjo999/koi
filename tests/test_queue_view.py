@@ -40,8 +40,8 @@ def test_the_global_reason_stands_once_in_the_header(monkeypatch):
 
 def test_merge_line_and_snapshot_of_an_older_koi(monkeypatch):
     monkeypatch.setattr(textfmt, "width", lambda: 80)
-    line = [{"id": "T-1", "stage": "checking"}, {"id": "T-2", "stage": "waiting_check", "blocked_by": ["T-1"]}]
-    snap = {"merge_queue": line, "waiting": [_group("check_slot", ["T-2"]), _group("approval", ["T-3"])]}
+    line = [{"id": "T-1", "stage": "merging"}, {"id": "T-2", "stage": "waiting_merge", "blocked_by": ["T-1"]}]
+    snap = {"merge_queue": line, "waiting": [_group("merge_lane", ["T-2"]), _group("approval", ["T-3"])]}
     out = queue.render_text(snap)
-    assert "MERGING  T-1 > checking, then T-2" in out
+    assert "MERGING  T-1 > merging, then T-2" in out
     assert out.count("T-2") == 1 and "you: OK" in out
