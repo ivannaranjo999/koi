@@ -4,6 +4,13 @@ import pytest
 
 from conftest import git
 from test_engine import happy_agent, make_engine, run_until_quiet, write_result
+from workflows import old_roles
+
+
+@pytest.fixture(autouse=True)
+def old_workflow(cfg):
+    """The solo lane skips the reviewer before the tester: it needs both."""
+    cfg.workflow = old_roles()
 
 
 def _agent(complexity, risk):

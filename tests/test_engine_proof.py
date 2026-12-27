@@ -6,27 +6,28 @@ from koi import paths, proof
 
 from conftest import git, write_result
 from engine_helpers import _planned, happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 REASON = "docs only, nothing to run"
 
 
 def agent(proofs=(), result=None, uiux_proof=False):
-    """A programmer that commits; its Nth run leaves proof when `proofs[N]` is true (the last value repeats)."""
-    seen = {"programmer": 0, "uiux": 0, "ctx": {}, "prompts": {}}
+    """A builder that commits; its Nth run leaves proof when `proofs[N]` is true (the last value repeats)."""
+    seen = {"builder": 0, "programmer": 0, "uiux": 0, "ctx": {}, "prompts": {}}
 
     def script(role, spec):
         seen["prompts"].setdefault(role, []).append((spec.workdir / "ctx" / "prompt.md").read_text())
         if role in ("reviewer", "tester"):
             d = spec.workdir / "ctx" / "proof"
             seen["ctx"][role] = sorted(p.name for p in d.iterdir()) if d.is_dir() else []
-        if role not in ("programmer", "uiux"):
+        if role not in ("builder", "programmer", "uiux"):
             return happy_agent(role, spec)
         repo = spec.workdir / "repo"
         (repo / "feature.py").write_text(f"print('{role}')  # run {spec.run_id}\n")
         git("add", ".", cwd=repo)
         git("commit", "-q", "-m", f"{spec.ticket_id}: {role}", cwd=repo)
         n, seen[role] = seen[role], seen[role] + 1
-        if role == "programmer" and proofs and proofs[min(n, len(proofs) - 1)] or role == "uiux" and uiux_proof:
+        if role != "uiux" and proofs and proofs[min(n, len(proofs) - 1)] or role == "uiux" and uiux_proof:
             (spec.workdir / "out" / "proof").mkdir(parents=True, exist_ok=True)
             (spec.workdir / "out" / "proof" / "run.txt").write_text("$ python feature.py\nhi\n")
         write_result(spec, {"status": "success", "summary": "built", **(result or {})})
@@ -55,16 +56,23 @@ def coordinator_text(e, tid):
     return "\n".join(p.read_text() for p in e.board.handoffs(tid) if p.name.endswith("coordinator.md"))
 
 
-def test_proof_is_kept_noted_and_shown_to_reviewer_and_tester(cfg):
+def test_proof_is_kept_noted_and_shown_to_the_reviewer(cfg):
     script, seen = agent(proofs=[True])
     e, t = run(cfg, script)
     assert t.status == "ready_to_merge"
     assert choices(e, t.id) == ["attached"]
     dest = paths.proofs_dir(cfg.name) / t.id
     assert [f["name"] for f in proof.latest(dest)["files"]] == ["run.txt"]
-    assert json.loads((dest / "proof.json").read_text())["runs"][0]["role"] == "programmer"
+    assert json.loads((dest / "proof.json").read_text())["runs"][0]["role"] == "builder"
     assert t.meta["proof"] == 1 and t.meta["proof_new"] == 0
     assert "$ python feature.py" in coordinator_text(e, t.id)
+    assert seen["ctx"] == {"reviewer": ["run.txt"]}
+
+
+def test_proof_is_shown_to_the_tester(cfg):
+    cfg.workflow = old_roles()
+    script, seen = agent(proofs=[True])
+    run(cfg, script)
     assert seen["ctx"] == {"reviewer": ["run.txt"], "tester": ["run.txt"]}
 
 
@@ -83,7 +91,7 @@ def test_require_without_proof_counts_an_attempt_then_passes_with_it(cfg):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
     assert choices(e, t.id) == ["missing", "attached"]
-    assert roles(e)[:3] == ["programmer", "programmer", "reviewer"]
+    assert roles(e)[:3] == ["builder", "builder", "reviewer"]
 
 
 def test_reason_from_result_passes(cfg):
@@ -113,17 +121,18 @@ def test_off_collects_nothing_and_leaves_the_prompt_alone(cfg):
     e, t = run(cfg, script)
     assert t.status == "ready_to_merge" and choices(e, t.id) == []
     assert not (paths.proofs_dir(cfg.name) / t.id).exists()
-    assert "Proof before review" not in seen["prompts"]["programmer"][0]
+    assert "Proof before review" not in seen["prompts"]["builder"][0]
 
 
 def test_first_coding_role_proof_counts_for_the_round(cfg):
     script, seen = agent(proofs=[True])
     e, t = run(cfg, script, then_roles=["uiux"])
     assert t.status == "ready_to_merge" and choices(e, t.id) == ["attached"]
-    assert roles(e)[:3] == ["programmer", "uiux", "reviewer"]
+    assert roles(e)[:3] == ["builder", "uiux", "reviewer"]
 
 
 def test_solo_lane_is_gated(cfg):
+    cfg.workflow = old_roles()
     cfg.lane.solo = True
     script, _ = agent()
     e, t = run(cfg, script, complexity="small")
@@ -134,7 +143,7 @@ def test_solo_lane_is_gated(cfg):
 def test_prompt_lines_only_when_set(cfg):
     script, seen = agent(proofs=[True])
     run(cfg, script)
-    first = seen["prompts"]["programmer"][0]
+    first = seen["prompts"]["builder"][0]
     assert "Proof before review" in first
     assert "How to run the product" not in first and "Page to check" not in first
     assert "Proof before review" not in seen["prompts"]["reviewer"][0]

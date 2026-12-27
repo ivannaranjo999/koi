@@ -28,15 +28,15 @@ def test_every_run_gets_the_rules_and_an_edit_reaches_the_next_run(cfg):
 
     def script(role, spec):
         spy(role, spec)
-        if role == "programmer":
+        if role == "builder":
             house_rules.edit(cfg, "one-text", "New text.")
 
     e = make_engine(cfg, script)
     e.board.create("Job")
     run_until_quiet(e)
-    assert [r for r, _, _ in seen] == ["planner", "programmer", "reviewer", "tester"]
+    assert [r for r, _, _ in seen] == ["builder", "reviewer"]
     assert all(named for _, _, named in seen)
-    assert ["Old" in text for _, text, _ in seen] == [True, True, False, False]
+    assert ["Old" in text for _, text, _ in seen] == [True, False]
     assert "- one-text: New text.\n" in seen[-1][1]
 
 
@@ -45,7 +45,7 @@ def test_without_rules_nothing_is_added(cfg):
     e = make_engine(cfg, _spy(seen))
     e.board.create("Job")
     run_until_quiet(e)
-    assert len(seen) == 4 and all(text is None and not named for _, text, named in seen)
+    assert len(seen) == 2 and all(text is None and not named for _, text, named in seen)
 
 
 def test_a_bad_file_is_an_event_and_never_stops_a_run(cfg):

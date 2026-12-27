@@ -6,6 +6,7 @@ import pytest
 
 from koi import queue
 from test_engine import FixedBudget, happy_agent, make_engine
+from workflows import old_roles
 
 
 def _snap(e):
@@ -22,7 +23,7 @@ def _codes(snap):
 
 def _wide(cfg, n=3):
     cfg.billing.max_parallel = n
-    cfg.roles["programmer"].max_parallel = n
+    cfg.roles["builder"].max_parallel = n
 
 
 def s_paused(cfg):
@@ -53,7 +54,7 @@ def s_needs_human(cfg):
 
 def s_role_limit(cfg):
     _wide(cfg)
-    cfg.roles["programmer"].max_parallel = 1
+    cfg.roles["builder"].max_parallel = 1
     e = make_engine(cfg, happy_agent, FixedBudget(3))
     for n in "AB":
         e.board.create(n, status="planned", role="programmer")
@@ -80,6 +81,7 @@ def s_same_files(cfg):
 
 
 def s_plan_ahead(cfg):
+    cfg.workflow = old_roles()
     cfg.limits.plan_ahead = 1
     cfg.roles["programmer"].max_parallel = 0
     cfg.billing.max_parallel = 3
@@ -99,6 +101,7 @@ def s_no_slot(cfg):
 
 
 def s_check(cfg):
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("A", status="testing", role="tester")
     e.store.set(f"check:{t.id}", json.dumps({"after": 9e12}))
@@ -107,6 +110,7 @@ def s_check(cfg):
 
 
 def s_check_retry(cfg):
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("A", status="testing", role="tester")
     e.store.set(f"check:{t.id}", json.dumps({"after": 9e12}))
@@ -114,6 +118,7 @@ def s_check_retry(cfg):
 
 
 def s_check_waiting(cfg):
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("A", status="testing", role="tester")
     e.store.set(f"check:{t.id}", json.dumps({"after": 0}))

@@ -59,7 +59,7 @@ def test_human_author_on_agent_commit_and_merge(cfg, real_ident):
     merged = _log(cfg.repo)
     assert "(merged by koi)" in merged and merged.startswith("Ada|ada@example.com|koi|")
     assert "Co-authored-by: koi <koi@localhost>" in merged
-    env = [x for r, x in e.envs if r == "programmer"][0]
+    env = [x for r, x in e.envs if r == "builder"][0]
     assert env["GIT_AUTHOR_NAME"] == "Ada" and env["GIT_AUTHOR_EMAIL"] == "ada@example.com"
     assert env["GIT_COMMITTER_NAME"] == "koi" and env["GIT_COMMITTER_EMAIL"] == "koi@localhost"
 
@@ -83,7 +83,7 @@ def test_koi_author_reproduces_old_output(cfg, real_ident):
     first = _log(cfg.repo, t.meta["branch"])
     assert first.startswith("koi|koi@localhost|koi|") and "Co-authored-by: Ada <ada@example.com>" in first
     assert "Co-authored-by: koi" not in first
-    env = [x for r, x in e.envs if r == "programmer"][0]
+    env = [x for r, x in e.envs if r == "builder"][0]
     assert env["GIT_AUTHOR_NAME"] == "koi" and env["GIT_AUTHOR_EMAIL"] == "koi@localhost"
 
 
@@ -95,7 +95,7 @@ def test_identity_off_adds_nothing(cfg, real_ident):
 
 def _release_msg(cfg, no_human=False):
     def agent(role, spec, verdicts=None):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "repo" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n- feature\n")
             git("add", ".", cwd=spec.workdir / "repo")
             git("commit", "-q", "-m", f"{spec.ticket_id}: x", cwd=spec.workdir / "repo")

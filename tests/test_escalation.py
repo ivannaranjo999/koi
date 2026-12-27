@@ -74,13 +74,13 @@ def test_overhead_models_section(cfg):
     assert m["opus_share"] == 0.75 and m["escalated_runs"] == 1 and m["escalated_cost"] == 3.0
 
 
-def test_reviewer_bounce_floors_programmer_not_reviewer(cfg):
+def test_reviewer_bounce_floors_builder_not_reviewer(cfg):
     e = _e(cfg)
     t = e.board.create("X", complexity="small")
     e.board.update(t.id, role="reviewer", bounces=cfg.limits.max_bounces - 1)
     e._bounce(e.board.get(t.id), "reviewer rejected the work")
     mt = e.board.get(t.id).meta["min_tiers"]
-    assert "programmer" in mt and "reviewer" not in mt
+    assert "builder" in mt and "reviewer" not in mt
 
 
 # --- T-335: infrastructure failures are not model failures ---

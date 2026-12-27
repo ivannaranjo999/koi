@@ -38,10 +38,9 @@ def _sentence(e):
 
 
 def _role_limited(cfg):
-    cfg.limits.plan_ahead = 50
-    e = _engine(cfg, planner=1, programmer=2)
+    e = _engine(cfg, builder=2, uiux=1)
     for i in range(4):
-        e.board.create(f"Idea {i}", status="backlog")
+        e.board.create(f"Screen {i}", status="planned", role="uiux")
     for i in range(4):
         e.board.create(f"Build {i}", status="planned", role="programmer")
     e.tick()
@@ -55,21 +54,21 @@ def test_status_names_the_role_limits(cfg):
     assert line == "3 of 5 agents: role limits, 5 tickets wait."
     info = ops.speed_info(None, 3, 5, held=_facts(e)["held"])
     assert info["cause"] == "role_limit"
-    assert info["detail"].startswith("Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel); 5 tickets wait")
-    assert info["settings"] == ["roles.planner.max_parallel", "roles.programmer.max_parallel", "billing.max_parallel"]
+    assert info["detail"].startswith("Role limits: builder 2/2, uiux 1/1 (roles.<role>.max_parallel); 5 tickets wait")
+    assert info["settings"] == ["roles.builder.max_parallel", "roles.uiux.max_parallel", "billing.max_parallel"]
 
 
 def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     monkeypatch.setattr(textfmt, "width", lambda: 200)  # the wording, not how the table wraps it
     e = _role_limited(cfg)
-    short, want = "3 of 5 agents: role limits, 5 tickets wait.", "Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)"
+    short, want = "3 of 5 agents: role limits, 5 tickets wait.", "Role limits: builder 2/2, uiux 1/1 (roles.<role>.max_parallel)"
     snap = _snap(e)
     assert snap["now"]["limit"]["text"] == short and snap["now"]["limit"]["detail"] == want
     assert _group(snap, "role_limit")["summary"] == want
     assert "fewer agents: role limit" in ops.status_text(cfg, e.store, e.board, True, speed=_facts(e))
     text = queue.render_text(snap)
     assert text.splitlines()[0] == "agents ###-- 3/5  waits: role limit"
-    assert want not in text and "when a planner run ends / when a programmer run ends" in text  # setting: `koi why`
+    assert want not in text and "when a uiux run ends / when a builder run ends" in text  # setting: `koi why`
 
 
 def test_check_waits_for_the_check_slot_not_an_agent(cfg, request):
@@ -107,11 +106,11 @@ def test_no_slot_names_the_agent_total(cfg):
 
 
 def test_role_limit_is_not_blamed_when_the_candidate_itself_had_no_slot(cfg):
-    """Slots full with a planner: no programmer runs, so the programmer limit holds nobody."""
-    e = _engine(cfg, slots=1, planner=1, programmer=1)
-    e.board.create("Idea", status="backlog", priority=1)
+    """Slots full with a uiux run: no builder runs, so the builder limit holds nobody."""
+    e = _engine(cfg, slots=1, uiux=1, builder=1)
+    e.board.create("Screen", status="planned", role="uiux", priority=1)
     e.tick()
-    assert [r["role"] for r in e.store.active_runs()] == ["planner"]
+    assert [r["role"] for r in e.store.active_runs()] == ["uiux"]
     a, b = (e.board.create(n, status="planned", role="programmer") for n in "AB")
     e._solo_supervisor().schedule()
     e.save_queue_snapshot()
@@ -170,7 +169,7 @@ def test_main_limit_and_the_others():
 def test_projects_are_named_when_koi_runs_several(cfg):
     e = _role_limited(cfg)
     facts = limit_reasons.held(e.reasons.all(), "alpha")
-    assert limit_reasons.summary(facts)["text"].startswith("Role limits: alpha planner 1/1, alpha programmer 2/2")
+    assert limit_reasons.summary(facts)["text"].startswith("Role limits: alpha builder 2/2, alpha uiux 1/1")
     assert Supervisor.solo(e).speed_facts()["held"][0]["project"] == ""
 
 
