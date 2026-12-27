@@ -1,7 +1,7 @@
 """Stops the work on a ticket that a person closed, paused or moved away (T-469). The rules are in `koi.person_stop`.
 
 Every way to end a ticket goes through here: whoever changes the status only writes the ticket, the next tick stops
-its agent or command run, its full check and its merge tests."""
+its agent or command run and its merge tests."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import read_result
 from koi.runners import read_exit_code
 
-JOB_NAMES = {"merge": "merge", "rules": "merge", "check": "check"}  # background key -> `run_command` job name
+MERGE_JOBS = ("merge", "rules")  # background keys of a merge; their command is `merge-<id>`
 
 
 class PersonStopsMixin:
@@ -45,16 +45,16 @@ class PersonStopsMixin:
             self.stop_unless_ended(run)
         for job in self.background.running():
             kind, _, tid = job["key"].partition(":")
-            if kind not in JOB_NAMES:
+            if kind not in MERGE_JOBS:
                 continue
-            members = (self._merges.get(tid) or {}).get("members") if kind != "check" else None
+            members = (self._merges.get(tid) or {}).get("members")
             whys = [(m, self._person_stop(m)) for m in members or [tid]]  # tickets that ship together: any of them
             why = next((w if m == tid else f"{w} ({m})" for m, w in whys if w), None)
             if why or job["key"] in self._stopped_jobs:
                 # Again every tick until it ended: its command may not have started yet (or it has several).
                 self._stopped_jobs.setdefault(job["key"], why)
                 if not self.background.drop_queued(job["key"]):
-                    getattr(self.runner, "stop_command", lambda name: None)(f"{JOB_NAMES[kind]}-{tid}")
+                    getattr(self.runner, "stop_command", lambda name: None)(f"merge-{tid}")
 
     def stop_unless_ended(self, run) -> bool:
         """Stop one agent for a person (pause, close, Restart). False: it came to its own end, so its result counts.
@@ -78,20 +78,17 @@ class PersonStopsMixin:
         self.finish_run(run, interrupted=True)
 
     def _finish_stopped_job(self, fin, why: str) -> None:
-        """The check or merge ended because it was stopped: its result says nothing about the code."""
-        kind, _, tid = fin.key.partition(":")
-        what = "full check" if kind == "check" else "merge"
-        if kind == "check":
-            self._checks.discard(tid)
-        elif ctx := self._merges.pop(tid, None):
+        """The merge ended because it was stopped: its result says nothing about the code."""
+        tid = fin.key.partition(":")[2]
+        if ctx := self._merges.pop(tid, None):
             shutil.rmtree(ctx["ws"], ignore_errors=True)
         self._retry_held()
         try:
-            self.board.update(tid, log=f"{what} stopped: {why}")
+            self.board.update(tid, log=f"merge stopped: {why}")
         except (KeyError, BrokenTicketError):  # deleted or broken by hand: the other finished jobs still count
             pass
-        self.store.event("work_stopped", f"{what} stopped: {why}", tid)
-        self.notify(f"{tid}: {what} stopped: {why}.", tid, kind="interrupted", push=False)
+        self.store.event("work_stopped", f"merge stopped: {why}", tid)
+        self.notify(f"{tid}: merge stopped: {why}.", tid, kind="interrupted", push=False)
         self._integrate_pending(tid)
 
     def _finish_held_run(self, run, t: Ticket, stats, result: dict, why: str, ended: bool) -> None:

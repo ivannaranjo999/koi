@@ -8,7 +8,6 @@
 .pcard.role-programmer{--tint:var(--koi)}
 .pcard.role-uiux{--tint:var(--gold)}
 .pcard.role-reviewer{--tint:var(--info)}
-.pcard.role-tester{--tint:var(--ok)}
 .pcard.warned{border-color:var(--warn);border-width:2px;padding:13px}
 .pcard:not(.warned):hover{border-color:var(--muted)}
 .phead{display:flex;align-items:center;gap:10px}

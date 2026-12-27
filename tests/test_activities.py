@@ -34,20 +34,20 @@ def _run(e, tid, role, model="sonnet"):
 
 def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     e = engine
-    a, b = (e.board.create(n, status="testing", role="tester") for n in "AB")
-    _run(e, a.id, "tester")
-    e.block(f"check:{b.id}", b.id)
+    a, b = (e.board.create(n, status="review", role="reviewer") for n in "AB")
+    _run(e, a.id, "reviewer")
+    e.block(f"merge:{b.id}", b.id)
     snap = _snap(e)
-    assert [(r["id"], r["role"], r["ai"]) for r in snap["running"]] == [(a.id, "tester", True), (b.id, "check", False)]
-    assert snap["running"][1]["since"]  # koi knows when the check started
-    assert snap["now"]["agents_used"] == 1 and snap["now"]["work"] == {"check": 1}
+    assert [(r["id"], r["role"], r["ai"]) for r in snap["running"]] == [(a.id, "reviewer", True), (b.id, "merge", False)]
+    assert snap["running"][1]["since"]  # koi knows when the tests started
+    assert snap["now"]["agents_used"] == 1 and snap["now"]["work"] == {"merge": 1}
     text = queue.render_text(snap)
-    assert text.splitlines()[0].startswith(f"agents #- 1/{snap['now']['agents_max']}  1 check")
-    assert any(ln.split()[:4] == [b.id, "check", "no", "AI"] for ln in text.splitlines())
+    assert text.splitlines()[0].startswith(f"agents #- 1/{snap['now']['agents_max']}  1 merge")
+    assert any(ln.split()[:4] == [b.id, "merge", "no", "AI"] for ln in text.splitlines())
     assert "ID" in text and "ROLE" in text
-    assert cli._queue_notes(snap)[b.id] == "running: check (no AI)"
-    assert "> full tests" in status_view.work(e.store, e.board, [], True)
-    assert snap["running"][1]["label"] == "full tests · no AI" and snap["running"][0]["label"] is None
+    assert cli._queue_notes(snap)[b.id] == "running: merge (no AI)"
+    assert "> merge tests" in status_view.work(e.store, e.board, [], True)
+    assert snap["running"][1]["label"] == "merge tests · no AI" and snap["running"][0]["label"] is None
 
 
 def test_a_command_stage_of_any_name_is_its_own_kind(engine):
@@ -126,7 +126,7 @@ def test_a_blocking_step_shows_at_once_and_leaves_again(engine):
 
 def test_only_the_process_that_runs_the_loop_changes_the_saved_queue(engine):
     e = engine
-    saved = {"now": {}, "running": [{"id": "T-9", "role": "check", "model": "no AI"}]}
+    saved = {"now": {}, "running": [{"id": "T-9", "role": "merge", "model": "no AI"}]}
     e.store.set("queue", json.dumps(saved))  # written by the supervisor; `e` is a CLI command
     with e.showing("merge", ["T-1"]):
         assert queue.load(e.store) == saved
@@ -136,10 +136,10 @@ def test_only_the_process_that_runs_the_loop_changes_the_saved_queue(engine):
 
 def test_stopping_koi_clears_the_command_work(cfg):
     e = make_engine(cfg, happy_agent, FixedBudget(1))
-    t = e.board.create("A", status="testing", role="tester")
+    t = e.board.create("A", status="ready_to_merge")
     stopped = threading.Event()
     e.runner.stop_command = lambda name: stopped.set()
-    e.background.submit(f"check:{t.id}", lambda: stopped.wait(30), ticket_id=t.id)
+    e.background.submit(f"merge:{t.id}", lambda: stopped.wait(30), ticket_id=t.id)
     assert _snap(e)["running"]
     e.stop_background()
     assert queue.load(e.store)["running"] == []
@@ -156,22 +156,22 @@ def test_the_count_stands_before_the_limit_and_plurals():
 
 
 def test_a_snapshot_of_an_older_koi_still_reads():
-    old = [{"id": "T-1", "role": "check", "model": "no AI"}, {"id": "T-2", "role": "tester", "model": "opus"}]
-    assert activities.badges(old) == {"T-1": {"kind": "check", "label": "full tests · no AI", "since": None}}
+    old = [{"id": "T-1", "role": "merge", "model": "no AI"}, {"id": "T-2", "role": "tester", "model": "opus"}]
+    assert activities.badges(old) == {"T-1": {"kind": "merge", "label": "merging · no AI", "since": None}}
     assert activities.badges(None) == {}
-    assert cli._queue_notes({"running": old}) == {"T-1": "running: check (no AI)", "T-2": "running: tester (opus)"}
+    assert cli._queue_notes({"running": old}) == {"T-1": "running: merge (no AI)", "T-2": "running: tester (opus)"}
 
 
 @pytest.mark.parametrize("alive", [True, False])
 def test_cards_get_the_badge_only_while_koi_runs(engine, monkeypatch, alive):
     e = engine
-    t = e.board.create("A", status="testing", role="tester")
-    e.block(f"check:{t.id}", t.id)
+    t = e.board.create("A", status="ready_to_merge")
+    e.block(f"merge:{t.id}", t.id)
     _snap(e)
     monkeypatch.setattr(api_board.common, "load_project", lambda name: e.cfg)
     monkeypatch.setattr(api_board, "read_state", lambda: {"supervisor": {"running": alive}})
     row = next(r for r in api_board.project_detail(e.cfg.name)["tickets"] if r["id"] == t.id)
-    assert (row["work"] or {}).get("label") == ("full tests · no AI" if alive else None)
+    assert (row["work"] or {}).get("label") == ("merge tests · no AI" if alive else None)
     assert row["run"] is None and row["wait"] is None
     monkeypatch.setattr(api_board, "_part", lambda warnings, what, fn, empty: empty)
     assert api_board.ticket_detail(e.cfg.name, t.id)["work"] == row["work"]  # the ticket view says the same
@@ -198,10 +198,10 @@ def test_a_card_that_waits_says_for_what(engine, monkeypatch):
 
 def test_the_terminal_label_has_the_time_and_plain_ascii():
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=4, seconds=5)).isoformat()
-    row = activities.row("check:T-1", "check", "T-1", since=since)
-    assert activities.label_for(row) == "full tests · no AI · 4 min"
-    assert activities.label_for(row, unicode=False) == "full tests, no AI, 4 min"
-    assert activities.label_for({**row, "since": None}) == "full tests · no AI"
+    row = activities.row("merge:T-1", "merge", "T-1", since=since)
+    assert activities.label_for(row) == "merge tests · no AI · 4 min"
+    assert activities.label_for(row, unicode=False) == "merge tests, no AI, 4 min"
+    assert activities.label_for({**row, "since": None}) == "merge tests · no AI"
 
 
 def test_a_command_run_has_no_role_and_model_tag():

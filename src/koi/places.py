@@ -1,14 +1,11 @@
 """The six places koi adapts to each project (plus how koi itself runs). Pure, no AI."""
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Callable
-
 from koi.config import SECRET_NAMES
 
 # id -> (title, one-line question); the order is the order `koi config ls` prints
 PLACES: dict[str, tuple[str, str]] = {
-    "commands": ("Commands", "how to check, run and deploy the project"),
+    "commands": ("Commands", "how to test, run and deploy the project"),
     "gates": ("Gates", "where a human must say OK"),
     "rules": ("Rules", "what every change must follow"),
     "data": ("Data", "real data and secrets agents get or never get"),
@@ -49,29 +46,3 @@ def place_of(key: str, group: str) -> str:
     if key in SECRET_NAMES:
         return "data"
     return _GROUPS.get(group, "koi")
-
-
-def effective_check_command(check: str | None, verify: str | None, ci_found: Callable[[], bool]) -> str:
-    """The full-check command: "" = auto (`koi ci-check` when CI is found, else verify); "off" = none."""
-    cmd = (check or "").strip()
-    if not cmd:
-        try:
-            found = ci_found()
-        except Exception:  # noqa: BLE001
-            found = False
-        cmd = "koi ci-check" if found else (verify or "").strip()
-    return "" if cmd.lower() == "off" else cmd
-
-
-def detected(repo: Path | None, key: str, value: Any, origin: str, verify: str = "") -> tuple[Any, str]:
-    """(value, origin), with origin "detected" when koi works the value out itself. Later stages add keys."""
-    if key != "commands.check" or origin != "built-in default" or repo is None or not Path(repo).is_dir():
-        return value, origin
-
-    def ci_found() -> bool:
-        from koi.ci import detect_ci
-
-        return detect_ci(Path(repo)).found
-
-    command = effective_check_command(value, verify, ci_found)
-    return (command, "detected") if command else (value, origin)

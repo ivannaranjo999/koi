@@ -17,7 +17,7 @@ def agent(proofs=(), result=None, uiux_proof=False):
 
     def script(role, spec):
         seen["prompts"].setdefault(role, []).append((spec.workdir / "ctx" / "prompt.md").read_text())
-        if role in ("reviewer", "tester"):
+        if role == "reviewer":
             d = spec.workdir / "ctx" / "proof"
             seen["ctx"][role] = sorted(p.name for p in d.iterdir()) if d.is_dir() else []
         if role not in ("builder", "programmer", "uiux"):
@@ -69,11 +69,11 @@ def test_proof_is_kept_noted_and_shown_to_the_reviewer(cfg):
     assert seen["ctx"] == {"reviewer": ["run.txt"]}
 
 
-def test_proof_is_shown_to_the_tester(cfg):
+def test_proof_is_shown_to_the_reviewer(cfg):
     cfg.workflow = old_roles()
     script, seen = agent(proofs=[True])
     run(cfg, script)
-    assert seen["ctx"] == {"reviewer": ["run.txt"], "tester": ["run.txt"]}
+    assert seen["ctx"] == {"reviewer": ["run.txt"]}
 
 
 def test_require_without_proof_counts_an_attempt_then_passes_with_it(cfg):

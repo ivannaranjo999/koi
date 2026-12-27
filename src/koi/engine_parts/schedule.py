@@ -45,7 +45,6 @@ class ScheduleMixin:
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
-        self._check_holds()  # first: full checks also run while koi is paused, so a pause is not what they wait for
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
@@ -102,9 +101,7 @@ class ScheduleMixin:
         for t in tickets:
             if t.id in busy:
                 continue
-            if self.store.get(f"check:{t.id}"):
-                continue  # explained by _check_holds
-            elif self.ready(t, tickets):
+            if self.ready(t, tickets):
                 remaining.append(t)
             elif t.status in self.active:
                 open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]

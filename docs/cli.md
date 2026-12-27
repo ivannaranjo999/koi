@@ -76,7 +76,7 @@ A ticket without an open gate, a gate already decided or an older gate id change
 
 When you close a ticket (`koi edit T-3 --status done`, `koi done T-3`), pause it (`koi pause T-3`) or move it to
 another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
-tick or two: its agent (any AI tool, any runner), its command stage, its full check and its merge tests. The same
+tick or two: its agent (any AI tool, any runner), its command stage and its merge tests. The same
 holds for the dashboard, Telegram and kAI. The answer says so when something was running.
 
 - The work so far is committed to the ticket's branch, its cost is recorded, and no failed attempt counts.
@@ -146,7 +146,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi system tool [NAME[,NAME...]]` | Choose the AI tool of new projects and show its login step; without a name it shows the saved choice or asks once ([getting started](getting-started.md#the-ai-tool-of-this-machine)) |
 | `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
 | `koi system issues sync` | Push every ticket to the issue mirror now ([storage](storage.md)) |
-| `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). koi runs it as the full check. |
+| `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
 
 **Older names still work** and are hidden from help, so scripts keep working: `goal` and `new` (now `idea`,
@@ -163,7 +163,7 @@ The words, symbols and bars are those of [glance.md](glance.md). `koi status` sh
 - the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi ls --queue` has the numbers and the setting;
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
-- `NOW` what runs (work without AI by name: `full tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
+- `NOW` what runs (work without AI by name: `merge tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
 - `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you (`! you: T-75 +1`: one more does);
 - the open tickets by stage, and `RECENT`: runs that started, ended or failed, merges, releases, deploys, pauses and what needed you. Repeats are one line (`paused x3`).
 

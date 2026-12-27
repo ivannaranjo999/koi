@@ -21,7 +21,7 @@ def test_planner_prompt_keeps_risk_rules():
 
 
 def test_reading_rules_and_turn_budget_in_prompts():
-    for role in ("programmer", "uiux", "reviewer", "tester", "planner"):
+    for role in ("programmer", "uiux", "reviewer", "planner"):
         text = prompts.system_prompt(role)
         assert "Read files by line range or grep, never whole large files" in text
         assert "`-q` and pipe through `| tail`" in text
@@ -39,7 +39,7 @@ def test_user_prompt_states_turn_budget():
 
 def test_every_builtin_role_mentions_human_actions():
     roles = prompts.builtin_roles()
-    assert {"planner", "programmer", "uiux", "reviewer", "tester", "resolver"} <= set(roles)
+    assert {"planner", "programmer", "uiux", "reviewer", "resolver"} <= set(roles)
     for role in roles:
         assert "human_actions" in prompts.system_prompt(role), role
 
@@ -78,8 +78,8 @@ def test_role_prompts_carry_no_variable_data():
 
 
 def test_ui_roles_check_screens_with_koi_shot():
-    # T-185: uiux and tester take screenshots with koi-shot, desktop and phone widths, saved in out/shots/
-    for role in ("uiux", "tester"):
+    # T-185: uiux takes screenshots with koi-shot, desktop and phone widths, saved in out/shots/
+    for role in ("uiux",):
         text = prompts.system_prompt(role)
         assert "koi-shot URL --size 1280x800" in text, role
         assert "koi-shot URL --size 390x844" in text, role
@@ -99,6 +99,6 @@ def test_reviewer_and_planner_use_screenshots_not_human_actions():
 
 
 def test_roles_carry_the_runtimes_rule():
-    for role in ("planner", "programmer", "reviewer", "tester"):
+    for role in ("planner", "programmer", "reviewer"):
         assert "Runtimes" in prompts.system_prompt(role), role
     assert "## Runtimes this change affects" in prompts.system_prompt("planner")

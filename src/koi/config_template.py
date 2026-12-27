@@ -42,7 +42,6 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
-  max_checks: 1             # full checks at once, only for tickets with different files (each uses verify_cpus)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer

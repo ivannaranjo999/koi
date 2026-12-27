@@ -18,7 +18,7 @@ from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
 from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_issues, check_layout,  # noqa: F401 - re-exported
                                 check_routines, check_routing, check_tickets)
 from koi.runner_doctor import (_ci_runtimes_in_image, _claude_version, _runtime_binary, check_ci,  # noqa: F401 - re-exported
-                               check_runner, smoke_check_command)
+                               check_runner)
 from koi.skills_doctor import _SKILL_LINK, _skill_problems, check_skills  # noqa: F401 - re-exported
 from koi.tool_doctor import (check_claude_cli, check_credentials, check_tools, check_versions,  # noqa: F401 - re-exported
                              tools_in_use)

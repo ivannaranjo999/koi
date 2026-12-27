@@ -256,13 +256,13 @@ def test_planner_ticket_inherited_large_is_clamped(cfg):
 
 def test_every_role_prompt_mentions_the_brain():
     from koi import prompts
-    for role in ("planner", "programmer", "uiux", "reviewer", "tester"):
+    for role in ("planner", "programmer", "uiux", "reviewer"):
         text = prompts.system_prompt(role)
         assert "ctx/brain" in text
         assert "Brief.md" in text
     assert "stale map rows" in prompts.system_prompt("reviewer")
     assert "ctx/brain-staged/" in prompts.system_prompt("reviewer")
-    for role in ("programmer", "uiux", "tester"):
+    for role in ("programmer", "uiux"):
         assert "ctx/brain-staged/" in prompts.system_prompt(role)
     assert "brain_areas" in prompts.system_prompt("planner")
 

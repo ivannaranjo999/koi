@@ -145,8 +145,7 @@ def health_alerts(cfg: Any, checks: list | None = None) -> list[dict]:
 
 
 def outcome_alerts(store: Any, limit: int) -> list[dict]:
-    """Routines whose last `limit` outcomes in a row were unverified/skipped/failed (T-305): `{key, text, severity}`.
-    The full check reads "full check not running: <why>"."""
+    """Routines whose last `limit` outcomes in a row were unverified/skipped/failed (T-305): `{key, text, severity}`."""
     import json
     from koi import routines
     out = []
@@ -157,7 +156,7 @@ def outcome_alerts(store: Any, limit: int) -> list[dict]:
             continue
         if isinstance(d, dict) and int(d.get("n") or 0) >= limit:
             title = routines.BY_NAME[name].title if name in routines.BY_NAME else name
-            lead = "full check not running" if name == "full_check" else f"{title}: {d.get('kind')} {d['n']} times in a row"
+            lead = f"{title}: {d.get('kind')} {d['n']} times in a row"
             out.append({"key": f"outcome:{name}", "text": f"{lead}: {d.get('why') or 'no reason recorded'}",
                         "severity": "overdue"})
     return out

@@ -287,7 +287,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "planned": "plan ready, waiting for a programmer",
         "in_progress": "a programmer or uiux is working, or rework after review or tests",
         "review": "waiting for the reviewer",
-        "testing": "waiting for the tester",
+        "testing": "waiting for the test step of your own workflow",
         "ready_to_merge": "reviewed and tested; you merge the branch",
         "split": "split into children; becomes done when they all are (set by koi)",
         "done": "finished",

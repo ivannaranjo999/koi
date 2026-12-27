@@ -4,13 +4,12 @@ from koi.workflow import Workflow, parse_workflow
 
 
 def old_stages() -> list[dict]:
-    """A planner, a programmer, a reviewer and a tester in turn, as a project file has them."""
+    """A planner, a programmer and a reviewer in turn, as a project file has them."""
     return [
         {"id": "backlog", "title": "Ideas", "roles": ["planner"]},
         {"id": "planned", "title": "Ready", "kind": "automatic"},
         {"id": "in_progress", "title": "Building", "roles": ["programmer"]},
         {"id": "review", "title": "Review", "roles": ["reviewer"], "on_fail": "in_progress"},
-        {"id": "testing", "title": "Testing", "roles": ["tester"], "on_fail": "in_progress"},
         {"id": "ready_to_merge", "title": "Merging", "kind": "human", "on_fail": "in_progress"},
         {"id": "done", "title": "Done", "kind": "automatic"},
     ]
