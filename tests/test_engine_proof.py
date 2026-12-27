@@ -131,9 +131,8 @@ def test_first_coding_role_proof_counts_for_the_round(cfg):
     assert roles(e)[:3] == ["builder", "uiux", "reviewer"]
 
 
-def test_solo_lane_is_gated(cfg):
+def test_small_ticket_is_gated(cfg):
     cfg.workflow = planner_roles()
-    cfg.lane.solo = True
     script, _ = agent()
     e, t = run(cfg, script, complexity="small")
     assert "missing" in choices(e, t.id)

@@ -187,13 +187,6 @@ class OutcomesMixin:
         if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
         self._once("size", lambda: self._size_check(t, base, branch))
-        skip = self._solo_skip(t)
-        if skip:
-            self._once("lane", lambda: self._decide(
-                "lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
-                f"(lane.solo_review={self.cfg.lane.solo_review})", t.id))
-            self._pass(t, role, f"{role}: {count} commit(s) on {branch}, solo lane: no review", target=skip)
-            return
         self._pass(t, role, f"{role}: {count} commit(s) on {branch}", to_label="to review")
 
     def _size_check(self, t: Ticket, base: str, branch: str) -> None:
@@ -202,26 +195,11 @@ class OutcomesMixin:
             found = codesize.growth(self.cfg.repo, base, f"refs/heads/{branch}", self.cfg.code)
             if not found:
                 return
-            if not self._solo_skip(t):
-                self.board.add_handoff(t.id, "coordinator", codesize.note(found, t.hotfix, t.id))
+            self.board.add_handoff(t.id, "coordinator", codesize.note(found, t.hotfix, t.id))
             self._decide("size", "grew", f"{len(found)} file(s) grew past code.max_file_lines", t.id,
                          {"files": [f.path for f in found]})
         except Exception as e:  # noqa: BLE001
             self.store.event("size_check_error", f"size check failed: {e}", t.id)
-
-    def _solo(self, t: Ticket) -> bool:
-        """The ticket takes the solo lane: `lane.solo` is on, `complexity: small`, `risk: normal`, not a hotfix (no AI)."""
-        return (bool(self.cfg.lane.solo) and t.meta.get("complexity") == "small" and not t.hotfix
-                and str(t.meta.get("risk") or "normal") == "normal")
-
-    def _solo_skip(self, t: Ticket) -> str | None:
-        """The stage after the reviewer when a solo ticket skips it, else None."""
-        if not self._solo(t) or self.cfg.lane.solo_review == "always":
-            return None
-        nxt = self.cfg.workflow.get(self._stage(t, run_role(t.role)).on_pass)
-        if nxt is None or nxt.kind != "agent" or nxt.roles != ["reviewer"]:
-            return None
-        return nxt.on_pass
 
     def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "approve":

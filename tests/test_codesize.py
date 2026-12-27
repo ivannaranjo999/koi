@@ -127,16 +127,15 @@ def test_engine_hotfix_note_is_informational(cfg):
     assert e.board.get(t.id).status != "failed"
 
 
-def test_engine_solo_lane_records_decision_without_handoff(cfg):
+def test_engine_small_ticket_gets_the_size_note(cfg):
     cfg.workflow = planner_roles()
-    cfg.lane.solo = True
     seen = []
     e = _big_engine(cfg, seen)
     t = e.board.create("Job", complexity="small")
     e.board.update(t.id, status="planned", role="programmer")
     run_until_quiet(e)
     assert any(d["kind"] == "size" for d in e.store.decisions(t.id))
-    assert not _notes(e, t.id)
+    assert _notes(e, t.id)
 
 
 def test_engine_size_check_error_never_blocks(cfg, monkeypatch):

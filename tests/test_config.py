@@ -129,40 +129,44 @@ def test_code_section_defaults_and_override(tmp_path):
     assert (c.code.max_file_lines, c.code.max_test_file_lines) == (300, 800)
 
 
-def test_sweep_and_solo_on_by_default(tmp_path):
-    from koi.config import LaneConfig, SweepConfig
-    assert SweepConfig().enabled is True and LaneConfig().solo is True
-    c = _load_yaml(tmp_path)
-    assert c.sweep.enabled is True and c.lane.solo is True
+def test_sweep_on_by_default(tmp_path):
+    from koi.config import SweepConfig
+    assert SweepConfig().enabled is True
+    assert _load_yaml(tmp_path).sweep.enabled is True
 
 
-def test_sweep_and_solo_explicit_false_wins(tmp_path):
-    c = _load_yaml(tmp_path, "sweep:\n  enabled: false\nlane:\n  solo: false\n")
-    assert c.sweep.enabled is False and c.lane.solo is False
+def test_sweep_explicit_false_wins(tmp_path):
+    assert _load_yaml(tmp_path, "sweep:\n  enabled: false\n").sweep.enabled is False
 
 
-def test_sweep_and_solo_global_default_and_project_override(tmp_path):
+def test_sweep_global_default_and_project_override(tmp_path):
     from koi import paths
     g = paths.global_config()
     g.parent.mkdir(parents=True, exist_ok=True)
-    g.write_text("defaults:\n  sweep:\n    enabled: false\n  lane:\n    solo: false\n")
+    g.write_text("defaults:\n  sweep:\n    enabled: false\n")
     p = tmp_path / "wf.yaml"
     p.write_text(f"project:\n  name: wf\n  repo: {tmp_path}\n")
     from koi import config as c
-    one = c.load(p, with_secrets=False)
-    assert one.sweep.enabled is False and one.lane.solo is False
+    assert c.load(p, with_secrets=False).sweep.enabled is False
     p.write_text(f"project:\n  name: wf\n  repo: {tmp_path}\nsweep:\n  enabled: true\n")
-    two = c.load(p, with_secrets=False)
-    assert two.sweep.enabled is True and two.lane.solo is False
+    assert c.load(p, with_secrets=False).sweep.enabled is True
 
 
-def test_template_has_commented_sweep_and_lane():
+def test_old_lane_section_still_loads(tmp_path):
+    from koi import paths
+    g = paths.global_config()
+    g.parent.mkdir(parents=True, exist_ok=True)
+    g.write_text("defaults:\n  lane:\n    solo: false\n")
+    cfg = _load_yaml(tmp_path, "lane:\n  solo: true\n  solo_review: never\n")
+    assert cfg.sweep.enabled is True and not hasattr(cfg, "lane")
+
+
+def test_template_has_commented_sweep():
     import yaml
     from koi import config as c
     text = c.TEMPLATE.format(name="x", repo="/r", billing="subscription", runner="local", release_branch="main", work_branch="main", auto_merge="false", verify="null")
-    assert "# sweep:" in text and "#   solo: false" in text
-    d = yaml.safe_load(text)
-    assert "sweep" not in d and "lane" not in d
+    assert "# sweep:" in text
+    assert "sweep" not in yaml.safe_load(text)
 
 
 def test_proof_section_loads(tmp_path):

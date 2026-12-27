@@ -196,14 +196,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                          "name) in the prompt of builder and uiux runs whose ticket changes a user "
                          "interface; about 2,300 tokens per run", {}),
     }),
-    "lane": (config_mod.LaneConfig, {
-        "solo": ("bool", "lane", "a ticket rated `complexity: small` and `risk: normal` is built by one builder run "
-                 "(plan, build, test) and the reviewer is skipped per solo_review; test and merge gates stay. Medium, "
-                 "large and sensitive tickets keep the full pipeline", {}),
-        "solo_review": ("enum", "lane", "when a solo-lane ticket is still reviewed: always, never, or "
-                        "sensitive_or_medium (only tickets that are not solo, i.e. sensitive or medium+)",
-                        {"choices": config_mod.SOLO_REVIEW}),
-    }),
     "sweep": (config_mod.SweepConfig, {
         "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "
                     "bug / flaky tickets (no AI tokens)", {}),
