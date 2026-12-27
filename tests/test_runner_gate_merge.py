@@ -55,7 +55,6 @@ def test_exit_125_without_daemon_message_is_a_normal_failure(cfg, tmp_path):
 
 def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
     cfg.runner.kind = "docker"
-    cfg.git.check_command = "off"
     remote, e = _released(cfg, tmp_path)
     import json
     e.store.set("unreleased_tickets", json.dumps(["T-90"]))
