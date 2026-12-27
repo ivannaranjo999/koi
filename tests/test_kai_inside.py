@@ -1,17 +1,20 @@
 """The koi command inside kAI's container, `KOI_KAI=1` (T-452)."""
 import argparse
 import datetime as dt
+import io
 import json
 import os
 import sys
 
 import pytest
+import yaml
 
 from koi import cli, config as config_mod, doctor, gates, paths, projects, usage
 from koi.board import Board
 from koi.commands import cli_help
-from koi.kai import inside
+from koi.kai import home, inside, permissions
 from koi.store import Store
+from koi.workflow import default_workflow
 
 
 @pytest.fixture
@@ -153,6 +156,45 @@ def test_settings(proj):
     assert config_mod.load_global().kai.model == "sonnet"
     cfg = config_mod.load("demo")
     assert cfg.billing.max_parallel == 2 and "review" in cfg.workflow.ids
+
+
+def test_add_a_tester_and_go_back(proj, monkeypatch, capsys):
+    """The two flows of `Change the workflow` in the brief: preview, then the same command without --dry-run."""
+    def koi(*argv, text=""):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(text))
+        code = cli.main(["-p", "demo", *argv])
+        return code, capsys.readouterr().out
+
+    file = paths.project_config("demo")
+    stages = yaml.safe_load(koi("workflow", "show", "--yaml")[1])
+    review = next(s for s in stages if s["id"] == "review")
+    review["on_pass"] = "testing"
+    stages.insert(stages.index(review) + 1, {"id": "testing", "title": "Testing", "roles": ["my-tester"],
+                                             "on_pass": "ready_to_merge", "on_fail": "in_progress"})
+    text, before = yaml.safe_dump(stages, sort_keys=False), file.read_bytes()
+    assert koi("workflow", "set", "--from", "-", "--dry-run", text=text)[0] == 1  # the role comes first
+    assert koi("role", "set", "my-tester", "--from", "-", text="# Role: my tester\n\nYou test one change.\n")[0] == 0
+    code, out = koi("workflow", "set", "--from", "-", "--dry-run", text=text)
+    old, new = out.split("after (custom):")
+    assert code == 0 and "my-tester" not in old and "my-tester" in new and file.read_bytes() == before
+    assert koi("workflow", "set", "--from", "-", text=text)[0] == 0
+    assert "validation: ok" in koi("workflow", "show")[1]
+    assert config_mod.load("demo").workflow.get("testing").roles == ["my-tester"]
+
+    before = file.read_bytes()
+    code, out = koi("workflow", "preset", "default", "--dry-run")
+    assert code == 0 and "after (default):" in out and file.read_bytes() == before
+    assert koi("workflow", "preset", "default")[0] == 0
+    assert config_mod.load("demo").workflow == default_workflow()
+
+
+def test_the_brief_previews_a_workflow_before_it_saves():
+    brief = home.BRIEF.read_text().split("## Change the workflow")[1].split("\n## ")[0]
+    assert "before and after" in brief and "ask" in brief
+    assert brief.index("workflow set --from - --dry-run") < brief.index("without `--dry-run`")
+    assert brief.index("preset default --dry-run`") < brief.index("preset default`")
+    rules = permissions.allow_rules(["demo"])
+    assert not [r for r in rules if "workflow set" in r or "workflow preset" in r]
 
 
 # ------------------------------------------------------------------ secrets

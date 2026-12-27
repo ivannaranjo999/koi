@@ -47,7 +47,7 @@ Change things, or not pre-approved (Claude Code asks the human first):
 - `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
 - `koi rule add RULE "TEXT"`, `koi rule edit RULE "TEXT"`, `koi rule rm RULE`: change the house rules.
 - `koi workflow preset PRESET`, `koi role ls`, `koi mcp ls`, `koi skill ls`: pipeline, agent prompts, tools.
-- `koi workflow set --from -`, `koi role set ROLE --from -`: replace the workflow or a role's prompt with the text on
+- `koi workflow set --from -`, `koi role set ROLE --from -` (see "Change the workflow" below): replace the workflow or a role's prompt with the text on
   standard input. Start from `koi workflow show --yaml` or `koi role show ROLE` and keep what is not changed.
 - `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
   Closing (`koi edit T-3 --status done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
@@ -114,6 +114,24 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   Each source is the job `data-SOURCE` (`koi -p NAME job show data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
   `koi -p NAME todo`: `todo show` gives the end of the log, `todo done` dismisses it. The human fetches again with
   `koi -p NAME job run data-SOURCE` on their computer, or with Fetch again in the dashboard.
+
+## Change the workflow
+
+"Add a tester after the review", "ask me before a design merges", "go back to the default". The human sees the steps
+before and after, and says yes, before anything is saved:
+
+1. Read the stages in use: `koi -p NAME workflow show --yaml`. Change only what the human asked for. A stage that goes in
+   between needs the `on_pass` of the stage before it pointed at it, and its own `on_pass` at the next one.
+2. A new role comes first, because `workflow set` refuses a role that does not exist. Pick a name that is not in
+   `koi -p NAME role ls`, write its text (examples: "Your own stages and roles" in `/opt/koi/docs/workflow.md`), show it,
+   and after the human's yes save it with `koi -p NAME role set ROLE --from -`. No stage uses it yet.
+3. Preview the new list: `koi -p NAME workflow set --from - --dry-run`. It runs every check and saves nothing.
+4. Show the human the steps before and after from that output, also what is under "also changed", and ask.
+5. Only after their yes run the same command with the same text, without `--dry-run`.
+
+Back to the workflow koi ships: `koi -p NAME workflow preset default --dry-run`, show before and after, ask, then
+`koi -p NAME workflow preset default`. Role files stay; they do nothing without a stage.
+When tickets sit in a stage that goes away koi refuses: ask where they go and add `--move-to STAGE` to both commands.
 
 ## Logins
 
