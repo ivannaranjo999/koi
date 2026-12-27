@@ -3,6 +3,9 @@
 ## Unreleased
 - The dashboard and the pairing page have a new look: Newsreader headings and Schibsted Grotesk text (served by koi itself), water colours by day and night, fewer boxes, and koi red only where it means something.
 
+## v0.14.4 (2026-12-27)
+- koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).
+
 ## v0.14.3 (2026-12-27)
 - kAI knows the step "Your OK" for design changes: when it sets up a project with a UI it asks "Do you want to see design changes before they merge?" (default no), and it turns the step on or off later when you say so ([docs](docs/kai.md#setup-mode-koi-init)) (T-568).
 - Agents that build a ticket which changes a user interface now get a design guide in their prompt (Anthropic's `frontend-design`, Apache-2.0, about 2,300 tokens per run), whatever the workflow or AI tool. koi recognises such tickets by role, files or clear words. Your own skill named `frontend-design` replaces the guide; `skills.design_guide: false` switches it off (T-560).

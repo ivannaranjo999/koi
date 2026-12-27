@@ -6,10 +6,9 @@ import datetime as dt
 import json
 import shutil
 import time
-from pathlib import Path
 
-from koi import gitclean, gitops, merge_queue, routines
-from koi.board import CLOSED, BrokenTicketError, Ticket
+from koi import finished_branches, gitops, merge_queue, routines
+from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses
 
 
@@ -71,21 +70,6 @@ class IntegrateMixin:
             routines.report(self, "branch_refresh", False, f"refresh failed: {e}")
             raise
         routines.report(self, "branch_refresh", True, f"{len(res)} branches refreshed", time.monotonic() - t0)
-        return res
-
-    def git_cleanup(self, dry_run: bool = False) -> dict:
-        """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
-        g, repo = self.cfg.git, self.cfg.repo
-        open_ids = {t.id for t in self.board.tickets() if t.status not in CLOSED}
-        active = self.store.active_runs()
-        busy = {Path(r["workdir"]) for r in active if "workdir" in r.keys() and r["workdir"]}
-        res = gitclean.cleanup(
-            repo, g.remote, gitops.base_ref(repo, g.remote, g.work_branch),
-            {g.work_branch, g.release_branch, g.base_branch}, self.cfg.runs_dir,
-            open_ids | {r["ticket_id"] for r in active}, busy, push=g.push, dry_run=dry_run)
-        self.store.event("git_cleanup", f"branches={res['branches']} dirs={res['dirs']} errors={len(res['errors'])}")
-        if res["errors"]:
-            self.notify("git cleanup problems: " + "; ".join(res["errors"][:3]), kind="error", push=False)
         return res
 
     def _integrate_git(self, t_id: str, branch: str, base: str) -> tuple[str, str]:
@@ -159,6 +143,7 @@ class IntegrateMixin:
         if remote and gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}"):
             try:
                 gitops.push(repo, remote, branch, force_with_lease=False)
+                finished_branches.note_pushed(self.store, branch)
             except gitops.GitError as e:
                 self.store.event("integrate_error", f"push of updated {branch} failed: {e}", t.id)
         return status
