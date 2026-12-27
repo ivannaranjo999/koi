@@ -1,0 +1,116 @@
+"""`koi workflow set|preset --dry-run`: the steps before and after, every check, nothing saved (T-551)."""
+import io
+import sys
+
+import pytest
+import yaml
+
+from koi import board as board_mod, cli, config as config_mod, paths, projects
+from koi.store import Store
+from workflows import short
+
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    return config_mod.load("demo")
+
+
+def _wf(*argv):
+    return cli.main(["-p", "demo", "--no-input", "workflow", *argv])
+
+
+def _set(monkeypatch, stages, *argv):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(yaml.safe_dump(stages, sort_keys=False)))
+    return _wf("set", "--from", "-", *argv)
+
+
+def _bytes():
+    return paths.project_config("demo").read_bytes()
+
+
+def _stages(capsys):
+    capsys.readouterr()
+    assert _wf("show", "--yaml") == 0
+    return yaml.safe_load(capsys.readouterr().out)
+
+
+def test_preset_preview_shows_both_and_saves_nothing(proj, capsys):
+    before = _bytes()
+    assert _wf("preset", "design", "--dry-run") == 0
+    out = capsys.readouterr().out
+    old, new = out.split("after (design):")
+    assert old.startswith("before (default):") and "Your OK" not in old and "Your OK" in new
+    assert out.endswith("dry run: nothing was saved\n") and "\nsaved " not in out
+    assert _bytes() == before
+
+
+def test_the_saving_command_prints_the_same_steps(proj, monkeypatch, capsys):
+    before = _bytes()
+    assert _set(monkeypatch, short(), "--dry-run") == 0
+    preview = capsys.readouterr().out.removesuffix("dry run: nothing was saved\n")
+    assert "after (custom):" in preview and _bytes() == before
+    assert _set(monkeypatch, short()) == 0
+    assert capsys.readouterr().out.startswith(preview + "saved ")
+    assert _bytes() != before
+
+
+def test_keys_without_a_column_are_named(proj, monkeypatch, capsys):
+    stages = _stages(capsys)
+    review = next(s for s in stages if s["id"] == "review")
+    review.update(max_turns=12, on_pass="lint")
+    stages.insert(stages.index(review) + 1, {"id": "lint", "tool": "command", "command": "make lint", "on_pass": "ready_to_merge"})
+    assert _set(monkeypatch, stages, "--dry-run") == 0
+    other = capsys.readouterr().out.split("also changed:\n")[1]
+    assert "  review: max_turns 12 (before: not set)\n" in other
+    assert '  lint: command "make lint" (before: not set)\n' in other
+
+
+def test_the_same_steps_are_shown_once(proj, capsys):
+    before = _bytes()
+    assert _wf("preset", "default", "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "the steps stay the same" in out and out.count("STAGE ") == 1 and _bytes() == before
+
+
+@pytest.mark.parametrize("change, error", [
+    ({"roles": ["nobody"]}, "unknown role 'nobody'"), ({"on_pass": "nowhere"}, "nowhere")])
+def test_preview_refuses_what_saving_refuses(proj, monkeypatch, capsys, change, error):
+    before, stages = _bytes(), short()
+    stages[1].update(change)
+    assert _set(monkeypatch, stages, "--dry-run") == 1
+    out, err = capsys.readouterr()
+    assert error in err and "after" not in out and _bytes() == before
+
+
+def test_preview_of_a_removed_stage_with_tickets(proj, monkeypatch, capsys):
+    board = board_mod.Board.for_config(proj)
+    t = board.create("Work", status="review")
+    before = _bytes()
+    with pytest.raises(SystemExit, match="--move-to"):
+        _set(monkeypatch, short(), "--dry-run")
+    assert _set(monkeypatch, short(), "--dry-run", "--move-to", "in_progress") == 0
+    assert f"would move {t.id} to in_progress" in capsys.readouterr().out
+    assert board.get(t.id).status == "review" and _bytes() == before
+
+
+@pytest.mark.parametrize("action", ["show", "edit"])
+def test_dry_run_only_goes_with_set_and_preset(proj, capsys, action):
+    with pytest.raises(SystemExit) as e:
+        _wf(action, "--dry-run")
+    assert e.value.code == 2 and "--dry-run goes with set and preset" in capsys.readouterr().err
+
+
+def test_records_of_roles_that_are_gone_still_show(proj, capsys):
+    t = board_mod.Board.for_config(proj).create("Old work", status="done", role="security")
+    store = Store(proj.db_path)
+    rid = store.add_run(t.id, "security", "opus")
+    store.update_run(rid, status="success", cost_usd=1.5, quality=1, ended_at="2026-12-01T10:00:00+00:00")
+    for argv in (["show", t.id], ["show", t.id, "--full"], ["logs", "--list"], ["cost"], ["models"], ["models", "-a"]):
+        capsys.readouterr()
+        assert cli.main(["-p", "demo", *argv]) == 0, argv
+        out = capsys.readouterr().out
+        if argv not in (["show", t.id], ["models"]):  # the card names no role; `models` lists what koi can pick now
+            assert "security" in out, argv

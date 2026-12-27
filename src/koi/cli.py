@@ -273,9 +273,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "workflow": {
         "action": {
             "show": "print the project's stages and whether the workflow is valid (`--yaml`: the full text for `set`)",
-            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--move-to STAGE` for removed stages)",
+            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
             "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
-            "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
+            "preset": "switch to a preset: `koi workflow preset NAME` (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
         },
         "arg": {
             "default": "one builder session, a small diff review, merge (also without a `workflow:` key)",

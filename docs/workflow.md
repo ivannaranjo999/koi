@@ -136,10 +136,11 @@ Save the roles first, because a stage list that names an unknown role is refused
 ```sh
 koi role set my-planner --from my-planner.md
 koi role set my-tester --from my-tester.md
+koi workflow set --from wf.yaml --dry-run   # the steps before and after; saves nothing
 koi workflow set --from wf.yaml
-koi workflow show
 ```
 
+- **By talking:** tell kAI "add a tester after the review"; it shows the steps before and after and [asks before it saves](kai.md#change-the-workflow).
 - **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi workflow show --yaml` prints the stages in use as a start for your own, and `koi workflow edit` opens them in your editor.
 - **Result:** a run of your own role passes, unless its `result.json` has a `verdict` other than `pass` or `approve`: then the ticket goes to `on_fail`. Its `out/handoff.md` goes to the next agent.
 - **Code:** only `builder`, `programmer` and `uiux` write code. koi drops what a role of your own changes in the repository.
