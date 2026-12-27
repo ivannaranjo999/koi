@@ -124,7 +124,7 @@ On the next start koi creates `koi/dev` from `main` (and pushes it when there is
 
 A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus any data or scripts. koi gives each agent run only the skills assigned to its role, copied to `ctx/skills/<name>/` in the run (the agent's own HOME and config stay isolated, so nothing is read from your machine's `~/.claude`). The prompt lists them ("read SKILL.md on demand"); skill content is data and never changes koi's rules. Runs without skills are unchanged.
 
-- koi ships no skill to assign (its [design guide](#design-guide) is separate). Add your own in `~/.koi/config/skills/<name>/`. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
+- koi ships no skill to assign (its [design guide](#design-guide) needs no assignment). Add your own in `~/.koi/config/skills/<name>/`. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {builder: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error.
@@ -141,18 +141,19 @@ A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no A
 - its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
 - it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
 
-To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all.
+To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all. `koi skill ls` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
 
 ### Who gets a skill, and is it used: `koi skill ls`
 
 | Column | Meaning |
 |---|---|
-| USED BY | the roles whose runs really get it: role lists, stage overrides and the workflow together. `builder (in_progress)`: only in that stage. Projects that differ are named (`shop: uiux`) |
-| RUNS | runs that got it in the last 30 days (counted since the koi version that added this column) |
+| FROM | `yours`, or `built in` for koi's [design guide](#design-guide). With your own `frontend-design` the row is `yours`, and a line below the table says that it replaces the guide |
+| USED BY | the roles whose runs really get it: role lists, stage overrides and the workflow together. `builder (in_progress)`: only in that stage. Projects that differ are named (`shop: uiux`). The design guide says `every UI ticket`, or `off` |
+| RUNS | runs that got it in the last 30 days (counted since the koi version that added this column). `-` for the design guide: its text is in the prompt, so no run has to open it |
 | OPENED | those whose agent read a file of it. A run that still works, or left no readable transcript, is not known (`?` when that is all of them) |
 | TOKENS, SIZE | size of `SKILL.md` / 4, loaded when a run opens it; size of the folder |
 
-Many RUNS and no OPENED means the skill is not used: its `description:` may not say when it helps. Below the table koi names roles that have a skill
+Many RUNS and no OPENED means the skill is not used: its `description:` may not say when it helps. `koi doctor` warns (`skill use NAME`) when none of at least 10 runs of a project opened it in the last 30 days. Below the table koi names roles that have a skill
 in their list but never get it (no stage of the workflow runs that role, or every such stage has its own `skills:`), and the
 address of skills from GitHub. Without `-p` it covers all projects; `--json` has the same per project.
 
@@ -165,7 +166,7 @@ koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill    # a fol
 
 The folder needs a `SKILL.md` with a `description:`. `--force` replaces a skill of the same name.
 
-From GitHub, koi shows the whole `SKILL.md`, the name, licence, size, files, scripts and commit, and asks before it copies. Read the text: it
+From GitHub, koi shows the whole `SKILL.md`, the name, licence, size, files, scripts and commit with its date, and asks before it copies. Read the text: it
 steers the agents that get the skill. koi runs nothing of it, but an agent may later run its scripts.
 
 - **The commit is fixed.** koi copies the commit it showed and keeps its address in `.koi-source.json` in the skill's folder. The skill never changes by itself; add it again with `--force` for a newer version.

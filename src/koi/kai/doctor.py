@@ -8,7 +8,7 @@ from __future__ import annotations
 from koi import codesize, doctor, friction_doctor
 
 CHECKS = (doctor.check_repo, doctor.check_usage, doctor.check_layout, doctor.check_tickets, doctor.check_routing,
-          doctor.check_dashboard_lan, doctor.check_brain_pending, doctor.check_skills, doctor.check_sweep_lane,
+          doctor.check_dashboard_lan, doctor.check_brain_pending, doctor.check_skills, doctor.check_skill_use, doctor.check_sweep_lane,
           doctor.check_routines, codesize.doctor_check, friction_doctor.check_friction)
 _NOTES = ("secrets", "host")  # passed rows that say what is not checked here: never only a name
 

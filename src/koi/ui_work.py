@@ -2,7 +2,7 @@
 
 Pure rules, no AI. The guide is the text of the skill `frontend-design`: the user's own one from `config/skills/`,
 else the copy koi ships in `src/koi/skills/frontend-design/`. It goes into the prompt itself because agents did
-not open a file they were only told about. It is not a skill of `koi skill`: it is never assigned to a role.
+not open a file they were only told about. `koi skill ls` lists it, but nobody needs to assign it to a role.
 """
 
 from __future__ import annotations
@@ -15,9 +15,12 @@ from koi import skills
 from koi.board import Ticket
 from koi.brain_rules import _split_frontmatter
 from koi.issues.mirror import _section
+from koi.workflow import BUILD_ROLES
 
 GUIDE = "frontend-design"
 BUNDLED = Path(__file__).resolve().parent / "skills" / GUIDE
+BUILT_IN = (f"{GUIDE} is koi's built-in design guide for UI tickets: `koi config set skills.design_guide false` "
+            "(--global: all projects) switches it off, your own skill of that name (`koi skill add PATH`) replaces it")
 
 UI_SUFFIXES = frozenset(".css .scss .sass .less .styl .pcss .html .htm .tsx .jsx .vue .svelte .astro .qml .xaml "
                         ".storyboard .xib".split())
@@ -63,11 +66,21 @@ def is_ui(ticket: Ticket) -> bool:
     return bool(_WORDS.search(f"{ticket.title}\n{_section(ticket.body, 'Goal')}"))
 
 
-def design_guide() -> str:
-    """The guide without its front matter: the user's own `frontend-design` skill, else the shipped one."""
+def gives_guide(cfg, role: str) -> bool:
+    """Whether the runs of this role get the guide when their ticket changes a user interface."""
+    return role in BUILD_ROLES and cfg.skills.design_guide
+
+
+def _text(folder: Path) -> str:
+    return _split_frontmatter((folder / "SKILL.md").read_text(encoding="utf-8", errors="replace"))[1].strip()
+
+
+def guide_folder() -> Path:
+    """Where the guide comes from: the user's own `frontend-design` skill when it has a text, else the shipped one."""
     own = skills.discover().get(GUIDE)
-    for folder in ([own.path] if own else []) + [BUNDLED]:
-        text = _split_frontmatter((folder / "SKILL.md").read_text(encoding="utf-8", errors="replace"))[1].strip()
-        if text:
-            return text
-    return ""
+    return own.path if own and _text(own.path) else BUNDLED
+
+
+def design_guide() -> str:
+    """The guide without its front matter."""
+    return _text(guide_folder())

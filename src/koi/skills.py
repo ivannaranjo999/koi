@@ -94,6 +94,10 @@ def problems(folder: Path) -> list[str]:
     return errs
 
 
+def load(folder: Path) -> Skill:
+    return Skill(folder.name, folder, _description(folder / "SKILL.md"))
+
+
 def discover() -> dict[str, Skill]:
     """name -> Skill, from the user skills folder. Invalid folders are skipped."""
     base = user_dir()
@@ -103,7 +107,7 @@ def discover() -> dict[str, Skill]:
     for d in sorted(base.iterdir()):
         if d.name in SKIP or d.name.startswith(".") or not d.is_dir() or problems(d):
             continue
-        out[d.name] = Skill(d.name, d, _description(d / "SKILL.md"))
+        out[d.name] = load(d)
     return out
 
 

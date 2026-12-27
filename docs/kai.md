@@ -62,6 +62,14 @@ Ask "which skills do I have and who uses them?" and kAI answers with a short tab
 GitHub it first tells you what the text asks agents to do, the licence and the scripts, and adds exactly that version after your yes.
 A folder works when it is in a project's repository or in `~/.koi`; kAI cannot see others and gives you the command to run on your computer.
 
+Ask "which skills would help here?" and kAI looks at the languages, frameworks and kind of project and suggests at most three, each with
+what it does, why it fits and which role gets it. "None needed" is a normal answer. In a setup chat it suggests one only if it clearly fits.
+
+- **Public skills** are looked up at that moment: address, licence, scripts and the date of the last commit.
+- **Your own Claude skills and plugins**: kAI asks first, and it never sees `~/.claude`, because settings and keys are in the same
+  folder. It gives you a command that lists only the file names, and then the `koi skill add PATH` line for one that fits. After that it
+  tells you what the skill says before a role gets it.
+
 ### A new project from the dashboard
 
 "What do you want to build?" on Home creates the project, files your idea as a ticket and then opens the same kind of chat
