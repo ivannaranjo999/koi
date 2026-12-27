@@ -11,14 +11,14 @@ from conftest import FakeRunner, git
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 
 
-def test_review_changes_requested_goes_back_to_programmer(cfg):
+def test_review_changes_requested_goes_back_to_the_builder(cfg):
     verdicts = ["changes_requested", "approve"]
     e = make_engine(cfg, lambda role, spec: happy_agent(role, spec, verdicts))
     t = e.board.create("Add feature")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
     roles = [r for r, _ in e.runner.started]
-    assert roles == ["planner", "programmer", "reviewer", "programmer", "reviewer", "tester"]
+    assert roles == ["builder", "reviewer", "builder", "reviewer"]
 
 
 def test_sync_sends_conflicting_branch_back_to_programmer(cfg):

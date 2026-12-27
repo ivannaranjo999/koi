@@ -115,14 +115,14 @@ def test_an_outage_leaves_the_ticket_as_it_was_and_the_work_goes_on_after_it(cfg
     for _ in range(6):
         e.tick()
     runs = e.store.runs(t.id)
-    assert [(r["role"], r["status"], r["outcome"]) for r in runs] == [("programmer", "interrupted", "outage")]
+    assert [(r["role"], r["status"], r["outcome"]) for r in runs] == [("builder", "interrupted", "outage")]
     now = e.board.get(t.id)
     assert now.status == "in_progress" and not now.meta.get("attempts") and not now.meta.get("replans")
     e.runner.script = happy_agent
     _over(e)
     run_until_quiet(e)
     assert e.board.get(t.id).status in ("done", "ready_to_merge")
-    first, second = sorted((r for r in e.store.runs(t.id) if r["role"] == "programmer"), key=lambda r: r["id"])
+    first, second = sorted((r for r in e.store.runs(t.id) if r["role"] == "builder"), key=lambda r: r["id"])
     assert first["model"] == second["model"] and second["outcome"] == "success"
     assert not e.store.get("outage:claude")
     assert len(_notices(e)) == 1
@@ -148,7 +148,7 @@ def test_a_learned_or_tried_model_is_kept_after_an_outage(cfg, cost_bias):
     e.tick()
     e.store.db.execute("UPDATE runs SET model = 'haiku', model_reason = 'explore: haiku'")
     _over(e)
-    model, reason = e.choose_model(e.board.get(t.id), "programmer")
+    model, reason = e.choose_model(e.board.get(t.id), "builder")
     assert model == "haiku" and "an outage of the AI service does not change the model" in reason
 
 
@@ -174,7 +174,7 @@ def test_a_stage_on_another_tool_and_a_command_stage_go_on(cfg, monkeypatch):
     outage.note(e.store, "claude", 0, 0, dt.datetime.now(dt.timezone.utc))
     assert e.candidates() == []
     monkeypatch.setattr(e, "_tool", lambda stage: "codex")
-    assert [(x.id, role) for x, role in e.candidates()] == [(t.id, "programmer")]
+    assert [(x.id, role) for x, role in e.candidates()] == [(t.id, "builder")]
     monkeypatch.undo()
     monkeypatch.setattr(e, "role_for", lambda ticket: "command")
     assert [(x.id, role) for x, role in e.candidates()] == [(t.id, "command")]

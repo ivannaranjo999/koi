@@ -54,7 +54,7 @@ def notes(e, tid):
 def test_unrelated_deletion_goes_back_before_review(cfg):
     e, t = run(cfg, [({"old.py": None}, {}), ({"old.py": OLD}, {})])
     assert t.status == "ready_to_merge"
-    assert roles(e)[:3] == ["programmer", "programmer", "reviewer"]
+    assert roles(e)[:3] == ["builder", "builder", "reviewer"]
     assert choices(e, t.id) == ["sent back"] and "old.py: file deleted" in notes(e, t.id)
     rows = e.store.damage_rows()
     assert [(r["unrelated"], r["sent_back"]) for r in rows] == [(1, 1), (0, 0)]
@@ -66,7 +66,7 @@ def test_unrelated_deletion_goes_back_before_review(cfg):
 def test_a_reason_lets_it_pass_and_holds_for_the_next_role(cfg):
     why = "feature.py replaces old.py"
     e, t = run(cfg, [({"old.py": None}, {"removal_reason": why}), ({}, {})], then_roles=["uiux"])
-    assert t.status == "ready_to_merge" and roles(e)[:3] == ["programmer", "uiux", "reviewer"]
+    assert t.status == "ready_to_merge" and roles(e)[:3] == ["builder", "uiux", "reviewer"]
     assert choices(e, t.id) == ["kept"] and why in notes(e, t.id) and t.meta["removal_ok"] == ["old.py"]
 
 
@@ -76,7 +76,7 @@ def test_named_file_no_plan_and_limit_off_pass(cfg):
 
 
 def test_ticket_without_touches_passes(cfg):
-    e, t = run(cfg, [({"old.py": None}, {})], touches=[])
+    e, t = run(cfg, [({"old.py": None}, {})], touches=[], role="uiux")  # the builder needs a reason: `unplanned` below
     assert t.status == "ready_to_merge" and choices(e, t.id) == [] and e.store.damage_rows()[0]["planned"] == 0
 
 
@@ -110,11 +110,11 @@ def test_builder_cannot_widen_a_plan_by_listing_what_it_changed(cfg):
 
 
 def unplanned(cfg, runs, status="backlog", **meta):
-    """A ticket no planner named files for, built by the lean builder."""
+    """A ticket no planner named files for, built by the builder."""
     (cfg.repo / "old.py").write_text(OLD)
     git("add", ".", cwd=cfg.repo)
     git("commit", "-q", "-m", "old", cwd=cfg.repo)
-    cfg.workflow = preset("lean")
+    cfg.workflow = preset("default")
     e = make_engine(cfg, agent(runs))
     t = e.board.create("Job", status=status, **meta)
     run_until_quiet(e)

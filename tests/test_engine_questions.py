@@ -6,6 +6,13 @@ from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from koi import answers, ops, questions
 from koi.web.api_board import blocked_info
+from workflows import old_roles
+
+
+@pytest.fixture(autouse=True)
+def old_workflow(cfg):
+    """Only the planner asks questions of this kind."""
+    cfg.workflow = old_roles()
 
 GO = {"text": "Keep the old format?", "default": "yes", "kind": "go", "yes_no": True}
 WAIT = {"text": "Delete the old data?", "default": "no", "kind": "wait"}

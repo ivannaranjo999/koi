@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.14.3 (2026-12-27)
+- kAI knows the step "Your OK" for design changes: when it sets up a project with a UI it asks "Do you want to see design changes before they merge?" (default no), and it turns the step on or off later when you say so ([docs](docs/kai.md#setup-mode-koi-init)) (T-568).
+- Agents that build a ticket which changes a user interface now get a design guide in their prompt (Anthropic's `frontend-design`, Apache-2.0, about 2,300 tokens per run), whatever the workflow or AI tool. koi recognises such tickets by role, files or clear words. Your own skill named `frontend-design` replaces the guide; `skills.design_guide: false` switches it off (T-560).
+- Fixed: a ticket in Ready that the builder takes now waits for the agent tool set on the `planned` stage. Before, koi checked the usage limits and picked the model for the tool of the Ideas stage, so with `tool: codex` on `planned` the ticket waited for Claude's usage. koi's own tests now run on the `default` workflow (T-552).
+- Change the workflow by talking to kAI: "add a tester after the review" or "go back to the default". It shows the steps before and after and saves only after your yes ([docs](docs/kai.md#change-the-workflow)). New: `koi workflow set|preset --dry-run`; a saved change prints the steps before and after too (T-551).
+- T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).
+- The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. Before you update, open each project file with `koi config edit`: delete the line `workflow: lean`, and in a stage list copied from `lean` delete the `testing` stage; neither loads any more. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
+
+- T-557: koi no longer ships a skill: `ui-ux-pro-max` and the notion of bundled skills are removed, the `uiux` role gets no skill by default, and `koi skill ls` has no source column. Your own skills (`koi skill add`, `assign`) work as before; a config that still names `ui-ux-pro-max` under `skills:` does not load.
+- The workflow presets are now only `default` and `design`: `standard`, `solo`, `strict` and `docs-only` are gone, and so is the `security` role; a config that names one does not load. For other steps, write [your own stages and roles](docs/workflow.md#your-own-stages-and-roles). Fixed: a role of your own without `tools` in the config could not start with Claude Code (T-550).
+
 ## v0.14.2 (2026-12-26)
 - Fixed: after an update koi reported a new daily job as `never ran` at once and filed a ticket for it (`koi health: routines: home_cleanup (never ran)`). The time now counts per routine, from when koi first saw it switched on; a routine you turn on later gets its full interval too (T-536).
 

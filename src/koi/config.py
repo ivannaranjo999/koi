@@ -23,15 +23,15 @@ from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
-    DEFAULT_SKILL_ROLES, ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
+    ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
     GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LaneConfig, LimitsConfig, McpConfig, PlannerConfig, ProofConfig,
-    RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig, default_skill_roles)
+    RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.run_folders import RunsConfig
 from koi.settings_aliases import fold_raw, git_section
-from koi.workflow import Workflow, preset
+from koi.workflow import Workflow, default_workflow
 
 
 @dataclass
@@ -59,7 +59,7 @@ class Config:
     architecture_review: ArchitectureReviewConfig = field(default_factory=ArchitectureReviewConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
     planner: PlannerConfig = field(default_factory=PlannerConfig)
-    workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
+    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)

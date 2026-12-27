@@ -39,7 +39,7 @@ def test_user_prompt_states_turn_budget():
 
 def test_every_builtin_role_mentions_human_actions():
     roles = prompts.builtin_roles()
-    assert {"planner", "programmer", "uiux", "reviewer", "tester", "security", "resolver"} <= set(roles)
+    assert {"planner", "programmer", "uiux", "reviewer", "tester", "resolver"} <= set(roles)
     for role in roles:
         assert "human_actions" in prompts.system_prompt(role), role
 

@@ -27,6 +27,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `gitcore.py`, `gitworkspace.py`, `gitremote.py`, `gitmerge.py` | behind `gitops.py`, which keeps the history questions and `delete_branch`: run git, refs and trees; the scratch repo of a run; fetch, push and pull requests; merges |
 | `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role |
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
+| `ui_work.py` | which tickets change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
 | `envedit.py`, `filewrite.py` | behind `yamledit.py`: edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
@@ -38,7 +39,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
 | `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
 | `run_control.py` | `restart`: ends one running agent for a person so that its stage starts again; the supervisor calls it for the dashboard's `restart_run` request |
-| `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
+| `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |

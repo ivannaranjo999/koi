@@ -8,6 +8,7 @@ from koi import friction_doctor
 from koi.board import Board
 from koi.store import Store
 from koi.workflow import parse_workflow, preset
+from workflows import old_roles
 
 
 def _bad_runs(cfg, tmp_path, role):
@@ -26,20 +27,18 @@ def _warned(cfg):
 
 
 @pytest.mark.parametrize("name,role,warns", [
-    ("lean", "planner", False),
-    ("standard", "planner", True),
-    ("lean", "builder", True),
-    ("lean", "uiux", True),  # a split part can be for uiux, in no stage's role list
-    ("lean", "resolver", True),  # runs outside stages
-    ("lean", "architect", True),  # the weekly review, in no stage's role list
-    ("lean", "programmer", False),  # the builder builds programmer parts
-    ("lean", "tester", False),  # lean's testing stage only finishes tickets already in it
-    ("standard", "builder", False),
-    ("strict", "security", True),
-    ("solo", "reviewer", False),
+    ("default", "planner", False),
+    ("old roles", "planner", True),
+    ("default", "builder", True),
+    ("default", "uiux", True),  # a split part can be for uiux, in no stage's role list
+    ("default", "resolver", True),  # runs outside stages
+    ("default", "architect", True),  # the weekly review, in no stage's role list
+    ("default", "programmer", False),  # the builder builds programmer parts
+    ("default", "tester", False),
+    ("old roles", "builder", False),
 ])
 def test_warns_only_for_roles_of_the_workflow(cfg, tmp_path, name, role, warns):
-    cfg.workflow = preset(name)
+    cfg.workflow = old_roles() if name == "old roles" else preset(name)
     _bad_runs(cfg, tmp_path, role)
     assert _warned(cfg) == ([role] if warns else [])
 
@@ -50,8 +49,9 @@ def test_resolver_runs_are_ignored_while_the_resolver_is_off(cfg, tmp_path):
     assert _warned(cfg) == []
 
 
-def test_a_ticket_left_in_an_old_stage_keeps_its_role(cfg, tmp_path):
-    cfg.workflow = preset("lean")
+def test_a_ticket_in_a_stage_nothing_leads_to_keeps_its_role(cfg, tmp_path):
+    cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["builder"], "on_pass": "done"},
+                                   {"id": "testing", "roles": ["tester"]}, {"id": "done", "kind": "automatic"}])
     _bad_runs(cfg, tmp_path, "tester")
     board = Board(cfg.board_dir)
     ticket = board.create("left over", status="testing")

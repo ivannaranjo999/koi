@@ -4,6 +4,13 @@ import pytest
 
 from conftest import git
 from test_engine import happy_agent, make_engine, run_until_quiet, write_result
+from workflows import old_roles
+
+
+@pytest.fixture(autouse=True)
+def old_workflow(cfg):
+    """The solo lane skips the reviewer before the tester: it needs both."""
+    cfg.workflow = old_roles()
 
 
 def _agent(complexity, risk):
@@ -68,16 +75,3 @@ def test_hotfix_never_solo(cfg):
     assert e._solo(e.board.get(t.id)) is True
     t = e.board.create("Hot", complexity="small", risk="normal", hotfix=True)
     assert e._solo(e.board.get(t.id)) is False
-
-
-def test_defaults_notice_once(cfg):
-    from koi import paths
-    paths.project_config(cfg.name).parent.mkdir(parents=True, exist_ok=True)
-    paths.project_config(cfg.name).write_text("project:\n  name: test\n")
-    e = make_engine(cfg, happy_agent)
-    t = e.board.create("A")
-    before = e.board.get(t.id).status
-    e._defaults_notice()
-    e._defaults_notice()
-    assert sum("solo lane" in r["message"] for r in e.store.events(50)) == 1
-    assert e.board.get(t.id).status == before

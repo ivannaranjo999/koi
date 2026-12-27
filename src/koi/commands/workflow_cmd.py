@@ -13,7 +13,7 @@ from koi.commands import from_file
 
 
 def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
-    """(workflow, errors) for a project file's `workflow:` value (None = absent = lean)."""
+    """(workflow, errors) for a project file's `workflow:` value (None = absent = default)."""
     try:
         wf = w.parse_workflow(raw)
     except ValueError as e:
@@ -36,17 +36,49 @@ def _workflow_table(wf: w.Workflow) -> str:
     return "\n".join(lines)
 
 
+# Stage keys the table has no column for: a change of one of them is written out below the tables.
+_KEYS_NOT_IN_TABLE = ("tools", "command", "max_turns", "max_loops", "skills", "mcp")
+
+
+def _other_changes(old: w.Workflow, new: w.Workflow) -> list[str]:
+    """One line per changed key the table does not show; a new stage is compared with the defaults."""
+    import json
+
+    def word(value) -> str:
+        return "not set" if value is None else json.dumps(value, ensure_ascii=False, default=str)
+
+    lines = []
+    for st in new.stages:
+        before = old.get(st.id) or w.Stage(id=st.id)
+        for key in _KEYS_NOT_IN_TABLE:
+            a, b = getattr(before, key), getattr(st, key)
+            if a != b:
+                lines.append(f"  {st.id}: {key} {word(b)} (before: {word(a)})")
+    return lines
+
+
+def _workflow_change_text(old: w.Workflow, new: w.Workflow) -> str:
+    """The steps before and after a change: what `--dry-run` shows and what the saving command prints."""
+    if old.stages == new.stages:
+        return f"the steps stay the same ({old.name} -> {new.name}):\n{_workflow_table(new)}"
+    lines = [f"before ({old.name}):", _workflow_table(old), "", f"after ({new.name}):", _workflow_table(new)]
+    other = _other_changes(old, new)
+    if other:
+        lines += ["", "also changed:", *other]
+    return "\n".join(lines)
+
+
 def cmd_workflow_show(args) -> int:
     from koi import settings
 
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        source = "the default (lean; the file has no workflow: key)"
+        source = "default (the file has no workflow: key)"
     elif isinstance(raw, str):
         source = f"the preset {raw}"
     else:
-        source = "a list of stages in the project file"
+        source = "custom (a list of stages in the project file)"
     wf, errors = _workflow_problems(raw if present else None)
     print(f"project {name}: workflow is {source}")
     if wf is not None:
@@ -72,7 +104,7 @@ def cmd_workflow_yaml(args) -> int:
     raw = raw if present else None
     wf, errors = _workflow_problems(raw)
     if wf is not None and not isinstance(raw, list):
-        print(f"project {name}: the stages of the preset {raw or 'lean'}", file=sys.stderr)
+        print(f"project {name}: the stages of the preset {raw or 'default'}", file=sys.stderr)
         raw = mcp_cli._materialize(wf, raw)
     print(yaml.safe_dump(raw, default_flow_style=False, sort_keys=False, allow_unicode=True), end="")
     for e in errors:
@@ -80,21 +112,23 @@ def cmd_workflow_yaml(args) -> int:
     return 1 if errors else 0
 
 
-def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[list[str], list]:
-    """(removed stage ids, tickets to move); a refusal (nothing changed) exits with the message of ops.workflow_removal."""
+def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[w.Workflow, list[str], list]:
+    """(current workflow, removed stage ids, tickets to move). A refusal changes nothing and exits with the message of
+    ops.workflow_removal."""
     old_wf, errors = _workflow_problems(old_raw)
     if old_wf is None or errors:
         raise SystemExit("koi: the current workflow is invalid, so removed stages cannot be checked: "
                          "fix it first (`koi workflow show`, `koi config edit`)")
     try:
-        return ops.workflow_removal(name, old_wf, wf_new, args.move_to, "--move-to STAGE")
+        return old_wf, *ops.workflow_removal(name, old_wf, wf_new, args.move_to, "--move-to STAGE")
     except ValueError as e:
         raise SystemExit(f"koi: {e}")
 
 
 def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
     """Write a new `workflow:` value. Order: check the text (the whole project file must load), check removed
-    stages, move the tickets (one log line each), write the file. A failed check writes nothing."""
+    stages, print the steps before and after, move the tickets (one log line each), write the file. A failed
+    check writes nothing, and `--dry-run` stops before the first write."""
     from koi import settings
 
     present, old_raw = settings.read_path("project", name, ["workflow"])
@@ -104,7 +138,13 @@ def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
         print("unchanged (already that workflow)")
         return 0
     settings.check_text("project", name, text)
-    removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
+    wf_old, removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
+    print(_workflow_change_text(wf_old, wf_new) + "\n")
+    if args.dry_run:
+        for t in moving:
+            print(f"would move {t.id} to {args.move_to}")
+        print("dry run: nothing was saved")
+        return 0
     for tid in ops.workflow_move(name, wf_new, removed, moving, args.move_to):
         print(f"moved {tid} to {args.move_to}")
     cli._changed(settings.write_file("project", name, text), None, "project")
@@ -198,7 +238,7 @@ def cmd_workflow_edit(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        raw = "lean"
+        raw = "default"
     body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
                                                                  sort_keys=False, allow_unicode=True)
     header = (f"# koi workflow: a preset name ({', '.join(w.PRESETS)}) or a list of stages.\n"
@@ -252,6 +292,8 @@ def cmd_workflow(args) -> int:
         cli._SUBS["workflow"].error(f"{args.action} takes no NAME")
     if args.from_file and args.action != "set":
         cli._SUBS["workflow"].error("--from goes with set: koi workflow set --from FILE")
+    if args.dry_run and args.action not in ("set", "preset"):
+        cli._SUBS["workflow"].error("--dry-run goes with set and preset")
     if args.yaml and args.action != "show":
         cli._SUBS["workflow"].error("--yaml goes with show: koi workflow show --yaml")
     if getattr(args, "stage", None) or getattr(args, "tool", None):

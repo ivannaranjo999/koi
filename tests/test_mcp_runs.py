@@ -29,11 +29,10 @@ def _spec(tmp_path, **kw):
 
 def _stage_cfg(cfg, uses, tool=None):
     cfg.mcp.servers = dict(SERVERS)
-    wf = w.default_workflow()
-    wf.get("planned").mcp = uses
-    if tool:
-        wf.get("planned").tool = tool
-    cfg.workflow = wf
+    for stage in ("backlog", "planned"):  # where a builder run can start
+        cfg.workflow.get(stage).mcp = uses
+        if tool:
+            cfg.workflow.get(stage).tool = tool
 
 
 def _agent(seen):
@@ -52,7 +51,7 @@ def _healthy(e):
                                                         checked_at=datetime.now(timezone.utc).isoformat()))
 
 
-def _run_programmer(cfg):
+def _run_builder(cfg):
     seen = []
     e = make_engine(cfg, _agent(seen))
     _healthy(e)
@@ -116,8 +115,8 @@ def test_prompt_block_only_with_servers():
 def test_engine_writes_only_allowed_servers(cfg, monkeypatch):
     monkeypatch.setenv("DOCS_KEY", "super-secret-value")
     _stage_cfg(cfg, [{"server": "docs", "deny": ["drop"]}])
-    e, t = _run_programmer(cfg)
-    s = _specs(e)["programmer"]
+    e, t = _run_builder(cfg)
+    s = _specs(e)["builder"]
     doc = json.loads((s.workdir / "ctx" / "mcp.json").read_text())
     assert list(doc["mcpServers"]) == ["docs"]
     assert doc["mcpServers"]["docs"]["env"]["DOCS_KEY"] == "${DOCS_KEY}"
@@ -135,15 +134,15 @@ def test_engine_writes_only_allowed_servers(cfg, monkeypatch):
 
 def test_secret_env_is_model_auth_plus_listed_names(cfg):
     _stage_cfg(cfg, ["docs", "web"])
-    e, t = _run_programmer(cfg)
-    s = _specs(e)["programmer"]
+    e, t = _run_builder(cfg)
+    s = _specs(e)["builder"]
     assert s.secret_env == ["CLAUDE_CODE_OAUTH_TOKEN", "DOCS_KEY", "WEB_TOKEN"]
     assert not {"GITHUB_TOKEN", "GH_TOKEN", "TELEGRAM_BOT_TOKEN"} & set(s.secret_env)
     assert _specs(e)["reviewer"].secret_env == ["CLAUDE_CODE_OAUTH_TOKEN"]
 
 
 def test_no_mcp_runs_have_no_mcp_fields(cfg):
-    e, t = _run_programmer(cfg)
+    e, t = _run_builder(cfg)
     for s in e.seen:
         assert s.mcp is None and s.mcp_rules is None
         assert not (s.workdir / "ctx" / "mcp.json").exists()
@@ -159,4 +158,4 @@ def test_unsupported_tool_fails_before_starting(cfg, fake_tool):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "needs_human"
     assert "MCP unsupported for tool fake" in " ".join(ev["message"] for ev in e.store.events(50))
-    assert "programmer" not in _specs(e)
+    assert "builder" not in _specs(e)

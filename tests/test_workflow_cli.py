@@ -7,6 +7,7 @@ import yaml
 
 from koi import board as board_mod, cli, config as config_mod, paths, projects, settings, workflow as w
 from koi.store import Store
+from workflows import short
 
 
 @pytest.fixture
@@ -47,29 +48,42 @@ def _text(proj):
     return _project_file(proj).read_text()
 
 
-def _stage_list(text=None):
+def _stage_list():
     """A valid 2-stage workflow as YAML text (the body the editor writes)."""
-    return text or (
-        "- id: backlog\n  roles: [planner]\n  on_pass: in_progress\n"
-        "- id: in_progress\n  roles: [programmer]\n  on_pass: done\n"
-        "- id: done\n  kind: automatic\n"
-    )
+    return yaml.safe_dump(short(), sort_keys=False)
 
 
-def test_show_default_is_standard(proj, capsys):
+@pytest.fixture
+def short_file(tmp_path):
+    """That list in a file, for `koi workflow set --from`."""
+    f = tmp_path / "short.yaml"
+    f.write_text(_stage_list())
+    return str(f)
+
+
+def test_show_without_a_workflow_key_is_default(proj, capsys):
     assert _wf("show") == 0
     out = capsys.readouterr().out
-    assert "the default" in out and "validation: ok" in out
+    assert "workflow is default (the file has no workflow: key)" in out and "validation: ok" in out
     assert "in_progress" in out and "ROLES" in out
 
 
+def test_show_calls_a_stage_list_custom(proj, tmp_path, capsys):
+    f = tmp_path / "wf.yaml"
+    f.write_text("- {id: in_progress, roles: [builder]}\n- {id: done, kind: automatic}\n")
+    assert _wf("set", "--from", str(f)) == 0
+    capsys.readouterr()
+    assert _wf("show") == 0
+    assert "workflow is custom (a list of stages in the project file)" in capsys.readouterr().out
+
+
 def test_show_names_a_preset_and_lists_stages(proj, capsys):
-    assert _wf("preset", "solo") == 0
+    assert _wf("preset", "design") == 0
     capsys.readouterr()
     assert _wf("show") == 0
     out = capsys.readouterr().out
-    assert "the preset solo" in out
-    assert out.count("\n") >= 4  # header + 3 stages + verdict
+    assert "the preset design" in out
+    assert out.count("\n") >= 8  # header + 7 stages + verdict
 
 
 def test_show_invalid_workflow_exits_1(proj, capsys):
@@ -82,76 +96,79 @@ def test_show_invalid_workflow_exits_1(proj, capsys):
 
 
 def test_preset_writes_the_preset(proj, capsys):
-    assert _wf("preset", "solo") == 0
+    assert _wf("preset", "design") == 0
     assert "saved" in capsys.readouterr().out
-    assert yaml.safe_load(_text(proj))["workflow"] == "solo"
-    assert config_mod.load(proj.name).workflow.ids == w.preset("solo").ids
+    assert yaml.safe_load(_text(proj))["workflow"] == "design"
+    assert config_mod.load(proj.name).workflow.ids == w.preset("design").ids
 
 
-def test_preset_unknown_name_is_a_usage_error(proj, capsys):
+@pytest.mark.parametrize("name", ["nope", "standard", "solo", "strict", "docs-only"])
+def test_preset_unknown_name_is_a_usage_error(proj, capsys, name):
+    before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf("preset", "nope")
-    assert e.value.code == 2
-    assert "standard" in capsys.readouterr().err
+        _wf("preset", name)
+    assert e.value.code == 2 and _text(proj) == before
+    err = capsys.readouterr().err
+    assert "default" in err and "design" in err
 
 
 def test_preset_same_as_current_is_unchanged(proj, capsys):
-    assert _wf("preset", "solo") == 0
+    assert _wf("preset", "design") == 0
     before = _text(proj)
-    assert _wf("preset", "solo") == 0
+    assert _wf("preset", "design") == 0
     assert "unchanged" in capsys.readouterr().out
     assert _text(proj) == before
 
 
-def test_removing_an_occupied_stage_needs_move_to_and_changes_nothing(proj, capsys):
+def test_removing_an_occupied_stage_needs_move_to_and_changes_nothing(proj, short_file):
     b = board_mod.Board.for_config(proj)
     t = b.create("Work", status="review")
     before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf("preset", "solo")  # solo has no review stage
+        _wf("set", "--from", short_file)  # it has no review stage
     msg = str(e.value)
     assert t.id in msg and "--move-to" in msg and "nothing was changed" in msg
     assert _text(proj) == before
     assert b.get(t.id).status == "review"
 
 
-def test_move_to_moves_tickets_with_a_log_line(proj, capsys):
+def test_move_to_moves_tickets_with_a_log_line(proj, short_file, capsys):
     b = board_mod.Board.for_config(proj)
-    t = b.create("Work", status="testing")
-    assert _wf("preset", "solo", "--move-to", "in_progress") == 0
+    t = b.create("Work", status="review")
+    assert _wf("set", "--from", short_file, "--move-to", "in_progress") == 0
     out = capsys.readouterr().out
     assert f"moved {t.id} to in_progress" in out
     moved = board_mod.Board.for_config(config_mod.load(proj.name)).get(t.id)
     assert moved.status == "in_progress"
-    assert "workflow change" in moved.body and "testing removed" in moved.body
-    assert yaml.safe_load(_text(proj))["workflow"] == "solo"
+    assert "workflow change" in moved.body and "review removed" in moved.body
+    assert yaml.safe_load(_text(proj))["workflow"] == yaml.safe_load(_stage_list())
 
 
-def test_move_to_must_be_a_surviving_stage(proj):
+def test_move_to_must_be_a_surviving_stage(proj, short_file):
     b = board_mod.Board.for_config(proj)
     t = b.create("Work", status="review")
     before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf("preset", "solo", "--move-to", "review")  # removed itself
+        _wf("set", "--from", short_file, "--move-to", "review")  # removed itself
     assert "not a stage of the new workflow" in str(e.value)
     assert _text(proj) == before and b.get(t.id).status == "review"
 
 
-def test_running_ticket_in_a_removed_stage_refuses(proj):
+def test_running_ticket_in_a_removed_stage_refuses(proj, short_file):
     b = board_mod.Board.for_config(proj)
     t = b.create("Work", status="review")
     Store(paths.project_db(proj.name)).add_run(t.id, "reviewer", "small")
     before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf("preset", "solo", "--move-to", "in_progress")
+        _wf("set", "--from", short_file, "--move-to", "in_progress")
     assert "engine is running" in str(e.value) and t.id in str(e.value)
     assert _text(proj) == before and b.get(t.id).status == "review"
 
 
-def test_paused_ticket_returning_to_a_removed_stage_follows_the_move(proj, capsys):
+def test_paused_ticket_returning_to_a_removed_stage_follows_the_move(proj, short_file):
     b = board_mod.Board.for_config(proj)
-    t = b.create("Work", status="paused", return_to="testing")
-    assert _wf("preset", "solo", "--move-to", "in_progress") == 0
+    t = b.create("Work", status="paused", return_to="review")
+    assert _wf("set", "--from", short_file, "--move-to", "in_progress") == 0
     got = board_mod.Board.for_config(config_mod.load(proj.name)).get(t.id)
     assert got.status == "paused" and got.meta["return_to"] == "in_progress"
 
@@ -239,7 +256,7 @@ def test_edit_without_action_is_a_usage_error(proj):
 
 def test_show_takes_no_name(proj):
     with pytest.raises(SystemExit) as e:
-        _wf("show", "solo")
+        _wf("show", "design")
     assert e.value.code == 2
 
 
@@ -251,7 +268,6 @@ def test_block_text_round_trips_a_stage_list(proj):
 
 
 def test_removed_stages_order_and_content():
-    old = w.preset("strict")
-    new = w.preset("solo")
+    old, new = w.default_workflow(), w.parse_workflow(short())
     assert w.removed_stages(old, new) == [s for s in old.ids if s not in new.ids]
     assert w.removed_stages(new, new) == []

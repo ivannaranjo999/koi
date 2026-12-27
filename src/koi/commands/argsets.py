@@ -161,14 +161,17 @@ def _args_workflow(s) -> None:
                      "(--yaml: the full text, to change and give to `set`); "
                      "`set --from FILE` replaces the workflow with a preset name or a YAML list of stages; "
                      "`edit` opens the workflow in $VISUAL/$EDITOR; both write it only when valid. "
-                     "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
-                     "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
+                     "`preset NAME` switches to a preset. A saved change prints the steps before and after; "
+                     "with --dry-run `set` and `preset` run every check and print the steps, but save nothing. "
+                     "Removing a stage that tickets sit in is refused unless --move-to STAGE names a "
+                     "stage that stays; the tickets then move, with a log line. "
                      "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
     s.add_argument("action", nargs="?", choices=["show", "set", "edit", "preset"])
     s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
     s.add_argument("--from", dest="from_file", metavar="FILE", help="set: read the workflow from FILE (- = standard input)")
     s.add_argument("--yaml", action="store_true", help="show: print the stages as YAML, ready for set --from")
     s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
+    s.add_argument("--dry-run", action="store_true", help="set/preset: show the steps before and after, save nothing")
     s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
     s.add_argument("--tool", metavar="NAME",
                    help="edit --stage ID: the stage's agent tool (e.g. claude, codex, copilot, gemini); `default` = the project's tool")

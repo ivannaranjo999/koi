@@ -4,6 +4,7 @@ from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from koi import codesize
 from koi.config import CodeConfig
+from workflows import old_roles
 
 
 def _commit(repo, name, text, msg="c"):
@@ -91,7 +92,7 @@ def _big_engine(cfg, seen):
     cfg.proof.mode = "off"  # this agent leaves no proof; the gate has its own tests
     def agent(role, spec, verdicts=None):
         seen.append(role)
-        if role == "programmer":
+        if role in ("programmer", "builder"):
             _commit(spec.workdir / "repo", "big.py", lines(500), f"{spec.ticket_id}: big")
             write_result(spec, {"status": "success", "summary": "built"})
         else:
@@ -127,6 +128,7 @@ def test_engine_hotfix_note_is_informational(cfg):
 
 
 def test_engine_solo_lane_records_decision_without_handoff(cfg):
+    cfg.workflow = old_roles()
     cfg.lane.solo = True
     seen = []
     e = _big_engine(cfg, seen)

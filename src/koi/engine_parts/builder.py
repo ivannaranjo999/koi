@@ -1,4 +1,4 @@
-"""The lean preset's builder: what happens after its run, and the plan results it shares with the planner."""
+"""The builder: what happens after its run, and the plan results it shares with the planner."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class BuilderMixin:
         self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 
     def _has_plan(self, t: Ticket) -> bool:
-        """Re-planned, or a planner left a handoff (from before a switch to lean): built, never split."""
+        """Re-planned, or a planner left a handoff (from before a switch to a builder workflow): built, never split."""
         return bool(t.meta.get("replans")) or any(h.stem.endswith("-planner") for h in self.board.handoffs(t.id))
 
     def _keep_summary(self, workdir: Path) -> None:

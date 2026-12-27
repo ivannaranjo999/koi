@@ -23,7 +23,7 @@ class ModelsMixin:
         """(rejections, failed attempts, re-plans) that count for `role`. Merge conflicts never do."""
         return (int(t.meta.get("bounces") or 0) if role in BUILD_ROLES else 0,
                 int(t.meta.get("attempts") or 0),
-                int(t.meta.get("replans") or 0) if role in ("planner", "builder") else 0)  # lean: the builder also re-plans
+                int(t.meta.get("replans") or 0) if role in ("planner", "builder") else 0)  # the builder also re-plans
 
     def _repeats(self, t: Ticket, role: str) -> bool:
         """The stage runs again: after a failure, out of turns, an outage, or (build roles) for a rebase."""

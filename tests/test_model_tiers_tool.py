@@ -156,7 +156,7 @@ def test_fallback_uses_the_names_of_the_fallback_tool(cfg, specs):
     t = ticket(e)
     e.tick()
     run = e.store.runs(t.id)[0]
-    assert (run["fallback"], run["tool"], run["model"]) == (1, "codex", "a")
+    assert (run["fallback"], run["tool"], run["model"]) == (1, "codex", "b")  # a small ticket of the builder: medium
     assert start(e, ticket(e))["model"] == "haiku"  # the primary tool keeps Claude's names
 
 

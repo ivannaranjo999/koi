@@ -10,7 +10,6 @@ from koi import overhead
 from koi import brain as brain_mod
 from koi import brainmaint, data_requests, datadetect, skeleton
 from koi import gitops, push_text, routines
-from koi import config as config_mod
 from koi.background import BackgroundPool
 from koi.engine_parts.common import DIGEST_EVERY_H, DIGEST_HOUR
 
@@ -94,36 +93,6 @@ class HousekeepingMixin:
                                                                  if t.meta.get(k)})
         except Exception:  # noqa: BLE001
             pass
-
-    def _defaults_notice(self) -> None:
-        """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
-        self._lean_notice()
-        if self.store.get("defaults_notice_t254"):
-            return
-        try:
-            _, raw = config_mod.layers(self.cfg.name)
-        except Exception:
-            raw = {}
-        self.store.set("defaults_notice_t254", "1")
-        if isinstance(raw.get("sweep"), dict) and "enabled" in raw["sweep"]:
-            return
-        if isinstance(raw.get("lane"), dict) and "solo" in raw["lane"]:
-            return
-        self.store.event("defaults", "test sweeps and the solo lane are now on by default; turn them off with "
-                         "`sweep.enabled: false` and `lane.solo: false` in koi.yaml")
-
-    def _lean_notice(self) -> None:
-        """Once per project without `workflow:`: say that the default is now lean (an event only)."""
-        if self.store.get("lean_notice_t414"):
-            return
-        try:
-            _, raw = config_mod.layers(self.cfg.name)
-        except Exception:
-            raw = {}
-        self.store.set("lean_notice_t414", "1")
-        if raw.get("workflow") is None:
-            self.store.event("defaults", "the default workflow is now lean (one builder session + a cheap diff review); "
-                             "set `workflow: standard` to keep the old pipeline; compare with `koi cost --overhead`")
 
     # ------------------------------------------------------------ data for agents (T-421)
     def _data_submit(self, key: str, fn) -> None:

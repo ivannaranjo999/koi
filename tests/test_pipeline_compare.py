@@ -33,6 +33,7 @@ def revert(repo, subject):
 
 
 def seed(store, board):
+    """`lean` is a name koi no longer has: old tickets keep the label they got."""
     old = mk(board, bounces=2)
     lean = mk(board, pipeline="lean", replans=1)
     parent = mk(board, pipeline="lean", bounces=1)
@@ -99,12 +100,12 @@ def test_first_run_labels_the_ticket_once(cfg):
     kept = _planned(engine)
     engine.board.update(kept.id, pipeline="solo")
     run_until_quiet(engine)
-    assert engine.board.get(fresh.id).meta["pipeline"] == "standard"
+    assert engine.board.get(fresh.id).meta["pipeline"] == "default"
     assert engine.board.get(kept.id).meta["pipeline"] == "solo"
 
-    engine.cfg.workflow = preset("lean")
+    engine.cfg.workflow = preset("design")
     engine._label_pipeline(engine.board.get(fresh.id))
-    assert engine.board.get(fresh.id).meta["pipeline"] == "standard"
+    assert engine.board.get(fresh.id).meta["pipeline"] == "default"
 
 
 def test_split_parts_inherit_the_label(cfg, tmp_path):

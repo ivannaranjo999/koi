@@ -31,7 +31,7 @@ def test_workflow_key_absent_gives_default(tmp_path):
 
 
 def test_workflow_preset_and_list(tmp_path):
-    assert _load_yaml(tmp_path, "workflow: solo\n").workflow.ids == ["backlog", "in_progress", "done"]
+    assert _load_yaml(tmp_path, "workflow: design\n").workflow.get("approve").kind == "approve"
     cfg = _load_yaml(tmp_path, "workflow:\n  - {id: a, roles: [planner]}\n  - {id: done, kind: automatic}\n")
     assert cfg.workflow.ids == ["a", "done"]
 

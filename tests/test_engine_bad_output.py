@@ -3,9 +3,9 @@ from conftest import write_result
 from engine_helpers import make_engine
 
 
-def _planner(files):
+def _splitter(files):
     def agent(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             for n, text in files.items():
                 (d / n).write_text(text)
@@ -14,7 +14,7 @@ def _planner(files):
 
 
 def test_unquoted_value_is_imported(cfg):
-    e = make_engine(cfg, _planner({
+    e = make_engine(cfg, _splitter({
         "01-a.md": "---\ntitle: A\nrole: programmer\nsplit_reason: T-101 part 2: storage, CLI\n---\n## Plan\nx\n",
         "02-b.md": "---\ntitle: B\nrole: programmer\n---\n## Plan\ny\n"}))
     goal = e.board.create("Big")
@@ -24,7 +24,7 @@ def test_unquoted_value_is_imported(cfg):
 
 
 def test_broken_file_keeps_run_and_names_line(cfg, monkeypatch):
-    e = make_engine(cfg, _planner({"01-a.md": "---\ntitle: A\ndepends_on: [01\n---\nx\n"}))
+    e = make_engine(cfg, _splitter({"01-a.md": "---\ntitle: A\ndepends_on: [01\n---\nx\n"}))
     sent = []
     monkeypatch.setattr(e, "notify", lambda *a, **k: sent.append(a))
     goal = e.board.create("Big")
@@ -37,11 +37,11 @@ def test_broken_file_keeps_run_and_names_line(cfg, monkeypatch):
     assert run["outcome"] == "bad_output"
 
 
-def test_exception_in_after_planner_is_kept(cfg, monkeypatch):
-    e = make_engine(cfg, _planner({}))
+def test_exception_after_the_run_is_kept(cfg, monkeypatch):
+    e = make_engine(cfg, _splitter({}))
     def boom(*a, **k):
         raise RuntimeError("kaboom")
-    monkeypatch.setattr(e, "_after_planner", boom)
+    monkeypatch.setattr(e, "_after_builder", boom)
     cleaned, sent = [], []
     monkeypatch.setattr(e, "_cleanup", lambda run: cleaned.append(run["id"]))
     monkeypatch.setattr(e, "notify", lambda *a, **k: sent.append(a))
@@ -55,7 +55,7 @@ def test_exception_in_after_planner_is_kept(cfg, monkeypatch):
 
 
 def test_tab_indented_list_is_bad_output(cfg):
-    e = make_engine(cfg, _planner({"01-a.md": "---\ntitle: A\ntouches:\n\t- x\n---\nx\n"}))
+    e = make_engine(cfg, _splitter({"01-a.md": "---\ntitle: A\ntouches:\n\t- x\n---\nx\n"}))
     goal = e.board.create("Big")
     e.tick(); e.tick()
     t = e.board.get(goal.id)
@@ -65,10 +65,10 @@ def test_tab_indented_list_is_bad_output(cfg):
 
 
 def test_needs_human_failure_is_recorded(cfg, monkeypatch):
-    e = make_engine(cfg, _planner({}))
+    e = make_engine(cfg, _splitter({}))
     def boom(*a, **k):
         raise RuntimeError("kaboom")
-    monkeypatch.setattr(e, "_after_planner", boom)
+    monkeypatch.setattr(e, "_after_builder", boom)
     monkeypatch.setattr(e, "_needs_human", boom)
     goal = e.board.create("Big")
     e.tick(); e.tick()

@@ -191,15 +191,15 @@ class VerdictsMixin:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human.
         `judge=False`: the last run did nothing wrong, so it does not count against its model."""
         ideas = self.cfg.workflow.get("backlog")
-        lean = ideas is not None and ideas.roles[:1] == ["builder"]
-        who = "builder" if lean else "planner"
+        builds = ideas is not None and ideas.roles[:1] == ["builder"]
+        who = "builder" if builds else "planner"
         if judge:
             self._judge(t.id, who, 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
             return
-        advice = ("Write a corrected, more concrete plan, then build it." if lean
+        advice = ("Write a corrected, more concrete plan, then build it." if builds
                   else "Write a corrected, more concrete plan. Split the ticket if it is too big.")
         self.board.add_handoff(t.id, "coordinator", (
             f"# {t.id} · coordinator\n## Why this ticket is back with the {who}\n{why}\n\n"

@@ -97,6 +97,21 @@ def machine_free_detection(monkeypatch):
     monkeypatch.setattr(first_tool, "_probe", no_server)
 
 
+@pytest.fixture(autouse=True)
+def no_real_agent_image(monkeypatch):
+    """The builder waits while the agent image is stale: neither this machine's image nor the state an earlier test
+    left in the process-wide cache (60 s) may hold a run. Tests about the image pass their own `run`."""
+    from koi import agent_images, lifecycle
+
+    def no_docker(*a, **k):
+        raise OSError("no docker in tests")
+
+    real = lifecycle.image_state
+    monkeypatch.setattr(lifecycle, "image_state", lambda image, run=no_docker, **kw: real(image, run, **kw))
+    for cache in (agent_images._IMAGE_CACHE, agent_images._BROWSER_PROBE, agent_images._PROBE_FAILED_AT):
+        cache.clear()
+
+
 def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -136,7 +151,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
     c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
-    c.workflow = preset("standard")  # the default is lean; tests of other presets set their own
+    c.workflow = preset("default")  # tests about the planner or the tester set `old_roles()` themselves
     return c
 
 

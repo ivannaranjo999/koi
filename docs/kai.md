@@ -40,12 +40,18 @@ chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux k
 3. After your yes it runs koi commands such as `koi config set`; Claude Code asks for permission each time.
 4. It ends with the project's settings and a short summary.
 
+If the project has a UI, or will have one, it also asks: "Do you want to see design changes before they merge?" The default is no. With yes
+it switches to the workflow [`design`](workflow.md#workflow-presets-default-and-design): design tickets and tickets with screenshots then wait for your OK.
+
 In an empty repository it also asks what the project is, proposes a stack and files one "Project skeleton" ticket
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 
 There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
 Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi rule add` after
-your yes. It can also show you the rules agents propose (`koi todo`) and accept or dismiss them as you say. Approval gates have no settings yet; [deploys](deploy.md) have them.
+your yes. It can also show you the rules agents propose (`koi todo`) and accept or dismiss them as you say. [Deploys](deploy.md) are settings you add yourself; kAI proposes the text.
+
+To change the steps a ticket goes through, see [Change the workflow](#change-the-workflow). To turn the OK for design changes on or off
+later, say "ask me before a design merges" or "stop asking me about designs". If you have a workflow of your own, kAI changes only that step in it.
 
 If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 
@@ -62,6 +68,40 @@ merges, while the agents can already work. The first time, its image is built, w
 | the project uses another tool and no Claude credential is set | kAI is not opened, and Home says so |
 | the name is taken | nothing is created; the page says so and keeps your text |
 | the dashboard cannot show the terminal (`koi dash --local`) | the setup chat is in `koi chat` |
+
+## Change the workflow
+
+Say what you want in your own words. kAI shows you the steps before and after, and saves nothing until you say yes.
+
+> **You:** Add a tester after the review.
+>
+> **kAI:** That needs a new role. This is the text of `my-tester`: "You test one change that is already built and
+> reviewed. ..." Save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Before: Ideas → Ready → Building → Review → Merging → Done.
+> After: Ideas → Ready → Building → Review → **Testing** → Merging → Done. When the test fails, the ticket goes back to
+> Building. Shall I save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Saved.
+
+And back:
+
+> **You:** Go back to the default.
+>
+> **kAI:** Before: Ideas → Ready → Building → Review → Testing → Merging → Done.
+> After: Ideas → Ready → Building → Review → Merging → Done. Shall I save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Saved. The role `my-tester` is still there, but no step uses it.
+
+kAI gets both lists from `koi workflow set --from - --dry-run` or `koi workflow preset default --dry-run`, which run every
+check and save nothing ([cli.md](cli.md)). Claude Code asks for permission for the preview and again for the command that saves.
+When tickets are in a step that goes away, kAI asks where to put them. By hand: [your own stages and roles](workflow.md#your-own-stages-and-roles).
 
 ## koi commands inside the container
 

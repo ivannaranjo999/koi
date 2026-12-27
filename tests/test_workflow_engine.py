@@ -2,17 +2,18 @@
 
 from koi.engine import (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, active_statuses, holding_statuses,
                         integrate_statuses, role_for)
-from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, preset, validate
+from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, validate
 
 from conftest import git, write_result
 from test_engine import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 
-def test_default_workflow_tuples_equal_the_historical_constants():
+def test_status_tuples_come_from_the_default_workflow():
     wf = default_workflow()
-    assert active_statuses(wf) == ("backlog", "planned", "in_progress", "review", "testing")
-    assert holding_statuses(wf) == ("in_progress", "review", "testing")
-    assert integrate_statuses(wf) == ("in_progress", "review", "testing", "ready_to_merge", "needs_human", "paused")
+    assert active_statuses(wf) == ("backlog", "planned", "in_progress", "review")
+    assert holding_statuses(wf) == ("backlog", "in_progress", "review")  # the builder writes code in Ideas
+    assert integrate_statuses(wf) == ("backlog", "in_progress", "review", "ready_to_merge", "needs_human", "paused")
     assert (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES) == (
         active_statuses(wf), holding_statuses(wf), integrate_statuses(wf))
 
@@ -20,11 +21,22 @@ def test_default_workflow_tuples_equal_the_historical_constants():
 def test_role_for_follows_the_stage(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", status="backlog")
-    assert role_for(t) == "planner"
-    cfg.workflow = preset("strict")
-    t.meta["status"] = "security"
-    assert role_for(t, cfg.workflow) == "security"
-    assert active_statuses(cfg.workflow) == ("backlog", "planned", "in_progress", "review", "security", "testing")
+    assert role_for(t) == "builder" and role_for(t, old_roles()) == "planner"
+    cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["planner"]}, {"id": "audit", "roles": ["auditor"]},
+                                   {"id": "done", "kind": "automatic"}])
+    t.meta["status"] = "audit"
+    assert role_for(t, cfg.workflow) == "auditor"
+    assert active_statuses(cfg.workflow) == ("backlog", "audit")
+
+
+def test_a_builder_ticket_in_ready_uses_the_settings_of_ready(cfg):
+    """T-552: the usage gate and the model asked the Ideas stage, while the run started with the tool of Ready."""
+    cfg.workflow.get("planned").tool = "codex"
+    e = make_engine(cfg, happy_agent)
+    ready = e.board.create("x", status="planned", role="programmer")
+    assert e.role_for(ready) == "builder" and e._stage(ready, "builder").tool == "codex"
+    moved = e.board.create("y", status="review", role="programmer")  # by hand, while its builder still ran
+    assert e._stage(moved, "builder").on_pass == "review"  # its result is still reviewed
 
 
 def _custom_roles(cfg, *names):

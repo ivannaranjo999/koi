@@ -32,7 +32,7 @@ def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
     return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.waits_for_person) + ("needs_human", "paused")
 
 
-# the default workflow's tuples (tests pin them to the historical values)
+# the default workflow's tuples (for callers without a workflow at hand)
 ACTIVE_STATUSES = active_statuses(default_workflow())
 HOLDING_STATUSES = holding_statuses(default_workflow())
 INTEGRATE_STATUSES = integrate_statuses(default_workflow())
@@ -95,7 +95,7 @@ def _coding_roles(raw: Any) -> list[str]:
 
 
 def build_role(t: Ticket, wf: Workflow) -> str:
-    """The role that builds (or reworks) a ticket: `builder` where the Building stage runs one (lean), else the
+    """The role that builds (or reworks) a ticket: `builder` where the Building stage runs one, else the
     ticket's own coding role."""
     stage = wf.get("in_progress")
     if stage and stage.roles[:1] == ["builder"] and t.role != "uiux":

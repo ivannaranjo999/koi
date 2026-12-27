@@ -160,5 +160,5 @@ def test_config_ls_and_doctor(board, capsys):
     cfg.proof.mode = "off"
     [warn] = gate_doctor.check_gates(cfg)
     assert not warn.ok and not warn.required and "proof.mode is off" in warn.detail
-    cfg.workflow = preset("lean")
+    cfg.workflow = preset("default")
     assert gate_doctor.check_gates(cfg) == [] and places.gate_lines(cfg.workflow) == []

@@ -13,8 +13,9 @@ from koi.workflow import parse_workflow, preset
 
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
-from test_engine_builder import builder_agent, lean
+from test_engine_builder import builder_agent, default_flow
 from test_person_stop import engine as working_engine
+from workflows import old_roles
 
 
 def ticket(status="backlog", **meta):
@@ -26,7 +27,7 @@ def custom(*stages):
 
 
 def start(cfg, script, **kw):
-    e = make_engine(lean(cfg), script)
+    e = make_engine(default_flow(cfg), script)
     t = e.board.create("Job", status="backlog", **kw)
     e.schedule()
     return e, t.id
@@ -117,7 +118,7 @@ def test_restart_runs_the_builder_again(cfg, how):
 
 
 def test_run_that_cannot_start_leaves_the_ticket_in_ideas(cfg):
-    e = make_engine(lean(cfg), builder_agent([]))
+    e = make_engine(default_flow(cfg), builder_agent([]))
     t = e.board.create("Job", status="backlog")
 
     def broken(spec):
@@ -129,7 +130,7 @@ def test_run_that_cannot_start_leaves_the_ticket_in_ideas(cfg):
 
 
 def test_planner_stays_in_ideas(cfg):
-    cfg.workflow = preset("standard")
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -147,7 +148,7 @@ def test_pause_and_resume_return_to_ideas(cfg):
 
 def start_working(cfg):
     """A builder started from Ideas that works until it is stopped or put in `runner.ended`."""
-    e = working_engine(lean(cfg), builder_agent([]))
+    e = working_engine(default_flow(cfg), builder_agent([]))
     t = e.board.create("Job", status="backlog")
     e.schedule()
     return e, t.id
@@ -215,7 +216,7 @@ def test_resume_looks_only_at_the_runs_of_this_ticket(cfg):
 
 
 def test_resume_while_the_planner_runs_stays_in_ideas(cfg):
-    cfg.workflow = preset("standard")
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -227,7 +228,7 @@ def test_resume_while_the_planner_runs_stays_in_ideas(cfg):
 
 @pytest.mark.parametrize("status", ["planned", "in_progress", "review"])
 def test_resume_returns_to_a_stage_past_ideas(cfg, status):
-    e = make_engine(lean(cfg), builder_agent([]))
+    e = make_engine(default_flow(cfg), builder_agent([]))
     t = e.board.create("Job", status=status)
     ops.pause(e.store, e.board, t.id)
     resume_ops(e, t.id)
@@ -264,7 +265,7 @@ def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
 
 
 def test_rules_without_an_engine():
-    wf, std = preset("lean"), preset("standard")
+    wf, std = preset("default"), old_roles()
     assert building_status(ticket(), "builder", wf) == "in_progress"
     assert building_status(ticket(), "planner", std) is None
     assert building_status(ticket("planned"), "builder", wf) is None

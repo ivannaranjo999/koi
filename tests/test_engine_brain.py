@@ -5,6 +5,7 @@ import shutil
 
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 
 # ------------------------------------------------------------------ project brain
@@ -21,7 +22,7 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
     def agent(role, spec):
         seen[role] = sorted(p.name for p in (spec.workdir / "ctx" / "brain").iterdir())
         assert "ctx/brain/ first" in (spec.workdir / "ctx" / "prompt.md").read_text()
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
             (spec.workdir / "out" / "brain" / "Notes.md").write_text(BRIEF)  # not an allowed name
         happy_agent(role, spec)
@@ -31,7 +32,7 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
     run_until_quiet(e)
     t = e.board.get(t.id)
     assert t.status == "ready_to_merge"
-    assert seen["programmer"] == ["Brief.md", "Map - Engine.md"]
+    assert seen["builder"] == ["Brief.md", "Map - Engine.md"]
     assert (cfg.brain_pending_dir / t.id / "Brief.md").read_text() == BRIEF
     assert not (cfg.brain_pending_dir / t.id / "Notes.md").exists()
     assert "old brief" in (brain_dir / "Brief.md").read_text()  # unchanged until merged
@@ -55,7 +56,7 @@ def test_staged_notes_reach_reviewer_and_rerun_but_not_other_tickets(cfg):
         prompt = (spec.workdir / "ctx" / "prompt.md").read_text()
         seen.setdefault(role, []).append((sorted(p.name for p in staged.iterdir()) if staged.is_dir() else None,
                                           "ctx/brain-staged/" in prompt))
-        if role == "programmer" and not bounced:
+        if role == "builder" and not bounced:
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
         if role == "reviewer" and not bounced:
             assert (staged / "Brief.md").read_text() == BRIEF
@@ -69,8 +70,8 @@ def test_staged_notes_reach_reviewer_and_rerun_but_not_other_tickets(cfg):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
     assert seen["reviewer"][0] == (["Brief.md"], True)  # reviewer: staged notes, named in the prompt
-    assert seen["programmer"][0] == (None, False)  # first run: nothing staged yet
-    assert seen["programmer"][1] == (["Brief.md"], True)  # re-run after the bounce sees the earlier notes
+    assert seen["builder"][0] == (None, False)  # first run: nothing staged yet
+    assert seen["builder"][1] == (["Brief.md"], True)  # re-run after the bounce sees the earlier notes
     assert (cfg.brain_pending_dir / t.id / "Brief.md").read_text() == BRIEF  # still staged, not applied
     assert not (cfg.brain_dir / "Brief.md").exists()
 
@@ -136,6 +137,7 @@ def test_brain_disabled_adds_nothing(cfg):
 
 
 def test_planner_brain_areas_land_in_meta_and_drive_assemble(cfg):
+    cfg.workflow = old_roles()
     (cfg.brain_dir).mkdir()
     (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
     for a in ("Engine", "Board"):
@@ -160,7 +162,7 @@ def test_planner_brain_areas_land_in_meta_and_drive_assemble(cfg):
 
 def test_split_ticket_keeps_brain_areas(cfg):
     def agent(role, spec):
-        if role == "planner":
+        if role == "builder":
             (spec.workdir / "out" / "tickets" / "01-a.md").write_text(
                 "---\ntitle: A\nbrain_areas: [Engine, 'a/b']\n---\n## Goal\nx\n")
             write_result(spec, {"status": "success", "summary": "split"}, "# split\n")
@@ -175,6 +177,7 @@ def test_split_ticket_keeps_brain_areas(cfg):
 
 
 def test_planner_prompt_flags_missing_brain_only(cfg):
+    cfg.workflow = old_roles()
     prompts_seen = {}
 
     def agent(role, spec):
@@ -203,6 +206,7 @@ def test_planner_prompt_flags_missing_brain_only(cfg):
 
 
 def test_planner_large_coding_ticket_is_stored_as_medium(cfg):
+    cfg.workflow = old_roles()
     def agent(role, spec):
         if role == "planner":
             write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "large",
@@ -219,7 +223,7 @@ def test_planner_large_coding_ticket_is_stored_as_medium(cfg):
 
 def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             (d / "01-big.md").write_text("---\ntitle: Huge\nrole: programmer\ncomplexity: large\n---\n## Plan\nx\n")
             (d / "02-ui.md").write_text("---\ntitle: Screen\nrole: uiux\ncomplexity: medium\n---\n## Plan\ny\n")
@@ -236,6 +240,7 @@ def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
 
 
 def test_planner_ticket_inherited_large_is_clamped(cfg):
+    cfg.workflow = old_roles()
     def agent(role, spec):
         if role == "planner":
             write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\n")
@@ -273,7 +278,7 @@ def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
     e = make_engine(cfg, agent)
     e.board.create("Add feature")
     run_until_quiet(e)
-    assert {s.role for s in specs} >= {"planner", "programmer", "reviewer", "tester"}
+    assert {s.role for s in specs} == {"builder", "reviewer"}
     for s in specs:
         assert s.env["GIT_AUTHOR_NAME"] == "koi", s.role
         assert s.env["GIT_COMMITTER_NAME"] == "koi", s.role
@@ -288,12 +293,12 @@ def test_brain_not_updated_event_when_coding_run_stages_nothing(cfg):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"  # a warning, never a block
     ev = [x for x in e.store.events(200) if x["kind"] == "brain_not_updated"]
-    assert len(ev) == 1 and "programmer" in ev[0]["message"]
+    assert len(ev) == 1 and "builder" in ev[0]["message"]
 
 
 def test_no_brain_not_updated_event_when_notes_staged(cfg):
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
         happy_agent(role, spec)
 
@@ -305,7 +310,7 @@ def test_no_brain_not_updated_event_when_notes_staged(cfg):
 
 def test_brain_warning_after_merge_for_broken_links_and_big_notes(cfg):
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(
                 "---\nupdated: 2026-12-08\n---\n[[Map - Gone]] [[T-001]]\n" + "line\n" * 50)
         happy_agent(role, spec)
@@ -342,16 +347,16 @@ def test_brain_unstage_and_partial_decisions_through_the_engine(cfg):
 
     def agent(role, spec):
         out = spec.workdir / "out" / "brain"
-        if role == "programmer":
+        if role == "builder":
             (out / "Brief.md").write_text(BRIEF)
             (out / "Decisions.md").write_text("- new line\n")
         happy_agent(role, spec)
 
     e = make_engine(cfg, agent)
     t = e.board.create("Add feature")
-    e.stage_brain(t.id, _write_out(cfg, {"Brief.md": BRIEF, "Decisions.md": "- new line\n"}), "programmer")
+    e.stage_brain(t.id, _write_out(cfg, {"Brief.md": BRIEF, "Decisions.md": "- new line\n"}), "builder")
     assert (pend / t.id / "Brief.md").exists()
-    e.stage_brain(t.id, _write_out(cfg, {"Brief.md.delete": ""}), "programmer")
+    e.stage_brain(t.id, _write_out(cfg, {"Brief.md.delete": ""}), "builder")
     assert not (pend / t.id / "Brief.md").exists()
     assert any(ev["kind"] == "brain_unstaged" for ev in e.store.events(100))
     e.apply_brain(e.board.get(t.id))
@@ -377,7 +382,7 @@ def test_oversize_brain_note_is_split_not_rejected(cfg):
     big = "---\nupdated: 2026-12-08\ntags: [x]\n---\n# Engine\n\n" + "".join(f"- fact {i} [[Map]]\n" for i in range(80))
 
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "out" / "brain" / "Map - Engine.md").write_text(big)
         happy_agent(role, spec)
 

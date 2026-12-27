@@ -8,7 +8,7 @@ import re
 
 from koi import gitops
 
-UNLABELLED = "standard (unlabelled)"  # `standard` was the only default before tickets were labelled
+UNLABELLED = "unlabelled"  # tickets from before koi recorded the pipeline
 _REVERT = re.compile(r'^Revert "(T-\d+)\b')  # what `git revert` writes for koi's "T-xxx: ..." commits
 
 

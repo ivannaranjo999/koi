@@ -66,8 +66,10 @@ class FakeDocker:
 
     def _ps(self, args):
         want = [a.removeprefix("label=").split("=", 1) for a in args if a.startswith("label=")]
+        with self.lock:  # another thread may add its container right now
+            found = [(n, c) for n, c in self.containers.items() if all(c["labels"].get(k) == v for k, v in want)]
         rows = ["\t".join([n, c["state"], c["labels"].get("koi.instance", ""), c["labels"].get("koi.process", "")])
-                for n, c in self.containers.items() if all(c["labels"].get(k) == v for k, v in want)]
+                for n, c in found]
         return self._out(args, out="\n".join(rows))
 
     def _rm(self, args):

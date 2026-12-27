@@ -16,6 +16,7 @@ from koi.telegram import TelegramBot
 
 from conftest import git, settle
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 CLOSED = "stopped: the ticket was closed"
 
@@ -163,7 +164,7 @@ def test_a_whole_run_of_the_pipeline_stops_nothing(cfg):
 def test_reason_covers_every_way_out():
     def why(status, human=None):
         return person_stop.reason(Ticket(None, {"id": "T-001", "status": status, HUMAN_STATUS: human or status}, ""),
-                                  w.default_workflow())
+                                  old_roles())
 
     assert why("done") == "the ticket was closed" and why("dropped") == "the ticket was dropped"
     assert why("needs_human") == "the ticket was moved to needs_human"
@@ -215,6 +216,8 @@ def busy(cfg, auto_merge, key):
 @pytest.mark.parametrize("key", ["check", "merge"])
 @pytest.mark.parametrize("quick", [False, True])  # quick: resumed before the stopped command returned
 def test_background_work_is_stopped(cfg, key, quick):
+    if key == "check":  # the check after the tester
+        cfg.workflow = old_roles()
     e, tid = busy(cfg, False, key)
     status, starts = e.board.get(tid).status, len(e.runner.started)
     e._shows_queue = True
