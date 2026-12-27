@@ -48,10 +48,9 @@ def merged(e, tid):
     return e.board.get(tid).status == "done"
 
 
-def test_preset_names_and_standard_unchanged():
-    assert preset("default").name == default_workflow().name == "default" and preset("standard").name == "standard"
+def test_preset_names():
+    assert preset("default").name == default_workflow().name == "default"
     assert parse_workflow([{"id": "done"}]).name == "custom"
-    assert preset("standard").get("backlog").roles == ["planner"]
 
 
 def test_default_loads_from_config():

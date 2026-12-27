@@ -280,10 +280,6 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "arg": {
             "default": "one builder session, a small diff review, merge (also without a `workflow:` key)",
             "design": "default, and design work waits for your OK before it merges",
-            "standard": "planner, programmer, reviewer, tester, merge",
-            "solo": "plan, then build: no review or test stages",
-            "strict": "standard plus a security review after review",
-            "docs-only": "plan, write, review: no test stage",
         },
     },
     "move": {"status": {

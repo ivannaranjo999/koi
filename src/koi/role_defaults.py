@@ -12,7 +12,8 @@ class RoleConfig:
     model: str = "auto"  # "auto" = pick by ticket complexity (see ModelsConfig); or a fixed model name
     max_parallel: int = 1
     max_turns: int = 60
-    tools: list[str] = field(default_factory=list)
+    # a role of the project's own without `roles.<name>.tools`; no Edit: koi keeps commits of the build roles only
+    tools: list[str] = field(default_factory=lambda: ["Read", "Glob", "Grep", "Write", "Bash"])
 
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {

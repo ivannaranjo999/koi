@@ -148,7 +148,7 @@ def test_gates(proj, capsys):
 def test_settings(proj):
     assert cli.main(["config", "set", "kai.model", "sonnet"]) == 0
     assert cli.main(["-p", "demo", "config", "set", "billing.max_parallel", "2"]) == 0
-    assert cli.main(["workflow", "preset", "standard"]) == 0 and cli.main(["workflow", "show"]) == 0
+    assert cli.main(["workflow", "preset", "default"]) == 0 and cli.main(["workflow", "show"]) == 0
     assert cli.main(["role", "ls"]) == 0 and cli.main(["skill", "ls"]) == 0
     assert config_mod.load_global().kai.model == "sonnet"
     cfg = config_mod.load("demo")

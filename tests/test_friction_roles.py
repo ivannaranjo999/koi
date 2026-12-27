@@ -8,6 +8,7 @@ from koi import friction_doctor
 from koi.board import Board
 from koi.store import Store
 from koi.workflow import parse_workflow, preset
+from workflows import old_roles
 
 
 def _bad_runs(cfg, tmp_path, role):
@@ -27,19 +28,17 @@ def _warned(cfg):
 
 @pytest.mark.parametrize("name,role,warns", [
     ("default", "planner", False),
-    ("standard", "planner", True),
+    ("old roles", "planner", True),
     ("default", "builder", True),
     ("default", "uiux", True),  # a split part can be for uiux, in no stage's role list
     ("default", "resolver", True),  # runs outside stages
     ("default", "architect", True),  # the weekly review, in no stage's role list
     ("default", "programmer", False),  # the builder builds programmer parts
     ("default", "tester", False),
-    ("standard", "builder", False),
-    ("strict", "security", True),
-    ("solo", "reviewer", False),
+    ("old roles", "builder", False),
 ])
 def test_warns_only_for_roles_of_the_workflow(cfg, tmp_path, name, role, warns):
-    cfg.workflow = preset(name)
+    cfg.workflow = old_roles() if name == "old roles" else preset(name)
     _bad_runs(cfg, tmp_path, role)
     assert _warned(cfg) == ([role] if warns else [])
 

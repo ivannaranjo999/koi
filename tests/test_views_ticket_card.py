@@ -9,6 +9,7 @@ from koi import activities, cli, config as config_mod, glance, paths, projects, 
 from koi.board import Board
 from koi.store import Store
 from koi.views import ticket_card
+from workflows import old_roles
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def test_a_held_ticket_keeps_its_stage(proj, status):
 
 def test_testing_stage_of_the_standard_preset(proj):
     t = proj[1].create("x", status="testing")
-    assert "> test   merge" in ticket_card.stage_line(t, workflow.preset("standard"), 80, False)
+    assert "> test   merge" in ticket_card.stage_line(t, old_roles(), 80, False)
 
 
 def test_custom_workflow(proj, narrow):

@@ -9,7 +9,7 @@ import pytest
 
 from koi.config import Config
 from koi.runners import RunState
-from koi.workflow import preset
+from workflows import old_roles
 
 
 @pytest.fixture(autouse=True)
@@ -136,7 +136,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
     c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
-    c.workflow = preset("standard")  # most engine tests drive planner to tester; the others set their own
+    c.workflow = old_roles()  # most engine tests drive planner to tester; the others set their own
     return c
 
 

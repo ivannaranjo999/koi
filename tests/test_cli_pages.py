@@ -47,9 +47,9 @@ def test_workflow_set_from_a_file_and_from_stdin(proj, tmp_path, monkeypatch):
     f.write_text(STAGES)
     assert koi("workflow", "set", "--from", str(f)) == 0
     assert config_mod.load("demo").workflow.ids == ["backlog", "in_progress", "done"]
-    pipe(monkeypatch, "standard\n")
+    pipe(monkeypatch, "design\n")
     assert koi("workflow", "set", "--from", "-") == 0
-    assert settings.read_path("project", "demo", ["workflow"]) == (True, "standard")
+    assert settings.read_path("project", "demo", ["workflow"]) == (True, "design")
 
 
 @pytest.mark.parametrize("text, says", [
@@ -66,7 +66,8 @@ def test_workflow_set_invalid_changes_nothing(proj, monkeypatch, capsys, text, s
 
 
 def test_workflow_set_does_not_strand_tickets(proj, monkeypatch, capsys):
-    assert koi("workflow", "preset", "standard") == 0
+    pipe(monkeypatch, STAGES.replace("on_pass: done", "on_pass: testing\n- id: testing\n  roles: [tester]"))
+    assert koi("workflow", "set", "--from", "-") == 0
     board = Board.for_config(proj)
     t = board.create("Being tested", "", status="testing")
     before = saved()
