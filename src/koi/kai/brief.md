@@ -149,8 +149,8 @@ On: `koi -p NAME workflow preset design`; off: `koi -p NAME workflow preset defa
 Both replace the whole workflow. If `koi -p NAME workflow show` says `custom`, add or remove only the approve stage in the
 human's own list (steps 1 to 5; example: "Approval gates" in `/opt/koi/docs/workflow.md`). Only the human gives the OK.
 
-No setting lists topics agents must always ask about. `planner.questions` says whether the planner's questions hold a
-ticket (`auto`, `never_wait`, `always_wait`); it does nothing in a workflow without the role `planner`, such as `default`.
+No setting lists topics agents must always ask about. Agents decide by themselves and ask only when a
+person must decide (money, security, legal, privacy, irreversible or public steps); `koi todo ls` shows what they asked.
 
 ## Logins
 

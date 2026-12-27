@@ -32,16 +32,16 @@ def test_removed_parts_and_their_code_are_gone():
 
 def test_needs_you_covers_every_source_and_is_hidden_when_empty():
     assert re.search(r'<section id="needs"[^>]*hidden', MARKUP)
-    for i in ("gatesList", "holdsList", "questionsList", "deploysList", "needsList", "healthList"):
+    for i in ("gatesList", "holdsList", "deploysList", "needsList", "healthList"):
         assert f'id="{i}"' in MARKUP, i
-    for part in ("loadGates", "loadQuestions", "/api/actions", "dataNeedRow", "actionRow", "p.health", '"Done"'):
+    for part in ("loadGates", "/api/actions", "dataNeedRow", "actionRow", "p.health", '"Done"'):
         assert part in NEEDS, part
     holds = (assets.JS_DIR / "holds.js").read_text()
     assert 'send("retry", {note:' in holds  # a ticket held for another reason gets an answer field
 
 
 def test_ids_stay_out_of_the_foreground():
-    for name in ("needs.js", "home.js", "gates.js", "holds.js", "questions.js"):
+    for name in ("needs.js", "home.js", "gates.js", "holds.js"):
         js = (assets.JS_DIR / name).read_text()
         assert not re.search(r'el\("a",\{[^}]*\}[^)]*\}, \w\.ticket\)', js), name
     assert "title:ticket" in NEEDS  # the id is a tooltip on the title

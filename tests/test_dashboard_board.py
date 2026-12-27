@@ -58,7 +58,7 @@ def test_stage_selector_follows_board_visibility():
 
 
 def _open_ticket():
-    return INDEX[INDEX.index("// ---- Ticket view"):INDEX.index("// --- questions.js ---")]
+    return INDEX[INDEX.index("// ---- Ticket view"):INDEX.index("// --- gates.js ---")]
 
 
 def _function(name):

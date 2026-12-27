@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from koi import cli, config, gate_doctor, gates, ops, paths, places, proof, questions
+from koi import cli, config, gate_doctor, gates, ops, paths, places, proof
 from koi.board import Board
 from koi.store import Store
 from koi.telegram import TelegramBot
@@ -92,6 +92,8 @@ def test_answer_keeps_the_text(board, capsys, monkeypatch):
     (["answer", "{plain}", "G1", "x"], "does not wait for your OK"),
     (["show", "{plain}", "G1"], "does not wait for your OK"),
     (["done", "{tid}", "G2"], "no open gate G2"),
+    (["answer", "{tid}", "Q1", "x"], "no open gate Q1"),
+    (["answer", "DATA", "A1", "x"], "no ticket"),
     (["apply", "{tid}", "G1"], "approval gate"),
     (["done", "T-99", "G1"], "T-99"),
 ])
@@ -101,13 +103,12 @@ def test_errors_change_nothing(board, capsys, argv, why):
     assert why in capsys.readouterr().err and gate(board, ids["tid"])["state"] == "open"
 
 
-def test_defaults_never_answers_a_gate(board, capsys):
-    raw = [{"text": "Colour?", "default": "blue"}]
-    tid = mk(board, questions=questions.normalize(raw, now="2026-12-23 10:00"))
-    assert koi("todo", "answer", tid, "--defaults") == 0 and gate(board, tid)["state"] == "open"
-    with pytest.raises(SystemExit):
-        koi("todo", "answer", tid, "G1", "--defaults")
-    assert gate(board, tid)["state"] == "open"
+@pytest.mark.parametrize("argv", [["answer"], ["answer", "{}"], ["answer", "{}", "G1", "--defaults"], ["done", "{}", "G1", "junk"]])
+def test_usage_errors_change_nothing(board, argv):
+    tid = mk(board)
+    with pytest.raises(SystemExit) as e:
+        koi("todo", *[a.format(tid) for a in argv])
+    assert e.value.code == 2 and gate(board, tid)["state"] == "open"
 
 
 def test_status_ls_show_say_it_waits(board, capsys):

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Removed the planner questions with ids and defaults (`Q1`): `koi todo answer T-3 Q1`, `--defaults`, their card in Needs you, their line in `koi cost --overhead`, the `default` and `question` values of `koi todo --json`, and the setting `planner.questions`. An agent that needs your decision holds its ticket as before; answer it in Needs you or with `koi retry T-3 --note "…"` ([docs](docs/workflow.md#when-an-agent-asks-you)) (T-554).
 
 ## v0.14.4 (2026-12-27)
 - koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).

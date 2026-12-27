@@ -79,11 +79,8 @@ def test_what_does_not_wait_blocks_nothing(ctx):
     tid = board.create("Done", status="done").id
     board.update(tid, human_actions=[OPTIONAL, BLOCKING])
     board.create("Next", depends_on=[tid])
-    asked = board.create("Asked").id
-    board.update(asked, questions=[{"id": "Q1", "text": "Blue?", "kind": "go", "default": "yes", "status": "open"}])
     got = {k: n.impact.text for k, n in items(ctx).items()}
-    assert got == {(tid, "A1"): "blocks nothing: optional", (tid, "A2"): "blocks nothing: its ticket is closed",
-                   (asked, "Q1"): "blocks nothing: koi goes on with the default"}
+    assert got == {(tid, "A1"): "blocks nothing: optional", (tid, "A2"): "blocks nothing: its ticket is closed"}
 
 
 def test_release(ctx):
@@ -148,15 +145,13 @@ def test_order_most_blocking_first_everywhere(ctx, capsys):
 
 def test_rows_stay_when_the_impact_cannot_be_worked_out(ctx, monkeypatch):
     board, url = ctx[2], ctx[3]
-    board.update(board.create("Asked").id, human_actions=[OPTIONAL],
-                 questions=[{"id": "Q1", "text": "Blue?", "default": "yes", "status": "open"}])
+    board.update(board.create("Asked").id, human_actions=[OPTIONAL])
 
     def broken(*_):
         raise ValueError("broken")
     monkeypatch.setattr("koi.needs.Impacts", broken)
-    for view in ("questions", "actions"):
-        row, = json.loads(call(f"{url}/api/{view}")[1])[view]
-        assert row["blocks_line"] == "" and row["rank"] == 1
+    row, = json.loads(call(f"{url}/api/actions")[1])["actions"]
+    assert row["blocks_line"] == "" and row["rank"] == 1
 
 
 @pytest.mark.parametrize("impact,brief,detail", [
@@ -170,16 +165,6 @@ def test_wordings(impact, brief, detail):
     assert (impact.brief, impact.detail, impact.text) == (brief, detail, f"blocks {detail}")
 
 
-def test_questions_api_ranks(ctx):
-    board, url = ctx[2], ctx[3]
-    q = {"id": "Q1", "text": "Blue?", "default": "yes", "status": "open"}
-    board.update(board.create("Goes on").id, questions=[{**q, "kind": "go"}])
-    waits = board.create("Waits", status="needs_human").id
-    board.update(waits, questions=[{**q, "kind": "wait"}])
-    rows = json.loads(call(url + "/api/questions")[1])["questions"]
-    assert [(r["ticket"], r["rank"]) for r in rows][0] == (waits, 1) and rows[1]["rank"] == 2
-
-
 @pytest.mark.parametrize("command,reason,want", [
     ("koi done T-1", "x", "mark it done"), ("koi config set a.b 2 && koi retry T-1", "x", "raise the limit"),
     ("koi retry T-1 --to in_progress", "x", "built again"), ("koi retry T-1", "uiux has questions: a", "answer the agents"),
@@ -189,13 +174,13 @@ def test_todo_of_a_hold(command, reason, want):
 
 
 def test_every_other_kind_has_a_todo():
-    for kind in ("gate", "action", "question", "deploy", "tools", "data", "fetch", "rule"):
+    for kind in ("gate", "action", "deploy", "tools", "data", "fetch", "rule"):
         assert needs.todo(needs.Need(kind, "X", "", "", ""))
 
 
 def test_page_puts_what_blocks_nothing_last():
     page = page_source()
-    at = [page.index(f'id="{i}"') for i in ("gatesList", "holdsList", "questionsList", "needsList",
-                                            "questionsLaterList", "deploysList", "needsLaterList", "healthList")]
+    at = [page.index(f'id="{i}"') for i in ("gatesList", "holdsList", "needsList",
+                                            "deploysList", "needsLaterList", "healthList")]
     assert at == sorted(at)
-    assert page.count("blocksLine(") >= 9  # its definition and every kind of card
+    assert page.count("blocksLine(") >= 8  # its definition and every kind of card

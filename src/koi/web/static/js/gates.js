@@ -2,6 +2,7 @@
 // Titles, checklists, file names and logs come from agents: they only go in through el() as text nodes.
 // What the person typed per gate survives the 4 s refresh and is shared by Needs you and the ticket view.
 const GATE_DRAFTS = new Map(), DEPLOY_OPEN = new Set();
+const sinceNodes = (before, ts) => [before, whenEl(ts)];
 const gateKey = g => [g.project, g.ticket, g.id].join(" ");
 
 // A redraw keeps the keyboard where it was: same row, same control (and the cursor in a text box).
@@ -115,5 +116,5 @@ function ticketGate(t){
   if (!t.gate) return null;
   const row = gateRow(t.gate, {inTicket:true, onDone:msg=>{
     const done = el("p",{class:"muted",tabindex:-1}, msg+". koi moves the ticket within a few seconds."); row.replaceWith(done); done.focus(); }});
-  return el("div",{class:"questions"}, row);
+  return el("div",{class:"ingate"}, row);
 }

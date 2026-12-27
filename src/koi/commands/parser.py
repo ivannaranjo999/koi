@@ -164,9 +164,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    "koi job run deploy-dev (again). A house rule an agent proposes is a row of ticket RULES: koi todo apply RULES NAME "
                    "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
                    "A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
-                   "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
-                   "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
-                   "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
+                   "Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
                    "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back). A ticket an agent or koi handed to you is "
                    "listed with the reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
     _args_todo(s)

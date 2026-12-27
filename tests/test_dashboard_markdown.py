@@ -140,9 +140,9 @@ def test_a_shortened_text_keeps_no_half_mark():
 
 
 def test_the_ticket_view_and_questions_use_the_reader():
-    js = {n: (assets.JS_DIR / n).read_text() for n in ("ticket.js", "questions.js", "holds.js")}
+    js = {n: (assets.JS_DIR / n).read_text() for n in ("ticket.js", "holds.js")}
     assert "mdView(body)" in js["ticket.js"] and "mdView(h.text)" in js["ticket.js"] and "mdView(shown)" in js["ticket.js"]
-    assert "mdInline(shortAbout(body)" in js["ticket.js"] and "mdInline(q.text)" in js["questions.js"] and "mdInline(q)" in js["holds.js"] and "mdInline(q)" in js["ticket.js"]
+    assert "mdInline(shortAbout(body)" in js["ticket.js"] and "mdInline(q)" in js["holds.js"] and "mdInline(q)" in js["ticket.js"]
     assert "mdInline(i.text)" in (assets.JS_DIR / "runfeed.js").read_text()
     assert assets.JS_PARTS.index("core.js") < assets.JS_PARTS.index("markdown.js") < assets.JS_PARTS.index("ticket.js")
     assert "markdown.css" in assets.CSS_PARTS

@@ -6,7 +6,7 @@ import shlex
 
 import pytest
 
-from koi import cli, config, digest, gates, needs, ops, questions
+from koi import cli, config, digest, gates, needs, ops
 from koi.board import Board
 from koi.store import Store
 from engine_helpers import make_engine, run_until_quiet
@@ -14,7 +14,7 @@ from conftest import write_result
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 BLOCKING = {"id": "A1", "what": "Add the API key", "blocking": True, "status": "open"}
-WAIT = [{"text": "Delete the old data?", "kind": "wait"}]
+OLD = [{"id": "Q1", "text": "Port?", "default": "", "kind": "wait", "status": "open", "asked": "2026-12-01 10:00"}]  # by an older koi
 # name: (reason, return_to, extra front matter, item id, command, status after it)
 REASONS = {
     "question": ("uiux has questions: Which logo?; Dark or light?", None, {}, "", 'koi retry {t} --note "your answer"', "in_progress"),
@@ -31,8 +31,8 @@ REASONS = {
     "blocking action": ("blocking human action open: Add the API key", "done", {"human_actions": [BLOCKING]}, "A1",
                         "koi todo done {t} A1", "done"),
     "merged, nothing open": ("blocking human action open: Add the API key", "done", {}, "", "koi done {t}", "done"),
-    "planner question": ("planner has questions: Delete the old data?", "backlog", {"questions": questions.normalize(WAIT)}, "Q1",
-                         'koi todo answer {t} Q1 "your answer"', "needs_human"),  # koi moves it at its next tick
+    "planner question": ("planner has questions: Port?", "backlog", {"questions": OLD}, "",
+                         'koi retry {t} --note "your answer"', "backlog"),
 }
 
 
@@ -70,7 +70,7 @@ def surfaces(ctx, capsys):
     d = digest.build(cfg, store, board)
     out["digest"] = [r["id"] for r in d.needs_you], digest.render(d)
     assert f"needs you {len(rows)}" in digest.render(d)
-    dash = get("/api/gates")["gates"] + get("/api/gates")["holds"] + get("/api/questions")["questions"] + get("/api/actions")["actions"]
+    dash = get("/api/gates")["gates"] + get("/api/gates")["holds"] + get("/api/actions")["actions"]
     out["dashboard"] = [r["ticket"] for r in dash], json.dumps(dash)
     assert len(dash) == len(rows)
     return out
@@ -116,7 +116,7 @@ def test_the_telegram_command_works(cfg7):
 @pytest.mark.parametrize("status", ["done", "paused", "planned"])
 def test_a_closed_or_moved_ticket_is_not_listed(cfg7, capsys, status):
     _, _, board, _ = cfg7
-    t = board.create("Card", "", status="needs_human", questions=questions.normalize(["Port?"]) if status != "planned" else None)
+    t = board.create("Card", "", status="needs_human", questions=OLD)
     board.update(t.id, log="needs human: programmer failed 3 times; last: x")
     assert surfaces(cfg7, capsys)["todo"][0]
     ops.set_status(board, t.id, status, "moved")
@@ -126,12 +126,11 @@ def test_a_closed_or_moved_ticket_is_not_listed(cfg7, capsys, status):
 def test_all_kinds_count_the_same_and_what_holds_work_comes_first(cfg7, capsys):
     cfg, store, board, _ = cfg7
     a = board.create("Later", "", status="done", human_actions=[{**BLOCKING, "blocking": False}])
-    q = board.create("Asked", "", status="planned", questions=questions.normalize([{"text": "Colour?", "default": "blue"}]))
     g = board.create("Look", "", status="paused", gate=gates.new_gate(None, "approve", [], None, "2026-12-23T10:00:00+00:00"))
     h = board.create("Held", "", status="needs_human", human_actions=[BLOCKING])  # held for its own reason: both show
     assert [(n.kind, n.ticket) for n in needs.items(cfg, store, board.tickets())] == [
-        ("gate", g.id), ("hold", h.id), ("action", h.id), ("action", a.id), ("question", q.id)]
-    want = sorted([a.id, q.id, g.id, h.id, h.id])
+        ("gate", g.id), ("hold", h.id), ("action", h.id), ("action", a.id)]
+    want = sorted([a.id, g.id, h.id, h.id])
     got = {p: sorted(ids) for p, (ids, _) in surfaces(cfg7, capsys).items() if p != "status"}
     assert got == {p: want for p in got}
 
@@ -143,13 +142,6 @@ def test_the_reason_is_the_one_of_this_wait():
     assert needs.held(log + "- 2026-12-23 13:00 human: moved to needs_human\n") == (needs.BY_HAND, "2026-12-23 13:00")
     assert needs.held("- needs human: by an old koi\n") == ("by an old koi", "") and needs.held("no log") == (None, "")
     assert needs.asked("uiux has questions: One?; Two?") == ["One?", "Two?"] and needs.asked("x failed") == []
-
-
-def test_an_open_planner_question_does_not_hide_another_reason(cfg7):
-    cfg, store, board, _ = cfg7
-    t = board.create("Card", "", status="needs_human", questions=questions.normalize(["Port?"]))
-    board.update(t.id, log="needs human: ticket budget of $5.00 used up")
-    assert [n.kind for n in needs.items(cfg, store, board.tickets())] == ["hold", "question"]
 
 
 def test_an_agents_question_from_a_real_run(cfg):
@@ -165,8 +157,8 @@ def test_an_agents_question_from_a_real_run(cfg):
 
 def test_a_dropped_ticket_asks_for_nothing():
     from types import SimpleNamespace
-    t = SimpleNamespace(id="T-1", status="dropped", meta={"human_actions": [BLOCKING], "questions": questions.normalize(["Port?"])})
-    assert needs.open_actions(t) == [] and needs.open_questions(t) == [] and needs.hold(t) is None
+    t = SimpleNamespace(id="T-1", status="dropped", meta={"human_actions": [BLOCKING]})
+    assert needs.open_actions(t) == [] and needs.hold(t) is None
 
 
 def test_json_only_lists(cfg7):

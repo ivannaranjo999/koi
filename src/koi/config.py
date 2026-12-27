@@ -17,17 +17,16 @@ from koi import deploy_config, effort as effort_mod, executors, local_ai, paths,
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (  # noqa: F401  (re-exported)
-    _build_issues, _build_mcp, _build_planner, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
+    _build_issues, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
     _legacy_billing, _yaml_off)
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
     ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
-    GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LaneConfig, LimitsConfig, McpConfig, PlannerConfig, ProofConfig,
+    GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LaneConfig, LimitsConfig, McpConfig, ProofConfig,
     RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
-from koi.questions import MODES as QUESTION_MODES  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.run_folders import RunsConfig
 from koi.settings_aliases import fold_raw, git_section
@@ -58,7 +57,6 @@ class Config:
     runs: RunsConfig = field(default_factory=RunsConfig)
     architecture_review: ArchitectureReviewConfig = field(default_factory=ArchitectureReviewConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
-    planner: PlannerConfig = field(default_factory=PlannerConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -281,7 +279,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         runs=_build(RunsConfig, raw.get("runs")),
         architecture_review=_build(ArchitectureReviewConfig, raw.get("architecture_review")),
         issues=_build_issues(raw.get("issues")),
-        planner=_build_planner(raw.get("planner")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
