@@ -175,11 +175,6 @@ class SkillsConfig:
 
 
 @dataclass
-class PlannerConfig:
-    questions: str = "auto"  # auto | never_wait | always_wait: may the planner's questions hold a ticket
-
-
-@dataclass
 class SweepConfig:
     enabled: bool = True  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
     reruns: int = 3  # reruns of failing tests (all fail = failing, any pass = flaky)

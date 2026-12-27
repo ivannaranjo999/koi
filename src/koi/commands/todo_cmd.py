@@ -1,4 +1,4 @@
-"""`koi todo`: what waits for a person. Routes approval gates, planner questions and DATA rows to their modules,
+"""`koi todo`: what waits for a person. Routes approval gates and DATA rows to their modules,
 and lists everything `koi.needs` finds (`todo_list`)."""
 from __future__ import annotations
 
@@ -6,15 +6,15 @@ import sys
 
 from koi import cli, human_actions, needs, ops, prompt
 from koi.board import Board
-from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo, rules_todo, todo_list, tools_todo
+from koi.commands import data_todo, deploy_todo, gate_todo, rules_todo, todo_list, tools_todo
 
 
 def cmd_actions(args) -> int:
-    is_answer = answers_cmd.handles(args)  # first: it rejects answer-only extras on other verbs
+    text = getattr(args, "text", None)  # `koi actions` has none
+    if text and args.action != "answer":  # an answer's text with another verb is not silently dropped
+        cli._SUBS[args.cmd].error(f"unrecognized arguments: {' '.join(text)} (only for `koi todo answer`)")
     if gate_todo.handles(args):
         return gate_todo.run(args)
-    if is_answer:
-        return answers_cmd.run(args)
     if getattr(args, "json", False) and args.action != "list":
         cli._SUBS[args.cmd].error("--json lists: use it with `koi todo` or `koi todo ls`")
     if deploy_todo.handles(args):  # a failed deploy: the DEPLOY pseudo ticket

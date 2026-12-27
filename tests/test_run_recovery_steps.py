@@ -47,7 +47,7 @@ CASES = {
     "failed, attempts used up": ("programmer", _agent(status="failed"), {"attempts": 9}),
     "asks a person": ("programmer", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
     "plan": ("planner", _agent(investigation="found it"), {"status": "backlog"}),
-    "plan with a question": ("planner", _agent(questions=["Which one?"]), {"status": "backlog"}),
+    "plan with a question": ("planner", _agent(status="needs_human", questions=["Which one?"]), {"status": "backlog"}),
     "split": ("planner", _agent(PARTS), {"status": "backlog", "priority": 3}),
     "build": ("builder", _agent(PARTS), {**FLOOR, "status": "in_progress"}),
     "build that splits": ("builder", _agent(PARTS, "found it"), STARTED),

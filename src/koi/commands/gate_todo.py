@@ -9,14 +9,14 @@ from koi import cli, gates, paths, prompt, proof, textfmt, times
 from koi.board import Board, Ticket
 
 _ID = re.compile(r"g\d+", re.IGNORECASE)
-_VERBS = ("answer", "show", "resolve", "apply")  # `done` arrives as resolve
+_VERBS = ("show", "resolve", "apply")  # `done` arrives as resolve
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # names of agent-written files must not drive the terminal
 
 
 def handles(args) -> bool:
-    """True for a verb on an item `G<n>`. `--defaults` belongs to planner questions only, never to a gate."""
+    """True for `koi todo answer`, which only a gate takes, and for the other verbs on an item `G<n>`."""
     item = (getattr(args, "action_id", None) or "").strip()
-    return args.action in _VERBS and bool(_ID.fullmatch(item)) and not getattr(args, "defaults", False)
+    return args.action == "answer" or (args.action in _VERBS and bool(_ID.fullmatch(item)))
 
 
 def screenshots(cfg, tid: str) -> list[str]:
@@ -66,8 +66,8 @@ def _ask(g: dict, args) -> str:
 
 
 def run(args) -> int:
-    if not args.id:
-        cli._missing(args.cmd, "ticket")
+    if not args.id or not args.action_id:  # only `answer` comes without an id
+        cli._missing(args.cmd, "ticket, gate id")
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
     try:

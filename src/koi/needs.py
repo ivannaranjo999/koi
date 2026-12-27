@@ -3,7 +3,7 @@
 `items` gives every open item of a project with a short text and the exact command that deals with it. A new kind of
 item is added here, never in one of the places that show the list, so their lists and counts cannot disagree.
 Read only, no AI. A ticket in `needs_human` is always in the list: as a `hold` with the reason from its log, unless its
-own open planner question or blocking action (which end the wait) are listed already.
+own blocking action (which ends the wait) is listed already.
 """
 
 from __future__ import annotations
@@ -12,13 +12,12 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, rule_proposals, times, tool_update
+from koi import data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, times, tool_update
 from koi import dropped
-from koi.board import CLOSED, Board, BrokenTicketError, normalize_id
+from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
 
-ASK_NOTHING = (*CLOSED, "paused")  # closed, or stopped by the person: their questions wait for nobody
 NO_REASON = "needs a decision"  # e.g. a hand edit of the ticket file
 BY_HAND = "you moved it to Needs you"
 _ENTRY = re.compile(r"\s*-\s+(?:(\d{4}-\d\d-\d\d \d\d:\d\d)\s+)?(?:\S+:\s+)?needs human: (.*)")
@@ -30,9 +29,9 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | dropped | question | action | deploy | tools | data | fetch | rule
+    kind: str  # gate | hold | dropped | action | deploy | tools | data | fetch | rule
     ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, RULES
-    id: str  # G1, Q1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
+    id: str  # G1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
     title: str = ""
@@ -40,7 +39,7 @@ class Need:
     since: str = ""  # as stored: host local time, or ISO UTC for a gate
     chat: str = ""  # the same as a Telegram command, when there is one
     obj: Any = field(default=None, compare=False, repr=False)  # the ticket
-    raw: dict = field(default_factory=dict, compare=False, repr=False)  # the gate, question or action
+    raw: dict = field(default_factory=dict, compare=False, repr=False)  # the gate or action
     impact: Impact = field(default=Impact(), compare=False)  # what it blocks; set by `ticket_items` and `items`
 
     def as_dict(self) -> dict:
@@ -49,8 +48,7 @@ class Need:
                 "text": times.localize(self.text), "command": self.command, "waits": self.waits,
                 "blocks": self.impact.text, "blocks_tickets": [*self.impact.tickets, *self.impact.parents],
                 "blocks_release": self.impact.release, "todo": todo(self),
-                "since": self.since or None, "why": self.raw.get("why") or None, "how": self.raw.get("how") or None,
-                "default": self.raw.get("default") or None}
+                "since": self.since or None, "why": self.raw.get("why") or None, "how": self.raw.get("how") or None}
 
 
 def _line(text: Any) -> str:
@@ -94,14 +92,16 @@ def wants_answer(reason: str) -> bool:
     return reason == NO_REASON or bool(_ASKED.match(reason) or _DECISION.match(reason))
 
 
-def _listed_otherwise(t, reason: str | None) -> bool:
-    """The wait ends with an item that is listed itself, or it is answered and koi acts at its next tick."""
-    waiting = questions.waiting(t)
-    if waiting:
-        return reason is None or reason.startswith("planner has questions")
-    if any(q.get("kind") == "wait" and q.get("status") == "answered" and not q.get("handled")
-           for q in questions.questions(t)):
-        return True
+def answer_since(t) -> str:
+    """Since when an agent's question holds the ticket (as in its log); "" when it waits for no answer."""
+    if t.status != NEEDS_HUMAN:
+        return ""
+    reason, since = held(t.text())
+    return since if reason and wants_answer(reason) else ""
+
+
+def _listed_otherwise(t) -> bool:
+    """The wait ends with an item that is listed itself."""
     return t.meta.get("return_to") == "done" and bool(human_actions.blocking_open(t))
 
 
@@ -134,7 +134,7 @@ def hold(t, cfg=None, store=None) -> Need | None:
     if t.status != NEEDS_HUMAN:
         return None
     reason, since = held(t.text())
-    if _listed_otherwise(t, reason):
+    if _listed_otherwise(t):
         return None
     reason = reason or NO_REASON
     command = hold_command(t, reason, cfg, store)
@@ -143,19 +143,6 @@ def hold(t, cfg=None, store=None) -> Need | None:
 
 
 # ---------------------------------------------------------------- the other kinds
-def open_questions(t) -> list[dict]:
-    """The planner questions of a ticket that are still worth an answer."""
-    return [] if t.status in ASK_NOTHING else questions.open_questions(t)
-
-
-def _question(t, q: dict) -> Need:
-    waits = q.get("kind") == "wait" and t.status == NEEDS_HUMAN
-    # without a text koi asks in the terminal: the way to answer yes or no
-    command = f"koi todo answer {t.id} {q['id']}" + ("" if q.get("yes_no") else ' "your answer"')
-    return Need("question", t.id, str(q["id"]), _line(q.get("text")), command, t.title, waits, str(q.get("asked") or ""),
-                f"/retry {t.id} your answer" if waits else "", t, q)
-
-
 def open_actions(t) -> list[dict]:
     """The human actions of a ticket still to do. A done ticket keeps them (set a key, publish); a dropped one not."""
     return [] if t.status == "dropped" else human_actions.open_actions(t)
@@ -211,8 +198,6 @@ _TODO = {"gate": "look at the result, then approve it or say what to change",
 
 def todo(n: Need) -> str:
     """One line in plain words: what the person does about it."""
-    if n.kind == "question":
-        return "answer it, or take the default" if n.raw.get("default") else "answer it"
     if n.kind == "action" and n.raw.get("setting"):
         return "apply the setting, or change it yourself and mark this done"
     if n.kind != "hold":
@@ -244,7 +229,6 @@ def ticket_items(cfg, store, tickets) -> list[Need]:
     out += [n for t in tickets if (n := hold(t, cfg, store))]
     out += dropped_deps(cfg, tickets)
     out += [_action(t, a) for t in tickets for a in open_actions(t)]
-    out += [_question(t, q) for t in tickets for q in open_questions(t)]
     return _with_impact(cfg, store, tickets, out)
 
 

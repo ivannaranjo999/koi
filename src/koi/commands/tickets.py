@@ -13,7 +13,7 @@ from koi.board import CLOSED, Board
 from koi.store import Store
 from koi import cli
 from koi import gates
-from koi.commands import answers_cmd, drop_cmd
+from koi.commands import drop_cmd
 from koi.views import notes as notes_view
 
 
@@ -326,7 +326,7 @@ def cmd_ls(args) -> int:
         return 0
     snap = queue_mod.load(store)
     if args.json:
-        notes = answers_cmd.with_waits(_queue_notes(snap), rows)
+        notes = notes_view.with_waits(_queue_notes(snap), rows)
         print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
                           for t in rows], indent=2))

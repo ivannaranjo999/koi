@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from koi.board import CLOSED, normalize_id
 
 FULL, SHORT = 6, 3  # how many ticket ids a sentence and a table cell name before "and N more"
-NOTHING = {"action": "optional", "question": "koi goes on with the default"}  # why an item that does not wait blocks nothing
+NOTHING = {"action": "optional"}  # why an item that does not wait blocks nothing
 
 
 @dataclass(frozen=True)
@@ -109,8 +109,7 @@ class Impacts:
         if t is None:
             return Impact()
         if not need.waits:
-            goes_on = need.kind != "question" or need.raw.get("default")
-            return Impact(why_not=NOTHING.get(need.kind, Impact.why_not) if goes_on else Impact.why_not)
+            return Impact(why_not=NOTHING.get(need.kind, Impact.why_not))
         if t.status in CLOSED:
             return Impact(why_not="its ticket is closed")
         behind = self._behind(t.id)

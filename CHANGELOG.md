@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Removed the planner questions with ids and defaults (`Q1`): `koi todo answer T-3 Q1`, `--defaults`, their card in Needs you, their line in `koi cost --overhead`, the `default` and `question` values of `koi todo --json`, and the setting `planner.questions`. An agent that needs your decision holds its ticket as before; answer it in Needs you or with `koi retry T-3 --note "…"` ([docs](docs/workflow.md#when-an-agent-asks-you)) (T-554).
 
 ## v0.14.3 (2026-12-27)
 - kAI knows the step "Your OK" for design changes: when it sets up a project with a UI it asks "Do you want to see design changes before they merge?" (default no), and it turns the step on or off later when you say so ([docs](docs/kai.md#setup-mode-koi-init)) (T-568).

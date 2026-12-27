@@ -235,11 +235,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
                    "released, needs_human", {}),
     }),
-    "planner": (config_mod.PlannerConfig, {
-        "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
-                      "never_wait (work starts on the default answer), always_wait (work waits for your answer)",
-                      {"choices": config_mod.QUESTION_MODES}),
-    }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),

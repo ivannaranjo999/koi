@@ -36,7 +36,7 @@ class ApprovalMixin:
             if g and t.status != "paused":  # a paused ticket comes back to its question
                 self._left_gate(t, g)
             return
-        if self._answer_must_wait(t):
+        if self._still_busy(t):
             return
         stage = self.cfg.workflow.get(t.status)
         last = self.store.last_run(t.id, BUILD_ROLES)
@@ -56,6 +56,11 @@ class ApprovalMixin:
             self._pass(t, "", f"{stage.id}: no OK needed, {why}")
         else:
             self._ask(t, g, stage, run)
+
+    def _still_busy(self, t: Ticket) -> bool:
+        """An agent works on the ticket or its merge is under way: act on the decision when that is over."""
+        return (t.id == self._landing or any(r["ticket_id"] == t.id for r in self.store.active_runs())
+                or any(t.id == lead or t.id in c["members"] for lead, c in self._merges.items()))
 
     def _no_ok_needed(self, t: Ticket, stage: Stage) -> str:
         """Why this stage does not ask about the ticket (`when`), or ''."""
