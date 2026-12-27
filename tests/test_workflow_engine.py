@@ -137,4 +137,4 @@ def test_multi_role_stage_gets_the_combined_prompt(cfg):
     e = make_engine(cfg, script)
     e.board.create("x", status="review")
     run_until_quiet(e, 3)
-    assert "reviewer" in prompts[0].lower() and "diffreview" in prompts[0].lower()
+    assert "reviewer" in prompts[0].lower() and "add-on: diff review" in prompts[0].lower()

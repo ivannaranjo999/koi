@@ -245,7 +245,7 @@ NEXT    1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
 
 WAITS FOR      N  TICKETS                                             STARTS WHEN
 usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022     session catches up
-role limit     3  T-043 T-044 T-045                                   a tester is free
+role limit     3  T-043 T-044 T-045                                   a reviewer is free
 you            3  T-054 T-055 T-056                                   you answer
 T-034          2  T-023 T-024                                         T-034 is done
 same files     2  T-025 T-026                                         those tickets merge
@@ -368,7 +368,7 @@ PICKS NOW
 ROLE        SIZE    PICKS  EFFORT   WHY           OK    RUNS
 programmer  medium  opus   default  quality bias  100%     3
 reviewer    medium  opus   default  quality bias  100%     3
-tester      medium  haiku  low      too few runs  50%      2
+uiux        small   haiku  low      too few runs  50%      2
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```
@@ -378,7 +378,7 @@ PICKS NOW
 ROLE        SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
 programmer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
 reviewer    medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
-tester      medium  haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
+uiux        small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```

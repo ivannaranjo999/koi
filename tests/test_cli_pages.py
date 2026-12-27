@@ -140,8 +140,8 @@ def test_role_set_makes_a_custom_role(proj, tmp_path):
 def test_role_set_refuses_empty_and_huge_text(proj, monkeypatch, capsys, text):
     pipe(monkeypatch, text)
     assert koi("role", "set", "reviewer", "--from", "-") == 1
-    assert "tester was not changed" in capsys.readouterr().err
-    assert not (paths.project_roles_dir("demo") / "tester.md").exists()
+    assert "reviewer was not changed" in capsys.readouterr().err
+    assert not (paths.project_roles_dir("demo") / "reviewer.md").exists()
 
 
 # ------------------------------------------------------------------ runs, summary, release

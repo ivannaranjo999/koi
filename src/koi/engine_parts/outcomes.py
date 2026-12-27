@@ -184,7 +184,7 @@ class OutcomesMixin:
         idx = names.index(used) if used in names else None
         if idx is None or idx >= len(TIERS) - 1:
             return None
-        if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
+        if str(t.meta.get("model") or "auto") != "auto" or self._role_cfg(role).model != "auto":
             return None
         floors = dict(t.meta.get("min_tiers") or {})
         floors[role] = TIERS[idx + 1]

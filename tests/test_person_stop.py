@@ -289,7 +289,7 @@ def test_resolver_run_of_a_closed_ticket_is_stopped(cfg, tmp_path):
 
 
 def test_merge_stops_when_a_partner_is_closed(cfg):
-    e, tid = busy(cfg, False, "merge")
+    e, tid = busy(cfg)
     other = e.board.create("Partner", status="ready_to_merge")
     e._merges[tid]["members"].append(other.id)
     close(e, other.id)
