@@ -115,7 +115,7 @@ def prompts_of(cfg, title="Job", ticks=12, **meta):
     def agent(role, spec):
         seen.setdefault(role, (spec.workdir / "ctx" / "prompt.md").read_text())
         happy_agent("programmer" if role in ("builder", "uiux") else role, spec)
-        if role in ("reviewer", "security"):
+        if role == "reviewer":
             write_result(spec, {"status": "success", "verdict": "approve", "summary": "ok"})
 
     e = make_engine(cfg, agent)
@@ -136,7 +136,7 @@ def test_every_preset_guides_only_the_coding_runs(cfg, name):
 
 
 def test_uiux_ticket(cfg):
-    cfg.workflow = workflow.preset("standard")
+    cfg.workflow = workflow.preset("default")
     seen = prompts_of(cfg, status="planned", role="uiux")
     assert MARK in seen["uiux"] and MARK not in seen["reviewer"]
 
