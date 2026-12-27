@@ -31,7 +31,8 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 - Knowledge: ask if there are notes outside the repository that agents must read first (an Obsidian vault, a style
   guide). You cannot see them: ask for the path and the files to read first, then
   `koi -p {{name}} config set knowledge.sources "[{path: FOLDER, read_first: [FILE]}]"`. Agents get copies.
-- Tools: mention MCP servers and skills only if they matter for this project.
+- Tools: mention MCP servers only if they matter for this project.
+- Skills: only if one clearly fits, suggest it as your instructions say ("Which skills would help here?"). Else say nothing.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
 - Only if the human asks: no setting lists topics agents must always ask about. They ask only

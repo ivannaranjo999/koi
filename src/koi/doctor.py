@@ -19,7 +19,7 @@ from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_
                                 check_routines, check_routing, check_tickets)
 from koi.runner_doctor import (_ci_runtimes_in_image, _claude_version, _runtime_binary, check_ci,  # noqa: F401 - re-exported
                                check_runner)
-from koi.skills_doctor import _SKILL_LINK, _skill_problems, check_skills  # noqa: F401 - re-exported
+from koi.skills_doctor import _SKILL_LINK, _skill_problems, check_skill_use, check_skills  # noqa: F401 - re-exported
 from koi.tool_doctor import (check_claude_cli, check_credentials, check_tools, check_versions,  # noqa: F401 - re-exported
                              tools_in_use)
 
@@ -171,6 +171,7 @@ def doctor(cfg: Config, show_all: bool = False) -> tuple[str, int]:
     from koi import finished_branches, local_probe
     checks = run_checks(cfg)
     checks += local_probe.prompt_checks(cfg, checks)  # not in run_checks: the hourly health scan must not load a model
+    checks += check_skill_use(cfg)
     bad = [c for c in checks if c.required and not c.ok]
     warn = sum(1 for c in checks if not c.ok and not c.required)
     lines = [table(checks, show_all), "",
