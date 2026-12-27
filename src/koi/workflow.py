@@ -77,6 +77,13 @@ class Stage:
     def writes_code(self) -> bool:
         return self.kind == "agent" and bool(self.roles) and self.roles[0] in BUILD_ROLES
 
+    @property
+    def asks_about(self) -> str:
+        """Which tickets an approve stage asks a person about, in words (the rule: `ui_work.is_design`)."""
+        if self.when == "design":
+            return "design work (uiux tickets, and tickets their agent marked as a design change)"
+        return "every ticket"
+
 
 @dataclass
 class Workflow:
@@ -135,7 +142,7 @@ def _standard() -> Workflow:
 
 
 def _design() -> Workflow:
-    """`default`, and design work (a uiux ticket, or one with screenshots) waits for a person's OK before it merges."""
+    """`default`, and design work (`ui_work.is_design`) waits for a person's OK before it merges."""
     wf = default_workflow()
     i = wf.ids.index("review")
     wf.stages[i].on_pass = "approve"

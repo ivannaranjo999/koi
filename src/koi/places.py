@@ -35,8 +35,7 @@ def heading(place: str) -> str:
 
 def gate_lines(workflow) -> list[str]:
     """One line per approve stage of a workflow: which tickets it asks about, and what follows the OK."""
-    about = {"design": "design work (uiux tickets and tickets with screenshots)"}
-    return [f"{s.id}: asks for your OK about {about.get(s.when, 'every ticket')}, then {s.on_pass}"
+    return [f"{s.id}: asks for your OK about {s.asks_about}, then {s.on_pass}"
             for s in workflow.stages if s.kind == "approve"]
 
 

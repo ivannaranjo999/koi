@@ -6,7 +6,7 @@ feedback, not a failure: no bounce, no failed attempt, no loop and no judgement 
 
 from __future__ import annotations
 
-from koi import gates, proof, push_text
+from koi import gates, push_text, ui_work
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES, _now
 from koi.workflow import Stage
@@ -51,7 +51,7 @@ class ApprovalMixin:
             return
         elif mine is None and (why := self._no_ok_needed(t, stage)):
             # `when` only decides about a ticket never asked about: once asked, every later coding run needs an OK
-            # too, also after an earlier OK and also without screenshots
+            # too, also after an earlier OK
             self._decide("approval", "skipped", why, t.id)
             self._pass(t, "", f"{stage.id}: no OK needed, {why}")
         else:
@@ -64,12 +64,9 @@ class ApprovalMixin:
 
     def _no_ok_needed(self, t: Ticket, stage: Stage) -> str:
         """Why this stage does not ask about the ticket (`when`), or ''."""
-        if stage.when != "design" or t.role == "uiux":
+        if stage.when != "design" or ui_work.is_design(t, [r["role"] for r in self.store.runs(t.id)]):
             return ""
-        latest = proof.latest(self._proofs(t.id)) or {}
-        if any(proof._kind(str(f.get("name") or "")) == "image" for f in latest.get("files") or []):
-            return ""
-        return "it is not design work (not a uiux ticket, no screenshots in its latest proof)"
+        return "it is not design work (not a uiux ticket, and its agent did not mark it as a design change)"
 
     def _ask(self, t: Ticket, before: dict | None, stage: Stage, run: int | None) -> None:
         g = gates.new_gate(before, stage.id, stage.checklist, run, _now())

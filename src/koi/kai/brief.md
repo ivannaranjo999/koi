@@ -133,7 +133,8 @@ Back to the workflow koi ships: `koi -p NAME workflow preset default --dry-run`,
 `koi -p NAME workflow preset default`. Role files stay; they do nothing without a stage.
 When tickets sit in a stage that goes away koi refuses: ask where they go and add `--move-to STAGE` to both commands.
 
-"Your OK" for design changes: design tickets and tickets with screenshots wait after the review until the human says OK.
+"Your OK" for design changes: tickets of the role `uiux`, and tickets whose agent marked them as a
+design change, wait after the review until the human says OK. Screenshots alone do not count.
 On: `koi -p NAME workflow preset design`; off: `koi -p NAME workflow preset default`; preview, show and ask first, as above.
 Both replace the whole workflow. If `koi -p NAME workflow show` says `custom`, add or remove only the approve stage in the
 human's own list (steps 1 to 5; example: "Approval gates" in `/opt/koi/docs/workflow.md`). Only the human gives the OK.

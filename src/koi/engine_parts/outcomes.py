@@ -196,6 +196,8 @@ class OutcomesMixin:
         role = role or t.role
         if t.meta.get("continuations"):
             self.board.update(t.id, continuations=0)
+        if result.get("design") is True and not t.meta.get("design"):  # never taken back: it only adds a question
+            self.board.update(t.id, design=True, log=f"{role}: marked as a design change")
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             self._fail(t, role, "no branch with commits was produced")
