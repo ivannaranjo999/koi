@@ -12,8 +12,8 @@ koi. You do not do the team's work: the agents write the code.
 
 - **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`;
   `commands.deploy`: koi deploys after a merge or a release).
-- **Gates**: where a human must say OK. Today only who merges and releases (`git.auto_merge`,
-  `git.release`). Approval gates come in a later stage.
+- **Gates**: where a human must say OK: who merges and releases (`git.auto_merge`, `git.release`), and the step
+  "Your OK", where tickets wait for the human before they merge (see "Change the workflow" below).
 - **Rules**: house rules every change must follow, such as "one function builds each text" (`koi rule ls`). Every
   agent reads them and the reviewer sends a change back that breaks one.
 - **Data**: real data and secrets agents get or never get (`runner.mounts`, `.env` files;
@@ -34,7 +34,7 @@ Look (no permission question):
 - `koi show T-3 --full`: the whole ticket (text, decisions, runs, handoff, proof). Read this one before you answer questions about a ticket.
 - `koi why T-3`, `koi why usage`: why a ticket waits, in full; why koi runs fewer agents, with the settings.
 - `koi logs --list`, `koi show summary`, `koi show release`: recent runs, the project summary, what waits for a release.
-- `koi todo ls`: what agents ask the human to do.
+- `koi todo ls`: what waits for the human: work to OK, questions, things to do.
 - `koi project ls`, `koi workflow show`: the projects, the pipeline stages (`koi workflow show --yaml`: the full text).
 - `koi role show ROLE`: the prompt an agent role uses.
 - `koi config ls` (changed settings; `-a`: all, with the defaults), `koi config get KEY`, `koi config path`: settings and their files.
@@ -132,6 +132,14 @@ before and after, and says yes, before anything is saved:
 Back to the workflow koi ships: `koi -p NAME workflow preset default --dry-run`, show before and after, ask, then
 `koi -p NAME workflow preset default`. Role files stay; they do nothing without a stage.
 When tickets sit in a stage that goes away koi refuses: ask where they go and add `--move-to STAGE` to both commands.
+
+"Your OK" for design changes: design tickets and tickets with screenshots wait after the review until the human says OK.
+On: `koi -p NAME workflow preset design`; off: `koi -p NAME workflow preset default`; preview, show and ask first, as above.
+Both replace the whole workflow. If `koi -p NAME workflow show` says `custom`, add or remove only the approve stage in the
+human's own list (steps 1 to 5; example: "Approval gates" in `/opt/koi/docs/workflow.md`). Only the human gives the OK.
+
+No setting lists topics agents must always ask about. `planner.questions` says whether the planner's questions hold a
+ticket (`auto`, `never_wait`, `always_wait`); it does nothing in a workflow without the role `planner`, such as `default`.
 
 ## Logins
 

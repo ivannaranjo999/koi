@@ -19,6 +19,10 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
   If the project has a UI: `runner.app_command` and `runner.app_url`.
 - Gates: who merges and releases (`git.auto_merge`, `git.release`). Leave `git.auto_merge` off unless the human wants
   koi to merge by itself. Without a git remote, propose `koi -p {{name}} config set git.push false`.
+- Design changes: only if the project has a UI (or will have one), ask: "Do you want to see design changes before they
+  merge?" Default no. Say that such tickets then wait for the human's OK. No, or no UI: change nothing. Yes: show the steps
+  before and after from `koi -p {{name}} workflow preset design --dry-run`, and after the human's yes run
+  `koi -p {{name}} workflow preset design`.
 - Data: `koi -p {{name}} todo show DATA A1` lists data koi found, if any. After the human chose:
   `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
 - Data on another machine: only if the human asks. The sources are in `data.remote`; koi fetches them on their computer and
@@ -31,8 +35,8 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 - Tools: mention MCP servers and skills only if they matter for this project.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
-- Coming later, so do not offer or invent settings for them: approval gates, rules about topics agents must always ask
-  about.
+- Only if the human asks: no setting lists topics agents must always ask about. `planner.questions` says whether the
+  planner's questions hold a ticket; the default workflow has no planner.
 
 {{build}}
 
