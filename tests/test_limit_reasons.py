@@ -71,29 +71,6 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     assert want not in text and "when a uiux run ends / when a builder run ends" in text  # setting: `koi why`
 
 
-def test_check_waits_for_the_check_slot_not_an_agent(cfg, request):
-    cfg.limits.max_checks = 1
-    e = _engine(cfg)
-    a, b = (e.board.create(n, status="testing", role="tester") for n in "AB")
-    for t in (a, b):
-        e.store.set(f"check:{t.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "true", "tries": 0, "after": 0}))
-    e._checks.add(a.id)
-    done = threading.Event()
-    request.addfinalizer(done.set)
-    e.background.submit(f"check:{a.id}", lambda: done.wait(30), ticket_id=a.id)
-    e.tick()
-    snap = _snap(e)
-    assert [r["id"] for r in snap["running"]] == [a.id] and snap["now"]["agents_used"] == 0
-    g = _group(snap, "check_slot")
-    assert [x["id"] for x in g["entries"]] == [b.id]
-    assert g["entries"][0]["reasons"][0]["text"] == f"no free check slot, 1/1 in use: {a.id} (limits.max_checks)"
-    line = _sentence(e)
-    assert line == "0 of 5 agents: check slot, 1 ticket waits."
-    e.store.set("paused", "1")  # checks run while koi is paused, so the slot stays the reason
-    e.tick()
-    assert _code_of(_snap(e), b.id) == "check_slot"
-
-
 def test_no_slot_names_the_agent_total(cfg):
     e = _engine(cfg, slots=1, planner=1, programmer=2)
     for n in "AB":
@@ -159,9 +136,9 @@ def test_gate_leads_only_when_its_agents_are_used_up():
 def test_main_limit_and_the_others():
     same = {"code": "same_files", "role": "", "used": None, "limit": None, "setting": "limits.max_same_file",
             "text": "x", "count": 9}
-    check = {"code": "check_slot", "role": "", "used": 1, "limit": 1, "setting": "limits.max_checks", "text": "", "count": 99}
-    info = ops.speed_info(None, 1, 5, held=HELD + [check])
-    assert info["cause"] == "role_limit" and "also check slot" in info["detail"]  # a check holds no agent
+    plan = {"code": "plan_ahead", "role": "", "used": None, "limit": None, "setting": "limits.plan_ahead", "text": "", "count": 99}
+    info = ops.speed_info(None, 1, 5, held=HELD + [plan])
+    assert info["cause"] == "role_limit" and "also plan-ahead limit" in info["detail"]  # it follows from builds that wait
     assert ops.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
     assert limit_reasons.summary([]) is None and limit_reasons.summary(None) is None  # old state.json
 

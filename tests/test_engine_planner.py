@@ -50,7 +50,7 @@ def test_build_roles_run_in_sequence_before_review(cfg):
     t = e.board.get(t.id)
     assert (t.role, t.meta["then_roles"]) == ("programmer", ["uiux"])
     run_until_quiet(e)
-    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "uiux", "reviewer", "tester"]
+    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "uiux", "reviewer"]
     assert e.board.get(t.id).status == "ready_to_merge"
 
 
@@ -86,7 +86,7 @@ def test_sensitive_risk_floors_every_role_at_medium(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Runner", complexity="small", risk="sensitive")
     n = e.board.create("Docs", complexity="small")
-    for role in ("planner", "programmer", "reviewer", "tester"):
+    for role in ("planner", "programmer", "reviewer"):
         assert e.model_for(t, role) == cfg.models.medium
     assert e.model_for(n, "programmer") == cfg.models.small
     cfg.models.routing["reviewer"] = {"small": "small", "medium": "small", "large": "small"}

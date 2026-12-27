@@ -8,7 +8,7 @@ def _events(e, tid):
     return [r["message"] for r in e.store.events(200) if r["ticket_id"] == tid]
 
 
-def test_rejected_push_is_remerged_not_redone(cfg, tmp_path, monkeypatch):
+def test_rejected_push_is_merged_and_tested_again(cfg, tmp_path, monkeypatch):
     from koi import gitops
     cfg.git.verify_command = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
@@ -27,7 +27,7 @@ def test_rejected_push_is_remerged_not_redone(cfg, tmp_path, monkeypatch):
     for _ in range(6):
         settle(e)
     assert e.board.get(t.id).status == "done"
-    assert len(e.runner.verified) == 1 and e.runner.started == []  # no second test run, no resolver
+    assert len(e.runner.verified) == 2 and e.runner.started == []  # what lands is tested; no resolver
     assert "other.txt" in git("ls-tree", "-r", "--name-only", "main", cwd=remote)
 
 
@@ -57,7 +57,7 @@ def test_resolved_merge_is_kept_when_the_base_moves(cfg, tmp_path, monkeypatch):
         settle(e)
     assert e.board.get(t.id).status == "done"
     assert len(e.runner.started) == 1  # the resolver ran once, not again
-    assert len(e.runner.verified) == 1  # no re-test: no overlap
+    assert len(e.runner.verified) == 2  # the code that lands is tested again
     assert "base moved" in " ".join(_events(e, t.id))
     assert "other.txt" in git("ls-tree", "-r", "--name-only", "main", cwd=remote)
     assert "base and feature" in git("show", "main:app.py", cwd=remote)

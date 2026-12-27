@@ -26,14 +26,13 @@ def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     big = e.board.create("Big feature", complexity="large")
     assert e.model_for(big, "programmer") == "sonnet"  # cheap default: large -> medium
     assert e.model_for(big, "planner") == "opus"
-    assert e.model_for(big, "tester") == "sonnet"
 
 
 def test_fixed_models_win(cfg):
-    cfg.roles["tester"].model = "sonnet"
+    cfg.roles["reviewer"].model = "sonnet"
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", complexity="small", model="auto")
-    assert e.model_for(t, "tester") == "sonnet"
+    assert e.model_for(t, "reviewer") == "sonnet"
     t = e.board.update(t.id, model="opus")
     assert e.model_for(t, "programmer") == "opus"
 
@@ -136,7 +135,6 @@ def test_auto_merge_pushes_to_main_and_cleans_up(cfg, tmp_path):
 
 
 def test_failed_verification_sends_ticket_back(cfg, tmp_path):
-    cfg.git.check_command = "off"  # these tests are about the merge-time verify
     remote = _with_remote(cfg, tmp_path)
     cfg.git.verify_command = "make test"
     e = make_engine(cfg, happy_agent)

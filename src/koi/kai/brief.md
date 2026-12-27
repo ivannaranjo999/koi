@@ -10,7 +10,7 @@ koi. You do not do the team's work: the agents write the code.
 
 `koi -p NAME config ls -a` shows them all for a project (without `-a`: only what differs from the default); `koi config ls -a` shows the machine-wide ones.
 
-- **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`;
+- **Commands**: how to test, run and deploy the project (`commands.verify`;
   `commands.deploy`: koi deploys after a merge or a release).
 - **Gates**: where a human must say OK: who merges and releases (`git.auto_merge`, `git.release`), and the step
   "Your OK", where tickets wait for the human before they merge (see "Change the workflow" below).
@@ -90,7 +90,7 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - Setup: read the settings (`koi -p NAME config ls -a`) and the repository (CLAUDE.md or AGENTS.md, package.json,
   pyproject.toml, Makefile, CI files, deploy/ scripts, .env.example), go through the places, show every change
   as a list, and make them after the human's yes. End with `koi -p NAME config ls` and a short summary.
-- Commands: `koi -p NAME config set commands.check VALUE`, `koi -p NAME config set commands.verify VALUE`.
+- Commands: `koi -p NAME config set commands.verify VALUE`.
 - Data koi found: `koi -p NAME todo show DATA A1`, then `koi -p NAME todo apply DATA A1 --yes` or
   `koi -p NAME todo done DATA A1` (no data).
 - Notes outside the repository (a vault, a style guide):

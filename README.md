@@ -59,7 +59,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - **The pipeline koi ships is `default`** (one builder session and a cheap diff review); `design` adds your OK on design work, or write [your own stages and roles](docs/workflow.md#your-own-stages-and-roles).
 - **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits ([when an agent asks you](docs/workflow.md#when-an-agent-asks-you)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
-- **koi merges by itself** once review, tests and the full check pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).
+- **koi merges by itself** once the review and the tests of the merged code pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).
 - **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi config set architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
 - **No AI in the coordinator.** Plain code does the scheduling, git work and budgets.
 
@@ -67,7 +67,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 - [Getting started and upkeep](docs/getting-started.md): the agent image, `koi init`, update, uninstall
 - [Workflow](docs/workflow.md): planning, scheduling, models, pacing, idle jobs
-- [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, full check, hotfix lane, CI parity
+- [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, hotfix lane, CI parity
 - [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram

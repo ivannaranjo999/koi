@@ -52,7 +52,7 @@ class ActivityMixin:
         with this ticket as a member), and jobs that wait for a worker or whose result is not read yet."""
         ids = {r["ticket_id"] for r in self.activities() if r["ticket_id"]} | set(self._merges_in_flight())
         ids |= {m for c in self._merges.values() for m in c.get("members") or []}
-        return ids | set(self._refreshing) | set(self._checks)
+        return ids | set(self._refreshing)
 
     @contextmanager
     def showing(self, kind: str, tickets: list[str] | None = None, name: str = ""):

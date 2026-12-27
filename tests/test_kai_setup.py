@@ -322,7 +322,7 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
     assert ["config", "set"] in ran and ["config", "ls"] in ran and ["todo", "apply"] in ran
     cfg = config_mod.load("demo")
     assert cfg.workflow == preset("design")
-    assert cfg.git.verify_command == "npm test" and cfg.git.check_command == "npm test" and cfg.git.push is False
+    assert cfg.git.verify_command == "npm test" and cfg.git.push is False
     assert cfg.knowledge.sources == [{"path": "~/vault", "read_first": ["Agent Brief.md"]}]
     assert [t.title for t in Board.for_config(cfg).tickets()] == ["Project skeleton: a web app"]
 
@@ -370,9 +370,9 @@ def test_settings_named_in_the_prompt_and_the_brief_exist(blank):
 def test_the_brief_example_changes_a_setting(blank):
     brief = (setup.PROMPT.parent / "brief.md").read_text()
     assert "## Set up or change a project" in brief
-    command = re.search(r"`koi (-p NAME config set commands\.check) VALUE`", brief).group(1)
+    command = re.search(r"`koi (-p NAME config set commands\.verify) VALUE`", brief).group(1)
     assert cli.main([*command.replace("NAME", "demo").split(), "make check"]) == 0
-    assert config_mod.load("demo").git.check_command == "make check"
+    assert config_mod.load("demo").git.verify_command == "make check"
 
 
 def test_the_brief_example_sets_knowledge_sources(blank):

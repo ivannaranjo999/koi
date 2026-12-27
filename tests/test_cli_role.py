@@ -65,9 +65,9 @@ def test_edit_copies_builtin_then_opens_editor(proj, editor, capsys):
 
 def test_edit_existing_override_does_not_recopy(proj, editor):
     rdir().mkdir(parents=True)
-    (rdir() / "tester.md").write_text("mine\n")
-    assert run("edit", "tester") == 0
-    assert (rdir() / "tester.md").read_text() == "mine\nEDITED\n"
+    (rdir() / "reviewer.md").write_text("mine\n")
+    assert run("edit", "reviewer") == 0
+    assert (rdir() / "reviewer.md").read_text() == "mine\nEDITED\n"
 
 
 def test_edit_new_name_makes_a_custom_role(proj, editor, capsys):
@@ -120,20 +120,20 @@ def test_reset_unknown_role_is_an_error(proj, capsys):
 
 def test_diff_shows_changes_against_builtin(proj, capsys):
     rdir().mkdir(parents=True)
-    builtin = prompts.builtin_text("tester")
-    (rdir() / "tester.md").write_text(builtin.replace("Read", "Skim", 1))
-    assert run("diff", "tester") == 0
+    builtin = prompts.builtin_text("reviewer")
+    (rdir() / "reviewer.md").write_text(builtin.replace("Read", "Skim", 1))
+    assert run("diff", "reviewer") == 0
     out = capsys.readouterr().out
     assert "-" in out and "+" in out and "Skim" in out
-    assert "built-in/tester.md" in out
+    assert "built-in/reviewer.md" in out
 
 
 def test_diff_identical_and_no_override(proj, capsys):
-    assert run("diff", "tester") == 0
+    assert run("diff", "reviewer") == 0
     assert "no override" in capsys.readouterr().out
     rdir().mkdir(parents=True)
-    (rdir() / "tester.md").write_text(prompts.builtin_text("tester"))
-    assert run("diff", "tester") == 0
+    (rdir() / "reviewer.md").write_text(prompts.builtin_text("reviewer"))
+    assert run("diff", "reviewer") == 0
     assert "same as the built-in" in capsys.readouterr().out
 
 

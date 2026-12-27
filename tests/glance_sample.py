@@ -67,7 +67,7 @@ def _queue(now: str, ids: dict[str, list[str]]) -> dict:
         ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run], deps=[run])),
         ("same_files", ids["planned"][10:12],
          _reason("same_files", "Same files as tickets in flight", "those tickets merge")),
-        ("role_limit", ids["testing"][:3], _reason("role_limit", "Role limit reached: tester", "a tester is free")),
+        ("role_limit", ids["testing"][:3], _reason("role_limit", "Role limit reached: reviewer", "a reviewer is free")),
         ("status:needs_human", ids["needs_human"],
          _reason("status:needs_human", "Needs your answer", "you answer")),
     ]
@@ -92,7 +92,7 @@ def _history(store: Store, ids: dict[str, list[str]]) -> None:
     done = ids["done"]
     for model, count, good in models:
         for i in range(count):
-            role = ("programmer", "reviewer", "tester")[i % 3]
+            role = ("programmer", "reviewer", "uiux")[i % 3]
             rid = store.add_run(done[i % len(done)], role, model, complexity="medium")
             store.update_run(rid, status="finished", outcome="success" if i < count * good else "failed",
                              cost_usd=round(0.15 + i * 0.07, 2), input_tokens=4000 + i * 300, output_tokens=900,

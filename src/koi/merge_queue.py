@@ -1,4 +1,4 @@
-"""The one queue of waiting full checks and ready merges: its order and its display. Pure: no git, Board or Store."""
+"""The one queue of ready merges: its order and its display. Pure: no git, Board or Store."""
 
 from __future__ import annotations
 
@@ -18,13 +18,11 @@ def merge_rank(ticket, hotfix: bool = False, conflicted: bool = False, budget_sp
 
 
 # What a ticket in the line does now, first in line first.
-STAGES = ("landing", "merging", "checking", "waiting_merge", "waiting_check")
+STAGES = ("landing", "merging", "waiting_merge")
 
 
-def stage(tid: str, ready: bool, landing: str | None, merging, checking) -> str:
-    """The stage of a ticket in the line. `ready`: it is ready_to_merge (else its full check is pending)."""
-    if not ready:
-        return "checking" if tid in checking else "waiting_check"
+def stage(tid: str, landing: str | None, merging) -> str:
+    """The stage of a ready ticket in the line."""
     if landing is not None and str(landing) == tid:
         return "landing"
     return "merging" if tid in merging else "waiting_merge"
@@ -32,11 +30,7 @@ def stage(tid: str, ready: bool, landing: str | None, merging, checking) -> str:
 
 def blocked_by(data: dict) -> list[str]:
     """The tickets a recorded queue reason waits for, from its `data`."""
-    return [str(x) for x in data.get("waits_for") or data.get("checks") or data.get("partners") or []]
-
-
-def waiting_text(pos: int) -> str:
-    return f"waits for the full check, number {pos} in the merge queue"
+    return [str(x) for x in data.get("waits_for") or data.get("partners") or []]
 
 
 def build(items: list[dict]) -> list[dict]:

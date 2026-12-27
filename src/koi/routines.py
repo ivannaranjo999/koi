@@ -105,11 +105,9 @@ ROUTINES: list[Routine] = [
             interval_fn=lambda cfg: cfg.sweep.interval_h),
     Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
             "gate is closed", _fallback),
-    Routine("full_check", "Full check after the tester passed", "after the tester passes a ticket (CI parity or "
-            "the verify command)", _on("always on", None), kinds=("check",)),
     Routine("issue_mirror", "Issue mirror", "n/a", _mirror),
     Routine("image_rebuild_after_release", "Hold browser roles while a stale agent image is rebuilt",
-            "when uiux/tester would start on a stale image", _image),
+            "when uiux/builder would start on a stale image", _image),
 ]
 BY_NAME = {r.name: r for r in ROUTINES}
 
