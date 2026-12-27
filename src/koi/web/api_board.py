@@ -120,10 +120,12 @@ def ticket_row(t, store: Store, active: dict, split_summary: str | None = None,
 
 def board_columns(cfg) -> list[dict]:
     """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done, which also
-    holds the dropped tickets (`api_closed`)."""
+    holds the dropped tickets (`api_closed`). `kind` is the stage's kind, "" for a column that is no stage; the
+    page decides with it which columns hide when empty (`hidesWhenEmpty` in board.js)."""
+    kinds = {s.id: s.kind for s in cfg.workflow.stages}
     ids = [s for s in cfg.workflow.ids if s != "done"]
     ids += [s for s in ("split", "needs_human", "paused", "done") if s not in ids]
-    return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
+    return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow), "kind": kinds.get(i, "")} for i in ids]
 
 
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
