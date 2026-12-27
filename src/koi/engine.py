@@ -361,8 +361,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         stage = stage_of(t, self.cfg.workflow)
         fits = stage and (role in stage.roles or role == self.role_for(t) or (role in CODING_ROLES and not stage.waits_for_person))
         if role and not fits:
-            builtin = [*default_workflow().stages, *_standard().stages]
-            stage = next((s for s in builtin if role in s.roles), stage)
+            stage = next((s for s in [*default_workflow().stages, *_standard().stages] if role in s.roles), stage)
         return stage or Stage(id=t.status)
 
     def _role_cfg(self, role: str) -> RoleConfig:
