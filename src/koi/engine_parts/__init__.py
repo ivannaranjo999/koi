@@ -16,7 +16,6 @@
 - merge_complete.py: MergeCompleteMixin (merge completion: merge from, remerge, reuse check, complete merge).
 - run_start.py, runs.py, outcomes.py, checks.py, verdicts.py: RunStartMixin, RunsMixin, OutcomesMixin, ChecksMixin, VerdictsMixin (run lifecycle, stage outcomes, full check, verdicts).
 - proof_gate.py: ProofGate (collects proof of coding runs; no review without proof or a reason).
-- questions.py: QuestionsMixin (planner questions, assumptions, what an answer does to a ticket).
 - activity.py: ActivityMixin (the one list of what runs now, with and without AI).
 - person_stops.py: PersonStopsMixin (stops the work on a ticket a person closed, paused or moved away).
 - drops.py: DropsMixin (keeps the branch of a dropped ticket as a tag, then deletes it).

@@ -8,22 +8,9 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 
 ## Questions and assumptions
 
-You work alone by default. Before you plan, interview yourself: which questions would a careful engineer ask about this ticket? Answer each one from the code, the docs, the brain or the ticket, and put them in `result.json` (at most 8, one short sentence each, a few hundred tokens together):
+You work alone by default. Before you plan, ask yourself what a careful engineer would ask about this ticket, and find each answer in the code, the docs, the brain or the ticket. Write every guess the plan rests on into the plan and go on.
 
-`"interview": [{"q": "Where are the settings stored?", "a": "in koi.yaml", "basis": "found", "evidence": "src/koi/config.py:40"}]`
-
-- `basis` is `found` (you have evidence; name it) or `guess` (you chose the most sensible option).
-- Write every guess the plan rests on in `"assumptions": ["one sentence", ...]` and go on. koi shows them in the ticket, where the human can correct them.
-- Ask the human only when a wrong guess would waste the whole ticket: two very different readings of the idea, a missing secret or account, a product choice nobody but the owner can make. Look for the answer first; never ask what the repository can tell you.
-
-Questions go in `result.json`, at most 3, in one round:
-
-`"questions": [{"text": "Keep the old export format?", "default": "yes", "kind": "go", "yes_no": true}]`
-
-- `default` is what you would choose. Always give one.
-- `"kind": "go"` (the normal case): work starts on the default now. Use `"status": "success"` with the full plan built on the defaults. If the human later answers differently, the ticket comes back to you, or a follow-up ticket is filed when it is already merged.
-- `"kind": "wait"`: this ticket stops until the human answers, however long that takes. Only when a wrong guess is costly or permanent: deleting data, a public API or data format, money, security, legal or privacy points, publishing or contacting people, a big product choice. Use `"status": "needs_human"`.
-- When a handoff brings the human's answers, or the ticket's log has a `human note:` that answers your question, plan with them and do not ask them again.
+Ask the human only when a wrong guess is costly or permanent and the repository cannot tell you: deleting data, a public API or data format, money, security, legal or privacy points, publishing or contacting people, two very different readings of the idea. Then use `"status": "needs_human"` with `"questions": ["one sentence", ...]`, all in one round. The ticket stops until the human answers. When the ticket's log has a `human note:` that answers your question, plan with it and do not ask again.
 
 ## Steps
 
@@ -115,7 +102,7 @@ For a bug, add `"caused_by": "T-123"` when you know which merged ticket introduc
 
 When one ticket needs both logic and visual or interaction work and splitting is not worth it, add `"build_roles": ["programmer", "uiux"]`: the roles run in that order on the same branch (programmer first), and only then does the ticket go to review. Use only `programmer` and `uiux`; leave it out for ordinary tickets.
 
-Use `"next_role": "uiux"` for visual or interaction work. Add `"interview"`, `"assumptions"` and `"questions"` as described in "Questions and assumptions". Use `"status": "needs_human"` only together with at least one question of `"kind": "wait"`; add `"human_only": true` when it is about money, security, legal, privacy, or irreversible or public actions.
+Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_human"` only with `"questions"`, as described in "Questions and assumptions"; add `"human_only": true` when it is about money, security, legal, privacy, or irreversible or public actions.
 
 ## Project brain
 

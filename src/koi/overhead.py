@@ -9,7 +9,7 @@ import fnmatch
 import json
 from pathlib import Path
 
-from koi import escalation, pipeline_compare, question_stats, streamfile, ticket_ids
+from koi import escalation, pipeline_compare, streamfile, ticket_ids
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -254,7 +254,6 @@ def report(store, board=None, since_iso: str | None = None, now: dt.datetime | N
             "stages": stages(rows),
             "split": split_vs_unsplit(rows, board),
             "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows),
-            "questions": question_stats.report(store, since_iso),
             "pipelines": pipeline_compare.report(store, board, repo, since_iso, work_branch)}
 
 
@@ -267,8 +266,6 @@ def report_text(rep: dict) -> str:
     if rep.get("resolver"):
         saved += (f"\nResolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
                   f"redone resolutions: {rep['resolver']['redone_resolutions']}")
-    if rep.get("questions"):
-        saved += "\n" + question_stats.line(rep["questions"])
     if not rep["stages"]:
         return "Multi-agent overhead: no finished runs yet\n" + saved
     out = ["Multi-agent overhead (no AI; cache = cache-read share of input tokens, edit = turns before first edit)"]

@@ -28,7 +28,6 @@ from koi.web.api_board import closed_page, overview, project_detail, ticket_deta
 from koi.web.api_activity import actions_view, run_feed, shot_file, shots, transcript
 from koi.web.api_gates import gates_view
 from koi.web.api_pond import pond_view
-from koi.web.api_questions import questions_view
 from koi.web import api_kai, phone_login
 from koi.web.api_proof import proof_file, proof_view
 from koi.web.api_actions import device_action, post_action
@@ -55,7 +54,6 @@ def queue_view(project: str | None) -> dict:
 GETS = [
     (re.compile(r"/api/kai"), lambda m: api_kai.kai_view()),
     (re.compile(r"/api/actions"), lambda m: actions_view()),
-    (re.compile(r"/api/questions"), lambda m: questions_view()),
     (re.compile(r"/api/gates"), lambda m: gates_view()),
     (re.compile(r"/api/pond"), lambda m: pond_view()),
     (re.compile(r"/api/overview"), lambda m: overview()),

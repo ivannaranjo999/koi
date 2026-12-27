@@ -37,17 +37,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .datarow input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--koi)}
 .datatxt{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
 .datapick .datarow{padding:0}
-/* planner questions (T-409): in Needs you and in the ticket view */
-.question .qtext{margin:6px 0 8px;font-weight:600;overflow-wrap:anywhere}
-.question .why{margin:0 0 8px}
-.qans{display:flex;gap:8px;flex-wrap:wrap}
-.qans input{flex:1 1 240px;width:auto;min-width:0}
-.qans button{flex:none;min-width:72px;min-height:var(--tap)}
-@media (max-width:700px){.qans input{flex-basis:100%}.qans button{flex:1 1 0}}
-#questionsErr{margin:0 0 8px}#questionsErr:empty{display:none}
-.questions .na{padding:10px 0;border-top:1px solid var(--line)}
-.questions .na:first-child{border-top:0}
-.questions .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* a gate inside the ticket view */
+.ingate .na{padding:10px 0}
+.ingate .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #needs .howrow{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .gate .what,.deploy .what,.hold .what,.hold .why{overflow-wrap:anywhere}
 .gate .tag,.hold .tag{white-space:normal}

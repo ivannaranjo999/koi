@@ -1,9 +1,8 @@
 // ---- Needs you (T-478): one list of everything that waits for the person, answered in place on Home.
-// Sources: gates, held tickets and failed deploys (gates.js, holds.js), planner questions (questions.js),
+// Sources: gates, held tickets and failed deploys (gates.js, holds.js),
 // human steps and data (GET /api/actions) and koi's health alerts. Agent text only goes in through el().
 async function loadNeeds(){
-  const ng = await loadGates(), asked = await loadQuestions();  // null: unknown
-  const nq = ng===null && asked===null ? null : (ng||0) + (asked||0);  // rows drawn outside #needsList
+  const nq = await loadGates();  // rows drawn outside #needsList; null: unknown
   let list;
   try{ list = (await api("/api/actions")).actions || []; }
   catch(e){ renderNeeds(null, nq, e.message); return; }
@@ -25,7 +24,7 @@ function keepNeedsFocus(on){
 function showNeedsSection(){
   const held = $("#needs").contains(document.activeElement);
   $("#needs").hidden = !(showNeedsCount.n || $("#healthList").childElementCount || renderNeeds.error
-    || $("#gatesErr").textContent || $("#questionsErr").textContent);
+    || $("#gatesErr").textContent);
   if (held && $("#needs").hidden) $("#placeH").focus({preventScroll:true});
 }
 function renderNeeds(list, nq, error){

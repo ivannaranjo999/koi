@@ -35,7 +35,6 @@ GROUPS = {
     "jobs": "idle jobs: free housekeeping when no agent is running",
     "runs": "how long koi keeps the folders of agent runs",
     "architecture_review": "the weekly architecture review (one strong-model run)",
-    "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
     "local": "local AI: one OpenAI-compatible endpoint (Ollama…)",
     "kai": "kAI, the assistant for using koi",

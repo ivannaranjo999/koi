@@ -3,7 +3,7 @@
 The ticket's front matter holds one gate, the latest:
 `gate: {id: G1, stage, state, asked_at, checklist, text, run}`. States: `open`, `approved`, `answered` (`text` says
 what to change; `handled` once the engine sent it on) and `closed` (the ticket left the stage without an answer).
-`run` is the coding run the question is about. Like `koi.answers` this only writes meta: the engine alone changes the
+`run` is the coding run the question is about. This only writes meta: the engine alone changes the
 status (`engine_parts/approvals.py`). Agents have no way here: no run result is ever copied into `gate`.
 """
 

@@ -24,7 +24,7 @@ def _tickets(web, tmp_path):
 
 def test_every_get_endpoint_works_without_the_repo(web, home, tmp_path):
     held, other = _tickets(web, tmp_path)
-    urls = ["/api/overview", "/api/actions", "/api/gates", "/api/questions", "/api/queue?project=webby", "/api/projects/webby"]
+    urls = ["/api/overview", "/api/actions", "/api/gates", "/api/queue?project=webby", "/api/projects/webby"]
     urls += [f"/api/projects/webby/tickets/{t}" for t in (held.id, other.id)]
     for url in urls:
         status, body = call(web + url)
