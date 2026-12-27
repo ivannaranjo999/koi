@@ -13,7 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
-from koi import package_cache, pause as pause_mod, paths, proof
+from koi import package_cache, pause as pause_mod, paths, proof, ui_work
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -65,6 +65,16 @@ class RunStartMixin:
                 shutil.copy(f, ctx / "skeleton" / f.name)
                 total += size
         return total
+
+    def _design_guide(self, t: Ticket, role: str) -> str:
+        """The design guide for a coding run of a ticket that changes a user interface, else ''."""
+        if role not in BUILD_ROLES or not self.cfg.skills.design_guide:
+            return ""
+        try:
+            return ui_work.design_guide() if ui_work.is_ui(t) else ""
+        except Exception as e:  # guidance is a bonus, never stops a run
+            self.store.event("skills_error", f"could not add the design guide: {e}", t.id)
+            return ""
 
     def _label_pipeline(self, t: Ticket) -> None:
         """Record the workflow a ticket started in (`koi cost --overhead` compares them); written once."""
@@ -229,6 +239,7 @@ class RunStartMixin:
             spec.app_command, spec.app_url = app_service.for_run(
                 self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
+            guide = "" if tool == "command" else self._design_guide(t, role)
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
@@ -239,7 +250,9 @@ class RunStartMixin:
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
-                                    skills=[(s.name, s.description) for s in run_skills], browser=browser,
+                                    skills=[(s.name, s.description) for s in run_skills
+                                            if not (guide and s.name == ui_work.GUIDE)],  # its text is in the prompt
+                                    design_guide=guide, browser=browser,
                                     followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
