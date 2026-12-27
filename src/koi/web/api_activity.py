@@ -91,7 +91,7 @@ def run_feed(name: str, run_id: int) -> dict:
     (`koi.run_signals`); `load` = CPU and memory of its container when the supervisor read them in the last minute, `warnings` = why it may be stuck (`koi.run_warnings`)."""
     r, path = _run_stream(name, run_id)
     running = r["status"] == "running"
-    shown = feed.read(path, running)
+    shown = feed.read(path, running, r["role"])
     earlier = max(0, len(shown.items) - FEED_ITEMS)
     load = run_load.text(common.read_state(), name, run_id) if running else ""
     return {**feed.summary(r, shown), **({"load": load} if load else {}), "running": running,

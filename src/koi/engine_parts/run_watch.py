@@ -38,7 +38,7 @@ def _look(engine, run, old: dict, now: dt.datetime) -> dict:
         if edits > new["edits"]:
             new["edited_at"] = at
         new.update(size=size, grown_at=at, edits=edits,
-                   seen=run_warnings.from_feed(read, run_redact.cleaner(engine.cfg)))
+                   seen=run_warnings.from_feed(read, run_redact.cleaner(engine.cfg), run["role"]))
     limits = engine.cfg.limits
     found = [*new["seen"].get("found", []), *run_warnings.from_clock(
         new["seen"], _seconds(new["grown_at"], now), _seconds(new["edited_at"], now), run["role"] in BUILD_ROLES,
