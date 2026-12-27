@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import outage, times
+from koi import outage, times, verify_env
 from koi import budget as budget_mod
 from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery
 from koi.executors import credentials
@@ -116,10 +116,12 @@ class ResolverMixin:
                 package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
+            spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))
             has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, m.id))
             (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.git.verify_command,
-                                                                   house_rules=has_rules))
+                                                                   house_rules=has_rules,
+                                                                   project_env=list(spec.project_env)))
             self.store.set(key, json.dumps({
                 "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))
