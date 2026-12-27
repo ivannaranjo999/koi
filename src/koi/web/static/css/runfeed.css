@@ -36,7 +36,7 @@
 .sheet .feed details[open]{order:4;flex:1 0 100%}
 .sheet .feed summary{width:max-content;min-height:0;padding:0;cursor:pointer;color:var(--muted);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .feed pre,.rawfeed{max-height:none;margin:var(--sp-1) 0 var(--sp-2);font-size:var(--fs-sm)}
-.runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--koi)}
+.runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--muted)}
 .runfeed [hidden]{display:none}
 @media (max-width:700px){
   .changed summary{min-height:var(--tap)}
