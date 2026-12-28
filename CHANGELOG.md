@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.11 (2026-12-28)
 - Pacing (`billing.pace`) now aims at your stop line (`billing.reserve_for_me`) instead of 100%, for the session and the week, so koi no longer uses up its share early and then waits a day or more for the reset. The points it may run ahead (`pace_week_full`, `pace_week_slow`, the session's 10 and 30) get smaller towards the reset: never more than half of what is left between the even pace and the line. The mark in the usage bars, the pace, the reasons, the resume time and the digest's forecast (`70% line hits first`) all use the same even pace; `koi usage` shows it as `TARGET` instead of `PASSED` ([docs](docs/workflow.md#pacing-the-usage-windows)) (T-588).
 
 ## v0.14.10 (2026-12-28)
