@@ -23,7 +23,7 @@ def test_sentence_covers_zero_one_many_paused_stopped_and_no_connection():
     js = (assets.JS_DIR / "sentence.js").read_text()
     base = {"agents": 0, "needs": 0, "running": True, "paused": False, "offline": False}
     cases = [{}, {"agents": 1, "needs": 1}, {"agents": 2, "needs": 3}, {"agents": 2, "paused": True},
-             {"paused": True}, {"running": False, "needs": 1}, {"offline": True}, {"agents": None}]
+             {"paused": True}, {"running": False, "needs": 1}, {"offline": True}, {"agents": None}, {"needs": None}]
     out = run_js(js + f"console.log(JSON.stringify({json.dumps(cases)}.map(c=>pondSentence({{...{json.dumps(base)}, ...c}})"
                  '.map(p=>typeof p === "string" ? p : "[" + p.link + "]").join(""))))')
     assert out == [
@@ -35,6 +35,7 @@ def test_sentence_covers_zero_one_many_paused_stopped_and_no_connection():
         "koi is stopped. Start it with koi up -d. One thing [needs you].",
         "No connection to the dashboard. koi is trying again.",
         "",
+        "The pond is quiet.",
     ]
 
 
