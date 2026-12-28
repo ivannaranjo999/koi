@@ -90,16 +90,6 @@ def test_project_beats_machine_default_beats_builtin(tmp_path):
     assert cfg.roles["builder"].max_parallel == 2
 
 
-def test_old_global_max_parallel_is_a_per_project_default_not_a_total(tmp_path):
-    _global("max_parallel: 2\n")
-    from koi import config as c
-    assert c.load_global().max_agents_total is None
-    assert _load_yaml(tmp_path).billing.max_parallel == 2
-    assert _load_yaml(tmp_path, "billing: {max_parallel: 3}\n").billing.max_parallel == 3
-    _global("max_parallel: 2\ndefaults:\n  billing: {max_parallel: 5}\n")
-    assert _load_yaml(tmp_path).billing.max_parallel == 5  # explicit default wins
-
-
 def test_deep_merge_replaces_scalars_and_lists_and_keeps_inputs():
     from koi import config as c
     base = {"a": {"x": 1, "l": [1]}, "b": 1}

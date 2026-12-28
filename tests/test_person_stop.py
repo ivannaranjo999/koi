@@ -189,7 +189,7 @@ def test_command_stage_is_stopped(cfg):
 
 def busy(cfg):
     """A ticket whose merge tests run now."""
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature")
     run_until_quiet(e)

@@ -13,7 +13,7 @@ from conftest import FakeRunner
 
 
 def _pending(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(5, "feature\n")})  # different lines: merges cleanly
     e.runner.command_gate = threading.Event()
@@ -89,7 +89,7 @@ def test_stale_merge_workspaces_are_removed_at_start(cfg):
 def test_hotfix_verify_runs_in_the_background(cfg, tmp_path):
     remote, e = _released(cfg, tmp_path)
     e.store.set("unreleased_tickets", json.dumps(["T-90"]))
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e.runner.command_gate = threading.Event()
     t = e.board.create("Fix crash", hotfix=True)
     for _ in range(40):

@@ -119,7 +119,7 @@ class ResolverMixin:
             spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))
             has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, m.id))
-            (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.git.verify_command,
+            (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.commands.verify,
                                                                    house_rules=has_rules,
                                                                    project_env=list(spec.project_env)))
             self.store.set(key, json.dumps({

@@ -247,7 +247,7 @@ def test_deploy_failure_leaves_the_output_out(cfg, pushed, tmp_path):
 
 def test_a_release_whose_tests_fail_says_so(cfg, pushed, tmp_path):
     _dev_setup(cfg, tmp_path)
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     e = real_engine(cfg)
     e.runner.verify_result = (7, "1 failed")
     with pytest.raises(ReleaseError) as err:

@@ -75,9 +75,8 @@ def check_ci(cfg: Config) -> list[Check]:
     except Exception:  # noqa: BLE001
         return []
     out = []
-    g = cfg.git
-    if g.verify_command:
-        out.append(Check("verify command", True, f"{g.verify_command} (setting commands.verify)", required=False))
+    if cfg.commands.verify:
+        out.append(Check("verify command", True, f"{cfg.commands.verify} (setting commands.verify)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
     if not info.found:

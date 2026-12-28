@@ -14,7 +14,7 @@ FAIL = "FAILED tests/test_a.py::test_x - TimeoutError\n1 failed, 9 passed in 3.1
 
 def _resolved_merge(cfg, tmp_path, results):
     """T's conflict is resolved by the agent; the verify runs answer with `results`, in order."""
-    cfg.git.verify_command = "pytest -q"
+    cfg.commands.verify = "pytest -q"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     left = list(results)
@@ -78,7 +78,7 @@ def test_another_engine_does_not_delete_a_running_merge(cfg):
 
 
 def test_a_normal_merge_is_not_sent_back_for_an_unreliable_test(cfg, tmp_path):
-    cfg.git.verify_command = "pytest -q"
+    cfg.commands.verify = "pytest -q"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")}, {"app.py": _replace(7, "feature\n")})
     left = [(1, FAIL), (0, "1 passed in 0.10s")]
     e.runner.verify_result = lambda command: left.pop(0)
@@ -89,7 +89,7 @@ def test_a_normal_merge_is_not_sent_back_for_an_unreliable_test(cfg, tmp_path):
 
 
 def test_a_timeout_runs_again_and_asks_a_human_after_three(cfg, tmp_path):
-    cfg.git.verify_command = "pytest -q"
+    cfg.commands.verify = "pytest -q"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")}, {"app.py": _replace(7, "feature\n")})
     e.runner.verify_result = (124, "timed out after 1200s")
     for want in ("ready_to_merge", "ready_to_merge", "needs_human"):

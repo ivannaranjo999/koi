@@ -12,8 +12,14 @@ from koi import cli
 
 
 def cmd_smoke(args) -> int:
+    """The probe of a self-update. A koi.yaml this code cannot load ends it with 1: `koi up` could not start."""
     import json
 
+    try:
+        config_mod.load_global()
+    except Exception as e:  # noqa: BLE001  any loader failure counts
+        print(f"config/koi.yaml: {type(e).__name__}: {e}"[:300], file=sys.stderr)
+        return 1
     print(json.dumps({"projects": ops.smoke_probe()}))
     return 0
 
