@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: Board, Dependencies and Queue have the new, quieter look: serif column titles, space instead of boxes, flat cards and tinted tags that meet contrast day and night, and nothing on them moves. All data stays ([docs](docs/dashboard.md#board)) (T-565).
 - After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
 
 ## v0.14.13 (2026-12-28)

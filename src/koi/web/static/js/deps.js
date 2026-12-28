@@ -21,8 +21,8 @@ function renderDeps(name, d){
     for (const n of cols.get(k)){
       const open = ()=>openTicket(name, n.id);
       col.append(el("div",{class:"tk"+(n.on_critical?" crit":"")+(n.status==="done"?" done":""),tabindex:0,role:"button",onclick:open,onkeydown:e=>{if(e.key==="Enter")open();}},
-        el("div",{class:"id"}, n.id),
         el("div",{class:"t"}, n.title),
+        el("div",{class:"idline"}, el("span",{class:"id"}, n.id)),
         el("div",{class:"tags"},
           n.on_critical ? el("span",{class:"tag crit"}, "critical") : null,
           el("span",{class:"tag"}, stageLabel(n.status)),

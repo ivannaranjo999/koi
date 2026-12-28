@@ -1,5 +1,6 @@
 """Design system checks (T-255): koi.css is served, motion is pure CSS and guarded, themes exist."""
 
+import colorsys
 import re
 
 from koi.web import assets, server
@@ -144,6 +145,44 @@ def test_every_text_surface_pair_meets_aa_in_both_themes():
         for fg in ("--nav-text", "--nav-muted", "--nav-ink", "--nav-ok", "--nav-warn", "--nav-bad"):
             for surface in (hdr, t["--nav-btn"]):
                 assert _ratio(t[fg], surface) >= 4.5, (name, fg, surface)
+
+
+def _mix(a, b, share):
+    """color-mix(in srgb, a share%, b)"""
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * share + int(b[i:i + 2], 16) * (1 - share)):02x}" for i in (1, 3, 5))
+
+
+def _hsl(h, s, light):
+    return "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hls_to_rgb(h / 360, light, s))
+
+
+def test_every_tag_and_chip_colour_on_the_card_meets_aa_in_both_themes():  # T-565
+    board = (assets.CSS_DIR / "board.css").read_text() + (assets.CSS_DIR / "groups.css").read_text()
+    shares = {int(n) / 100 for n in re.findall(r"color-mix\(in srgb,var\(--(?:tint|st)\) (\d+)%,var\(--card2\)\)", board)}
+    assert shares, "the tint rules of tags and chips"
+    tints = set(re.findall(r"--(?:tint|st):var\((--[a-z-]+)\)", board)) - {"--gc"}
+    assert {"--muted", "--ok", "--warn", "--bad", "--info", "--idle", "--run", "--koi-ink", "--text"} <= tints
+    for name, t in _themes().items():
+        card = t["--card2"]
+        sat, light = (int(v) / 100 for v in re.search(r"--group-sl:(\d+)% (\d+)%", CSS[CSS.index(
+            ":root{" if name == "dark" else ":root[data-theme=light]{"):]).groups())
+        for share in shares:
+            for tok in tints:
+                ground = _mix(t[tok], card, share)
+                for fg in ("--text", tok):  # neutral tags write in --text, coloured ones in their own colour
+                    assert _ratio(t[fg], ground) >= 4.5, (name, fg, tok, _ratio(t[fg], ground))
+            for hue in range(360):  # "part of" tags: the group's colour under --text, whatever its hue
+                ground = _mix(_hsl(hue, sat, light), card, share)
+                assert _ratio(t["--text"], ground) >= 4.5, (name, "group", hue)
+        assert _ratio(card, t["--ok"]) >= 4.5, (name, "running agent: card colour on --ok")
+
+
+def test_nothing_on_the_board_place_moves():  # T-565
+    board = (assets.CSS_DIR / "board.css").read_text()
+    assert "#projPanel *,#projPanel *::before,#projPanel *::after{animation:none!important;transition:none!important}" in board
+    for name in ("board.css", "groups.css"):
+        css = re.sub(r"animation:none!important|transition:none!important", "", (assets.CSS_DIR / name).read_text())
+        assert not re.search(r"(animation|transition):", css), name
 
 
 def test_components_use_tokens_not_raw_colours():
