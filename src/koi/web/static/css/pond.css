@@ -2,6 +2,7 @@
    window under the top bar; the state sentence and the idea box float on it (T-564). ---------- */
 .pond{min-width:0}
 body[data-place=pond] main{padding:0;gap:0;max-width:none}
+body[data-place=pond] .newproj{padding:24px 14px}  /* main has no padding here: the form must not touch the edges */
 body[data-place=pond] #homeNote:empty{display:none}
 body[data-place=pond] .placeh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body[data-place=pond] .foot{display:none}
