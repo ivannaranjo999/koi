@@ -8,15 +8,9 @@ function renderSummary(o){
   renderReleased();
 }
 function renderSumUsage(o){
-  const ws = usageWindows(o), box = $("#sumUsage");
+  const ws = usageWindows(o);
   $("#sumUsageBox").hidden = !ws.length;
-  const names = {session:"Session", week:"Week"};
-  fill(box, ...ws.map(w=>{
-    const pct = Math.round(w.pct), when = w.resets ? `resets ${fmtReset(w.resets)}` : "reset time unknown";
-    return el("div",{class:"urow"}, el("span",{}, names[w.name] || w.name),
-      usageTrack(w, stopAt(o), {class:"utrack",role:"img","aria-label":`${w.name} ${pct}% used`}),
-      el("span",{class:"muted small"}, `${pct}%, ${when}`));
-  }));
+  fill($("#sumUsage"), ...ws.map(w=>usageBar(w)));
 }
 // Now counts AI runs (every project, from the pond) and the selected project's work without AI (the queue snapshot).
 function renderNow(){

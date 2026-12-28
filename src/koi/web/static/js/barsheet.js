@@ -13,7 +13,7 @@ function placeBar(){
 function pillUsage(o){
   const all = o.usage && o.usage.windows || o.speed && o.speed.windows || [];
   const ws = ["session","week"].map(n=>all.find(w=>w.name===n && w.pct != null)).filter(Boolean);
-  return ws.length ? el("span",{class:"pillusage"}, ...ws.flatMap(w=>[el("span",{}, " "+w.name+" "), el("b",{}, Math.round(w.pct)+"%")])) : null;
+  return ws.length ? el("span",{class:"pillusage"}, ...ws.flatMap(w=>[el("span",{}, " "+w.name+" "), el("b",{}, usageWords(w).pct)])) : null;
 }
 // Focus a bar control, or the button of the sheet that holds it.
 function barFocus(sel){ const b = $(sel); (b.getClientRects().length ? b : $("#moreBtn")).focus(); }

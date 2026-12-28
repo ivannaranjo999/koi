@@ -18,8 +18,8 @@ def _fn(name: str) -> str:
 
 def test_bar_has_a_text_alternative_and_a_visible_number():
     js = _fn("usageBar")
-    assert 'role:"img","aria-label":label' in js and "of the time passed" in js and "% used" in js
-    assert 'class:"upct"' in js and "w.state" in js  # number and word, never colour alone
+    assert 'role:"img","aria-label":t.label' in js
+    assert 'class:"upct"' in js and "t.state" in js  # number and word, never colour alone
     assert "@media (max-width:500px)" in CSS and ".utrack" in CSS
 
 

@@ -47,6 +47,27 @@ def test_usage_bar_has_no_pace_line_when_the_time_passed_is_unknown():
     assert out == [["", "upassed", "ustop"], ["", "ustop"]]
 
 
+@node
+def test_usage_words_are_one_text_for_every_place():
+    glance = (assets.JS_DIR / "glance.js").read_text()
+    out = run_js('const fmtWhen = t=>t ? "Fri 14:00" : "", fmtReset = t=>t ? "Fri" : "";\n' + glance +
+                 'console.log(JSON.stringify([{name:"week", pct:62.6, passed:50.4, state:"slow", resets:"x"},'
+                 '{name:"session", pct:null, state:"?"}].map(usageWords)))')
+    assert out == [
+        {"pct": "63%", "state": "slow", "reset": "resets Fri 14:00", "short": "resets Fri",
+         "label": "week 63% used, 50% of the time passed, slow, resets Fri 14:00"},
+        {"pct": "?", "state": "", "reset": "reset ?", "short": "reset ?",
+         "label": "session usage unknown, time passed unknown, reset time unknown"},
+    ]
+
+
+def test_every_usage_view_takes_its_words_from_the_one_builder():
+    for view in ("shell.js", "summary.js", "barsheet.js", "speed.js"):
+        js = (assets.JS_DIR / view).read_text()
+        assert "usageWords(" in js or "usageBar(w)" in js, view
+        assert "`resets " not in js and '"resets "' not in js and "map(usageBar)" not in js, view
+
+
 def test_released_list_keeps_the_newest_five_and_a_tag_only_once(tmp_path):
     store = Store(tmp_path / "koi.db")
     for n in range(7):

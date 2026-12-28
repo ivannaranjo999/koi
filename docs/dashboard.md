@@ -51,7 +51,8 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 
 - **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
   blocks, and the cards that block something come first ([what it means](cli.md#what-koi-todo-lists)).
-- **Usage**: session and week with their reset times.
+- **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
+  state and the reset time.
 - **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
   CPU and memory, plus the project's work without AI (checks, merges). An agent that may be stuck has a badge such as
   `! looping`; **why** says what koi saw. A click on the title opens the live feed; **Stop** and **Restart** are the same

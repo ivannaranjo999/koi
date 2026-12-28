@@ -23,26 +23,28 @@ function renderStatus(o){
 function barError(text){
   const b = $("#speedPill"); b.className = "status bad say"; b.disabled = true; fill(b, el("span",{class:"stext"}, text));
 }
-// The windows of the bars: what the meter reports, with the time passed from the speed panel's reading.
+// The windows of the bars: what the meter reports, with the time passed, pace and state of the speed panel's reading.
 function usageWindows(o){
   const read = o.speed && o.speed.windows || [], metered = o.usage && o.usage.windows;
-  return (metered || read.filter(w=>w.pct != null)).map(w=>({...w,
-    passed: w.passed ?? read.find(x=>x.name===w.name)?.passed ?? null}));
+  return (metered || read.filter(w=>w.pct != null)).map(w=>{
+    const r = read.find(x=>x.name===w.name) || {};
+    return {...r, ...w, passed: w.passed ?? r.passed ?? null};
+  });
 }
 // Where koi stops: your reserve, as percent of a window; null when no meter reports it.
 function stopAt(o){ return o && o.usage ? (1-(o.usage.reserve_for_me||0))*100 : null; }
 function renderUsage(o){
   const m = $("#meters"); m.replaceChildren();
-  if (usageWindows(o).length){
-    for (const w of usageWindows(o)){
-      const pct = Math.round(w.pct), when = w.resets ? `resets ${fmtTime(w.resets)}` : "reset time unknown";
-      const bar = usageTrack(w, stopAt(o), {class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":`${pct}%, ${when}`});
-      m.append(el("span",{class:"meter",title:when}, el("span",{}, w.name), bar, el("span",{}, `${pct}%`),
-        el("span",{class:"mreset"}, w.resets ? `resets ${fmtReset(w.resets)}` : "reset ?")));
+  const windows = usageWindows(o);
+  if (windows.length){
+    for (const w of windows){
+      const t = usageWords(w);
+      const bar = usageTrack(w, stopAt(o), {class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":t.label});
+      m.append(el("span",{class:"meter",title:t.reset}, el("span",{}, w.name), bar, el("span",{}, t.pct), el("span",{class:"mreset"}, t.short)));
     }
   } else {  // no meter data: numbers only, the sentence is the tooltip and in the speed panel
     const ws = o.speed && o.speed.windows || [];
-    m.append(el("span",{}, ws.length ? ws.map(w=>`${w.name} ${w.pct == null ? "?" : w.pct + "%"}`).join(" · ") : "usage ?"));
+    m.append(el("span",{}, ws.length ? ws.map(w=>`${w.name} ${usageWords(w).pct}`).join(" · ") : "usage ?"));
   }
   if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
   if (o.gate) m.title = timeStr(o.gate);

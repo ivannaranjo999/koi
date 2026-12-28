@@ -399,4 +399,5 @@ with `len`.
 ## Usage lines on the dashboard
 
 A usage bar has a line where koi stops (your reserve) and a line for the even pace (the time passed). The top bar,
-Summary and the speed panel draw the same bar; a line koi cannot know is left out. The states have no new words.
+Summary and the speed panel draw the same bar (`usageTrack` in `glance.js`) and take its words from one function,
+`usageWords`; a line koi cannot know is left out. The states have no new words.

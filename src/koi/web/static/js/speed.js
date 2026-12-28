@@ -40,7 +40,7 @@ function winRow(w, lead){
 function fillSpeed(sp){
   fill($("#speedText"), ...(sp ? speedNodes(sp) : [mark("‖ "), "stopped"]));
   const ws = sp && sp.windows || [], lead = sp && leadWindow(sp);
-  fill($("#speedWins"), ws.length ? el("div",{class:"speedwinlist"}, ...ws.map(usageBar)) : sp ? el("p",{class:"muted small"}, "no usage reading") : null);
+  fill($("#speedWins"), ws.length ? el("div",{class:"speedwinlist"}, ...ws.map(w=>usageBar(w))) : sp ? el("p",{class:"muted small"}, "no usage reading") : null);
   const why = $("#speedSaid");
   fill(why, ...[sp ? sp.text : "koi is not running.", sp && sp.detail, sp && sp.also ? "Also limiting: " + sp.also + "." : "",
     sp && !ws.length ? "No usage window details yet (API billing, or koi has not read /usage)." : ""]

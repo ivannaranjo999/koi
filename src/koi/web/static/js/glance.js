@@ -22,20 +22,25 @@ function usageTrack(w, stop, attrs){
     w.passed == null ? null : el("b",{class:"upassed",style:`left:${clampPct(Math.round(w.passed))}%`,title:"Even pace: where usage should be now"}),
     stop == null ? null : el("b",{class:"ustop",style:`left:${clampPct(stop)}%`,title:"koi stops here (your reserve)"}));
 }
+// The words of one usage window, for every place that shows it: `pct`, `reset`, `short` (the reset in the least room,
+// for the phone sheet) and `label`, all of it as one text for screen readers.
+function usageWords(w){
+  const pct = w.pct == null ? "?" : Math.round(w.pct) + "%", state = w.state && w.state !== "?" ? w.state : "";
+  const at = fmtWhen(w.resets), reset = at ? "resets " + at : "reset ?";
+  const label = [`${w.name} ${w.pct == null ? "usage unknown" : pct + " used"}`,
+    w.passed == null ? "time passed unknown" : `${Math.round(w.passed)}% of the time passed`, state, at ? reset : "reset time unknown"].filter(Boolean).join(", ");
+  return {pct, state, reset, short: at ? "resets " + fmtReset(w.resets) : reset, label};
+}
 // One usage window: name, bar (used, with a line for the time passed), number, pace, state word, reset.
-function usageBar(w, stop = stopAt(state.overview)){
-  const used = w.pct == null ? null : Math.round(w.pct), passed = w.passed == null ? null : Math.round(w.passed);
-  const state = w.state && w.state !== "?" ? w.state : "";
-  const label = [`${w.name} ${used == null ? "usage unknown" : used + "% used"}`,
-    passed == null ? "time passed unknown" : `${passed}% of the time passed`, state].filter(Boolean).join(", ");
-  const pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
-  return el("span",{class:"ubar" + (state ? " " + state : "")},
+function usageBar(w){
+  const t = usageWords(w), pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
+  return el("span",{class:"ubar" + (t.state ? " " + t.state : "")},
     el("span",{class:"uname","aria-hidden":"true"}, w.name),
-    usageTrack(w, stop, {class:"utrack",role:"img","aria-label":label}),
-    el("span",{class:"upct","aria-hidden":"true"}, used == null ? "?" : used + "%"),
+    usageTrack(w, stopAt(state.overview), {class:"utrack",role:"img","aria-label":t.label}),
+    el("span",{class:"upct","aria-hidden":"true"}, t.pct),
     el("span",{class:"upace",title:"points used ahead (+) or behind (-) the time passed"}, pace),
-    el("span",{class:"uword","aria-hidden":"true"}, state),
-    el("span",{class:"ureset"}, w.resets ? "resets " + fmtWhen(w.resets) : "reset ?"));
+    el("span",{class:"uword","aria-hidden":"true"}, t.state),
+    el("span",{class:"ureset","aria-hidden":"true"}, t.reset));
 }
 // The short word of one wait reason (a queue reason, gate or group). `title` is the fallback; a raw code is made readable.
 function waitWord(r, title){
