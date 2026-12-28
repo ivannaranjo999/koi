@@ -17,7 +17,7 @@ from koi.gitmerge import (  # noqa: F401  (re-exported)
     merge_in_workspace, branch_base, merge_back, is_union_file,
     _resolve_union, save_resolution, publish_merge, merge_into_workspace, merge_keep_conflict,
     unmerged_files, merging, abort_merge, conclude_merge, advance_local_branch,
-    fast_forward_checkout, update_branch, merges_cleanly, is_merged,
+    fast_forward_checkout, update_branch, merges_cleanly, changed_since, is_merged,
 )
 from koi.gitremote import (  # noqa: F401  (re-exported)
     has_remote, fetch_remote, push, github_slug, compare_url, open_pr,

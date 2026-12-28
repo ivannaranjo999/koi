@@ -11,6 +11,7 @@ from pathlib import Path
 from koi import gitops
 
 TEST_GLOBS = ("tests/**", "test/**", "**/test_*", "**/*_test.*", "**/*.test.*", "**/*.spec.*")
+TEST_DIRS = {"tests", "test", "__tests__", "testdata"}
 
 
 @dataclass
@@ -28,6 +29,12 @@ def _match(path: str, patterns) -> bool:
         if fnmatch.fnmatchcase(path, p) or (p.startswith("**/") and fnmatch.fnmatchcase(base, p[3:])):
             return True
     return False
+
+
+def is_test(path: str) -> bool:
+    """Whether a file belongs to the tests, by its folder or its name."""
+    *folders, name = path.split("/")
+    return bool(TEST_DIRS.intersection(folders)) or name == "conftest.py" or _match(path, TEST_GLOBS)
 
 
 def limit_for(path: str, cfg_code) -> int:

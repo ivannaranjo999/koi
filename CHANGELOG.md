@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
 
 ## v0.14.13 (2026-12-28)
 - Agents can see what happens during a click, a hover or an animation: `koi-shot --strip click:SELECTOR` puts frames before, during and after an action in one picture, each with its measured time, and `--states SELECTOR` shows an element normal, hovered, focused and pressed. Runs of tickets that change a user interface use both for the controls and animations they changed. The agent image is rebuilt once after the update ([docs](docs/getting-started.md#film-strips-and-states)) (T-590).

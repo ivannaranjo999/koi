@@ -3,7 +3,7 @@
 
 import pytest
 
-from koi import cli, gates, workflow as w
+from koi import cli, gates, push_text, workflow as w
 from koi.board import Board
 from koi.mcp_assign_cli import _materialize
 
@@ -129,3 +129,11 @@ def test_question_and_description_have_the_commands(waiting):
     assert "“Card” waits for your OK (G1)\n☐ Real phone\n" in text
     for cmd in ("koi todo done T-1 G1", 'koi todo answer T-1 G1 "what to change"'):
         assert cmd in text and cmd in gates.describe(t)
+
+
+def test_a_new_question_says_what_changed(waiting):
+    _, t = waiting
+    g = {**t.meta["gate"], "changed": "Changed since your last OK (G1): a.css"}
+    assert "waits for your OK (G1)\nChanged since your last OK (G1): a.css\n☐ Real phone\n" in gates.question(t, g)
+    short = push_text.approval("T-1", "Card", ["Real phone"], *gates.commands(t, g), g["changed"])
+    assert "\nChanged since your last OK (G1): a.css\n☐ Real phone\n" in short

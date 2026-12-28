@@ -43,6 +43,7 @@ def gate_row(project: str, t) -> dict | None:
         shots = []  # unreadable proof must not hide the question
     return {"project": project, "ticket": t.id, "title": t.title, "id": str(g["id"]),
             "since": _iso_local(str(g.get("asked_at") or "")),
+            "changed": str(g.get("changed") or ""),
             "checklist": [str(c) for c in g.get("checklist") or []], "shots": shots}
 
 

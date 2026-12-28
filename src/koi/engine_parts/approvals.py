@@ -6,7 +6,7 @@ feedback, not a failure: no bounce, no failed attempt, no loop and no judgement 
 
 from __future__ import annotations
 
-from koi import gates, push_text, ui_work
+from koi import gates, gitops, ok_scope, push_text, ui_work
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES, _now
 from koi.workflow import Stage
@@ -50,12 +50,42 @@ class ApprovalMixin:
         elif mine and mine["state"] == "open" and mine.get("run") == run:
             return
         elif mine is None and (why := self._no_ok_needed(t, stage)):
-            # `when` only decides about a ticket never asked about: once asked, every later coding run needs an OK
-            # too, also after an earlier OK
+            # `when` only decides about a ticket never asked about: once asked, later work needs an OK too
             self._decide("approval", "skipped", why, t.id)
             self._pass(t, "", f"{stage.id}: no OK needed, {why}")
         else:
-            self._ask(t, g, stage, run)
+            ok = gates.last_ok(g)
+            ok = ok if ok and ok.get("stage") == stage.id else None  # the OK of another stage says nothing here
+            files = self._changed_since(t, ok["head"]) if ok else None
+            if mine and mine["state"] == "approved" and (why := ok_scope.kept(files)):
+                self._keep_ok(t, mine, stage, run, why)
+            else:
+                self._ask(t, g, stage, run, ok_scope.changed_line(ok["id"], files) if ok else "")
+
+    def _changed_since(self, t: Ticket, head: str | None) -> list[str] | None:
+        """The files the ticket itself changed since commit `head`; None when koi cannot tell."""
+        if not (head and t.meta.get("branch")):
+            return None
+        try:
+            return gitops.changed_since(self.cfg.repo, head, t.meta["branch"], self._base_ref(t))
+        except (gitops.GitError, OSError, ValueError) as e:  # ValueError: a file name that is not text
+            self.store.event("approval_compare", f"could not compare the work with the last OK, so koi asks again: {e}", t.id)
+            return None
+
+    def _head(self, t: Ticket) -> str | None:
+        """The commit a question is about; None without a (readable) branch."""
+        branch = t.meta.get("branch")
+        try:
+            return gitops.git("rev-parse", "--verify", f"refs/heads/{branch}", cwd=self.cfg.repo) if branch else None
+        except (gitops.GitError, OSError):
+            return None
+
+    def _keep_ok(self, t: Ticket, g: dict, stage: Stage, run: int | None, why: str) -> None:
+        """The OK goes on to cover the ticket. `head` stays: later work is compared with what the person saw."""
+        self.board.update(t.id, gate={**g, "run": run})
+        why = f"your OK ({g['id']}) still holds: {why}"
+        self._decide("approval", "kept", why, t.id, {"gate": g["id"], "run": run})
+        self._pass(t, "", f"{stage.id}: {why}")
 
     def _still_busy(self, t: Ticket) -> bool:
         """An agent works on the ticket or its merge is under way: act on the decision when that is over."""
@@ -68,12 +98,14 @@ class ApprovalMixin:
             return ""
         return "it is not design work (not a uiux ticket, and its agent did not mark it as a design change)"
 
-    def _ask(self, t: Ticket, before: dict | None, stage: Stage, run: int | None) -> None:
-        g = gates.new_gate(before, stage.id, stage.checklist, run, _now())
-        self.board.update(t.id, gate=g, log=f"waits for your OK ({g['id']})")  # first: a restart never asks twice
-        self._decide("approval", "asked", f"{g['id']} asks for your OK in {stage.id}", t.id, {"gate": g["id"], "run": run})
+    def _ask(self, t: Ticket, before: dict | None, stage: Stage, run: int | None, changed: str = "") -> None:
+        g = gates.new_gate(before, stage.id, stage.checklist, run, _now(), self._head(t), changed)
+        log = f"waits for your OK ({g['id']})" + (f". {changed}" if changed else "")
+        self.board.update(t.id, gate=g, log=log)  # first: a restart never asks twice
+        why = f"{g['id']} asks for your OK in {stage.id}" + (f". {changed}" if changed else "")
+        self._decide("approval", "asked", why, t.id, {"gate": g["id"], "run": run})
         self.notify(gates.question(t, g), t.id, kind="needs_human",
-                    short=push_text.approval(t.id, t.title, g.get("checklist") or [], *gates.commands(t, g)))
+                    short=push_text.approval(t.id, t.title, g.get("checklist") or [], *gates.commands(t, g), changed))
 
     def _answer_handoff(self, t: Ticket, g: dict) -> None:
         said = "\n".join(f"> {line}" for line in str(g.get("text") or "").splitlines())

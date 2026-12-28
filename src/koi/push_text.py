@@ -145,9 +145,10 @@ def ready_to_merge(tid: str, title: str, link: str, partners: list[str]) -> str:
                  f"together with {', '.join(partners)}" if partners else "")
 
 
-def approval(tid: str, title: str, checklist: list[str], ok: str, change: str) -> str:
-    """The checklist is part of the question, so it stays whole."""
-    return _todo("\n".join([_line("you", f"{tid} waits for your OK", clip(title, TITLE)), *(f"☐ {c}" for c in checklist)]),
+def approval(tid: str, title: str, checklist: list[str], ok: str, change: str, changed: str = "") -> str:
+    """The checklist and what `changed` since the last OK are part of the question, so they stay whole."""
+    return _todo("\n".join([_line("you", f"{tid} waits for your OK", clip(title, TITLE)), *([changed] if changed else []),
+                            *(f"☐ {c}" for c in checklist)]),
                  f"OK: {ok}", f"change something: {change}")
 
 

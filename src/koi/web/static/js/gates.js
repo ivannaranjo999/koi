@@ -50,6 +50,7 @@ function gateRow(g, {inTicket=false, onDone=null}={}){
       inTicket ? el("b",{}, g.id) : [el("span",{class:"kind"}, "Your OK"), el("span",{class:"muted small"}, g.project)],
       el("span",{class:"tag warn"}, ...(g.since ? sinceNodes("waits for your OK since ", g.since) : ["waits for your OK"]))),
     inTicket ? null : titleLink(g.project, g.ticket, g.title),
+    g.changed ? el("p",{class:"why"}, g.changed) : null,
     blocksLine(g),
     gateShots(g),
     g.checklist.length ? el("ul",{class:"checklist","aria-label":"What to check"}, ...g.checklist.map(c=>el("li",{}, c))) : null,
