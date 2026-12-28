@@ -53,6 +53,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     if note:
         board.update(t.id, log=f"human note: {note}")
     board.update(t.id, status=target, attempts=0, bounces=0, docs_bounces=0, conflicts=0, infra_failures=0, return_to=None,
+                 fix_round=None,
                  log=f"human: retry from {target}")
     return f"{t.id} moved to {target}"
 

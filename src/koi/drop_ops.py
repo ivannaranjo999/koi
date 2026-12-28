@@ -55,7 +55,7 @@ def undrop(store: Store, board: Board, tid: str) -> str:
     kids = board.children(t.id, tickets)
     target = "split" if any(k.status != dropped.DROPPED for k in kids) else "backlog"
     ops.set_status(board, t.id, target, "undropped", undrop=True, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
-                   infra_failures=0, return_to=None, **{dropped.REASON: None})
+                   infra_failures=0, return_to=None, fix_round=None, **{dropped.REASON: None})
     _suppress_idea(store, t, False)
     msg = f"{t.id} is back in {'Split' if target == 'split' else 'Ideas'}"
     parent = next((p for p in tickets if p.id == normalize_id(str(t.meta.get("parent") or ""))), None)

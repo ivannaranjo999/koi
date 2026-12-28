@@ -9,8 +9,9 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 3. Add or update tests where the project has UI tests. Run the project's tests before you finish.
 3a. Check the UI yourself with screenshots. Follow "UI checks" below before you write the handoff.
 4. Update the docs (README, `docs/`, screenshots if the project keeps them) and add a line to `CHANGELOG.md` under `## Unreleased`.
-5. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
-6. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
+5. If `ctx/house-rules.md` exists, go through its rules one by one against your diff and fix what breaks one, also in code you copied.
+6. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
+7. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
 
 ## Showing status
 

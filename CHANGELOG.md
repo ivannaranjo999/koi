@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- When a review finds only small things (docs, changelog, a house rule, a missing test), the fix runs once on the medium model instead of the strongest one; if that is not enough, the strongest takes over. `koi why T-3` shows it as `small fix: …`. The builder and uiux also check the house rules against their own diff before they finish ([docs](docs/workflow.md)) (T-580).
 
 ## v0.14.8 (2026-12-28)
 - The settings `lane.solo` and `lane.solo_review` are gone: they promised that small tickets skip the review, which never happened in the workflows koi ships, so nothing changes there. An old `lane:` section is ignored; in a stage list of your own whose review has only the role `reviewer`, small tickets are now reviewed too (T-558).

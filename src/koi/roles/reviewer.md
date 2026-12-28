@@ -22,7 +22,9 @@ You review one change: the diff of the ticket branch against the base. You do no
    - `approve`: no blocking problems. Small suggestions can go in the handoff.
    - `changes_requested`: list each required change as a concrete, numbered item that names the file and what is wrong.
 
-When you request changes, add `"blocking_kind": "code"` or `"docs"` to `result.json`. Use `docs` only when every blocking finding is about documentation, the changelog, comments or style; otherwise use `code`. If unsure, use `code`. A missing or other value counts as `code`. Docs bounces do not move the next builder run to a stronger model.
+When you request changes, add two fields to `result.json`:
+- `"blocking_kind"`: `"docs"` when every blocking finding is about documentation, the changelog, comments or style; otherwise, or if unsure, `"code"`.
+- `"finding_kinds"`: one word per numbered item, in order, e.g. `["docs", "missing_test"]`: `docs`, `changelog`, `house_rule`, `missing_test` (the code is right, only a test is missing) or `code` (anything else, and any doubt). Without a `code` item a lighter model makes the fixes.
 
 Be strict about real problems and relaxed about taste. Don't request changes for style the project doesn't enforce. Your approval may be merged into the main branch automatically, with no human looking, so don't approve anything you wouldn't ship.
 
@@ -32,7 +34,7 @@ Be strict about real problems and relaxed about taste. Don't request changes for
 
 ## result.json
 
-`{"status": "success", "verdict": "approve", "summary": "one sentence"}` or `{"status": "success", "verdict": "changes_requested", "summary": "one sentence"}`
+`{"status": "success", "verdict": "approve", "summary": "one sentence"}` or `{"status": "success", "verdict": "changes_requested", "blocking_kind": "code", "finding_kinds": ["code"], "summary": "one sentence"}`
 
 Check that new test files are tracked and do not depend on machine state (installed packages, env vars, git config, other files outside the repo): CI runs from a clean clone.
 
