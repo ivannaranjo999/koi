@@ -2,6 +2,10 @@
 
 ## Unreleased
 - After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
+- Dashboard: pressing a tab no longer shows two grey bars beside it. A pressed button or card now gets a tint inside its own shape, tabs and links only change colour, and the keyboard focus ring is no longer cut off (T-589).
+
+## v0.14.12 (2026-12-28)
+- kAI: opening kAI now also hides a repository's `.env` again when the file was deleted and made again and the disk (ext4) gave the new file the old one's inode number; before, koi could miss that and kAI could read the file ([docs](docs/kai.md)) (T-592).
 
 ## v0.14.11 (2026-12-28)
 - Pacing (`billing.pace`) now aims at your stop line (`billing.reserve_for_me`) instead of 100%, for the session and the week, so koi no longer uses up its share early and then waits a day or more for the reset. The points it may run ahead (`pace_week_full`, `pace_week_slow`, the session's 10 and 30) get smaller towards the reset: never more than half of what is left between the even pace and the line. The mark in the usage bars, the pace, the reasons, the resume time and the digest's forecast (`70% line hits first`) all use the same even pace; `koi usage` shows it as `TARGET` instead of `PASSED` ([docs](docs/workflow.md#pacing-the-usage-windows)) (T-588).
