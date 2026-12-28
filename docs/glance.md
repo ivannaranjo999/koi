@@ -384,7 +384,8 @@ Scores, effort, damage and reasons: koi -p shop models -a
 ```
 
 One row per model koi picks now. `OK` has a bar from 100 columns on; a score bar has no mark. `koi models -a` has the
-scores, effort, damage and reasons.
+scores, effort, damage and reasons. Once enough medium builds started on the medium and on the strongest tier, one
+sentence under the table says which tickets cost less, with the command when that is the medium tier.
 
 ## For contributors
 
