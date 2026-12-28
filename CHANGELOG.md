@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.12 (2026-12-28)
 - kAI: opening kAI now also hides a repository's `.env` again when the file was deleted and made again and the disk (ext4) gave the new file the old one's inode number; before, koi could miss that and kAI could read the file ([docs](docs/kai.md)) (T-592).
 
 ## v0.14.11 (2026-12-28)
