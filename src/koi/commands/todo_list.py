@@ -48,11 +48,11 @@ def _show_actions(rows: list[needs.Need], verbose: bool) -> None:
     if verbose:
         for n in rows:
             print(textfmt.kv([("Ticket", n.ticket), ("Action", n.id), ("Blocks", n.impact.detail),
-                              ("What", n.raw.get("what") or "-"), ("Why", n.raw.get("why")), ("How", n.raw.get("how")),
+                              ("What", times.localize(n.raw.get("what") or "-")), ("Why", n.raw.get("why")), ("How", n.raw.get("how")),
                               ("To do", needs.todo(n))]) + "\n")
     else:
         print(textfmt.table(["TICKET", "ACTION", "BLOCKS", "WHAT"],
-                            [(n.ticket, n.id, n.impact.short, n.raw.get("what", "")) for n in rows], flex=3))
+                            [(n.ticket, n.id, n.impact.short, times.localize(n.raw.get("what", ""))) for n in rows], flex=3))
     print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
     if any(n.kind == "rule" for n in rows):  # "done" would be misleading for these
         print("House rules (RULES): koi todo apply RULES NAME accepts one, koi todo done RULES NAME dismisses it.", file=sys.stderr)

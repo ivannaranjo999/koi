@@ -245,7 +245,8 @@ _SECRETS = {
                              "GITHUB_TOKEN is never used for them"),
     "GEMINI_API_KEY": ("billing", "Gemini API key for gemini runs (or run `gemini` once on the host and choose Login with Google)"),
     local_ai.KEY_ENV: ("local", "optional key of the local AI server (`local.base_url`); Ollama needs none"),
-    "GITHUB_TOKEN": ("git", "opens pull requests (fine-grained, this repo only: contents and pull requests write)"),
+    "GITHUB_TOKEN": ("git", "opens pull requests and reads the test results of a private repository (fine-grained, this repo only: "
+                             "contents and pull requests write, actions and checks read)"),
     "TELEGRAM_BOT_TOKEN": ("notifications", "token of your Telegram bot"),
 }
 

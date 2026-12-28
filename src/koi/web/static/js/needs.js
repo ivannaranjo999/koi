@@ -43,22 +43,24 @@ function renderNeeds(list, nq, error){
   showNeedsSection();
 }
 // A step only a person can take: Done, or Apply when koi can write the setting itself.
+const ACTION_KINDS = {tools:"Agent tools", tests:"Tests on the git host"};  // rows of koi itself, without a ticket
 function actionRow(a){
   const name = a.title || a.ticket, url = `/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}`;
   const post = async (button, verb, msg) => {
     button.disabled = true;
     if (!await act(`${url}/${verb}`, {project:a.project}, msg)) button.disabled = false;
   };
-  const done = el("button",{type:"button",class:"primary","aria-label":`Done: ${a.what}`,onclick:e=>post(e.currentTarget, "resolve", "Marked done")}, "Done");
+  const done = el("button",{type:"button",class:"primary","aria-label":`${a.kind==="tests"?"Dismiss":"Done"}: ${timeStr(a.what)}`,onclick:e=>post(e.currentTarget, "resolve", a.kind==="tests"?"Dismissed":"Marked done")}, a.kind==="tests"?"Dismiss":"Done");
   const st = a.setting;
   const apply = st && a.can_apply ? el("button",{type:"button",class:"primary","aria-label":`Apply ${st.key} = ${st.value}: ${a.what}`,
     title:`Writes ${st.key} (${st.scope}${st.name?" "+st.name:""}) and marks this done`,onclick:e=>post(e.currentTarget, "apply", "Applied")}, `Apply ${st.key} = ${st.value}`) : null;
   const item = el("div",{class:"na step"},
-    kindLine(a.kind==="tools" ? "Agent tools" : "Step for you", a.project, a.blocking ? el("span",{class:"tag blk", title:"the work cannot finish until this is done"}, "work waits") : null),
-    el("p",{class:"ntitle"}, a.what||""),
-    a.kind==="tools" ? null : titleLink(a.project, a.ticket, name),
+    kindLine(ACTION_KINDS[a.kind] || "Step for you", a.project, a.blocking ? el("span",{class:"tag blk", title:"the work cannot finish until this is done"}, "work waits") : null),
+    el("p",{class:"ntitle"}, ...timeNodes(a.what)),
+    ACTION_KINDS[a.kind] ? null : titleLink(a.project, a.ticket, name),
     a.why ? el("p",{class:"why"}, a.why) : null, blocksLine(a));
-  if (a.how) item.append(el("pre",{class:"how", tabindex:0, "aria-label":`How to do it: ${a.what}`}, a.how),
+  if (a.url) item.append(el("p",{}, el("a",{href:a.url,target:"_blank",rel:"noopener noreferrer"}, "Open the failed run")));
+  else if (a.how) item.append(el("pre",{class:"how", tabindex:0, "aria-label":`How to do it: ${a.what}`}, a.how),
     el("div",{class:"howrow"}, el("button",{type:"button",class:"ghost small", onclick:()=>copyText(a.how)}, "Copy")));
   item.append(el("div",{class:"howrow"}, apply, done));
   return item;

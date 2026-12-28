@@ -15,7 +15,7 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 
-from koi import arch_review, deploy_jobs, jobs, remote_data_jobs
+from koi import arch_review, ci_results, deploy_jobs, jobs, remote_data_jobs
 
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
 SINCE_KEY = "watched_since"  # store key: {name: when koi first saw this routine switched on}, JSON
@@ -93,6 +93,10 @@ ROUTINES: list[Routine] = [
             every_hours=arch_review.EVERY_HOURS, runnable=True, kinds=(arch_review.NAME,), since_key=arch_review.SINCE_KEY),
     Routine("auto_release", "Release check and automatic release", "each tick (releases only when the work "
             "branch or the merged tickets changed)", _release, kinds=("release_check", "release_check_error", "release_failed")),
+    Routine(ci_results.NAME, "Test results on the git host", "a few minutes after koi pushed the work branch or a release, "
+            "then every 10 min until the result is there, hourly while the tests fail",
+            _on("always on; does nothing without tests on GitHub", None), runnable=True,
+            kinds=(ci_results.NAME, "ci_results_error")),
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
             _refresh, kinds=("integrate_error",)),
     Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "
@@ -317,4 +321,7 @@ def run(engine, name: str, running: bool | None = None) -> str:
             f"brain upkeep: fixed {len(res['fixed'])}, attention {len(res['attention'])}")
     if name == arch_review.NAME:
         return engine.architecture_review()
+    if name == ci_results.NAME:
+        engine.store.set(ci_results.ASKED_KEY, "1")
+        return "queued: the running koi reads the test results on its next turn (`koi job show ci_results`)"
     raise ValueError(f"{name} is not safe to run by hand")
