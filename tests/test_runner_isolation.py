@@ -94,7 +94,7 @@ def _docker_verify_argv(tmp_path, monkeypatch, command):
 
 
 def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch):
-    args = _docker_verify_argv(tmp_path, monkeypatch, "koi ci-check --ref HEAD")
+    args = _docker_verify_argv(tmp_path, monkeypatch, "koi system ci-check --ref HEAD")
     pkg = Path(koi.__file__).resolve().parent
     assert f"{pkg}:/opt/koi-src/koi:ro" in args
     assert "PYTHONPATH=/opt/koi-src" in args
@@ -107,15 +107,17 @@ def test_docker_other_commands_unchanged(tmp_path, monkeypatch):
     args = _docker_verify_argv(tmp_path, monkeypatch, "make test")
     assert args[-3:] == ["bash", "-lc", "make test"]
     assert not any("koi-src" in a for a in args)
-    assert docker_mod._container_command("koi ci-checker") == ("koi ci-checker", [])
-    assert docker_mod._container_command("koi ci-check")[0] == "python3 -m koi.ci_parity"
+    for other in ("koi system ci-checker", "koi ci-check", "koi system image build", "echo koi system ci-check"):
+        assert docker_mod._container_command(other) == (other, [])
+    assert docker_mod._container_command("koi system ci-check")[0] == "python3 -m koi.ci_parity"
+    assert docker_mod._container_command("  koi  system ci-check --cpus 2 ")[0] == "python3 -m koi.ci_parity --cpus 2"
 
 
 def test_local_ci_check_falls_back_to_module(monkeypatch):
     import sys
 
     monkeypatch.setattr(local_mod.shutil, "which", lambda n: None)
-    assert local_mod._local_command("koi ci-check --ref X") == f"{shlex.quote(sys.executable)} -m koi.ci_parity --ref X"
+    assert local_mod._local_command("koi system ci-check --ref X") == f"{shlex.quote(sys.executable)} -m koi.ci_parity --ref X"
     assert local_mod._local_command("make test") == "make test"
     monkeypatch.setattr(local_mod.shutil, "which", lambda n: "/usr/bin/koi")
-    assert local_mod._local_command("koi ci-check") == "koi ci-check"
+    assert local_mod._local_command("koi system ci-check") == "koi system ci-check"

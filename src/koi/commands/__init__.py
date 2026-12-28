@@ -1,10 +1,10 @@
 """koi command handlers, one module per command group.
 
 - daemon: init, up, down, dash, service, project, status
-- tickets: goal/idea, new, show, why, queue, done/retry/move, pause, resume, actions
-- reports: usage, cost, digest, jobs, models, release, brain, logs
-- maintenance: smoke, doctor, ci-check, image, update, uninstall
-- config_cmd: config; role_cmd: role; workflow_cmd: workflow, mcp, skills
+- tickets: idea, ls, show, why, edit, retry, pause, resume; todo_cmd: todo
+- reports: usage, cost, digest, job, models, release, system brain, logs
+- maintenance: smoke, doctor, update, system ci-check, image and uninstall
+- config_cmd: config; role_cmd: role; workflow_cmd: workflow, mcp, skill
 - parser: the argparse tree (`_build_parser`, `_hint_for`)
 
 Handlers reach the helpers that stay in koi.cli (_cfg, _pid_alive, ...) as

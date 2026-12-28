@@ -1,4 +1,4 @@
-"""Command handlers: koi idea/ls/show/edit/retry/pause/resume, and the older goal/new/why/queue/done/move."""
+"""Command handlers: koi idea, ls, show, why, edit, retry, pause and resume."""
 from __future__ import annotations
 
 import sys
@@ -58,17 +58,6 @@ def cmd_goal(args) -> int:
     title, details, priority = made
     print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature",
                           requested_by=coauthor.local_identity(cfg.repo)))
-    return 0
-
-
-def cmd_new(args) -> int:
-    cfg = cli._cfg(args)
-    body = Path(args.body_file).read_text() if args.body_file else ""
-    board = Board(cfg.board_dir)
-    deps = [board.resolve(d) for d in (args.depends or "").split(",") if d.strip()]
-    t = board.create(" ".join(args.title), body, status=args.status, role=args.role, priority=args.priority,
-                     depends_on=deps, **({"hotfix": True} if args.hotfix else {}))
-    print(f"{t.id} created [{t.status}] {t.path}")
     return 0
 
 
@@ -162,20 +151,6 @@ def _stops(cfg, board: Board, tid: str) -> str:
     return person_stop.notice(cfg, Store(cfg.db_path), board, tid, bool(cli._pid_alive(cfg)))
 
 
-def cmd_set_status(args, status: str, note: str) -> int:
-    cfg = cli._cfg(args)
-    board = Board.for_config(cfg)
-    tid = cli._pick_ticket(args, board, args.cmd, skip=CLOSED)
-    if tid is None or _refused(board, tid, status):
-        return 1
-    if status == "done":
-        store, board = cli._stores(cfg)
-        print(ops.mark_done(cfg, store, board, tid, note) + _stops(cfg, board, tid))
-    else:
-        print(ops.set_status(board, tid, status, note) + _stops(cfg, board, tid))
-    return 0
-
-
 def cmd_retry(args) -> int:
     board = Board.for_config(cli._cfg(args))
     tid = cli._pick_ticket(args, board, "retry", first=("needs_human",))
@@ -186,26 +161,15 @@ def cmd_retry(args) -> int:
 
 
 def cmd_move(args) -> int:
+    """`koi edit [ID]` without options, in a terminal: ask for the ticket and its new status."""
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
-    if not args.id and not prompt.interactive(args):
-        cli._missing("move", "id, status")
-    tid = cli._pick_ticket(args, board, "move")
+    tid = cli._pick_ticket(args, board, "edit")
     if tid is None:
         return 1
-    status = args.status
-    if not status:
-        if not prompt.interactive(args):
-            cli._missing("move", "status")
-        cur = board.get(tid).status
-        opts = list(board.statuses)
-        status = opts[prompt.choose(f"Move {tid} to which status?", opts,
-                                    default=opts.index(cur) if cur in opts else None)]
-    if status not in board.statuses:
-        titles = {s.id: s.title for s in cfg.workflow.stages}
-        legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
-                           for s in board.statuses)
-        cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
+    cur = board.get(tid).status
+    opts = list(board.statuses)
+    status = opts[prompt.choose(f"Move {tid} to which status?", opts, default=opts.index(cur) if cur in opts else None)]
     if status == "dropped":
         args.id = tid
         return drop_cmd.cmd_drop(args)
@@ -357,7 +321,6 @@ def cmd_edit(args) -> int:
     if args.priority is None and args.kind is None and args.title is None and args.status is None and args.without is None:
         if not prompt.interactive(args):
             cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T, --without T-3 or --status S")
-        args.status = None
         return cmd_move(args)
     tid = cli._pick_ticket(args, board, "edit")
     if tid is None:
@@ -372,7 +335,7 @@ def cmd_edit(args) -> int:
             return 1
     if args.status is not None and args.status not in board.statuses:
         titles = {s.id: s.title for s in cfg.workflow.stages}
-        legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
+        legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['edit']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
     if args.status is not None and _refused(board, t.id, args.status):

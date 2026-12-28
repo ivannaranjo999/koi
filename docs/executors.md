@@ -59,7 +59,7 @@ Without network koi tries again after 6 hours. An image koi did not build is nev
 ### Package cache
 Every run starts with an empty home folder. So that it does not download the same packages again, the runs of a project share a folder with
 pip's and npm's downloads (`PIP_CACHE_DIR`, `npm_config_cache`), with the docker and the local runner. It is
-`~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and `koi ci-check` does not use it. `run_cleanup` deletes
+`~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and `koi system ci-check` does not use it. `run_cleanup` deletes
 once a day what was not used for longest until the folder is under `runner.package_cache_gb` (default 5; 0 turns the cache off and empties it).
 
 ### Variables of the test command

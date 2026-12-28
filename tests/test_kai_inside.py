@@ -11,7 +11,6 @@ import yaml
 
 from koi import cli, config as config_mod, doctor, gates, paths, projects, usage
 from koi.board import Board
-from koi.commands import cli_help
 from koi.kai import home, inside, permissions
 from koi.store import Store
 from koi.workflow import default_workflow
@@ -92,14 +91,13 @@ def test_every_command_is_classified():
     for name, verbs in inside.MIXED.items():
         choices = next(a.choices for a in top[name]._actions if a.dest == "action")
         assert set(choices) == set(verbs), f"classify the verbs of koi {name}"
-    assert set(cli_help.COMMAND_ALIASES) <= names
 
 
 @pytest.mark.parametrize("argv", [
     ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "devices"], ["chat"], ["init"], ["update"], ["release"],
     ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
-    ["system", "service", "status"], ["service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
-    ["-p", "demo", "system", "brain", "maintain"], ["ci-check"],
+    ["system", "service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
+    ["-p", "demo", "system", "brain", "maintain"], ["system", "ci-check"],
     ["config", "edit"], ["config", "edit", "secrets"], ["role", "edit", "tester"], ["workflow", "edit"]])
 def test_host_commands_refuse(proj, capsys, argv):
     assert cli.main(argv) == 1

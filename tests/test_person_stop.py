@@ -241,7 +241,7 @@ def test_answers_say_that_the_agent_is_stopped(cfg, capsys, monkeypatch):
     main(["-p", cfg.name, "pause", a.id])
     assert capsys.readouterr().out == f"{a.id} moved to paused\n"  # koi is not running
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
-    main(["-p", cfg.name, "done", a.id])
+    main(["-p", cfg.name, "edit", a.id, "--status", "done"])
     assert "koi will stop its running agent" in capsys.readouterr().out
     main(["-p", cfg.name, "pause"])
     assert "running ones finish" in capsys.readouterr().out

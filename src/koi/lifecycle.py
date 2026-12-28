@@ -1,4 +1,4 @@
-"""koi manages its own install: `koi update` and `koi uninstall`.
+"""koi manages its own install: `koi update` and `koi system uninstall`.
 
 install.sh records how koi was installed in `~/.koi/state/install.json`:
 `{"method": "uv"|"pipx"|"venv", "source": "<git url>", "version": "...", "bin": "<koi path>", "installed": "<iso>"}`.

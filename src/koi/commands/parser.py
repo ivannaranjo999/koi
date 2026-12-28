@@ -2,8 +2,7 @@
 
 The command line is laid out like docker's: a short list of common commands on top, then noun groups
 that use the same verbs everywhere (ls, show, add, edit, rm, ...), then reports and system commands.
-`koi` alone shows the status. Every older command name still works as a hidden alias
-(`cli_help.COMMAND_ALIASES`), so scripts and habits keep working; help only shows the current names.
+`koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text and verb aliases in `cli_help`.
 """
 from __future__ import annotations
@@ -16,18 +15,13 @@ from koi.board import STATUSES
 from koi import cli
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.commands.argsets import (  # noqa: F401
-    _args_actions,
     _args_brain,
     _args_ci_check, _args_config,
     _args_doctor,
     _args_drop,
-    _args_goal,
     _args_image,
     _args_init, _args_tool,
     _args_jobs,
-    _args_move,
-    _args_new,
-    _args_queue,
     _args_role, _args_rule,
     _args_service, _args_show,
     _args_skills,
@@ -62,7 +56,7 @@ def _build_parser() -> argparse.ArgumentParser:
     cli._SUBS.clear()
 
     def add(name: str, help: str | None = None, **kw) -> argparse.ArgumentParser:
-        """A visible command (in `koi -h`) when help is given, else a hidden alias."""
+        """A visible command (in `koi -h`) when help is given, else one that no help or hint lists."""
         if help is not None:
             kw.setdefault("description", help[0].upper() + help[1:] + ("" if help.endswith(".") else "."))
         return sub.add_parser(name, **kw)
@@ -131,7 +125,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--kind", choices=["feature", "bug", "chore"])
     s.add_argument("--title")
     s.add_argument("--without", metavar="IDS", help="no longer wait for these tickets, e.g. one that was dropped")
-    s.add_argument("--status", choices=cli._AnyStatus(STATUSES), metavar="STATUS",
+    s.add_argument("--status", metavar="STATUS",
                    help="move it: " + ", ".join(STATUSES))
     s.set_defaults(fn=cli.cmd_edit)
 
@@ -350,22 +344,6 @@ def _build_parser() -> argparse.ArgumentParser:
     for name, parser in sys_sub.choices.items():
         cli._SUBS[name] = parser
 
-    # ---------------------------------------------------------------- hidden aliases (older names)
-    _args_goal(add("goal"))
-    _args_new(add("new"))
-    _args_queue(add("queue"))
-    s = add("done")
-    s.add_argument("id", nargs="?")
-    s.set_defaults(fn=lambda a: cli.cmd_set_status(a, "done", "marked done"))
-    _args_move(add("move"))
-    _args_actions(add("actions"))
-    _args_jobs(add("jobs"))
-    _args_skills(add("skills"))
-    _args_service(add("service", description=_SERVICE_DESC))
-    _args_image(add("image", description="Build the agent image."))
-    _args_brain(add("brain", description=_BRAIN_DESC))
-    _args_ci_check(add("ci-check", description=_CI_DESC))
-    _args_uninstall(add("uninstall", description=_UNINSTALL_DESC))
     # internal: used by the supervisor before it restarts on new code
     add("smoke", description="Read-only: print JSON saying whether every project loads with this "
                              "code (used before a self-update restart).").set_defaults(fn=cli.cmd_smoke)

@@ -30,63 +30,54 @@ def usage_error(argv, capsys) -> str:
 
 
 def test_service_without_action_explains_choices(capsys):
-    err = usage_error(["service"], capsys)
+    err = usage_error(["system", "service"], capsys)
     lines = err.splitlines()
-    assert lines[0].startswith("usage: koi service")
-    assert lines[1] == "koi service: error: the following arguments are required: action"
+    assert lines[0].startswith("usage: koi system service")
+    assert lines[1] == "koi system service: error: the following arguments are required: action"
     assert lines[2] == "action is one of:"
     assert "  install    start koi at login (systemd user unit) and start it now" in lines
     assert "  uninstall  stop and remove the login service" in lines
     assert "  status     show whether the service is installed and running" in lines
-    assert lines[-1] == "More: koi service -h"
+    assert lines[-1] == "More: koi system service -h"
 
 
 def test_invalid_choice_explains_choices(capsys):
-    err = usage_error(["service", "foo"], capsys)
+    err = usage_error(["system", "service", "foo"], capsys)
     assert "invalid choice: 'foo'" in err
     assert "  install    start koi at login" in err
-    assert "More: koi service -h" in err
+    assert "More: koi system service -h" in err
 
 
 @pytest.mark.parametrize("argv, line", [
     (["project"], "  ls   list the projects koi knows"),
-    (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"),
+    (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"),
     (["cost", "year"], "  month  since the 1st of this month (default)"),
 ])
 def test_other_subcommands_explain_choices(argv, line, capsys):
     err = usage_error(argv, capsys)
     assert "is one of:" in err
     assert line in err.splitlines()
-    assert err.rstrip().endswith(f"More: koi {argv[0]} -h")
+    assert err.rstrip().endswith(f"More: koi {' '.join(argv).removesuffix(' year')} -h")
 
 
-def test_move_missing_status_lists_statuses(proj, monkeypatch, capsys):
+def test_edit_without_options_says_what_to_change(proj, monkeypatch, capsys):
     no_prompts(monkeypatch)
-    with pytest.raises(SystemExit) as e:
-        cli.main(["move", "T-1"])
-    assert e.value.code == 2
-    err = capsys.readouterr().err
-    assert "the following arguments are required: status" in err
-    assert "status is one of:" in err
-    for status in cli.STATUSES:
-        assert f"  {status}" in err
-    assert "set aside until `koi resume T-3` puts it back" in err
+    err = usage_error(["edit", "T-1"], capsys)
+    assert "say what to change: --priority N" in err and "--status S" in err
 
 
-def test_move_invalid_status_lists_statuses(proj, monkeypatch, capsys):
-    """`koi move T-1 bogus` is a usage error with the status legend, not a traceback (T-347)."""
+def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
+    """`koi edit T-1 --status bogus` is a usage error with the status legend, not a traceback (T-347)."""
     no_prompts(monkeypatch)
     from koi.board import Board
 
     Board(proj.board_dir).create("t", "", status="backlog")
-    with pytest.raises(SystemExit) as e:
-        cli.main(["move", "T-001", "bogus"])
-    assert e.value.code == 2
-    err = capsys.readouterr().err
+    err = usage_error(["edit", "T-001", "--status", "bogus"], capsys)
     assert "invalid status: 'bogus'" in err
     assert "status is one of:" in err
     for status in cli.STATUSES:
         assert f"  {status}" in err
+    assert "set aside until `koi resume T-3` puts it back" in err
 
 
 def test_no_command_shows_the_status(monkeypatch):
@@ -97,7 +88,7 @@ def test_no_command_shows_the_status(monkeypatch):
     assert seen == [False]
 
 
-def test_help_groups_the_commands_and_hides_old_names(capsys):
+def test_help_groups_the_commands_and_hides_smoke(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["-h"])
     assert e.value.code == 0
@@ -105,29 +96,28 @@ def test_help_groups_the_commands_and_hides_old_names(capsys):
     for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
         assert head in out
     assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out and "\n  why " in out
-    for old in ("goal", "new", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
-        assert f"\n  {old} " not in out, old
+    assert "\n  smoke " not in out
 
 
 def test_unknown_command_lists_commands(capsys):
     err = usage_error(["nope"], capsys)
     assert "invalid choice: 'nope'" in err
     assert "commands:" in err and "  status    What koi is doing" in err
-    assert "choose from" not in err  # the hidden aliases are never listed
+    assert "choose from" not in err  # argparse's flat list also has the internal `smoke`
 
 
 def test_help_output_unchanged(capsys):
     with pytest.raises(SystemExit) as e:
-        cli.main(["service", "-h"])
+        cli.main(["system", "service", "-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
     assert "is one of" not in out and "More:" not in out
 
 
 def test_missing_argument_without_choices_still_points_at_help(capsys):
-    err = usage_error(["new"], capsys)
-    assert "the following arguments are required: title" in err
-    assert "More: koi new -h" in err
+    err = usage_error(["idea", "--ready"], capsys)
+    assert "the following arguments are required: text" in err
+    assert "More: koi idea -h" in err
     assert "is one of" not in err
 
 
@@ -142,8 +132,9 @@ def test_every_choice_has_an_explanation():
     """A new command or choice must come with its explanation in CHOICE_HELP."""
     parser = cli._build_parser()
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    system = next(a for a in sub.choices["system"]._actions if isinstance(a, argparse._SubParsersAction))
     checked = 0
-    for name, child in sub.choices.items():
+    for name, child in [*sub.choices.items(), *system.choices.items()]:
         for a in child._actions:
             if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
                 continue

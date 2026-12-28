@@ -1,11 +1,9 @@
-"""Argument sets shared by a command's current name and its older hidden alias (for example `koi skill` and
-`koi skills`, `koi system service` and `koi service`), so both always accept the same flags."""
+"""Argument sets of the commands with many flags, one function per command (`parser` calls them)."""
 from __future__ import annotations
 
 import argparse
 
 from koi import cli, executors, workflow as w
-from koi.board import STATUSES
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
 
 
@@ -59,26 +57,6 @@ def _args_logs(s) -> None:
     s.set_defaults(fn=cli.cmd_logs)
 
 
-def _args_goal(s) -> None:
-    s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
-    s.add_argument("--details")
-    s.add_argument("-P", "--priority", type=int, default=3)
-    s.add_argument("--bug", action="store_true", help="a bug or hotfix (kind: bug) instead of a feature")
-    s.set_defaults(fn=cli.cmd_goal)
-
-
-def _args_new(s) -> None:
-    s.add_argument("title", nargs="+")
-    s.add_argument("--body-file")
-    s.add_argument("--status", choices=["backlog", "planned"], default="backlog")
-    s.add_argument("--role", default="auto")
-    s.add_argument("-P", "--priority", type=int, default=3)
-    s.add_argument("--hotfix", action="store_true",
-                   help="hotfix lane: branch from the release branch, merge there and release a patch")
-    s.add_argument("--depends", help="comma-separated ticket ids")
-    s.set_defaults(fn=cli.cmd_new)
-
-
 def _args_show(s) -> None:
     s.add_argument("id", nargs="?", help="ticket id, release or summary")
     s.add_argument("--full", action="store_true", help="everything: the ticket's text, decisions, runs, handoff and proof")
@@ -93,22 +71,9 @@ def _args_why(s) -> None:
     s.set_defaults(fn=cli.cmd_why)
 
 
-def _args_queue(s) -> None:
-    s.add_argument("--json", action="store_true", help="print the saved queue snapshot as JSON")
-    s.set_defaults(fn=cli.cmd_queue)
-
-
 def _args_doctor(s) -> None:
     s.add_argument("-a", "--all", action="store_true", help="list the passed checks too, one line each")
     s.set_defaults(fn=cli.cmd_doctor)
-
-
-def _args_actions(s) -> None:
-    s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
-    s.add_argument("id", nargs="?", help="ticket id (resolve, apply)")
-    s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve, apply)")
-    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.set_defaults(fn=cli.cmd_actions)
 
 
 def _args_drop(s) -> None:
@@ -134,12 +99,6 @@ def _args_todo(s) -> None:
     s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
     s.add_argument("--json", action="store_true", help="ls: machine-readable output")
     s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
-
-
-def _args_move(s) -> None:
-    s.add_argument("id", nargs="?")
-    s.add_argument("status", nargs="?", choices=cli._AnyStatus(STATUSES))
-    s.set_defaults(fn=cli.cmd_move)
 
 
 def _args_brain(s) -> None:

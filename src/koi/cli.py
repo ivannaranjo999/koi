@@ -20,7 +20,7 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _refused, _stops, cmd_set_status, cmd_retry,
+    _idea_flow, cmd_goal, cmd_show, cmd_why, cmd_queue, _refused, _stops, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, _ls_table, cmd_edit,
 )
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
@@ -48,8 +48,8 @@ from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
 )
 from koi.commands.argsets import (  # noqa: E402,F401
-    _args_config, _args_models, _args_init, _args_service, _args_show, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_doctor, _args_actions, _args_todo,
-    _args_move, _args_brain, _args_jobs, _args_rule, _args_ci_check, _args_skills, _args_image,
+    _args_config, _args_models, _args_init, _args_service, _args_show, _args_status, _args_why, _args_doctor, _args_todo,
+    _args_brain, _args_jobs, _args_rule, _args_ci_check, _args_skills, _args_image,
     _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
 )
 from koi.commands.parser import (  # noqa: E402,F401
@@ -209,10 +209,10 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
-    "jobs": {"action": {"list": "show idle jobs with last and next run",
+    "job": {"action": {"list": "show idle jobs with last and next run",
                         "show": "one routine's details and history: koi job show NAME",
                         "run": "run one now, ignoring its schedule: koi job run NAME"}},
-    "actions": {"action": {"list": "show what agents asked you to do (default)",
+    "todo": {"action": {"list": "show what agents asked you to do (default)",
                            "show": "one item in full: koi todo show DATA A1, or a gate: koi todo show T-12 G1",
                            "resolve": "mark one done, or say OK: koi todo done T-12 A1 (gate: G1)",
                            "answer": 'send a gate back with what to change: koi todo answer T-12 G1 "smaller title"',
@@ -263,7 +263,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "usage": "MCP calls, errors and estimated token cost per server and tool, plus unused-server hints: koi mcp usage [NAME] [--period today|week|month] [--json]",
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
-    "skills": {"action": {
+    "skill": {"action": {
         "list": "every skill with the roles whose runs get it, recent runs that got and opened it, token cost, size (`--json`; `-p NAME`: one project)",
         "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
         "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
@@ -281,7 +281,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
             "design": "default, and design work waits for your OK before it merges",
         },
     },
-    "move": {"status": {
+    "edit": {"status": {
         "backlog": "an idea (the builder picks it up)",
         "planned": "plan ready, waiting for the builder",
         "in_progress": "the builder or uiux is working, or rework after review or tests",
@@ -302,23 +302,14 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
-# A noun group shares the explanations of its older name; short verbs share those of the long ones.
-CHOICE_HELP_ALIAS = {"skill": "skills", "job": "jobs", "todo": "actions", "edit": "move"}
+# Short verbs share the explanations of the long ones.
 _LONG_VERB = {"ls": "list", "rm": "remove", "done": "resolve"}
 
 
 def choice_help(cmd: str, dest: str, choice: str) -> str:
     """One line about a choice of `koi CMD`'s argument DEST ('' when there is none)."""
-    explained = CHOICE_HELP.get(CHOICE_HELP_ALIAS.get(cmd, cmd), {}).get(dest, {})
+    explained = CHOICE_HELP.get(cmd, {}).get(dest, {})
     return explained.get(choice) or explained.get(_LONG_VERB.get(choice, ""), "")
-
-
-class _AnyStatus(tuple):
-    """`koi move` choices: the default statuses are listed in help, but a project's workflow may add stage ids,
-    so argparse accepts any value and `cmd_move` checks it against the project's board."""
-
-    def __contains__(self, item) -> bool:
-        return True
 
 
 class _KoiParser(argparse.ArgumentParser):
@@ -330,7 +321,7 @@ class _KoiParser(argparse.ArgumentParser):
 
     def error(self, message: str) -> None:
         if self.prog == "koi" and "invalid choice" in message:
-            # never list the hidden aliases: name the bad command, then the grouped command list
+            # not argparse's flat list, which also has the internal `smoke`: name the bad command, then the grouped command list
             message = message.split(" (choose from")[0]
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: error: {message}\n{self._what_to_do()}")

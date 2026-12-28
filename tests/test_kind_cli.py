@@ -1,4 +1,4 @@
-"""`koi idea --bug` and `koi goal --bug` (T-129)."""
+"""`koi idea --bug` (T-129)."""
 import pytest
 
 from koi import cli, config as config_mod, projects
@@ -12,11 +12,10 @@ def proj(repo, monkeypatch):
     return config_mod.load(pdir.name)
 
 
-@pytest.mark.parametrize("cmd", ["idea", "goal"])
-def test_bug_flag_creates_bug_and_default_is_feature(proj, cmd):
+def test_bug_flag_creates_bug_and_default_is_feature(proj):
     from koi.board import Board
 
-    assert cli.main(["-p", "demo", "--no-input", cmd, "--bug", "Crash", "on", "save"]) == 0
-    assert cli.main(["-p", "demo", "--no-input", cmd, "Nicer", "export"]) == 0
+    assert cli.main(["-p", "demo", "--no-input", "idea", "--bug", "Crash", "on", "save"]) == 0
+    assert cli.main(["-p", "demo", "--no-input", "idea", "Nicer", "export"]) == 0
     kinds = {t.title: t.kind for t in Board(proj.board_dir).tickets()}
     assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}
