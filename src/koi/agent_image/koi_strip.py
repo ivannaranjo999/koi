@@ -144,19 +144,32 @@ def _pointer_away(page, box: dict) -> None:
     page.mouse.move(1 if x > size["width"] / 2 else size["width"] - 2, 1 if y > size["height"] / 2 else size["height"] - 2)
 
 
-def _focus(page, selector: str) -> bool:
-    """Focus as the keyboard does it (`:focus-visible`); False when the element cannot be focused."""
+def _focus(page, selector: str) -> str | None:
+    """Focus as the keyboard does it (`:focus-visible`); the note when the element cannot be focused."""
     page.keyboard.press("Shift")
-    return page.locator(selector).evaluate(
+    done = page.locator(selector).evaluate(
         "e => { e.focus({preventScroll:true, focusVisible:true}); return e.getRootNode().activeElement === e }")
+    return None if done else f"{selector} cannot be focused"
 
 
-def _covered(page, selector: str) -> str:
-    """The element that lies over the middle of this one and gets the pointer instead, or ''."""
-    return page.locator(selector).evaluate("""e => { const b = e.getBoundingClientRect();
+def _covered_note(page, selector: str) -> str | None:
+    """The note when another element lies over the middle of this one and gets the pointer instead."""
+    over = page.locator(selector).evaluate("""e => { const b = e.getBoundingClientRect();
         const top = e.getRootNode().elementFromPoint(b.x + b.width/2, b.y + b.height/2);
         return !top || e.contains(top) || top.contains(e) ? "" :
             top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") }""")
+    return f"{over} lies over the middle of {selector} and gets the pointer" if over else None
+
+
+def _moving_pictures(page) -> bool:
+    """A canvas or video, which does not follow slowed animations."""
+    return page.locator("canvas:visible, video:visible").count() > 0
+
+
+def _slow_note(slow: float, canvas: bool) -> str:
+    return (f"CSS animations ran {slow:g}x slower and the times are theirs. Effects timed by a script "
+            f"(setTimeout{', canvas or video, which this page has' if canvas else ''}) were not slowed: "
+            f"their real time is {slow:g}x the time shown")
 
 
 def _crop(page, area: str, box) -> dict:
@@ -174,23 +187,30 @@ def _crop(page, area: str, box) -> dict:
     return {"x": x, "y": y, "w": right - x, "h": bottom - y}
 
 
-def film(page, args) -> dict:
-    """Do the action of `--strip` once and return the cells and notes of its picture."""
-    action, selector = parse_strip(args.strip)
-    ms, box, notes = args.ms or 1000, None, []
+def _show(page, selector: str, area: str) -> tuple:
+    """The box of the element (None without one) and the crop, with the pointer away from the element."""
+    box = None
     if selector:
         box = _element(page, selector)
         _pointer_away(page, box)
-    crop = _crop(page, args.area, box)
-    if selector and args.area:
+    crop = _crop(page, area, box)
+    if selector and area:
         box = page.locator(selector).bounding_box()  # showing the area may have scrolled
-    canvas = page.locator("canvas:visible, video:visible").count() > 0
+    return box, crop
+
+
+def film(page, args) -> dict:
+    """Do the action of `--strip` once and return the cells and notes of its picture."""
+    action, selector = parse_strip(args.strip)
+    ms, notes = args.ms or 1000, []
+    box, crop = _show(page, selector, args.area)
+    canvas = _moving_pictures(page)
     slow = pick_slow(args.slow, ms, args.frames, canvas)
     at = _center(box) if box else (page.viewport_size["width"] / 2, page.viewport_size["height"] / 2)
     if action in ("click", "scroll"):
         page.mouse.move(*at)
-    if action in ("click", "hover") and (over := _covered(page, selector)):
-        notes.append(f"{over} lies over the middle of {selector} and gets the pointer")
+    if action in ("click", "hover") and (note := _covered_note(page, selector)):
+        notes.append(note)
     camera = Camera(page)
     camera.start()
     if slow != 1:
@@ -203,8 +223,8 @@ def film(page, args) -> dict:
         page.mouse.up()
     elif action == "hover":
         page.mouse.move(*at)
-    elif action == "focus" and not _focus(page, selector):
-        notes.append(f"{selector} cannot be focused")
+    elif action == "focus" and (note := _focus(page, selector)):
+        notes.append(note)
     elif action == "scroll":
         page.mouse.wheel(0, 0.8 * (box or {"height": page.viewport_size["height"]})["height"])
     _wait_until(page, start + ms * slow / 1000)
@@ -220,9 +240,7 @@ def film(page, args) -> dict:
     during = [t for t, _ in taken if t >= 0]
     gaps = sorted(b - a for a, b in zip(during, during[1:]))
     if slow != 1:
-        notes.append(f"CSS animations ran {slow:g}x slower and the times are theirs. Effects timed by a script "
-                     f"(setTimeout{', canvas or video, which this page has' if canvas else ''}) were not slowed: "
-                     f"their real time is {slow:g}x the time shown")
+        notes.append(_slow_note(slow, canvas))
     elif canvas and ms / (args.frames - 1) < FRAME_MS:
         notes.append(f"Not slowed, because a canvas or video does not follow: steps under {FRAME_MS} ms repeat a picture")
     elif len(gaps) >= 3 and gaps[len(gaps) // 2] > ms / (args.frames - 1):
@@ -236,19 +254,15 @@ def film(page, args) -> dict:
 def states(page, args) -> dict:
     """One element normal, hovered, focused and pressed; each state is watched, so a change that comes and goes is kept."""
     selector, ms, notes = args.states, args.ms or STATES_MS, []
-    box = _element(page, selector)
-    _pointer_away(page, box)
-    crop = _crop(page, args.area, box)
-    if args.area:
-        box = page.locator(selector).bounding_box()
-    if over := _covered(page, selector):
-        notes.append(f"{over} lies over the middle of {selector} and gets the pointer")
+    box, crop = _show(page, selector, args.area)
+    if note := _covered_note(page, selector):
+        notes.append(note)
     camera = Camera(page)
     camera.start()
     slow = args.slow or 1
     if slow != 1:
         camera.slow_down(slow)
-        notes.append(f"CSS animations ran {slow:g}x slower, effects timed by a script did not")
+        notes.append(_slow_note(slow, _moving_pictures(page)))
 
     def watch(label: str, act) -> dict:
         start = time.time()
@@ -259,11 +273,12 @@ def states(page, args) -> dict:
         during = [{"at": round(t), "img": img} for t, img in seen if t >= 0]
         return {"label": label, "at": None, "img": seen[-1][1], "during": during[:-1]}
 
-    focusable = []
+    refused = []
     normal = watch("normal", lambda: None)
-    focused = watch("focused", lambda: focusable.append(_focus(page, selector)))
-    if not focusable[0]:
+    focused = watch("focused", lambda: refused.append(_focus(page, selector)))
+    if refused[0]:
         focused["label"] = "focused: not possible"
+        notes.append(refused[0])
     page.evaluate("document.activeElement && document.activeElement.blur()")
     page.wait_for_timeout(SETTLE_MS)
     hovered = watch("hovered", lambda: page.mouse.move(*_center(box)))

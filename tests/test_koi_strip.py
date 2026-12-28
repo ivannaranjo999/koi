@@ -148,6 +148,15 @@ def test_slowing_is_told(make):
     assert "canvas or video, which this page has" in make(CANVAS, strip="click:#b", slow=4)[0]["notes"][0]
 
 
+def test_strip_and_states_tell_the_same_notes(make):
+    html = "<div id=d>x</div><div id=top style='position:fixed;top:0;left:0;width:100%;height:100%'></div>"
+    states = make(html, states="#d", slow=2)[0]["notes"]
+    for kw in (dict(strip="hover:#d", slow=2), dict(strip="focus:#d", slow=2)):
+        notes = make(html, **kw)[0]["notes"]
+        assert notes and set(notes) <= set(states)
+    assert len(states) == 3
+
+
 def test_scroll_focus_and_running_animation(make):
     _, labels, _ = make("<div style='height:3000px;background:linear-gradient(#fff,#00f)'></div>", strip="scroll")
     assert "scrolled" in labels[-1] and not labels[1].endswith("=")
