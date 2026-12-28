@@ -15,20 +15,20 @@ function speedParts(sp){
   return [...head, sp.resume_at ? "until " + fmtWhen(sp.resume_at) : null].filter(Boolean);
 }
 function speedNodes(sp){ return speedParts(sp).flatMap((p,i)=>i ? [" · ", ...[p].flat()] : [p].flat()); }
-// One usage window: name, bar (used, with a line for the time passed), number, pace, state word, reset.
+// One usage window: name, bar (used, with a line at the even pace), number, pace, state word, reset.
 function usageBar(w){
-  const used = w.pct == null ? null : Math.round(w.pct), passed = w.passed == null ? null : Math.round(w.passed);
+  const used = w.pct == null ? null : Math.round(w.pct), target = w.target == null ? null : Math.round(w.target);
   const state = w.state && w.state !== "?" ? w.state : "";
   const label = [`${w.name} ${used == null ? "usage unknown" : used + "% used"}`,
-    passed == null ? "time passed unknown" : `${passed}% of the time passed`, state].filter(Boolean).join(", ");
+    target == null ? "even pace unknown" : `even pace ${target}%`, state].filter(Boolean).join(", ");
   const pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
   const clamp = v => Math.max(0, Math.min(100, v));
   return el("span",{class:"ubar" + (state ? " " + state : "")},
     el("span",{class:"uname","aria-hidden":"true"}, w.name),
     el("span",{class:"utrack",role:"img","aria-label":label}, el("i",{style:`width:${clamp(used || 0)}%`}),
-      passed == null ? null : el("b",{style:`left:${clamp(passed)}%`})),
+      target == null ? null : el("b",{style:`left:${clamp(target)}%`})),
     el("span",{class:"upct","aria-hidden":"true"}, used == null ? "?" : used + "%"),
-    el("span",{class:"upace",title:"points used ahead (+) or behind (-) the time passed"}, pace),
+    el("span",{class:"upace",title:"points used ahead (+) or behind (-) the even pace"}, pace),
     el("span",{class:"uword","aria-hidden":"true"}, state),
     el("span",{class:"ureset"}, w.resets ? "resets " + fmtWhen(w.resets) : "reset ?"));
 }

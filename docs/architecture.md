@@ -61,7 +61,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `home_cleanup.py`, `home_backup.py`, `upkeep_lock.py` | the daily jobs `home_cleanup` (stopped containers, old images, branches of finished tickets, databases, koi.log, `home_max_gb`) and `backup` (archives of settings, boards and brains); the lock that lets one project at a time do machine-wide work (no engine import) |
 | `finished_branches.py`, `gitclean.py` | which branches finished tickets left, what koi pushed, the cleanup and the list in `koi doctor`; the git steps for it and for the branch of a dropped ticket (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
-| `pacing.py` | the pacing limits of the session and the week, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |
+| `pacing.py` | the even pace of the session and the week up to the stop line (`Pace`, `pace_of`), its limits, the forecast, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |

@@ -141,8 +141,11 @@ def _clamp(pct: float) -> float:
     return min(100.0, max(0.0, float(pct)))
 
 
-def bar(pct: float | None, passed: float | None = None, width: int = CELLS, unicode: bool = True) -> str:
-    """`███|████░░░░░░░░░░░░░`: used % with a mark for the % of time passed, always the same length. Without `passed`
+BAR_LEGEND = "| = even pace, ends at your stop line"  # below a table of usage bars
+
+
+def bar(pct: float | None, target: float | None = None, width: int = CELLS, unicode: bool = True) -> str:
+    """`███|████░░░░░░░░░░░░░`: used % with a mark at the even pace (`target`), always the same length. Without it
     there is no mark but a space after the bar. ASCII: `[###|####-------------]`."""
     used = _clamp(pct or 0)
     n = _cells(used, width)
@@ -150,10 +153,10 @@ def bar(pct: float | None, passed: float | None = None, width: int = CELLS, unic
         n = max(1, min(width - 1, n))
     full, free = ("█", "░") if unicode else ("#", "-")
     cells, end = full * n + free * (width - n), ""
-    if passed is None:
+    if target is None:
         end = " "
     else:
-        at = _cells(_clamp(passed), width)
+        at = _cells(_clamp(target), width)
         cells = f"{cells[:at]}|{cells[at:]}"
     return (cells if unicode else f"[{cells}]") + end
 

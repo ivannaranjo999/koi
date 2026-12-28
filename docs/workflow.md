@@ -173,3 +173,23 @@ You can also approve or answer in the dashboard, under **Needs you** or in the t
 ## Stage names
 
 Stage names are one set everywhere (board, `koi status`, `koi workflow show`): Ideas (`backlog`, waiting for the builder), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Your OK (`approve`, only in workflows with an [approval gate](workflow.md#approval-gates)), Merging (`ready_to_merge`), Done (merged); side lanes Needs you, Paused and Dropped (`dropped`: [will not be done](cli.md#dropping-a-ticket), hidden unless asked for). A ticket the builder splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status` and the board's Split column show each split idea with `1 of 2 done`, the drawer also names its parts, and koi moves it to `done`, once, when every child is `done` or `dropped` (to `dropped` when all of them were; a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `koi workflow show` prints the stages of a project.
+
+## Pacing the usage windows
+
+With a Claude subscription, `billing.pace: even` spreads the 5-hour session and the week (`session` or `week`: only that one). koi stops at your line, `100% - billing.reserve_for_me`, so the even pace ends there (T-588):
+
+```text
+even pace = share of the window passed × line        (half of the week at the line 70 = 35%)
+ahead     = used - even pace
+```
+
+koi runs all agents up to a few points ahead, 1 agent a little further, and beyond that it waits: 5 and 10 points for the week (`billing.pace_week_full`, `billing.pace_week_slow`), 10 and 30 for the session. **This allowance is never more than half of the points left between the even pace and the line** (the full-speed part shrinks with it). At the start of a window it has its whole size, with a low line at most half of the line. Towards the reset it goes to nothing, so a koi that always works at the edge reaches the line only in the last few percent of the window.
+
+| week, line 90 | even pace | full speed up to | 1 agent up to |
+|---|---|---|---|
+| start | 0% | 5% | 10% |
+| half | 45% | 50% | 55% |
+| 90% passed | 81% | 83% | 85.5% |
+| reset | 90% | 90% | 90% |
+
+After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment. A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers.
