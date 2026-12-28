@@ -17,8 +17,8 @@ from typing import Callable
 from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
-from koi.pacing import (PACE_MARGIN, PACE_SLOW_BAND, SESSION_SECONDS, WEEK_SECONDS, PaceHold,  # noqa: F401
-                        resume_ahead, resume_time, week_key)
+from koi.pacing import (SESSION_SECONDS, WEEK_SECONDS, PaceHold, bands, length_of, pace_of, points,  # noqa: F401
+                        stop_line, week_key)
 from koi.store import Store
 
 
@@ -105,25 +105,24 @@ class SubscriptionBudget:
         return g
 
     def windows_info(self, u: usage_mod.Usage) -> list[dict]:
-        """Each window for the speed details panel: used %, % of the window passed, points ahead, the bands and
-        `state` (ok | slow | stop), judged on the exact numbers and the same lines as `_gate`."""
-        b, now = self.cfg.billing, self.clock()
-        stop_at = (1 - b.reserve_for_me) * 100
+        """Each window for the speed details panel: used %, % of the window passed, the even pace (`target`), points
+        ahead of it, the bands as they are now and `state` (ok | slow | stop), judged on the exact numbers and the
+        same lines as `_gate`."""
+        b, now, stop_at = self.cfg.billing, self.clock(), stop_line(self.cfg.billing)
         out = []
-        rows = [("session", "session", u.session, SESSION_SECONDS, PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND)] if u.session else []
-        rows += [(week_key(i), "week", w, WEEK_SECONDS, b.pace_week_full, b.pace_week_slow) for i, w in enumerate(u.weeks)]
-        for key, name, w, length, full, slow in rows:
-            left = (w.resets - now).total_seconds() if w.resets else 0
-            passed = (1 - left / length) * 100 if 0 < left <= length else None
-            exact = {"name": name, "pct": w.pct, "ahead": None if passed is None else w.pct - passed,
-                     "full": full * 100, "slow": slow * 100, "resets": w.resets.isoformat() if w.resets else None}
-            state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), b.pace in ("even", name))
-            if b.pace in ("even", name) and self.pace_hold.holds(key, w, length, exact["ahead"],
-                                                                 resume_ahead(slow, b.pace_resume_margin)):
+        rows = [("session", "session", u.session)] if u.session else []
+        rows += [(week_key(i), "week", w) for i, w in enumerate(u.weeks)]
+        for key, name, w in rows:
+            p, paced = pace_of(name, w, b, now), b.pace in ("even", name)
+            full, slow = (p.full, p.slow) if p else bands(name, b)
+            exact = {"name": name, "pct": w.pct, "ahead": p and p.ahead, "full": full, "slow": slow,
+                     "resets": w.resets.isoformat() if w.resets else None}
+            state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), paced)
+            if paced and self.pace_hold.holds(key, w, length_of(name), p):
                 state = "stop"
-            out.append({**exact, "pct": round(w.pct), "passed": None if passed is None else round(passed),
-                        "ahead": None if passed is None else round(w.pct - round(passed)),
-                        "full": round(full * 100), "slow": round(slow * 100), "state": state})
+            target = p and round(p.target)
+            out.append({**exact, "pct": round(w.pct), "passed": p and round(p.share * 100), "target": target,
+                        "ahead": p and round(w.pct - target), "full": round(full), "slow": round(slow), "state": state})
         return out
 
     def _gate(self, fresh: bool = False) -> Gate:
@@ -133,7 +132,7 @@ class SubscriptionBudget:
             return Gate(1, "usage unknown: running 1 agent at a time to be safe", kind="usage_unknown",
                         message="Slowed to 1 agent: koi could not read your Claude usage, so it plays safe",
                         numbers="koi could not read your Claude usage, so it plays safe")
-        stop_at = (1 - b.reserve_for_me) * 100
+        stop_at = stop_line(b)
         slow_at = max(stop_at - b.slow_band * 100, 0)
         over = [w for w in u.windows if w.pct >= stop_at]
         if over:
@@ -192,16 +191,14 @@ class SubscriptionBudget:
                                   numbers=f"session {w.pct:.0f}% used, reset time unknown",
                                   setting="billing.pace", window="session"))
             else:
-                g, known = self._pace_window("session", "session", "window", w, SESSION_SECONDS, PACE_MARGIN,
-                                                 PACE_MARGIN + PACE_SLOW_BAND, "session_pace")
+                g, known = self._pace_window("session", "session", "window", w)
                 if known:
                     covered.add(id(w))
                 if g:
                     gates.append(g)
         if b.pace in ("even", "week"):
             for i, w in enumerate(u.weeks):
-                g, known = self._pace_window(week_key(i), "week", "week", w, WEEK_SECONDS, b.pace_week_full,
-                                                 b.pace_week_slow, "week_pace")
+                g, known = self._pace_window(week_key(i), "week", "week", w)
                 if known:
                     covered.add(id(w))
                 if g:
@@ -214,38 +211,30 @@ class SubscriptionBudget:
             worst.also = "; ".join(others)
         return worst, covered
 
-    def _pace_window(self, key: str, name: str, noun: str, w: usage_mod.Window, length_s: int,
-                     full: float, slow: float, kind: str = "") -> tuple[Gate | None, bool]:
+    def _pace_window(self, key: str, name: str, noun: str, w: usage_mod.Window) -> tuple[Gate | None, bool]:
         """(gate or None when on pace, whether the window's timing is known and plausible)."""
-        if w.resets is None:
+        b, now, length = self.cfg.billing, self.clock(), length_of(name)
+        p = pace_of(name, w, b, now)
+        if p is None:
             return None, False
-        now = self.clock()
-        left = (w.resets - now).total_seconds()
-        if left <= 0 or left > length_s:
-            return None, False
-        elapsed = (1 - left / length_s) * 100
-        go = resume_ahead(slow, self.cfg.billing.pace_resume_margin)
-        wait = self.pace_hold.update(key, w, length_s, w.pct - elapsed, slow * 100, go)
-        if not wait and w.pct <= elapsed + full * 100:
+        wait = self.pace_hold.update(key, w, length, p)
+        if not wait and p.ahead <= p.full:
             return None, True
-        text = f"{name} {w.pct:.0f}% used but {elapsed:.0f}% of the {noun} has passed"
-        setting = "billing.pace"
-        numbers = f"{name} {w.pct:.0f}% used, {elapsed:.0f}% of the {noun} passed"
-        if kind == "week_pace":
-            text += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
-            numbers += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
-            setting = "billing.pace_week_slow"
+        kind = f"{name}_pace"
+        setting = "billing.pace_week_slow" if name == "week" else "billing.pace"
+        numbers = (f"{name} {w.pct:.0f}% used, even pace {p.target:.0f}% ({p.share * 100:.0f}% of the {noun} passed), "
+                   f"{points(p.ahead)} ahead (limit +{points(p.slow)})")
         if not wait:
-            return Gate(1, f"{text}: pacing to 1 agent", kind=kind,
-                        message=f"Slowed to 1 of {self.cfg.billing.max_parallel} agents: {text} "
-                                f"(billing.pace: {self.cfg.billing.pace})", setting=setting,
-                        numbers=numbers, window=name), True
+            return Gate(1, f"{numbers}: pacing to 1 agent", kind=kind,
+                        message=f"Slowed to 1 of {b.max_parallel} agents: {numbers} (billing.pace: {b.pace})",
+                        setting=setting, numbers=numbers, window=name), True
         # wait until the window is `pace_resume_margin` points under the limit again (never past the reset)
-        until = f"waiting for the {noun} to catch up to +{go:g}, {slow * 100 - go:g} under the limit"
-        return Gate(0, f"{text}: pacing, {until}", resume_time(w, length_s, go, now), kind,
-                    f"Paused: {text}; {until} (billing.pace: {self.cfg.billing.pace}, "
-                    f"billing.pace_resume_margin: {self.cfg.billing.pace_resume_margin:g})",
-                    setting=setting, numbers=f"{numbers}, goes on at +{go:g}", window=name), True
+        at = p.resume_at(w.resets, length, now)
+        until = f"waiting for the {noun} to catch up, {b.pace_resume_margin:g} under the limit"
+        return Gate(0, f"{numbers}: pacing, {until}", at, kind,
+                    f"Paused: {numbers}; {until} (billing.pace: {b.pace}, "
+                    f"billing.pace_resume_margin: {b.pace_resume_margin:g})",
+                    setting=setting, numbers=numbers, window=name), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:

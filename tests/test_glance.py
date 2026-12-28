@@ -55,22 +55,22 @@ def test_unknown_codes_never_fail():
     assert glance.cause_word(None) == ""
 
 
-@pytest.mark.parametrize("used, passed, line", [
+@pytest.mark.parametrize("used, target, line", [
     (36, 13, "███|████░░░░░░░░░░░░░"), (3, 14, "█░░|░░░░░░░░░░░░░░░░░"), (0, 0, "|" + "░" * 20),
     (100, 50, "██████████|██████████"), (36, None, "███████░░░░░░░░░░░░░ "), (140, 120, "█" * 20 + "|"),
     (-5, -5, "|" + "░" * 20), (99.9, None, "█" * 19 + "░ "), (None, None, "░" * 20 + " ")])
-def test_bar(used, passed, line):
-    assert glance.bar(used, passed) == line
-    assert glance.bar(used, passed, unicode=False) == "[" + re.sub("░", "-", line.replace("█", "#")).rstrip() + "]" + (
-        " " if passed is None else "")
+def test_bar(used, target, line):
+    assert glance.bar(used, target) == line
+    assert glance.bar(used, target, unicode=False) == "[" + re.sub("░", "-", line.replace("█", "#")).rstrip() + "]" + (
+        " " if target is None else "")
 
 
 def test_bar_examples_of_the_page_and_constant_length():
-    shown = re.findall(r"^\w+ +(\S+) +\d+% +(?:used (\d+), )?passed (\w+)$", DOC, re.M)
+    shown = re.findall(r"^\w+ +(\S+) +\d+% +(?:used (\d+), )?target (\w+)$", DOC, re.M)
     assert len(shown) == 5
     used = {"13": 36, "14": 3, "0": 0, "50": 100, "unknown": 36}
-    for line, _, passed in shown:
-        assert glance.bar(used[passed], None if passed == "unknown" else int(passed)).rstrip() == line
+    for line, _, target in shown:
+        assert glance.bar(used[target], None if target == "unknown" else int(target)).rstrip() == line
     for unicode, size in ((True, 21), (False, 23)):
         for u, p in itertools.product((0, 3, 36, 100, 250), (None, 0, 1, 50, 100, 250)):
             text = glance.bar(u, p, unicode=unicode)
@@ -120,8 +120,8 @@ def test_new_fields_are_only_added(cfg, tmp_path):
     assert queue.Reason.from_dict({k: v for k, v in r.items() if k != "short"}).to_dict() == r  # an older snapshot
     u = usage.Usage(session=usage.Window(36, NOW + dt.timedelta(hours=4)), subscription=True)
     row = _budget(cfg, tmp_path, u).windows_info(u)[0]
-    assert {k: row[k] for k in ("name", "pct", "passed", "ahead", "full", "slow")} == {
-        "name": "session", "pct": 36, "passed": 20, "ahead": 16, "full": row["full"], "slow": row["slow"]}
+    assert {k: row[k] for k in ("name", "pct", "passed", "target", "ahead", "full", "slow")} == {
+        "name": "session", "pct": 36, "passed": 20, "target": 14, "ahead": 22, "full": row["full"], "slow": row["slow"]}
     json.dumps(row)
     info = ops.speed_info(None, running=1, mx=2)
     assert info["word"] == "no work" and info["short"] == "No ready work · 1/2"

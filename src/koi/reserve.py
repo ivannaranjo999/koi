@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 
 from koi import push_text, times
+from koi.pacing import stop_line
 
 CONFIRM_EVERY_S = 60
 
@@ -33,7 +34,7 @@ def protect(sup) -> None:
         return
     engines = [e for e in sup.engines.values() if e.budget is budget]
     runs = claude_runs(engines)
-    line = (1 - budget.cfg.billing.reserve_for_me) * 100
+    line = stop_line(budget.cfg.billing)
     if not runs or not _reached(budget, line):
         return
     budget.check_now(CONFIRM_EVERY_S)  # stopping costs work: be sure
