@@ -65,6 +65,10 @@ def test_lists_gates_with_screenshots_and_failed_deploys(seeded):
     with urllib.request.urlopen(seeded.url + first["shots"][0]["url"]) as r:  # no repository is needed for this
         assert r.read() == PNG
     assert second["ticket"] == seeded.bare and second["shots"] == []
+    assert first["changed"] == ""
+    seeded.board.update(seeded.bare, gate={**seeded.board.get(seeded.bare).meta["gate"], "changed": f"Changed: {EVIL}"})
+    assert view(seeded)["gates"][1]["changed"] == f"Changed: {EVIL}"
+    assert 'g.changed ? el("p",{class:"why"}, g.changed)' in assets.page_source()
     (deploy,) = d["deploys"]
     assert (deploy["env"], deploy["what"], deploy["result"], deploy["queued"]) == ("dev", "abcdef0", "exit code 1", False)
     assert deploy["output"] == EVIL

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
 - The older command names `goal`, `new`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `ci-check` and `uninstall` are gone; koi now treats them like any unknown command. Use `koi idea` (`--ready`), `koi ls --queue`, `koi edit T-3 --status S`, `koi todo`, `koi job`, `koi skill` and `koi system service|image|brain|ci-check|uninstall`. Before you update, look at your scripts and at `koi config get commands.verify`: `koi ci-check` there must become `koi system ci-check`. Telegram's `/goal` and `/done` stay ([docs](docs/cli.md)) (T-585).
 
 ## v0.14.9 (2026-12-28)

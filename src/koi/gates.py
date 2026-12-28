@@ -1,9 +1,10 @@
 """Approval gates on the board: the question an approve stage asks, and the person's answer (T-464).
 
 The ticket's front matter holds one gate, the latest:
-`gate: {id: G1, stage, state, asked_at, checklist, text, run}`. States: `open`, `approved`, `answered` (`text` says
+`gate: {id: G1, stage, state, asked_at, checklist, text, run, head, ok, changed}`. States: `open`, `approved`, `answered` (`text` says
 what to change; `handled` once the engine sent it on) and `closed` (the ticket left the stage without an answer).
-`run` is the coding run the question is about. This only writes meta: the engine alone changes the
+`run` is the coding run and `head` the commit the question is
+about, `ok` the last question a person said OK to (`{id, stage, head}`), `changed` what is different since then. This only writes meta: the engine alone changes the
 status (`engine_parts/approvals.py`). Agents have no way here: no run result is ever copied into `gate`.
 """
 
@@ -28,11 +29,21 @@ def open_gate(t: Ticket) -> dict | None:
     return g if g and g["state"] == "open" and t.status in (g.get("stage"), "paused") else None
 
 
-def new_gate(before: dict | None, stage: str, checklist: list | None, run: int | None, asked_at: str) -> dict[str, Any]:
+def new_gate(before: dict | None, stage: str, checklist: list | None, run: int | None, asked_at: str,
+             head: str | None = None, changed: str = "") -> dict[str, Any]:
     """The next question of a ticket. Ids count up, so an old command never answers a newer question."""
     n = str((before or {}).get("id") or "")[1:]
     return {"id": f"G{int(n) + 1 if n.isdigit() else 1}", "stage": stage, "state": "open", "asked_at": asked_at,
-            "checklist": list(checklist or []), "text": "", "run": run}
+            "checklist": list(checklist or []), "text": "", "run": run, "head": head, "ok": last_ok(before),
+            "changed": changed}
+
+
+def last_ok(g: dict | None) -> dict | None:
+    """The last question of the ticket a person said OK to: this gate, or the one it remembers. `head` is None for an
+    OK from before koi kept it."""
+    if g and g["state"] == "approved":
+        return {key: g.get(key) for key in ("id", "stage", "head")}
+    return (g or {}).get("ok")
 
 
 def waiting(board: Board, tid: str, gid: str | None) -> tuple[Ticket, dict]:
@@ -103,5 +114,6 @@ def question(t: Ticket, g: dict) -> str:
     """The notification that asks for the OK."""
     ok, back = commands(t, g)
     checks = [f"☐ {item}" for item in g.get("checklist") or []]
-    return "\n".join([f"{t.id} “{t.title}” waits for your OK ({g['id']})", *checks,
+    changed = [g["changed"]] if g.get("changed") else []
+    return "\n".join([f"{t.id} “{t.title}” waits for your OK ({g['id']})", *changed, *checks,
                       f"→ OK: {ok}", f"→ change something: {back}"])

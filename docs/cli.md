@@ -65,7 +65,7 @@ The command for a held ticket depends on the reason. It is `koi retry T-3 --note
 
 #### Approval gates
 
-A ticket in an approve stage waits for your OK. `koi todo` lists these gates first: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
+A ticket in an approve stage waits for your OK. `koi todo` lists these gates first: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print what changed since your last OK (when koi asks again), the checklist, the branch and the paths of the latest screenshots.
 
 - `koi todo done T-3 G1` says OK.
 - `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`.
