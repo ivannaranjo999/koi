@@ -1,12 +1,14 @@
 """What kAI's container can see (T-451)."""
 
 import os
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from kai_helpers import add_project, make_home, write
-from koi.kai import mounts
+from koi.kai import birth, mounts
 
 
 @pytest.fixture
@@ -94,7 +96,40 @@ def test_a_secret_docker_cannot_hide_stops_the_start(home):
 def test_identity_changes_when_a_hidden_file_is_replaced(home):
     before = mounts.plan().identity()
     secrets = home / "config/secrets.env"
+    if birth.born_ns(secrets) is None:
+        pytest.skip("this disk has no creation times")
     secrets.write_text("CLAUDE_CODE_OAUTH_TOKEN=other\n")  # in place: the cover stays
     assert mounts.plan().identity() == before
     os.replace(write(home / "config/new"), secrets)
     assert mounts.plan().identity() != before
+
+
+@pytest.mark.parametrize("creation_times", [True, False])
+def test_identity_changes_when_a_new_file_gets_the_old_inode_number(home, tmp_path, monkeypatch, creation_times):
+    if not creation_times:
+        monkeypatch.setattr(birth, "born_ns", lambda path: None)
+    plan, env = mounts.plan(), tmp_path / "code/a/.env"
+    assert env in plan.hidden
+    # as on ext4, where the next new file takes the number of the deleted one
+    monkeypatch.setattr(Path, "stat", lambda self, **kw: SimpleNamespace(
+        st_dev=1, st_ino=1, st_ctime_ns=os.stat(self).st_ctime_ns))
+    before = plan.identity()
+    assert plan.identity() == before
+    time.sleep(0.05)  # file times move in steps of a few milliseconds
+    env.unlink()
+    env.write_text("TOKEN=new\n")
+    changed = [new[0] for old, new in zip(before, plan.identity()) if old != new]
+    assert changed == [str(env)]
+
+
+def test_creation_time_of_a_file(tmp_path):
+    f = write(tmp_path / "f")
+    born = birth.born_ns(f)
+    if born is None:
+        pytest.skip("this disk has no creation times")
+    assert abs(born / 1e9 - time.time()) < 60
+    time.sleep(0.05)
+    f.write_text("changed in place")
+    f.chmod(0o600)
+    assert birth.born_ns(f) == born
+    assert birth.born_ns(tmp_path / "missing") is None
