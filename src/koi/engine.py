@@ -104,10 +104,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._lane_held: set[str] = set()  # ready tickets waiting for a merge slot
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
-        self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
-        self.mirror = None  # koi.issues.mirror.Mirror once built (issues.mode: mirror)
-        self._mirror_off = False  # building the mirror failed: stay off until issues.mode changes
-        self.board.observer = self._board_changed
         self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
         self._solo_sup = None
         self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick (T-329)
@@ -262,8 +258,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.runner_gate_tick, "probing Docker"),
                     (self.mcp_health_tick, "checking MCP servers")]
         if phase == "after":
-            return [(self._mirror_flush, "syncing issues"),
-                    (lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),
+            return [(lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),
                     (self._weekly_overhead_safe, None), (self._architecture_review_safe, "filing the architecture review"),
                     (self.run_idle_jobs, "running idle jobs"),
                     (self.auto_release, "checking for a release"),

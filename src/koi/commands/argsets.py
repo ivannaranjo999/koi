@@ -193,11 +193,6 @@ def _args_rule(s) -> None:
     s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
 
 
-def _args_issues(s) -> None:
-    s.add_argument("action", choices=["sync"])
-    s.set_defaults(fn=cli.cmd_issues, cmd="issues")
-
-
 def _args_ci_check(s) -> None:
     s.add_argument("--ref", default="HEAD", help="committed ref to check")
     s.add_argument("--repo", default=".", help="repository (default: current directory)")

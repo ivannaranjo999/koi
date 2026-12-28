@@ -209,15 +209,15 @@ def test_show_has_decisions_and_why_still_works(proj, capsys):
 # ------------------------------------------------------------------ groups and aliases
 def test_system_group_and_old_names_reach_the_same_handler(monkeypatch):
     seen = []
-    for name in ("cmd_service", "cmd_image", "cmd_brain", "cmd_issues", "cmd_uninstall", "cmd_ci_check"):
+    for name in ("cmd_service", "cmd_image", "cmd_brain", "cmd_uninstall", "cmd_ci_check"):
         monkeypatch.setattr(cli, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
     for argv in (["system", "service", "status"], ["service", "status"], ["system", "image", "build"],
                  ["image", "build"], ["system", "brain", "maintain"], ["brain", "maintain"],
-                 ["system", "issues", "sync"], ["system", "uninstall", "--dry-run"], ["system", "ci-check"],
+                 ["system", "uninstall", "--dry-run"], ["system", "ci-check"],
                  ["ci-check"]):
         assert cli.main(argv) == 0
     assert seen == [("cmd_service", "service")] * 2 + [("cmd_image", "image")] * 2 + [("cmd_brain", "brain")] * 2 + [
-        ("cmd_issues", "issues"), ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check"), ("cmd_ci_check", "ci-check")]
+        ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check"), ("cmd_ci_check", "ci-check")]
 
 
 def test_ci_check_passes_cpus_through(monkeypatch):

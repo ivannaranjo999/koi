@@ -188,7 +188,6 @@ def test_unquoted_off_loads_as_off(tmp_path):
     import pytest
     assert _load_yaml(tmp_path, "proof:\n  mode: off\n").proof.mode == "off"
     assert _load_yaml(tmp_path, "proof:\n  mode: 'off'\n").proof.mode == "off"
-    assert _load_yaml(tmp_path, "issues:\n  mode: off\n").issues.mode == "off"
     with pytest.raises(ValueError):
         _load_yaml(tmp_path, "proof:\n  mode: on\n")
 

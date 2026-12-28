@@ -2,7 +2,7 @@
 
 - daemon: init, up, down, dash, service, project, status
 - tickets: goal/idea, new, show, why, queue, done/retry/move, pause, resume, actions
-- reports: usage, cost, digest, issues, jobs, models, release, brain, logs
+- reports: usage, cost, digest, jobs, models, release, brain, logs
 - maintenance: smoke, doctor, ci-check, image, update, uninstall
 - config_cmd: config; role_cmd: role; workflow_cmd: workflow, mcp, skills
 - parser: the argparse tree (`_build_parser`, `_hint_for`)

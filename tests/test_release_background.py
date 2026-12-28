@@ -107,8 +107,8 @@ def test_kai_panel_says_what_koi_is_busy_with(tmp_path, monkeypatch):
     from koi.web import api_kai
     monkeypatch.setattr(api_kai, "socket_path", lambda: str(tmp_path / "kai.sock"))
     monkeypatch.setattr(api_kai.requests, "pending", lambda: True)
-    state = {"supervisor": {"running": True, "activity": "syncing issues (shop)"}}
+    state = {"supervisor": {"running": True, "activity": "updating in-flight branches (shop)"}}
     monkeypatch.setattr(api_kai.common, "read_state", lambda: json.loads(json.dumps(state)))
-    assert api_kai.kai_view() == {"state": "starting", "message": "koi is busy (syncing issues (shop)); kAI starts after that"}
+    assert api_kai.kai_view() == {"state": "starting", "message": "koi is busy (updating in-flight branches (shop)); kAI starts after that"}
     state["supervisor"]["activity"] = None
     assert api_kai.kai_view()["message"] == "starting kAI"

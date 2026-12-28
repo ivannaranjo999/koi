@@ -186,18 +186,6 @@ class AutoIdeasConfig:
     koi_project: bool | None = None  # null = auto (true when this repo is koi's own source); true/false forces it
 
 
-ISSUE_EVENTS = ("created", "status", "started", "merged", "released", "needs_human")
-
-
-@dataclass
-class IssuesConfig:
-    mode: str = "off"  # off | mirror: keep one issue per ticket current on the git host's issue tracker
-    provider: str = ""  # github | gitea | gitlab ("" = detect from the git remote)
-    base_url: str = ""  # tracker URL for self-hosted hosts ("" = detect)
-    label_prefix: str = "koi"  # labels are <prefix>:<status> etc.
-    events: list[str] = field(default_factory=lambda: list(ISSUE_EVENTS))  # ticket events that update the issue
-
-
 @dataclass
 class TelegramConfig:
     chat_ids: list[int] = field(default_factory=list)

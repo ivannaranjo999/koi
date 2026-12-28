@@ -14,7 +14,6 @@ from typing import Iterable
 from koi import skills
 from koi.board import Ticket
 from koi.brain_rules import _split_frontmatter
-from koi.issues.mirror import _section
 from koi.workflow import BUILD_ROLES
 
 GUIDE = "frontend-design"
@@ -64,6 +63,11 @@ def is_ui(ticket: Ticket) -> bool:
     if ticket.touches:
         return any(_ui_file(f) for f in ticket.touches)
     return bool(_WORDS.search(f"{ticket.title}\n{_section(ticket.body, 'Goal')}"))
+
+
+def _section(body: str, name: str) -> str:
+    m = re.search(rf"^##\s+{re.escape(name)}\s*$(.*?)(?=^##\s|\Z)", body or "", re.S | re.M | re.I)
+    return m.group(1).strip() if m else ""
 
 
 def gives_guide(cfg, role: str) -> bool:

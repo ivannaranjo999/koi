@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).
 - With the default `models.quality_bias: quality`, about one in ten first builds of a normal medium ticket now tries the medium model (`models.learning.explore_rate`), until koi has `models.learning.min_samples` judged builds of it; if such a build is sent back or fails, the strongest model takes over. koi never switches the default by itself; `koi models` compares both ([docs](docs/workflow.md#trying-the-medium-model-on-lifted-builds)) (T-581).
 - `models.quality_bias: cost` and `balanced` now do for builds what the docs say: installs on `cost` build medium and large tickets on the medium tier, installs on `balanced` medium ones (before, both used the strongest tier). To keep the strongest: `koi config set models.routing.builder.medium large` (T-581).
 - `koi models` compares medium builds that started on the medium model with those on the strongest one by the cost of the whole ticket: repeat runs, reviews, reverts and later bugs. With enough merged tickets on both sides it says which costs less and, if that is the medium model, the command to use it; koi never switches by itself. `-a` shows the table, `--json` has it as `builds` ([docs](docs/cli.md)) (T-582).
