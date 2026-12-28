@@ -12,7 +12,7 @@ from test_engine import make_engine
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 NAMES = ["brain_upkeep", "daily_digest", "weekly_overhead", "auto_release", "branch_refresh", "test_sweep",
-         "fallback_tool", "issue_mirror", "image_rebuild_after_release", "architecture_review"]
+         "fallback_tool", "image_rebuild_after_release", "architecture_review"]
 
 
 def eng(cfg):
@@ -35,7 +35,6 @@ def test_every_routine_listed_with_reasons(cfg):
     assert rows["test_sweep"]["reason"] == "off: sweep.enabled is false"
     assert rows["test_sweep"]["setting"] == "sweep.enabled" and rows["test_sweep"]["chip"] == "off"
     assert rows["fallback_tool"]["reason"] == "not configured: no fallback_tool"
-    assert not rows["issue_mirror"]["enabled"] and rows["issue_mirror"]["reason"]
     cfg.brain.enabled = False
     assert row(e, "weekly_overhead")["reason"] == "off: brain.enabled is false"
 

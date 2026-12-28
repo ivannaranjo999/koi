@@ -20,7 +20,7 @@ WORKS = frozenset("""status idea ls show logs edit retry pause resume drop undro
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
 # AI tools of the machine it runs on; in the container `koi config set new_project_tool NAME` does the rest.
 HOST = frozenset("""up down chat dash init release update
-    system service image tool brain issues ci-check uninstall""".split())
+    system service image tool brain ci-check uninstall""".split())
 # Groups where it depends on the verb: verb -> works here.
 _JOB = {"ls": True, "show": True, "run": False}
 MIXED: dict[str, dict[str, bool]] = {

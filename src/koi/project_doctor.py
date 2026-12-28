@@ -1,4 +1,4 @@
-"""`koi doctor` checks for a project's own data: layout, tickets, routing, dashboard, brain notes, routines, issues.
+"""`koi doctor` checks for a project's own data: layout, tickets, routing, dashboard, brain notes, routines.
 
 `koi.doctor` re-exports them; it is imported inside functions because it imports this module."""
 
@@ -103,26 +103,3 @@ def check_routines(cfg: Config) -> list[Check]:
     if not bad:
         return []
     return [Check("routines", False, ", ".join(bad), "see `koi job ls`; run one with `koi job run NAME`", required=False)]
-
-
-def check_issues(cfg: Config) -> list[Check]:
-    """Issue mirror: only when issues.mode is mirror. Never prints the token; a network failure is a warning."""
-    from koi.doctor import Check
-    if cfg.issues.mode != "mirror":
-        return []
-    from koi.issues import setup
-    try:
-        provider, found, problem = setup.resolve(cfg)
-    except Exception as e:  # noqa: BLE001
-        return [Check("issues", False, f"could not read the git remote: {type(e).__name__}", required=False)]
-    if provider is None:
-        return [Check("issues", False, problem, "see docs/storage.md (Issue mirror)", required=False)]
-    where = f"{found[0]} {found[2]}"
-    try:
-        ok, msg = provider.check()
-    except Exception as e:  # noqa: BLE001
-        return [Check("issues", False, f"{where}: token set, check failed ({type(e).__name__})",
-                      "network or host problem; the mirror retries by itself", required=False)]
-    if not ok:
-        return [Check("issues", False, f"{where}: token set, {msg}", "check the token scope (issues write)", required=False)]
-    return [Check("issues", True, f"{where}: token set, {msg}")]

@@ -24,7 +24,6 @@ from koi.commands.argsets import (  # noqa: F401
     _args_goal,
     _args_image,
     _args_init, _args_tool,
-    _args_issues,
     _args_jobs,
     _args_move,
     _args_new,
@@ -337,7 +336,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=cli.cmd_update)
 
-    s = add("system", "machine-level commands: service, image, tool, brain, issues, ci-check, uninstall")
+    s = add("system", "machine-level commands: service, image, tool, brain, ci-check, uninstall")
     sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
     _args_service(sys_sub.add_parser("service", help="start koi at login (Linux systemd user service)",
                                      description=_SERVICE_DESC))
@@ -345,8 +344,6 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_system_tool(sys_sub.add_parser("tool", help="the AI tool of new projects and its login step", description=_TOOL_DESC))
     _args_brain(sys_sub.add_parser("brain", help="brain upkeep without AI: `koi system brain maintain`",
                                    description=_BRAIN_DESC))
-    _args_issues(sys_sub.add_parser("issues", help="issue mirror: `sync` pushes every ticket to the git host's issues now",
-                                    description="Push every ticket to the git host's issues now."))
     _args_ci_check(sys_sub.add_parser("ci-check", help="replay the repo's CI locally", description=_CI_DESC))
     _args_uninstall(sys_sub.add_parser("uninstall", help="remove koi: containers, images, service, the tool; ~/.koi on request",
                                        description=_UNINSTALL_DESC))
@@ -367,7 +364,6 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_service(add("service", description=_SERVICE_DESC))
     _args_image(add("image", description="Build the agent image."))
     _args_brain(add("brain", description=_BRAIN_DESC))
-    _args_issues(add("issues"))
     _args_ci_check(add("ci-check", description=_CI_DESC))
     _args_uninstall(add("uninstall", description=_UNINSTALL_DESC))
     # internal: used by the supervisor before it restarts on new code

@@ -116,8 +116,6 @@ class ReleaseMixin:
         tells about the release only once."""
         g, tag, included, ids = self.cfg.git, rec["tag"], rec.get("included") or [], rec.get("tickets") or []
         rel, work = rec["branches"][0], rec["branches"][-1]
-        for i in ids:
-            self._mirror_notify(i, "released")
         self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
         self.store.set("release_failed_at", None)
         self.store.set("release_failed_msg", None)
