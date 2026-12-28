@@ -69,28 +69,22 @@ def _cfg(args) -> config_mod.Config:
     return config_mod.find_project(getattr(args, "project", None))
 
 
-def _pid_alive(cfg=None) -> int | None:
+def _pid_alive() -> int | None:
     """The supervisor's pid (one `koi up` for all projects), if it is running."""
     from koi.kai import inside
 
     if inside.inside():  # a pid of the host means nothing in kAI's container
         return inside.supervisor_pid()
-    from koi.migrate import old_pid_path
     from koi.supervisor import pid_path
 
-    # old_pid_path: a koi started before the ~/.koi layout migration, so `koi down` can stop it
-    for path in (pid_path(), getattr(cfg, "pid_path", None), old_pid_path()):
-        if not path:
-            continue
-        try:
-            pid = int(path.read_text().strip())
-            if pid == os.getpid():  # after a self-update koi exec()s itself and keeps its pid
-                continue
-            os.kill(pid, 0)
-            return pid
-        except (OSError, ValueError):
-            continue
-    return None
+    try:
+        pid = int(pid_path().read_text().strip())
+        if pid == os.getpid():  # after a self-update koi exec()s itself and keeps its pid
+            return None
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- commands
@@ -362,7 +356,7 @@ class _KoiParser(argparse.ArgumentParser):
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    from koi import migrate
+    from koi import home_layout
     from koi.kai import inside
 
     in_kai = inside.inside()
@@ -370,11 +364,9 @@ def main(argv: list[str] | None = None) -> int:
     if why:
         print(f"koi: {why}", file=sys.stderr)
         return 1
-    # in kAI's container: never migrate, its check for a running koi cannot see the host's processes
-    # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
-    # `smoke` is read-only: it must see the data exactly as it is, so it never migrates
-    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
-        return 1
+    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports
+    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check"):
+        home_layout.write_readme()
     try:
         return int(args.fn(args) or 0)
     except BrokenTicketError as e:
