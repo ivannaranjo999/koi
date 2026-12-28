@@ -24,7 +24,7 @@ def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     assert e.model_for(t, "uiux") == "opus"  # capped at the top tier
     big = e.board.create("Big feature", complexity="large")
     assert e.model_for(big, "uiux") == "sonnet"  # cheap default: large -> medium
-    assert e.model_for(big, "builder") == "opus"
+    assert e.model_for(big, "builder") == "sonnet"  # only quality_bias lifts it
 
 
 def test_fixed_models_win(cfg):

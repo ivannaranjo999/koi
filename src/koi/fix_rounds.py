@@ -34,9 +34,15 @@ def is_small(reason: str | None) -> bool:
     return str(reason or "").startswith(escalation.SMALL_FIX)
 
 
+def worked(store, tid: str) -> list:
+    """The build runs of a ticket that did real work, over all its plans."""
+    return [r for r in store.runs(tid, limit=500) if r["role"] in BUILD_ROLES and r["outcome"] not in INFRA_OUTCOMES]
+
+
 def applies(store, t: Ticket, role: str, floor: int | None) -> dict | None:
     """The ticket's `fix_round` when its next run of `role` may use the medium tier. Not for sensitive work, a stage with
-    a kept floor, a failed or continued run, once a build run worked after the review, or after an earlier cheap round."""
+    a kept floor, a failed or continued run, once a build run worked after the review, after an earlier cheap round,
+    or on a ticket whose build already tried a cheaper model (`explore:`): it was sent back, so the normal model takes over."""
     fix = t.meta.get("fix_round")
     if role not in BUILD_ROLES or not isinstance(fix, dict) or not isinstance(fix.get("run"), int):
         return None
@@ -45,8 +51,8 @@ def applies(store, t: Ticket, role: str, floor: int | None) -> dict | None:
     if t.meta.get("risk") == "sensitive" or floor is not None or t.meta.get("attempts") or t.meta.get("continuations"):
         return None
     replan = escalation.last_replan(store, t.id)
-    worked = [r for r in store.runs(t.id, limit=500) if r["role"] in BUILD_ROLES and r["outcome"] not in INFRA_OUTCOMES]
-    if any(r["id"] > fix["run"] or (is_small(r["model_reason"]) and r["started_at"] > replan) for r in worked):
+    if any(r["id"] > fix["run"] or (is_small(r["model_reason"]) and r["started_at"] > replan)
+           or str(r["model_reason"] or "").startswith(escalation.EXPLORE) for r in worked(store, t.id)):
         return None
     return fix
 
