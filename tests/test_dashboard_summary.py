@@ -74,3 +74,13 @@ def test_released_list_keeps_the_newest_five_and_a_tag_only_once(tmp_path):
         releases_log.note(store, f"v0.{n}.0", f"2026-01-0{n + 1}T10:00:00+00:00")
     releases_log.note(store, "v0.6.0", "2026-01-07T10:00:00+00:00")  # a cut-off release is completed again
     assert [r["tag"] for r in releases_log.recent(store)] == ["v0.6.0", "v0.5.0", "v0.4.0", "v0.3.0", "v0.2.0"]
+
+
+@node
+def test_fish_label_and_now_row_word_who_works_the_same():
+    pond = (assets.JS_DIR / "pond.js").read_text()
+    fn = next(line for line in pond.splitlines() if line.startswith("function pondBrief("))
+    out = run_js(fn + 'const a = {ticket:"T-35", role_name:"builder", project:"koi"};'
+                 'console.log(JSON.stringify([pondBrief(a), pondBrief(a, true)]))')
+    assert out == ["T-35, builder", "T-35, builder, koi"]
+    assert "pondBrief(a)" in pond and "pondBrief(a, several)" in (assets.JS_DIR / "summary.js").read_text()

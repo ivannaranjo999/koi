@@ -30,8 +30,10 @@ function pondWho(a){ return a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_
 // A warning text with its mark, on the water and in Now; the space does not break, so the mark never stands alone.
 function pondWarn(text){ return "!\u00a0" + text; }
 // The label of one fish. brief is what stays when there is no room for the rest.
+// Who works on what, in short: the one order for the fish label and Summary's Now.
+function pondBrief(a, withProject){ return [a.ticket, a.role_name, withProject ? a.project : null].filter(Boolean).join(", "); }
 function pondRow(a){
-  const brief = [a.ticket, a.role_name].filter(Boolean).join(", "), warned = a.warnings.length > 0;
+  const brief = pondBrief(a), warned = a.warnings.length > 0;
   const meta = [brief, pondTime(a), warned && a.warning_word ? pondWarn(a.warning_word) : null].filter(Boolean).join(", ");
   return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || pondWho(a), meta, brief:warned ? pondWarn(brief) : brief, warned,
     open:()=>a.ticket ? openTicket(a.project, a.ticket) : a.run != null && pondRun(a)};

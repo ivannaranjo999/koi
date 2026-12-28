@@ -52,7 +52,7 @@ function nowAgent(a, key, several){
   const facts = [a.model, a.cost, a.signals.turns, a.signals.files, a.signals.tests, a.load].filter(Boolean);
   return el("li",{class:"nowrow" + (a.warnings.length ? " warned" : "")},
     el("div",{class:"nowhead"}, el("div",{class:"ntitle"}, open),
-      el("span",{class:"muted small"}, [a.role_name, a.ticket, several ? a.project : null].filter(Boolean).join(", ") + ", ", el("span",{class:"ptime"}))),
+      el("span",{class:"muted small"}, pondBrief(a, several) + ", ", el("span",{class:"ptime"}))),
     a.phase ? el("p",{class:"pphase"}, a.phase) : null,
     facts.length ? el("p",{class:"nowfacts muted small"}, ...facts.map(x=>el("span",{}, x))) : null,
     a.warning_word ? el("span",{class:"tag warn pbadge"}, pondWarn(a.warning_word)) : null,
