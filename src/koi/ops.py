@@ -25,6 +25,11 @@ from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, gate_info_o
                        gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
+# ticket fields of a new start (re-plan, retry, undrop): the counters and the small fix round belong to the work before it
+NEW_START = {"attempts": 0, "bounces": 0, "docs_bounces": 0, "conflicts": 0, "infra_failures": 0, "fix_round": None}
+# a person's retry or undrop also forgets where a paused ticket would go back to
+PERSON_RESTART = {**NEW_START, "return_to": None}
+
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 
@@ -52,9 +57,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
         target = "in_progress" if t.meta.get("branch") else "planned"
     if note:
         board.update(t.id, log=f"human note: {note}")
-    board.update(t.id, status=target, attempts=0, bounces=0, docs_bounces=0, conflicts=0, infra_failures=0, return_to=None,
-                 fix_round=None,
-                 log=f"human: retry from {target}")
+    board.update(t.id, status=target, **PERSON_RESTART, log=f"human: retry from {target}")
     return f"{t.id} moved to {target}"
 
 

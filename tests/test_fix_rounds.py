@@ -149,6 +149,23 @@ def test_retry_and_undrop_clear_it(e):
     assert e.board.get(t.id).meta["fix_round"] is None
 
 
+def test_retry_undrop_and_replan_reset_the_same_fields(e):
+    used = {"attempts": 1, "bounces": 2, "docs_bounces": 1, "conflicts": 1, "infra_failures": 1,
+            "fix_round": {"run": 1, "kinds": ["docs"]}}
+    assert set(used) == set(ops.NEW_START)
+
+    def reset(act, **meta):
+        t = e.board.create("X", **{**used, **meta})
+        act(t)
+        got = e.board.get(t.id).meta
+        assert {k: got[k] for k in used} == ops.NEW_START
+        return got
+
+    assert reset(lambda t: ops.retry(e.board, t.id), return_to="review")["return_to"] is None
+    assert reset(lambda t: drop_ops.undrop(e.store, e.board, t.id), status="dropped", return_to="review")["return_to"] is None
+    reset(lambda t: e._replan(t, "too many rejections"))
+
+
 def test_fixed_models_and_tools_with_one_model_stay(e):
     t, _ = _ticket(e)
     e.board.update(t.id, model="large")
