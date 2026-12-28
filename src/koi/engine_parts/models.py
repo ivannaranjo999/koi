@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 
-from koi import damage_report, effort, escalation, executors, modelstats
+from koi import damage_report, effort, escalation, executors, fix_rounds, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.config_models import shown
@@ -99,6 +99,20 @@ class ModelsMixin:
             return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
         if self._role_cfg(role).model != "auto":
             return self.cfg.models.fixed(self._role_cfg(role).model, tool), f"fixed by {role} config", False
+        normal = self._normal_plan(t, role, tool)
+        return self._small_fix(t, role, tool, normal[0]) or normal
+
+    def _small_fix(self, t: Ticket, role: str, tool: str, normal: str) -> tuple[str, str, bool] | None:
+        """The plan of a fix round with only small findings: the medium tier, when the normal model is above it."""
+        names = self.cfg.models.names(tool)
+        medium = names[TIERS.index("medium")]
+        if not medium or not normal or normal not in names or names.index(normal) <= TIERS.index("medium"):
+            return None
+        fix = fix_rounds.applies(self.store, t, role, self._floor(t, role))
+        return (medium, fix_rounds.reason(fix, medium, normal), False) if fix else None
+
+    def _normal_plan(self, t: Ticket, role: str, tool: str) -> tuple[str, str, bool]:
+        """`_model_plan` by routing, learning, escalation and the kept floor, without fixed models and small fixes."""
         m = self.cfg.models
         names = m.names(tool)
         label = [shown(x, tool) for x in names]

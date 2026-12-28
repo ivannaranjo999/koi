@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, needs, push_text
+from koi import arch_review, fix_rounds, needs, ops, push_text
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -64,9 +64,11 @@ class VerdictsMixin:
         self._once(f"limit {t.id}", write)
         return self.board.get(t.id)
 
-    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code") -> None:
+    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code",
+                small: list[str] | None = None) -> None:
         """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
-        then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
+        then re-plan); any other loop counts against the stage's `max_loops` (then needs_human).
+        `small`: the finding kinds of a review with only small findings (koi.fix_rounds)."""
         stage = self._stage(t, role)
         target = stage.on_fail
         if target == NEEDS_HUMAN:
@@ -74,7 +76,7 @@ class VerdictsMixin:
             return
         tstage = self.cfg.workflow.get(target)
         if tstage is not None and tstage.writes_code:
-            self._bounce(t, why, kind=kind, target=target, by=role)
+            self._bounce(t, why, kind=kind, target=target, by=role, small=small)
             return
         loops = dict(t.meta.get("loops") or {})
         n = self._once(f"count {t.id}", lambda: int(loops.get(stage.id) or 0) + 1)
@@ -100,11 +102,13 @@ class VerdictsMixin:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
     def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress",
-                by: str | None = None) -> None:
-        """`by`: the role whose run rejected the work; it is recorded so an escalation can name it."""
+                by: str | None = None, small: list[str] | None = None) -> None:
+        """`by`: the role whose run rejected the work; it is recorded so an escalation can name it. `small`: its finding
+        kinds when all are small; the ticket keeps them as `fix_round`, any other bounce clears it."""
         self._judge(t.id, BUILD_ROLES, 0)
         bounces = self._once(f"count {t.id}", lambda: int(t.meta.get("bounces") or 0) + 1)
-        extra: dict = {}
+        data = self._run_data(t.id, by)
+        extra: dict = {"fix_round": fix_rounds.record(data.get("run"), small or [])}
         if kind == "docs":  # still a bounce, but it does not escalate the tier past medium
             extra["docs_bounces"] = int(t.meta.get("docs_bounces") or 0) + 1
             why = f"{why} (docs only)"
@@ -113,7 +117,7 @@ class VerdictsMixin:
                          floor_role=run_role(t.role))
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {run_role(t.role)}")
-            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind, "why": why, **self._run_data(t.id, by)})
+            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind, "why": why, **data})
 
     def _run_data(self, tid: str, role: str | None) -> dict:
         run = self.store.last_run(tid, role) if role else None
@@ -217,9 +221,8 @@ class VerdictsMixin:
                 fwhy.pop(role, None)
         else:
             fwhy.pop(role, None)
-        self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
-                          replans=replans + 1, infra_failures=0,
-                          min_tiers=floors, min_tier="", floor_why=fwhy,
+        self.board.update(t.id, status="backlog", **ops.NEW_START, continuations=0, stalled=0,
+                          replans=replans + 1, min_tiers=floors, min_tier="", floor_why=fwhy,
                           log=f"back to the builder: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})

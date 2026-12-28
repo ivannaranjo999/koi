@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops, house_rules, run_recovery, run_redact, ticket_ids
+from koi import codesize, executors, fix_rounds, gitops, house_rules, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -137,8 +137,11 @@ class OutcomesMixin:
                          f"{role} run {run['id']} used all its turns without progress on {up[3]}; "
                          f"the next run uses {up[2]}", tid, {"role": role})
             return True
+        nxt = "same role and model run again"
+        if fix_rounds.is_small(run["model_reason"]):  # one cheap round only
+            nxt = f"the small fix round is over, the next run uses {self.model_for(self.board.get(tid), role)}"
         self._decide("continue", f"out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})",
-                     f"{role} run {run['id']} used all its turns; same role and model run again", tid, {"role": role})
+                     f"{role} run {run['id']} used all its turns; {nxt}", tid, {"role": role})
         return True
 
     def _stall_escalation(self, t: Ticket, role: str, run: dict) -> tuple[dict, dict, str, str] | None:
@@ -209,7 +212,7 @@ class OutcomesMixin:
             why = "reviewer requested changes"
             if broken := house_rules.violated(result.get("house_rules"), house_rules.load(self.cfg)[0]):
                 kind, why = "code", f"{why} (house rule: {', '.join(broken)})"
-            self._reject(t, "reviewer", why, kind=kind)
+            self._reject(t, "reviewer", why, kind=kind, small=fix_rounds.small_kinds(result))
 
     def _after_custom(self, t: Ticket, result: dict, stage: Stage) -> None:
         """A run of a role without built-in result handling: `verdict` approve/pass (or none) passes, else fails."""
