@@ -20,9 +20,9 @@ def say(proj, capsys):  # noqa: F811
 
 
 def supervisor(**extra):
-    window = {"name": "session", "pct": 36, "passed": 13, "ahead": 23, "full": 5, "slow": 30, "state": "slow", "resets": None}
+    window = {"name": "session", "pct": 36, "passed": 19, "target": 13, "ahead": 23, "full": 5, "slow": 30, "state": "slow", "resets": None}
     gi = {**gate_info_of(Gate(1, "r", dt.datetime(2026, 12, 24, 15, tzinfo=dt.timezone.utc), "session_pace", "Slowed: x",
-                              "billing.pace", numbers="session 36% used, 13% of the window passed"), 2, 1),
+                              "billing.pace", numbers="session 36% used, even pace 13% (19% of the window passed), 23 ahead"), 2, 1),
           "windows": [window]}
     paths.state_json().parent.mkdir(parents=True, exist_ok=True)
     paths.state_json().write_text(json.dumps({"supervisor": {"running": True}, "gate_info": gi,
@@ -93,7 +93,7 @@ def test_why_usage(proj, say, monkeypatch):  # noqa: F811
     assert len(say("usage").splitlines()) == 1  # koi runs but has saved nothing yet
     supervisor()
     out = say("usage")
-    assert out.startswith("agents #- 1/2  session pace") and "session 36% used, 13% of the window passed" in out
+    assert out.startswith("agents #- 1/2  session pace") and "session 36% used, even pace 13% (19% of the window passed), 23 ahead" in out
     assert "billing.pace (even)" in out and "billing.max_parallel (" in out and "[###|####" in out
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     out = say("usage")

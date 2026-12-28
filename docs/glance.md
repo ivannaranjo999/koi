@@ -36,18 +36,19 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 - 20 cells: full `█`, empty `░`. The mark `|` is inserted between two cells, so it hides no usage: 21 characters.
 - ASCII: full `#`, empty `-`, mark `|`, in brackets: `[###|####-------------]`.
 - Full cells = `floor(used / 5 + 0.5)`; at least 1 when used > 0, at most 19 when used < 100.
-- Mark after `floor(passed / 5 + 0.5)` cells (0 = before the first, 20 = after the last).
-- `used` and `passed` are clamped to 0..100. The number beside the bar is rounded to a whole percent.
-- Passed time unknown: no mark, one space after the bar (columns stay aligned), pace column `?`.
+- Mark after `floor(target / 5 + 0.5)` cells (0 = before the first, 20 = after the last).
+- `used` and `target` are clamped to 0..100. The number beside the bar is rounded to a whole percent.
+- The target is the even pace: share of the window passed × koi's stop line (`1 - billing.reserve_for_me`). With 30% kept for you, half of the week passed = 35%.
+- Time passed unknown: no mark, one space after the bar (columns stay aligned), pace column `?`.
 - At 0%: all empty. At 100%: all full. The mark stays in both.
-- Pace = used minus passed, always signed: `+23`, `-11`, `0`.
+- Pace = used minus target, always signed: `+23`, `-11`, `0`.
 
 ```text
-session  ███|████░░░░░░░░░░░░░   36%   used 36, passed 13
-week     █░░|░░░░░░░░░░░░░░░░░    3%   used 3, passed 14
-empty    |░░░░░░░░░░░░░░░░░░░░    0%   passed 0
-full     ██████████|██████████  100%   passed 50
-unknown  ███████░░░░░░░░░░░░░    36%   passed unknown
+session  ███|████░░░░░░░░░░░░░   36%   used 36, target 13
+week     █░░|░░░░░░░░░░░░░░░░░    3%   used 3, target 14
+empty    |░░░░░░░░░░░░░░░░░░░░    0%   target 0
+full     ██████████|██████████  100%   target 50
+unknown  ███████░░░░░░░░░░░░░    36%   target unknown
 ```
 
 ## Words
@@ -293,7 +294,7 @@ T-016  · usage
          USED                        PACE  NOW   RESETS
 session  ███|████░░░░░░░░░░░░░  36%   +23  slow  2026-12-25 04:09
 week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok    2026-12-31 00:17
-| = time passed
+| = even pace, ends at your stop line
 
 Session pacing: 1 of 2 agents.
 Ends when session catches up.
@@ -308,7 +309,7 @@ T-016  · usage
          USED                        PACE  NOW   RESETS
 session  ███|████░░░░░░░░░░░░░  36%   +23  slow  2026-12-25 04:09
 week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok    2026-12-31 00:17
-| = time passed
+| = even pace, ends at your stop line
 
 Session pacing: 1 of 2 agents.
 Ends when session catches up.
@@ -323,14 +324,14 @@ change   koi config set billing.pace VALUE
          USED                        PACE  NOW    RESETS
 session  ███|████░░░░░░░░░░░░░  36%   +23  slow   02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok     Tue
-| = time passed
+| = even pace, ends at your stop line
 ```
 
 ```text w120
-         USED                        PASSED  PACE  NOW    AGENTS  RESETS
+         USED                        TARGET  PACE  NOW    AGENTS  RESETS
 session  ███|████░░░░░░░░░░░░░  36%     13%   +23  slow   1 of 2  today 02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%     14%   -11  ok     2 of 2  Tue 23:07
-| = time passed
+| = even pace, ends at your stop line
 ```
 
 ### koi config ls

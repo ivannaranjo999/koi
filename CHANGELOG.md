@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.14.11 (2026-12-28)
+- Pacing (`billing.pace`) now aims at your stop line (`billing.reserve_for_me`) instead of 100%, for the session and the week, so koi no longer uses up its share early and then waits a day or more for the reset. The points it may run ahead (`pace_week_full`, `pace_week_slow`, the session's 10 and 30) get smaller towards the reset: never more than half of what is left between the even pace and the line. The mark in the usage bars, the pace, the reasons, the resume time and the digest's forecast (`70% line hits first`) all use the same even pace; `koi usage` shows it as `TARGET` instead of `PASSED` ([docs](docs/workflow.md#pacing-the-usage-windows)) (T-588).
+
 ## v0.14.10 (2026-12-28)
 - The older command names `goal`, `new`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `ci-check` and `uninstall` are gone; koi now treats them like any unknown command. Use `koi idea` (`--ready`), `koi ls --queue`, `koi edit T-3 --status S`, `koi todo`, `koi job`, `koi skill` and `koi system service|image|brain|ci-check|uninstall`. Before you update, look at your scripts and at `koi config get commands.verify`: `koi ci-check` there must become `koi system ci-check`. Telegram's `/goal` and `/done` stay ([docs](docs/cli.md)) (T-585).
 - Internal: koi's own brain note `Map - Index - Other modules` is now an index with six notes by topic. No change in behaviour (T-539).
