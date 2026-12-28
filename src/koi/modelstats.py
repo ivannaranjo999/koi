@@ -11,6 +11,8 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
+from koi.escalation import SMALL_FIX
+
 
 @dataclass
 class Score:
@@ -54,7 +56,8 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
         " COALESCE(risk, '') AS risk, model, quality, started_at, cost_usd, input_tokens, output_tokens,"
         " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL"
         " AND COALESCE(outcome, '') NOT IN ('max_turns', 'max_turns_continue')"  # cap too small, not model quality
-        " AND fallback IS NULL AND COALESCE(escalated, 0) = 0")  # fallback runs (T-177) never teach the primary tool's table; escalated retries (T-290) are no first-try evidence
+        " AND fallback IS NULL AND COALESCE(escalated, 0) = 0"
+        f" AND COALESCE(model_reason, '') NOT LIKE '{SMALL_FIX}%'")  # a cheap fix round is easier work than a first build; fallback runs (T-177) never teach the primary tool's table; escalated retries (T-290) are no first-try evidence
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
         w = 0.5 ** (age_days / half_life_days)
