@@ -182,7 +182,7 @@ Like docker or kubectl, and the same for every command (T-383):
 
 Run a command in a terminal **without** its required arguments and koi asks for them, with defaults in brackets:
 
-- `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
+- `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
 - **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "It is a bug" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The builder classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
 - `koi show`, `why`, `retry`, `edit`: pick a ticket from a numbered list (`edit` without a flag then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.

@@ -17,19 +17,17 @@ from koi import deploy_config, executors, local_ai, paths, remote_data_config, s
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (  # noqa: F401  (re-exported)
-    _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
-    _legacy_billing, _yaml_off)
+    _build_commands, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow, _yaml_off)
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
-    PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
+    PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig, CommandsConfig,
     GitConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
     RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.run_folders import RunsConfig
-from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, default_workflow
 
 
@@ -42,6 +40,7 @@ class Config:
     runner: RunnerConfig = field(default_factory=RunnerConfig)
     limits: LimitsConfig = field(default_factory=LimitsConfig)
     git: GitConfig = field(default_factory=GitConfig)
+    commands: CommandsConfig = field(default_factory=CommandsConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
@@ -130,7 +129,6 @@ class KaiConfig:
 class GlobalConfig:
     """config/koi.yaml: settings shared by every project on this machine."""
 
-    max_parallel: int = 2  # legacy key: now only the machine-wide default for billing.max_parallel (per project)
     max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
     defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
     projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
@@ -191,12 +189,10 @@ def load_global(path: Path | None = None) -> GlobalConfig:
 
 
 def _global_defaults(raw: Any) -> dict:
-    """`defaults:` of config/koi.yaml; an old top-level `max_parallel` is the default `billing.max_parallel`."""
+    """`defaults:` of config/koi.yaml, as a copy."""
     raw = raw if isinstance(raw, dict) else {}
     d = raw.get("defaults")
-    d = d if isinstance(d, dict) else {}
-    mp = raw.get("max_parallel")
-    return deep_merge({"billing": {"max_parallel": mp}}, d) if isinstance(mp, int) else copy.deepcopy(d)
+    return copy.deepcopy(d) if isinstance(d, dict) else {}
 
 
 def deep_merge(base: dict, over: dict) -> dict:
@@ -226,7 +222,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         name = (own.get("project") or {}).get("name", project.stem)
     else:
         name = project
-    raw = deep_merge(fold_raw({k: v for k, v in defaults.items() if k != "project"}), fold_raw(own))
+    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():
@@ -253,10 +249,11 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         repo=Path(proj["repo"]).expanduser(),
         dir=paths.project_dir(name),
         state_dir=paths.project_state_dir(name),
-        billing=_build(BillingConfig, _legacy_billing(raw.get("billing"))),
+        billing=_build(BillingConfig, raw.get("billing")),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
-        git=_build(GitConfig, git_section(raw)),
+        git=_build(GitConfig, raw.get("git")),
+        commands=_build_commands(raw.get("commands")),
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),

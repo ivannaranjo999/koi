@@ -13,7 +13,7 @@ def test_place_mapping():
         s = settings.find(key)
         return places.place_of(s.key, s.group)
 
-    assert of("git.verify_command") == of("commands.verify") == "commands"
+    assert of("commands.verify") == "commands"
     assert of("git.auto_merge") == of("git.release") == "gates"
     assert of("GITHUB_TOKEN") == of("ANTHROPIC_API_KEY") == "data"
     assert of("data.remote") == of("runner.mounts") == of("runner.mounts_rw") == of("runner.mount_copy_max_mb") == "data"

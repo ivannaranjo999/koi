@@ -89,7 +89,7 @@ def test_show_on_a_broken_ticket_prints_the_fix(cfg, board, monkeypatch, capsys)
                                      + "outside the conflict\n"])
 def test_resolver_merges_when_the_base_side_ticket_file_is_broken(cfg, tmp_path, content):
     """A conflict's base-side ticket overwritten by hand notes: the resolver must not abort the merge."""
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     agent = resolving_agent(content) if content else resolving_agent()
     seen = []
 

@@ -130,7 +130,7 @@ def for_run(cfg: Any, repo: str, taken: Iterable[str] = ()) -> dict[str, str]:
         line = f"{name.upper()}={value}"
         return bool(_SECRET_NAME.search(name.upper()) or _SECRET_VALUE.search(value)) or clean(line) != line
 
-    return {name: value for name, value in read(cfg.git.verify_command, repo).items()
+    return {name: value for name, value in read(cfg.commands.verify, repo).items()
             if name not in koi_sets and not _is_koi_s(name) and not secret(name, value)}
 
 

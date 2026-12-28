@@ -266,7 +266,7 @@ class AutoReleaseMixin:
             job = self._open_release(lock, version)
             if isinstance(job, str):
                 return job
-            if not self.cfg.git.verify_command:
+            if not self.cfg.commands.verify:
                 return self._close_release(job, job["test"])
             self._release_job = {**job, "lock": lock, "by": by, "reason": reason}
             self.background.submit("release", job["test"], label="release tests")

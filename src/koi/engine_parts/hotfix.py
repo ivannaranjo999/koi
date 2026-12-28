@@ -59,7 +59,7 @@ class HotfixMixin:
         gitops.git("add", "-A", cwd=ws)
         if gitops.git("status", "--porcelain", cwd=ws):  # else tag the merge commit itself
             gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
-        if g.verify_command:
+        if self.cfg.commands.verify:
             self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version)
             return False  # tests run in the background; `_complete_hotfix` finishes the release
         return self._complete_hotfix(t, ws, remote, rel, tag, version, 0, "")
@@ -69,7 +69,6 @@ class HotfixMixin:
         """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back."""
         from koi import release as release_mod
 
-        g = self.cfg.git
         changelog = ws / "CHANGELOG.md"
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
@@ -82,9 +81,9 @@ class HotfixMixin:
             self._judge(t.id, BUILD_ROLES, 0)
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
-                f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
+                f"Command: `{self.cfg.commands.verify}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
                 f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
-            self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
+            self._bounce(self.board.get(t.id), f"`{self.cfg.commands.verify}` failed on the merged hotfix")
             return False
         notes = (release_mod.section_text(changelog.read_text(), version) if changelog.is_file()
                  else f"- {t.title} ({t.id})")
