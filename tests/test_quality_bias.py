@@ -5,6 +5,7 @@ import pytest
 from koi import config as config_mod, modelstats, projects, quality_bias, settings
 from koi.config import ModelsConfig, _build_models, _default_routing
 from engine_helpers import happy_agent, make_engine
+from test_escalation_reason import _review, _run
 
 
 def seed(store, role, size, model, n=8, cost=0.1):
@@ -60,6 +61,8 @@ def test_balanced_lifts_only_large(cfg):
     cfg.models = _build_models({"quality_bias": "balanced"})
     e = engine(cfg)
     assert [e.model_for(e.board.create(s, complexity=s), "reviewer") for s in ("medium", "large")] == ["sonnet", "opus"]
+    assert [e.model_for(e.board.create(s, complexity=s), "builder") for s in ("medium", "large")] == ["sonnet", "opus"]
+    assert e.choose_model(e.board.create("s", complexity="medium", risk="sensitive"), "builder")[0] == "sonnet"
 
 
 @pytest.mark.parametrize("roll", [1.0, 0.0])
@@ -101,3 +104,101 @@ def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
     assert config_mod.load("demo").models.routing["reviewer"]["medium"] == "medium"
     with pytest.raises(ValueError):
         settings.set_value("project", "demo", "models.quality_bias", "best")
+
+
+# ------------------------------------------------ a small share of lifted builds tries the medium tier (T-581)
+def explorer(cfg, roll=0.0, sonnet=0):
+    """An engine that knows opus well for normal medium builds."""
+    e = engine(cfg, roll)
+    seed(e.store, "builder", "medium", "opus", cost=2.0)
+    if sonnet:
+        seed(e.store, "builder", "medium", "sonnet", n=sonnet)
+    return e
+
+
+def plan(e, t, role="builder", tool="claude"):
+    return e._model_plan(e.board.get(t.id), role, tool)
+
+
+def test_a_first_normal_medium_build_explores_below_the_rate(cfg):
+    e = explorer(cfg)
+    t = e.board.create("X", complexity="medium")
+    assert plan(e, t) == ("sonnet", "explore: sonnet instead of opus (100%, n=8) to gather data", False)
+    assert plan(e, e.board.create("Bug", complexity="medium", kind="bug"))[0] == "sonnet"
+    for roll, model in ((0.099, "sonnet"), (0.1, "opus"), (1.0, "opus")):
+        e._explore_roll = lambda: roll
+        assert plan(e, t)[0] == model
+    assert modelstats.report(e.store, cfg)["picks"][0]["model"] == "opus"  # shown without a roll
+
+
+@pytest.mark.parametrize("meta", [
+    {"risk": "sensitive"}, {"complexity": "small"}, {"complexity": "large"}, {"attempts": 1}, {"bounces": 1}, {"replans": 1},
+    {"kind": "bug", "attempts": 1}, {"continuations": 1}, {"conflicts": 1}, {"min_tiers": {"builder": "small"}}])
+def test_what_never_explores(cfg, meta):
+    e = explorer(cfg)
+    for size in ("small", "large"):
+        seed(e.store, "builder", size, "opus")
+    seed(e.store, "builder", "small", "sonnet")  # small builds are not lifted: known, so nothing to explore there
+    seed(e.store, "builder", "small", "haiku", n=5)
+    e.store.db.execute("INSERT INTO runs (ticket_id, role, model, complexity, risk, tool, quality, status, started_at)"
+                       " SELECT ticket_id, role, model, complexity, 'sensitive', tool, quality, status, started_at FROM runs"
+                       " WHERE model = 'opus'")
+    t = e.board.create("X", **{"complexity": "medium", **meta})
+    assert not plan(e, t)[1].startswith("explore:")
+    if meta.get("complexity") != "small":
+        assert plan(e, t)[0] == "opus" or meta.get("risk") == "sensitive"
+
+
+def test_reviewer_other_tools_and_learning_off_never_explore(cfg):
+    e = explorer(cfg)
+    seed(e.store, "reviewer", "medium", "opus")
+    t = e.board.create("X", complexity="medium")
+    assert plan(e, t, "reviewer")[0] == "opus"
+    assert not plan(e, t, tool="codex")[1].startswith("explore:")  # no names
+    cfg.models.learning.enabled = False
+    assert plan(e, t)[0] == "opus"
+    cfg.models.learning.enabled = True
+    cfg.models.small = "sonnet"  # two different models only
+    assert plan(e, t)[0] == "opus"
+
+
+@pytest.mark.parametrize("outcome, model", [("success", "opus"), ("error", "opus"), ("host_restart", "sonnet"), ("limit", "sonnet")])
+def test_a_ticket_that_was_built_before_does_not_explore(cfg, outcome, model):
+    e = explorer(cfg)  # `koi retry` resets the counts, so only the earlier run tells
+    t = e.board.create("X", complexity="medium")
+    e.store.update_run(_run(e, t, "builder")[0], outcome=outcome)
+    assert plan(e, t)[0] == model
+
+
+def test_it_stops_at_min_samples_and_the_default_stays(cfg):
+    e = explorer(cfg, sonnet=4)
+    t = e.board.create("X", complexity="medium")
+    assert plan(e, t)[0] == "sonnet"
+    seed(e.store, "builder", "medium", "sonnet", n=1)
+    assert plan(e, t) == ("opus", "default routing: builder medium/normal → opus (quality_bias quality)", False)
+
+
+@pytest.mark.parametrize("review", [{}, {"finding_kinds": ["docs"], "blocking_kind": "docs"}])
+def test_a_rejected_explored_build_goes_to_the_strongest_tier(cfg, review):
+    e = explorer(cfg)
+    t = e.board.create("X", complexity="medium")
+    assert _run(e, t, "builder")[1] == "sonnet"
+    _review(e, t, **review)
+    model, reason, _ = plan(e, t)
+    assert model == "opus" and not reason.startswith("small fix:")
+
+
+def test_a_failed_explored_build_goes_to_the_strongest_tier(cfg):
+    e = explorer(cfg)
+    t = e.board.create("X", complexity="medium")
+    e.store.update_run(_run(e, t, "builder")[0], status="failed", outcome="no_result")
+    e.board.update(t.id, attempts=1)
+    assert plan(e, t)[0] == "opus"
+
+
+def test_builder_routing_set_by_the_user_wins_with_every_bias(cfg):
+    for bias in quality_bias.BIASES:
+        for tier, model in (("medium", "sonnet"), ("large", "opus")):
+            cfg.models = _build_models({"quality_bias": bias, "routing": {"builder": {"medium": tier}}})
+            e = engine(cfg)
+            assert e.model_for(e.board.create("X", complexity="medium"), "builder") == model

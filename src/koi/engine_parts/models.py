@@ -123,6 +123,7 @@ class ModelsMixin:
         failures = self._failures(t, role)
         lc = m.learning
         lift = m.lifted(role, complexity)  # models.quality_bias: learning never goes below the routed tier
+        try_lower = lift and self._first_normal_build(t, role, complexity, risk)  # the one exception: a small share
         note = f" (quality_bias {m.quality_bias})" if lift else ""
         pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
         choice = held = origin = None
@@ -138,7 +139,7 @@ class ModelsMixin:
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
                 choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck,
-                                           no_lower=lift)
+                                           no_lower=lift, explore_lifted=try_lower)
                 base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck,
                                                 no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
@@ -180,6 +181,12 @@ class ModelsMixin:
         if tier == pick or not names[tier]:
             return names[tier], pick_reason, False
         return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}{note}", False
+
+    def _first_normal_build(self, t: Ticket, role: str, complexity: str, risk: str) -> bool:
+        """Lifted work that may explore the tier below: the first build of a medium ticket of normal risk. A retry or a
+        new plan resets the counts of the ticket, so its earlier runs are asked too."""
+        return (role == "builder" and complexity == "medium" and risk == "normal" and not self._repeats(t, role)
+                and self._floor(t, role) is None and not fix_rounds.worked(self.store, t.id))
 
     def _kept_reason(self, t: Ticket, role: str, model: str, run: int) -> str:
         why = escalation.cause(self.store, t, *self._failure_parts(t, role))

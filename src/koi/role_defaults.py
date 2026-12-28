@@ -31,10 +31,10 @@ DEFAULT_ROLES: dict[str, RoleConfig] = {
 
 
 def _default_routing() -> dict[str, dict[str, str]]:
-    # role -> ticket complexity -> model tier. The cheap table: uiux uses medium even for large tickets;
+    # role -> ticket complexity -> model tier. The cheap table: builder and uiux use medium even for large tickets;
     # failures step up (see ModelsConfig.escalate_after). `models.quality_bias` lifts cells on top (quality_bias.py).
     return {
-        "builder": {"small": "medium", "medium": "large", "large": "large"},
+        "builder": {"small": "medium", "medium": "medium", "large": "medium"},
         "uiux": {"small": "small", "medium": "medium", "large": "medium"},
         "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
         "resolver": {"small": "small", "medium": "small", "large": "small"},
