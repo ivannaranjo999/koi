@@ -14,6 +14,7 @@
 .ubar.slow .utrack i{background:var(--warn)}
 .ubar.stop .utrack i{background:var(--bad)}
 .utrack b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--text);box-shadow:0 0 0 1px var(--card)}
+.utrack b.ustop{background:var(--koi)}
 .speedwinlist{display:grid;gap:10px;margin:12px 0}
 details.why{margin:8px 0;padding:0 10px}
 details.why[open]{padding-bottom:8px}

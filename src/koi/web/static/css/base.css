@@ -9,10 +9,9 @@ a{color:var(--text);text-underline-offset:3px}
 h1,h2,h3,h4,h5,h6{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px}
-/* button: default, .primary, .ghost, .danger; press = soft ripple ring */
-button{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 12px;cursor:pointer;transition:border-color var(--dur-1),box-shadow var(--dur-2) var(--ease-soft)}
+/* button: default, .primary, .ghost, .danger; the press effect is in press.css */
+button{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 12px;cursor:pointer;transition:border-color var(--dur-1)}
 button:hover{border-color:var(--muted)}
-button:active{box-shadow:0 0 0 7px var(--ripple);transition-duration:0s}
 button.primary{background:var(--text);color:var(--bg2);border-color:var(--text);font-weight:600}
 button.ghost{background:transparent}
 button.danger{border-color:var(--bad-line);color:var(--bad)}

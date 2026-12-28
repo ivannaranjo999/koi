@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.14.13 (2026-12-28)
+- Agents can see what happens during a click, a hover or an animation: `koi-shot --strip click:SELECTOR` puts frames before, during and after an action in one picture, each with its measured time, and `--states SELECTOR` shows an element normal, hovered, focused and pressed. Runs of tickets that change a user interface use both for the controls and animations they changed. The agent image is rebuilt once after the update ([docs](docs/getting-started.md#film-strips-and-states)) (T-590).
+- Dashboard: pressing a tab no longer shows two grey bars beside it. A pressed button or card now gets a tint inside its own shape, tabs and links only change colour, and the keyboard focus ring is no longer cut off (T-589).
+- Dashboard: three places in the top bar. The Pond (opens first) has only the water, a sentence on what happens and the idea box; Summary has Needs you, usage with a stop line and an even-pace line, Now (with Restart and Stop), Next, Done today and Released; Board is as before. `#/home` opens the Pond (T-564). Usage reads the same in the top bar, Summary and the speed panel, whose stop line now sits at your reserve. On the Pond the fish keep clear of the sentence and the idea box, and the sentence stands on the water without a box.
+
 ## v0.14.12 (2026-12-28)
 - kAI: opening kAI now also hides a repository's `.env` again when the file was deleted and made again and the disk (ext4) gave the new file the old one's inode number; before, koi could miss that and kAI could read the file ([docs](docs/kai.md)) (T-592).
 

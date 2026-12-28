@@ -1,4 +1,4 @@
-"""Queue tab and the Home "Now + next 3" card (T-332): static checks of the page, JS and CSS."""
+"""Queue tab and the Summary's Now and Next (T-332): static checks of the page, JS and CSS."""
 
 from koi.web import assets
 from koi.web.assets import page_source
@@ -50,7 +50,7 @@ def test_queue_never_uses_innerhtml_and_missing_snapshot_is_calm():
 
 
 def test_queue_css_uses_tokens_and_no_motion():
-    a = CSS.index("/* queue tab and Home card (T-332)")
+    a = CSS.index("/* queue tab and Summary card (T-332)")
     end = CSS.find("\n/* ", a + 1)  # only this section: later ones may animate
     block = CSS[a:end if end > 0 else len(CSS)]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block)

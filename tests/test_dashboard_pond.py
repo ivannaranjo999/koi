@@ -7,24 +7,25 @@ CSS = (assets.CSS_DIR / "pond.css").read_text()
 
 
 def test_the_page_is_linked_and_served():
-    assert 'id="pondBtn" href="#/pond"' in HTML and 'id="pondList"' in HTML and 'id="pondEmpty"' in HTML
-    assert 'href="#/pond">See all agents' in HTML  # from the Now card of Home
+    assert 'href="#/pond" data-place="pond">Pond<' in HTML and 'id="pondSentence"' in HTML
     assert any(p.fullmatch("/api/pond") for p, _ in server.GETS)
 
 
-def test_it_asks_only_while_shown():
-    assert 'if (document.body.dataset.place !== "pond") return;' in JS
+def test_the_pond_has_no_list_and_no_cards():
+    pond = HTML[HTML.index('<section id="pond"'):HTML.index('<div id="summary"')]
+    assert pond.count("<ul") == 1 and 'id="pondTags"' in pond  # the labels of the fish
+    assert "pondList" not in HTML and "pcard" not in assets.css_bundle().decode()
 
 
-def test_cards_reuse_the_shared_views_and_keep_focus():
+def test_it_asks_only_while_the_pond_or_summary_is_shown():
+    assert 'if (document.body.dataset.place === "board") return;' in JS
+
+
+def test_now_reuses_the_shared_views_and_keeps_focus():
+    summary = (assets.JS_DIR / "summary.js").read_text()
     for call in ("openRun(", "runButtons(", "holdFocus("):
-        assert call in JS
-    assert '"data-fk":"open "+key' in JS and "aria-label" in JS
-
-
-def test_the_fish_is_decoration_and_still_without_motion():
-    assert JS.count('aria-hidden="true"') >= 1
-    assert CSS.index("prefers-reduced-motion:no-preference") < CSS.index("animation:koi-swim 5s")
+        assert call in JS + summary
+    assert '"data-fk":"open "+key' in summary and "aria-label" in summary
 
 
 def test_the_link_is_marked_as_current_in_the_phone_sheet_too():

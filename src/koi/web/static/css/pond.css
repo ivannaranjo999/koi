@@ -1,15 +1,31 @@
-/* ---------- the living pond (T-563, js/pondloop.js): water seen from above, one koi per running agent ---------- */
-.pondstage{position:relative;height:clamp(440px,68vh,640px);margin-bottom:14px;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+/* ---------- the living pond (T-563, js/pondloop.js): water seen from above, one koi per running agent. It fills the
+   window under the top bar; the state sentence and the idea box float on it (T-564). ---------- */
+.pond{min-width:0}
+body[data-place=pond] main{padding:0;gap:0;max-width:none}
+body[data-place=pond] .newproj{padding:24px 14px}  /* main has no padding here: the form must not touch the edges */
+body[data-place=pond] #homeNote:empty{display:none}
+body[data-place=pond] .placeh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body[data-place=pond] .foot{display:none}
+.pondstage{position:relative;height:calc(100dvh - var(--hdr, 64px));min-height:520px;overflow:hidden;background:var(--bg)}
 .pondstage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .pondstage #pondShoal,.pondstage.flat #pondWater{display:none}
 .pondstage.flat #pondShoal{display:block}
-/* text on the water has its own solid ground, so it is as readable over a white fish as over dark water */
-.pondtext,.fishtag{background:var(--card);color:var(--text);border-radius:var(--r-sm)}
-.pondtext{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);margin:0;padding:8px 14px;font-family:var(--serif);font-size:var(--fs-xl);line-height:1.3}
+/* the idea box and the labels have a solid ground, as readable over a white fish as over dark water. The sentence
+   stands on the water itself: no fish swims under it (pondroom.js) and the light behind it is calm (water.js). */
+.pondfront .idea,.fishtag{background:var(--card);color:var(--text)}
+.pondtext{color:var(--text)}
+.pondfront{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(24px,10vh,96px) clamp(12px,4vw,56px) 12px;pointer-events:none}
+.pondfront>*{width:min(580px,100%);margin:0;pointer-events:auto}
+.pondfront>[hidden]{display:none}
+.pondfront>.pondtext{width:min(11.5em,100%);margin-bottom:22px;font-family:var(--serif);font-weight:400;font-size:clamp(36px,4.7vw,68px);line-height:1.06;letter-spacing:-.01em;text-wrap:balance}
 .pondtext:empty{display:none}
+.pondtext a{color:inherit;text-decoration:underline;text-decoration-color:var(--koi);text-decoration-thickness:2px;text-underline-offset:.16em}
+.pondfront .idea{padding:8px;box-shadow:var(--shadow);border-radius:var(--r)}
+.idea textarea{border-color:transparent;background:transparent;font-size:var(--fs-lg)}
+.idea .ideaopts{padding-inline:8px}
 .pondtags{position:absolute;inset:0;margin:0;padding:0;list-style:none;pointer-events:none}
 .pondstage .fishtag{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
-  width:max-content;max-width:min(240px,calc(100vw - 60px));min-height:var(--tap);padding:4px 12px;border:1px solid var(--line);box-shadow:var(--shadow);
+  width:max-content;max-width:min(240px,calc(100vw - 60px));min-height:var(--tap);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow);
   font-size:var(--fs-md);line-height:1.3;text-align:left;white-space:nowrap}
 .pondstage .fishtag:hover{border-color:var(--muted)}
 .pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:1}
@@ -20,49 +36,9 @@
 .fishtag .brief,.fishtag.short b,.fishtag.short .meta{display:none}
 .fishtag.short .brief{display:inline;font-size:var(--fs-sm)}
 @media (max-width:640px){
-  .pondstage{height:clamp(460px,70vh,600px)}
   .pondstage .fishtag{max-width:220px}
-  .pondtext{font-size:var(--fs-lg)}
-}
-
-/* ---------- the Pond (T-526, js/pond.js): the cards, one koi each ---------- */
-.pond{min-width:0}
-.pond p:empty{display:none}
-.pondgrid{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
-.pcard{--tint:var(--run);position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r);
-  background:linear-gradient(160deg,var(--card),var(--card-end));box-shadow:var(--shadow);overflow-wrap:anywhere}
-.pcard.role-uiux{--tint:var(--gold)}
-.pcard.role-reviewer{--tint:var(--info)}
-.pcard.warned{border-color:var(--warn);border-width:2px;padding:13px}
-.pcard:not(.warned):hover{border-color:var(--muted)}
-.phead{display:flex;align-items:center;gap:10px}
-.pwho{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.35}
-.pwho strong{font-size:var(--fs-lg)}
-.pbadge{flex:none;max-width:45%}
-.pcard h2{margin:0;font-size:var(--fs-xl);font-weight:500;line-height:1.35;text-transform:none;letter-spacing:0;color:var(--text)}
-/* the title is the one button of the card: its ::after makes the whole card open the feed */
-.pcard .ptitle{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;box-shadow:none;text-align:left;font-weight:inherit;overflow-wrap:anywhere}
-.pcard .ptitle::after{content:"";position:absolute;inset:0;border-radius:var(--r)}
-.pcard .ptitle:focus-visible{outline:none}
-.pcard .ptitle:focus-visible::after{outline:2px solid var(--koi-ink);outline-offset:2px}
-.pphase{margin:0;color:var(--run);font-weight:600}
-.pfacts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
-.pfacts dt{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.pfacts dd{margin:0;font-variant-numeric:tabular-nums}
-.pwhy,.pcard .runctl{position:relative;z-index:1}  /* above the title's cover: they keep their own clicks */
-.pwhy{border:0;background:none;padding:0}
-.pwhy summary{display:inline-flex;align-items:center;min-height:var(--tap);min-width:var(--tap);padding:0;cursor:pointer;color:var(--muted);text-decoration:underline}
-.pwhy ul{margin:0;padding-left:18px}
-.pcard .runctl{display:flex;gap:8px;margin-top:auto}
-.pcard .runctl button{min-height:var(--tap);min-width:var(--tap)}
-/* the koi: colours from tokens.css, one tint per role (the role's name is always written beside it) */
-.pfish{flex:none;display:block;width:64px;height:36px;color:var(--tint,var(--koi))}
-.pfish svg{display:block;width:100%;height:100%;overflow:visible}
-.pfish .body,.pfish .tail{fill:currentColor}
-.pfish .fin{fill:currentColor;opacity:.55}
-.pfish .patch{fill:var(--logo-line);opacity:.85}
-.pfish .eye{fill:var(--logo-water)}
-@keyframes koi-swim{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(2px) rotate(2deg)}75%{transform:translateX(-2px) rotate(-2deg)}}
-@media (prefers-reduced-motion:no-preference){
-  .pfish .swim{transform-origin:50% 50%;animation:koi-swim 5s ease-in-out infinite;animation-delay:var(--swim-at,0s)}
+  /* phones: the water and its fish on top, the words at the thumb */
+  .pondfront{justify-content:flex-end;padding:12px}
+  .pondfront>.pondtext{font-size:36px;margin-bottom:10px;padding-inline:8px}
+  .pondfront .idealine textarea{flex-basis:200px}
 }

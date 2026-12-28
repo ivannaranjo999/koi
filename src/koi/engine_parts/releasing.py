@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from koi import coauthor, gitops, push_text, release_recover, routines, runner_health
+from koi import coauthor, gitops, push_text, release_recover, routines, runner_health, releases_log
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
@@ -188,6 +188,7 @@ class ReleaseMixin:
         return tag[1:]
 
     def _complete_publish(self, rec: dict) -> None:
+        releases_log.note(self.store, rec["tag"], rec["at"])
         if (problem := release_recover.complete(self.cfg.repo, rec)):
             self.notify(f"{self.cfg.name}: {rec['tag']} is released, but a branch here did not follow: {problem}",
                         kind="error", push=False)
