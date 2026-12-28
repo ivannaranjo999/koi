@@ -10,6 +10,8 @@ from koi.board import Ticket
 
 # outcomes of runs in which the agent never did its work: they say nothing about where a stage started
 _NOT_RUN = ("infra", "start_failed", "no_credential")
+SMALL_FIX = "small fix:"  # how the reason of a cheap fix round starts (koi.fix_rounds)
+EXPLORE = "explore:"  # how the reason of a run that tries a cheaper model starts (koi.modelstats)
 CAUSES = ("escalation", "default", "learned", "fixed", "other")
 
 
@@ -53,22 +55,28 @@ def cause(store, t: Ticket, rejections: int, attempts: int, replans: int) -> str
     return " and ".join(parts)
 
 
+def last_replan(store, tid: str) -> str:
+    """When the ticket was last planned again, "" if never: runs before it belong to the old plan."""
+    d = _last(store.decisions(tid, 200), "replan")
+    return d["ts"] if d else ""
+
+
 def origin(store, t: Ticket, role: str, tool: str, complexity: str, risk: str, over_replans: bool = False) -> dict | None:
     """The run whose model a retry of this stage starts from: the newest one of the same role, tool, size and risk that was
-    neither escalated nor itself kept on an earlier model. Runs before the last re-plan do not count, except with `over_replans`."""
-    replan = None if over_replans else _last(store.decisions(t.id, 200), "replan")
+    neither escalated, nor itself kept on an earlier model, nor a cheap fix round. Runs before the last re-plan do not count, except with `over_replans`."""
     row = store.db.execute(
         "SELECT id, model, COALESCE(model_reason, '') AS model_reason FROM runs WHERE ticket_id = ? AND role = ?"
         " AND COALESCE(tool, 'claude') = ? AND COALESCE(complexity, '') = ? AND COALESCE(risk, 'normal') = ?"
         " AND COALESCE(escalated, 0) = 0 AND COALESCE(model_reason, '') NOT LIKE 'kept on %'"
+        f" AND COALESCE(model_reason, '') NOT LIKE '{SMALL_FIX}%'"
         f" AND COALESCE(outcome, '') NOT IN ({','.join('?' * len(_NOT_RUN))}) AND started_at > ?"
         " ORDER BY id DESC LIMIT 1",
-        (t.id, role, tool, complexity, risk, *_NOT_RUN, replan["ts"] if replan else "")).fetchone()
+        (t.id, role, tool, complexity, risk, *_NOT_RUN, "" if over_replans else last_replan(store, t.id))).fetchone()
     return dict(row) if row else None
 
 
 def is_learned(reason: str) -> bool:
-    return reason.startswith(("learned:", "explore:", "kept on "))  # a kept run repeats a learned choice
+    return reason.startswith(("learned:", EXPLORE, "kept on "))  # a kept run repeats a learned choice
 
 
 def run_cause(row) -> str:

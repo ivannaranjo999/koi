@@ -11,6 +11,8 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
+from koi.escalation import EXPLORE, SMALL_FIX
+
 
 @dataclass
 class Score:
@@ -54,7 +56,8 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
         " COALESCE(risk, '') AS risk, model, quality, started_at, cost_usd, input_tokens, output_tokens,"
         " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL"
         " AND COALESCE(outcome, '') NOT IN ('max_turns', 'max_turns_continue')"  # cap too small, not model quality
-        " AND fallback IS NULL AND COALESCE(escalated, 0) = 0")  # fallback runs (T-177) never teach the primary tool's table; escalated retries (T-290) are no first-try evidence
+        " AND fallback IS NULL AND COALESCE(escalated, 0) = 0"
+        f" AND COALESCE(model_reason, '') NOT LIKE '{SMALL_FIX}%'")  # a cheap fix round is easier work than a first build; fallback runs (T-177) never teach the primary tool's table; escalated retries (T-290) are no first-try evidence
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
         w = 0.5 ** (age_days / half_life_days)
@@ -126,15 +129,17 @@ def _rate(s: Score) -> str:
 
 def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, risk: str, models: list[str],
            default_tier: int, cfg, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None,
-           no_lower: bool = False) -> Choice | None:
+           no_lower: bool = False, explore_lifted: bool = False) -> Choice | None:
     """Pick a tier index for the ticket, or None to keep the default routing.
 
     `models` lists the model of each tier (small, medium, large). Sensitive tickets and `no_lower`
-    (work `models.quality_bias` lifts) never go below the default tier and never explore. `explore_roll` in
+    (work `models.quality_bias` lifts) never go below the default tier and never explore, with one exception:
+    `explore_lifted` lets lifted work explore, while what was learned still never lowers it. `explore_roll` in
     [0, 1): below `cfg.explore_rate` tries the tier under the default, but only once the default is well known and the lower one is not."""
     def get(i: int) -> Score | None:
         return table.get((tool, role, complexity, risk, models[i]))
 
+    may_explore = risk != "sensitive" and (explore_lifted or not no_lower)
     no_lower = no_lower or risk == "sensitive"
     # a model that keeps running out of turns for this stage is never routed down to
     skipped = [i for i in range(default_tier) if is_stuck((stuck or {}).get((tool, role, complexity, models[i])))]
@@ -153,12 +158,12 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
             reason = (f"learned: {models[pick]} {_rate(sp)} vs {models[best]} {_rate(sb)}, "
                       f"${sp.avg_cost:.2f} vs ${sb.avg_cost:.2f}, n={n}")
         return Choice(pick, "learned", reason + (f"; {skip_note}" if skip_note else ""))
-    if not no_lower and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
+    if may_explore and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
             and (default_tier - 1) not in skipped:
         d, low = get(default_tier), get(default_tier - 1)
         if d and d.samples >= cfg.min_samples and (low is None or low.samples < cfg.min_samples):
             return Choice(default_tier - 1, "explore",
-                          f"explore: {models[default_tier - 1]} instead of {models[default_tier]} "
+                          f"{EXPLORE} {models[default_tier - 1]} instead of {models[default_tier]} "
                           f"({_pct(d.rate)}, n={d.samples}) to gather data")
     if skipped:
         return Choice(default_tier, "learned", skip_note)

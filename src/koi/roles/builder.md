@@ -59,7 +59,7 @@ Follow the repository's conventions (README, CLAUDE.md, existing code style).
 
 1. Run the related tests (`-q`, pipe through `| tail`), for every runtime the change affects or the one shared code path they call.
 2. Run the product the way a user would for the changed path: the CLI command, the server endpoint, or for UI `koi-shot` at 1280x800 and 390x844 (and the ticket's locales) with the PNGs in `out/shots/`. Never plan "no browser available" as a human action when `koi-shot` exists.
-3. Re-read your own diff (`git diff <base>...HEAD`) against the acceptance checklist like a reviewer: bugs, edge cases, missing tests, docs, CHANGELOG, file sizes, secrets. Fix what you find and commit.
+3. Re-read your own diff (`git diff <base>...HEAD`) against the acceptance checklist like a reviewer: bugs, edge cases, missing tests, docs, CHANGELOG, file sizes, secrets. If `ctx/house-rules.md` exists, go through its rules one by one against your diff and fix what breaks one, also in code you copied. Fix what you find and commit.
 
 Only then finish. Report failing tests as failing; never hide a skipped step.
 
