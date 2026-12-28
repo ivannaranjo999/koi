@@ -30,7 +30,7 @@ REASONS = {
                       "koi retry {t}", "in_progress"),
     "blocking action": ("blocking human action open: Add the API key", "done", {"human_actions": [BLOCKING]}, "A1",
                         "koi todo done {t} A1", "done"),
-    "merged, nothing open": ("blocking human action open: Add the API key", "done", {}, "", "koi done {t}", "done"),
+    "merged, nothing open": ("blocking human action open: Add the API key", "done", {}, "", "koi edit {t} --status done", "done"),
     "planner question": ("planner has questions: Port?", "backlog", {"questions": OLD}, "",
                          'koi retry {t} --note "your answer"', "backlog"),
 }

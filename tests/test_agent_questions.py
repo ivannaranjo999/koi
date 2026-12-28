@@ -97,7 +97,7 @@ def test_old_tickets_and_settings_still_load_and_show(web, capsys):  # noqa: F81
     tid = board.create("Old", OLD_TEXT, status="planned", questions=OLD).id
     store.decision("questions", "wait", "Delete the old data?", tid)
     for argv, want in ((["show", tid, "--full"], "## Assumptions"), (["show", tid], "Old"), (["why", tid], ""),
-                       (["cost", "--overhead"], "Parallel overlap"), (["todo", "--json"], "[]"), (["actions"], "")):
+                       (["cost", "--overhead"], "Parallel overlap"), (["todo", "--json"], "[]")):
         capsys.readouterr()
         assert cli.main(["-p", "webby", *argv]) == 0, argv
         assert want.strip("# ") in capsys.readouterr().out, argv

@@ -1,4 +1,4 @@
-"""Command handlers: koi smoke/doctor/ci-check/image/update/uninstall."""
+"""Command handlers: koi smoke, doctor and update, and koi system ci-check, image and uninstall."""
 from __future__ import annotations
 
 import os
@@ -105,7 +105,7 @@ def cmd_uninstall(args) -> int:
             delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in config/*.env will be lost", False)
     steps = lifecycle.plan_uninstall(install, home, delete_home=delete_home, pid=cli._pid_alive(), **found)
     if args.dry_run:
-        print("koi uninstall would:")
+        print("koi system uninstall would:")
         for i, step in enumerate(steps, 1):
             print(f"  {i}. {step.description}")
         return 0
@@ -117,5 +117,5 @@ def cmd_uninstall(args) -> int:
         except Exception as e:  # keep going: a half-done uninstall is worse than a reported failure
             failed += 1
             print(f"  failed: {e}", file=sys.stderr)
-    print("koi is uninstalled." if not failed else f"koi uninstall finished with {failed} failed step(s).")
+    print("koi is uninstalled." if not failed else f"koi system uninstall finished with {failed} failed step(s).")
     return 1 if failed else 0

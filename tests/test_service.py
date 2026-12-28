@@ -103,7 +103,7 @@ def test_cli_wiring(monkeypatch):
     monkeypatch.setattr(service, "uninstall", lambda: seen.append("u") or 0)
     monkeypatch.setattr(service, "status", lambda: seen.append("s") or 3)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
-    assert cli.main(["service", "install", "--no-start"]) == 0
+    assert cli.main(["system", "service", "install", "--no-start"]) == 0
     assert seen[0] == {"start": False, "running_pid": None}
-    assert cli.main(["service", "uninstall"]) == 0
-    assert cli.main(["service", "status"]) == 3
+    assert cli.main(["system", "service", "uninstall"]) == 0
+    assert cli.main(["system", "service", "status"]) == 3

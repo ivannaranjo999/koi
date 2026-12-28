@@ -80,16 +80,13 @@ def test_merge_back_conflict_is_a_human_action(cfg, tmp_path):
     assert git("log", "-1", "--format=%s", "origin/dev", cwd=cfg.repo) == "T-3: feature.py on dev"
 
 
-def test_cli_new_hotfix(cfg, monkeypatch, capsys):
+def test_cli_idea_hotfix(cfg, monkeypatch, capsys):
     from koi.board import Board as B
-    args = type("A", (), dict(title=["Fix", "it"], body_file=None, status="backlog", role="auto", priority=3,
-                              depends=None, hotfix=True))()
     monkeypatch.setattr(cli, "_cfg", lambda a: cfg)
-    assert cli.cmd_new(args) == 0
+    assert cli.main(["idea", "Fix", "it", "--hotfix"]) == 0
     t = B(cfg.board_dir).tickets()[0]
     assert t.hotfix is True
-    args.hotfix = False
-    cli.cmd_new(args)
+    assert cli.main(["idea", "Fix", "it", "--role", "programmer"]) == 0
     assert B(cfg.board_dir).tickets()[-1].hotfix is False
 
 

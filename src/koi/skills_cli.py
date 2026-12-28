@@ -216,5 +216,5 @@ def run(args) -> int:
         from koi import cli
 
         short = {"list": "ls", "remove": "rm"}
-        cli._missing(getattr(args, "cmd", None) or "skills", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
+        cli._missing("skill", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
     return globals()[f"cmd_{args.action}"](args)

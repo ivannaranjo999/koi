@@ -1,5 +1,5 @@
-"""T-210: the koi command line, laid out like docker's: common commands, noun groups with the same verbs,
-`koi` alone = status, and every older name still working as a hidden alias."""
+"""T-210: the koi command line, laid out like docker's: common commands, noun groups with the same verbs, and
+`koi` alone = status."""
 import builtins
 import json
 import sys
@@ -46,12 +46,6 @@ def test_idea_details_file(proj, tmp_path):
     assert koi("idea", "With", "body", "--details-file", str(f), "--details", "extra") == 0
     body = board(proj).get("T-1").body
     assert "## Plan\nDo it." in body and "## Details\nextra" in body
-
-
-@pytest.mark.parametrize("old", [["goal", "Old", "way"], ["new", "Old", "way", "--status", "planned"]])
-def test_old_idea_names_still_work(proj, old):
-    assert koi(*old) == 0
-    assert board(proj).get("T-1").title == "Old way"
 
 
 # ------------------------------------------------------------------ ls (was queue)
@@ -123,9 +117,8 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys, monkeypatch):
     assert koi("ls") == 0 and "= stopped" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [["queue"], ["ls", "--queue"]])
-def test_queue_view_still_there(proj, argv, capsys):
-    assert koi(*argv) == 0
+def test_ls_queue(proj, capsys):
+    assert koi("ls", "--queue") == 0
     assert "No queue yet" in capsys.readouterr().out
 
 
@@ -164,13 +157,6 @@ def test_edit_bad_input_is_a_usage_error(proj, capsys):
         assert msg in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("old", [["done", "T-1"], ["move", "T-1", "done"]])
-def test_old_status_names_still_work(proj, old):
-    _tickets(proj)
-    assert koi(*old) == 0
-    assert board(proj).get("T-1").status == "done"
-
-
 # ------------------------------------------------------------------ todo (was actions), show (was why)
 def _with_action(proj):
     b = board(proj)
@@ -179,8 +165,8 @@ def _with_action(proj):
     return t.id
 
 
-@pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["actions", "resolve", "T-1", "A1"]])
-def test_todo_done_and_old_actions_resolve(proj, argv, capsys):
+@pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["todo", "resolve", "T-1", "A1"]])
+def test_todo_done_and_its_long_form(proj, argv, capsys):
     _with_action(proj)
     assert koi("todo") == 0
     assert ["T-1", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
@@ -206,34 +192,31 @@ def test_show_has_decisions_and_why_still_works(proj, capsys):
     assert "No release decisions recorded yet." in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ groups and aliases
-def test_system_group_and_old_names_reach_the_same_handler(monkeypatch):
+# ------------------------------------------------------------------ groups and verbs
+def test_system_commands_reach_their_handlers(monkeypatch):
     seen = []
     for name in ("cmd_service", "cmd_image", "cmd_brain", "cmd_uninstall", "cmd_ci_check"):
         monkeypatch.setattr(cli, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
-    for argv in (["system", "service", "status"], ["service", "status"], ["system", "image", "build"],
-                 ["image", "build"], ["system", "brain", "maintain"], ["brain", "maintain"],
-                 ["system", "uninstall", "--dry-run"], ["system", "ci-check"],
-                 ["ci-check"]):
-        assert cli.main(argv) == 0
-    assert seen == [("cmd_service", "service")] * 2 + [("cmd_image", "image")] * 2 + [("cmd_brain", "brain")] * 2 + [
-        ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check"), ("cmd_ci_check", "ci-check")]
+    for argv in (["service", "status"], ["image", "build"], ["brain", "maintain"], ["uninstall", "--dry-run"], ["ci-check"]):
+        assert cli.main(["system", *argv]) == 0
+    assert seen == [("cmd_service", "service"), ("cmd_image", "image"), ("cmd_brain", "brain"),
+                    ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check")]
 
 
 def test_ci_check_passes_cpus_through(monkeypatch):
-    """The engine runs `koi ci-check --cpus N`; with the local runner and koi on PATH that is this CLI."""
+    """`koi system ci-check --cpus N`: with the local runner and koi on PATH that is this CLI."""
     from koi import ci_parity
 
     got = []
     monkeypatch.setattr(ci_parity, "main", lambda argv: got.append(argv) or 0)
-    assert cli.main(["ci-check", "--cpus", "4"]) == 0
+    assert cli.main(["system", "ci-check", "--cpus", "4"]) == 0
     assert got == [["--ref", "HEAD", "--repo", ".", "--cpus", "4"]]
 
 
 @pytest.mark.parametrize("argv, verb", [
-    (["skill", "ls"], "list"), (["skill", "list"], "list"), (["skills", "list"], "list"), (["skill", "rm", "x"], "remove"),
+    (["skill", "ls"], "list"), (["skill", "list"], "list"), (["skill", "rm", "x"], "remove"),
     (["mcp", "ls"], "list"), (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"),
-    (["job", "ls"], "list"), (["jobs", "list"], "list"), (["role", "ls"], "list"), (["config", "ls"], "list"),
+    (["job", "ls"], "list"), (["job", "list"], "list"), (["role", "ls"], "list"), (["config", "ls"], "list"),
     (["project", "ls"], "list"), (["project", "list"], "list"),
 ])
 def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):

@@ -125,8 +125,7 @@ def test_status_ls_show_say_it_waits(board, capsys):
     assert "needs you 1" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [["done", "{}"], ["edit", "{}", "--status", "done", "--title", "New"],
-                                  ["move", "{}", "done"]])
+@pytest.mark.parametrize("argv", [["edit", "{}", "--status", "done"], ["edit", "{}", "--status", "done", "--title", "New"]])
 def test_done_cannot_skip_the_gate(board, capsys, argv):
     tid = mk(board)
     assert koi(*[a.format(tid) for a in argv]) == 1

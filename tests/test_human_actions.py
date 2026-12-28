@@ -101,10 +101,10 @@ def test_old_tickets_load_and_cli_actions(cfg, capsys, monkeypatch):
     assert board.get(t.id).human_actions == []
     board.update(t.id, human_actions=human_actions.normalize([{"what": "Do X", "blocking": True}], "tester"))
     monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
-    assert cli.main(["actions"]) == 0
+    assert cli.main(["todo"]) == 0
     assert "Do X" in capsys.readouterr().out
-    assert cli.main(["actions", "resolve", t.id, "A1"]) == 0
-    assert cli.main(["actions", "resolve", t.id, "A9"]) == 1
+    assert cli.main(["todo", "done", t.id, "A1"]) == 0
+    assert cli.main(["todo", "done", t.id, "A9"]) == 1
     assert board.get(t.id).human_actions[0]["status"] == "resolved"
 
 

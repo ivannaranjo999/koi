@@ -328,7 +328,7 @@ class _FakeRunner:
 
 
 def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
-    """T-395: with the docker runner koi ci-check runs in the agent image, so the host's pythons do not matter."""
+    """T-395: with the docker runner koi system ci-check runs in the agent image, so the host's pythons do not matter."""
     ok = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\nhave:uv\n"))
     assert ok[0].ok and "3.13 via uv in the agent image" in ok[0].detail
     both = doctor._ci_runtimes_in_image(cfg, "python", ["3.11"], _FakeRunner("have:python3.11\n"))
