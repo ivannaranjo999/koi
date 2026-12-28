@@ -206,7 +206,7 @@ def cmd_jobs(args) -> int:
 def cmd_models(args) -> int:
     import json as _json
 
-    from koi import damage_report, modelstats, quality_cost
+    from koi import build_compare, damage_report, modelstats, quality_cost
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
@@ -216,6 +216,8 @@ def cmd_models(args) -> int:
                             bug_ids={t.id for t in tickets if t.kind == "bug"})
     rep["damage"] = damage_report.report(cfg, store, tickets)
     rep["quality_bias"] = quality_cost.estimate(store, cfg, harm, role=args.role)
+    if args.role in (None, "builder"):
+        rep["builds"] = build_compare.report(cfg, store, tickets)
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role],

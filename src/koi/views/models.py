@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import textwrap
 
-from koi import glance, textfmt
+from koi import build_compare, glance, textfmt
 from koi.views import damage as damage_view
 from koi.textfmt import human, plain, section, table
 
@@ -107,6 +107,45 @@ def _quality_bias(rep: dict) -> str:
     return section(title, "\n".join([body, *(textwrap.fill(n, textfmt.width()) for n in notes)]))
 
 
+def _build_result(b: dict) -> str:
+    """The sentence of `koi.build_compare`, its command on a line of its own so that it can be copied."""
+    text = textwrap.fill(b["result"], textfmt.width())
+    return f"{text}\n  {b['command']}" if b["command"] else text
+
+
+def _builds(rep: dict) -> list[str]:
+    """Per tool: medium builds by the model that started them, cost of the whole ticket (T-582)."""
+    out = []
+    for b in rep.get("builds") or []:
+        groups = b["groups"]
+
+        def row(label: str, cell) -> tuple:
+            return (label, *(cell(g) for g in groups))
+
+        def late(key: str):
+            return lambda g: "unknown" if g[key] is None else (
+                f"{g[key]} ({g[key] / g['merged']:.2f})" if g["merged"] else "-")
+
+        def usd(key: str):
+            return lambda g: _usd(g[key]) if g["merged"] else "-"
+
+        period = f"since {textfmt.when(b['since'], date_only=True)}" if b["explored"] else f"in the last {build_compare.DAYS} days"
+        body = table(["STARTED ON", *(g["model"].upper() for g in groups)], [
+            row("Merged tickets", lambda g: g["merged"]),
+            row("Not merged yet", lambda g: g["open"]),
+            row("Dropped", lambda g: g["dropped"]),
+            row("Accepted at the first check", lambda g: _pct(g["accepted_first"])),
+            row("Builder runs per ticket", lambda g: "-" if g["runs_per_ticket"] is None else f"{g['runs_per_ticket']:.1f}"),
+            row("Cost per ticket, all runs", usd("avg_cost")),
+            row("Reverts (per ticket)", late("reverts")),
+            row("Later bugs (per ticket)", late("bugs")),
+            row("Cost of those bugs per ticket", usd("avg_bug_cost")),
+            row("Total per ticket", usd("avg_total"))], right=[1, 2])
+        out.append(section(f"Medium builds with {b['tool']} (first built {period})",
+                           f"{body}\n\n{_build_result(b)}"))
+    return out
+
+
 def escalated(rows: list[dict], period: str) -> str:
     """The newest escalated run per role with its stored reason (koi.escalation.latest)."""
     return section(f"Newest escalated run per role ({period})", table(
@@ -121,12 +160,13 @@ def render(rep: dict, all_rows: bool = False, hint: str = "koi models -a") -> st
             "No data yet: model scores appear once agent runs have been judged."]
         if rep["effort"]["suggestions"]:
             parts.append(_suggestions(rep["effort"]))
+        parts += [_build_result(b) for b in rep.get("builds") or [] if b["enough"]]
         parts.append(f"Scores, effort, damage and reasons: {hint}")
         return "\n\n".join(parts)
     rows, picks = rep["rows"], rep["picks"]
     damage = damage_view.sections(rep["damage"], all_rows, tickets=False) if rep.get("damage") else []
     if not rows:
-        return "\n\n".join(["No data yet: model scores appear once agent runs have been judged.", *damage])
+        return "\n\n".join(["No data yet: model scores appear once agent runs have been judged.", *_builds(rep), *damage])
     parts = [section("Picks now", table(
         ["ROLE", "SIZE", "RISK", "MODEL", "EFFORT", "WHY"],
         [(p["role"], p["complexity"] or "-", p["risk"] or "-", p["model"], p["effort"] or "-",
@@ -142,5 +182,5 @@ def render(rep: dict, all_rows: bool = False, hint: str = "koi models -a") -> st
           "-" if r["avg_cost"] is None else f"${r['avg_cost']:.2f}",
           "-" if r["avg_tokens"] is None else human(r["avg_tokens"]), r.get("out_of_turns", 0)) for r in rows],
         5, range(5, 12))))
-    parts += _effort(rep["effort"], all_rows)
+    parts += _effort(rep["effort"], all_rows) + _builds(rep)
     return "\n\n".join(parts + damage)
