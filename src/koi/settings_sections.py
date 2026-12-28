@@ -210,15 +210,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "outcome_streak": ("int", "auto_ideas", "this many unverified/skipped/failed outcomes of one routine in a row "
                            "(e.g. a test sweep that fails) raise a health alert; a success clears it", {"min": 1}),
     }),
-    "issues": (config_mod.IssuesConfig, {
-        "mode": ("enum", "issues", "off: nothing is sent; mirror: keep one issue per ticket current (needs a token)",
-                 {"choices": ("off", "mirror")}),
-        "provider": ("str", "issues", "github, gitea (also Forgejo) or gitlab; empty: detect from the git remote", {}),
-        "base_url": ("str", "issues", "tracker URL of a self-hosted host (empty: detect from the git remote)", {}),
-        "label_prefix": ("str", "issues", "prefix of the labels koi puts on issues", {}),
-        "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
-                   "released, needs_human", {}),
-    }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
@@ -252,9 +243,7 @@ _SECRETS = {
                              "GITHUB_TOKEN is never used for them"),
     "GEMINI_API_KEY": ("billing", "Gemini API key for gemini runs (or run `gemini` once on the host and choose Login with Google)"),
     local_ai.KEY_ENV: ("local", "optional key of the local AI server (`local.base_url`); Ollama needs none"),
-    "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
-    "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),
-    "GITLAB_TOKEN": ("issues", "issue mirror on GitLab (scope: api, project access token of this repo)"),
+    "GITHUB_TOKEN": ("git", "opens pull requests (fine-grained, this repo only: contents and pull requests write)"),
     "TELEGRAM_BOT_TOKEN": ("notifications", "token of your Telegram bot"),
 }
 

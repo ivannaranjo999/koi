@@ -66,10 +66,6 @@ def _fallback(cfg):
     return False, "not configured: no fallback_tool", "fallback_tool"
 
 
-def _mirror(cfg):
-    return False, "not available: this koi version has no issue mirror", None
-
-
 def _image(cfg):
     if cfg.runner.kind != "docker":
         return False, "off: runner.kind is not docker", "runner.kind"
@@ -104,7 +100,6 @@ ROUTINES: list[Routine] = [
             interval_fn=lambda cfg: cfg.sweep.interval_h),
     Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
             "gate is closed", _fallback),
-    Routine("issue_mirror", "Issue mirror", "n/a", _mirror),
     Routine("image_rebuild_after_release", "Hold browser roles while a stale agent image is rebuilt",
             "when uiux/builder would start on a stale image", _image),
 ]

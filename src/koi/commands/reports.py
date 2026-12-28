@@ -1,4 +1,4 @@
-"""Command handlers: koi usage/cost/digest/issues/jobs/models/release/brain/logs."""
+"""Command handlers: koi usage/cost/digest/jobs/models/release/brain/logs."""
 from __future__ import annotations
 
 import sys
@@ -76,44 +76,6 @@ def cmd_digest(args) -> int:
     if args.mark:
         store.set("digest_last", now.isoformat())
     return 0
-
-
-def cmd_issues(args, provider=None) -> int:
-    """`koi system issues sync`: push every ticket to the issue mirror now and wait."""
-    from koi.issues import mirror as mirror_mod, setup
-    from koi.store import Store
-
-    cfg = cli._cfg(args)
-    if cfg.issues.mode != "mirror":
-        print("koi system issues sync: issues.mode is off; set `issues.mode: mirror` first (koi config set issues.mode mirror).",
-              file=sys.stderr)
-        return 1
-    if provider is None:
-        provider, _found, problem = setup.resolve(cfg)
-        if provider is None:
-            print(f"koi system issues sync: {problem}", file=sys.stderr)
-            return 1
-    store = Store(cfg.db_path)
-    tickets = cli._stores(cfg)[1].tickets()
-    before = {r["ticket_id"]: r for r in store.issue_map_all()}
-    m = mirror_mod.Mirror(store, provider, cfg.issues.label_prefix)
-    m.resync_all(tickets)
-    m.flush(tickets, wait=True, extras=lambda t: {k: t.meta[k] for k in ("branch", "pr") if t.meta.get(k)})
-    created = updated = skipped = failed = 0
-    for t in tickets:
-        old, new = before.get(t.id), store.issue_map_get(t.id)
-        if not new or new.get("number") is None or new.get("fail_count"):
-            failed += 1
-        elif not old or old.get("number") is None:
-            created += 1
-        elif old.get("last_hash") != new.get("last_hash"):
-            updated += 1
-        else:
-            skipped += 1
-    print(f"issues sync: {created} created, {updated} updated, {skipped} unchanged/skipped, {failed} failed")
-    if failed:
-        print("see `koi logs` / events for the reasons", file=sys.stderr)
-    return 1 if failed else 0
 
 
 def _jobs_engine(cfg):

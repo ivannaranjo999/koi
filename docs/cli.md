@@ -145,14 +145,13 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi system image build [--tag T] [--no-browser] [--tools claude,codex,copilot,gemini]` | Build the agent image; without `--tools` it installs the tools in the variable `KOI_TOOLS`, the setting `new_project_tool` and the ones projects need (plus the image's current ones) |
 | `koi system tool [NAME[,NAME...]]` | Choose the AI tool of new projects and show its login step; without a name it shows the saved choice or asks once ([getting started](getting-started.md#the-ai-tool-of-this-machine)) |
 | `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
-| `koi system issues sync` | Push every ticket to the issue mirror now ([storage](storage.md)) |
 | `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
 
 **Older names still work** and are hidden from help, so scripts keep working: `goal` and `new` (now `idea`,
 `idea --ready`), `why` (`show`), `queue` (`ls --queue`), `done` and `move` (`edit --status`), `actions`
 (`todo`; its `list`/`resolve`/`apply`), `jobs` and `skills` (`job`, `skill`), and `service`, `image`,
-`brain`, `issues`, `ci-check`, `uninstall` (now under `system`).
+`brain`, `ci-check`, `uninstall` (now under `system`).
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi system service` explains `install`, `uninstall` and `status`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
 

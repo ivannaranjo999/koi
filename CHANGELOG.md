@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).
 - `koi models` compares medium builds that started on the medium model with those on the strongest one by the cost of the whole ticket: repeat runs, reviews, reverts and later bugs. With enough merged tickets on both sides it says which costs less and, if that is the medium model, the command to use it; koi never switches by itself. `-a` shows the table, `--json` has it as `builds` ([docs](docs/cli.md)) (T-582).
 
 ## v0.14.8 (2026-12-28)
