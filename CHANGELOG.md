@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.8 (2026-12-28)
 - The settings `lane.solo` and `lane.solo_review` are gone: they promised that small tickets skip the review, which never happened in the workflows koi ships, so nothing changes there. An old `lane:` section is ignored; in a stage list of your own whose review has only the role `reviewer`, small tickets are now reviewed too (T-558).
 - Removed code that nothing in koi reached any more: old plain-text versions of reports, git helpers of the former batch merge, leftovers of the dashboard's MCP test button and unused colours. No command, setting or page changes. `DESIGN.md`, `README.md` and the docs describe the roles koi really has: builder, uiux, reviewer, resolver and architect (T-559).
 
