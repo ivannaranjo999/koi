@@ -61,7 +61,7 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
         if ticket.upper() == ci_results.TICKET and not apply:
             if not ci_results.dismiss(Store(cfg.db_path)):
                 raise KeyError("these tests no longer fail")
-            return {"ok": True, "message": "dismissed; koi says it again only when the tests passed and then fail anew"}
+            return {"ok": True, "message": ci_results.dismissed_text()}
         if ticket.upper() == rule_proposals.TICKET:
             store = Store(cfg.db_path)
             if apply:

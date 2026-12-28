@@ -23,7 +23,7 @@ def run(args) -> int:
         return 0
     if args.action == "resolve":
         ci_results.dismiss(store)
-        print("dismissed; koi says it again only when the tests passed and then fail anew.")
+        print(ci_results.dismissed_text())
         return 0
     print("koi: nothing to apply; koi closes this when the tests pass again", file=sys.stderr)
     return 1

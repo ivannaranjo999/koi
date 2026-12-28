@@ -269,7 +269,9 @@ def test_todo_shows_and_dismisses_the_row(world, monkeypatch, capsys):
     assert tests_todo.handles(args("show")) and tests_todo.run(args("show")) == 0
     assert "tests/test_a.py::test_x" in capsys.readouterr().out
     assert tests_todo.run(args("show", "x")) == 1 and tests_todo.run(args("apply")) == 1
-    assert tests_todo.run(args("resolve")) == 0 and tests_todo.run(args("resolve")) == 1
+    assert tests_todo.run(args("resolve")) == 0
+    assert capsys.readouterr().out == ci_results.dismissed_text() + "\n"
+    assert tests_todo.run(args("resolve")) == 1
 
 
 def test_a_real_merge_and_release_are_watched(cfg, tmp_path):
@@ -309,5 +311,6 @@ def test_the_dashboard_shows_and_dismisses_it(world, monkeypatch):
     [row] = [a for a in api_activity.actions_view()["actions"] if a["kind"] == "tests"]
     assert (row["ticket"], row["id"]) == ("TESTS", "host") and row["url"].startswith("https://github.com/")
     assert "failed run" in row["blocks_line"]
-    assert api_activity.resolve_action("TESTS", "host", {"project": "p"})["ok"]
+    done = api_activity.resolve_action("TESTS", "host", {"project": "p"})
+    assert done["ok"] and done["message"] == ci_results.dismissed_text()
     assert not [a for a in api_activity.actions_view()["actions"] if a["kind"] == "tests"]

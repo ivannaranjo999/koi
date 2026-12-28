@@ -229,6 +229,11 @@ def dismiss(store: Any) -> bool:
     return True
 
 
+def dismissed_text() -> str:
+    """The answer to a person who dismissed the item."""
+    return "dismissed; koi says it again only when the tests passed and then fail anew"
+
+
 def finding(state: dict, verify: str | None) -> Finding:
     """The bug for the open series."""
     line = next(iter(state["open"]))
