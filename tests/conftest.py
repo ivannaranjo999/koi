@@ -62,6 +62,17 @@ def no_real_tool_update(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_git_host(monkeypatch):
+    """Tests never ask GitHub for test results; `tests/test_ci_host.py` replaces this again."""
+    from koi import ci_host
+
+    def refuse(*a, **k):
+        raise OSError("no git host in tests")
+
+    monkeypatch.setattr(ci_host, "_open", refuse)
+
+
+@pytest.fixture(autouse=True)
 def no_real_kai_container(monkeypatch):
     """`koi down` removes the koi-kai container: tests must never reach the developer's own."""
     from koi.kai import container

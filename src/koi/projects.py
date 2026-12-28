@@ -136,7 +136,8 @@ SHARED_ENV = (
 
 PROJECT_ENV = (
     "# Secrets for this project only. They override ../secrets.env (the shared file).\n"
-    "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests).\n"
+    "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests)\n"
+    "# and read the test results of a private repository (Actions + Checks: read).\n"
     "# GITHUB_TOKEN=\n")
 
 

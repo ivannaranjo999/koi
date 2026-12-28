@@ -119,6 +119,10 @@ def tests_fail(branch: str, tid: str, flaky: bool = False) -> str:
     return _line("you" if flaky else "failed", f"{tid} created", f"{'flaky' if flaky else 'failing'} tests on {branch}")
 
 
+def host_tests_fail(host: str, places: str, link: str) -> str:
+    return _todo(_line("you", f"tests on {host} keep failing", places), link or "koi todo")
+
+
 def job_failed(name: str, result: str) -> str:
     return _todo(_line("failed", f"job {name} failed", result), f"koi job show {name}")
 

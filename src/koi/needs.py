@@ -12,8 +12,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from koi import data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, times, tool_update
-from koi import dropped
+from koi import ci_results, data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, times
+from koi import dropped, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -29,8 +29,8 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | dropped | action | deploy | tools | data | fetch | rule
-    ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, RULES
+    kind: str  # gate | hold | dropped | action | deploy | tools | data | fetch | tests | rule
+    ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, TESTS, RULES
     id: str  # G1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
@@ -203,6 +203,7 @@ _TODO = {"gate": "look at the result, then approve it or say what to change",
          "tools": "read why it failed, then dismiss it",
          "data": "allow or skip the data",
          "fetch": "try the fetch again, or dismiss it",
+         "tests": "look at the failed run, or dismiss it",
          "rule": "accept or dismiss the rule"}
 
 
@@ -252,5 +253,8 @@ def items(cfg, store, tickets) -> list[Need]:
             for i in data_requests.items(cfg, data_requests.load(store))]
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)
             for f in remote_data_jobs.failures(cfg, store)]
+    if tests := ci_results.item(store):
+        out.append(replace(_system("tests", "Tests on the git host", ci_results.TICKET, tests),
+                           command=f"koi todo show {ci_results.TICKET} {ci_results.ITEM}"))
     out += [_rule(p) for p in rule_proposals.todo_rows(cfg, store)]
     return sorted(out, key=lambda n: (n.impact.rank, not n.waits))
