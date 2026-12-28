@@ -32,7 +32,7 @@ def test_models_empty(proj, capsys):
     out.pop("overhead")
     assert out.pop("damage") == {"tickets": [], "models": {}}
     assert out.pop("quality_bias") == {"bias": "quality", "days": 30, "rows": [], "total_week_delta": 0}
-    assert out == {"rows": [], "picks": [], "escalated": [], "learning": True, "min_samples": 5,
+    assert out == {"rows": [], "picks": [], "builds": [], "escalated": [], "learning": True, "min_samples": 5,
                    "effort": {"rows": [], "suggestions": []}}
 
 
@@ -53,6 +53,44 @@ def test_models_populated_text_and_json(proj, capsys):
     assert "tester" not in {p["role"] for p in d["picks"]}  # koi has no such role any more; its runs still count
     row = next(r for r in d["rows"] if r["role"] == "tester")
     assert row["judged"] == 1 and row["total"] == 1
+
+
+def seed_builds(cfg, low=6, top=6, low_cost=1.0, top_cost=3.0):
+    """Merged medium tickets: `low` started on sonnet to try it, `top` on opus."""
+    from test_build_compare import build
+    board, store = Board.for_config(cfg), Store(cfg.db_path)
+    for n, model, cost in ((low, "sonnet", low_cost), (top, "opus", top_cost)):
+        for _ in range(n):
+            build(board, store, model, cost, reason="explore: sonnet instead of opus" if model == "sonnet" else "")
+
+
+def test_build_comparison_in_both_views(proj, capsys, monkeypatch):
+    seed_builds(proj)
+    command = "koi config set models.routing.builder.medium medium"
+    for width in (80, 120):
+        monkeypatch.setattr(textfmt, "width", lambda: width)
+        for args in (["models"], ["models", "-a"]):
+            assert cli.main(args) == 0
+            out = capsys.readouterr().out
+            assert " ".join(out.split()).count("costs $2.00 less than one started on opus") == 1
+            assert f"\n  {command}\n" in out and max(map(len, out.splitlines())) <= width
+            assert ("MEDIUM BUILDS WITH CLAUDE (first built since" in out) == ("-a" in args)
+    cli.main(["models", "--json"])
+    (b,) = json.loads(capsys.readouterr().out)["builds"]
+    assert b["enough"] and b["command"] == command and [g["merged"] for g in b["groups"]] == [6, 6]
+    cli.main(["models", "--role", "reviewer", "--json"])
+    assert "builds" not in json.loads(capsys.readouterr().out)
+    cli.main(["models", "--role", "builder", "--json"])
+    assert json.loads(capsys.readouterr().out)["builds"]
+
+
+def test_too_few_builds_show_only_with_all(proj, capsys):
+    seed_builds(proj, low=1)
+    cli.main(["models"])
+    assert "Medium builds" not in capsys.readouterr().out
+    cli.main(["models", "-a"])
+    out = capsys.readouterr().out
+    assert "still needed: sonnet 4 more." in out and "models.routing.builder" not in out
 
 
 def test_unjudged_runs_listed_without_scores(proj):

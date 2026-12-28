@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi models` compares medium builds that started on the medium model with those on the strongest one by the cost of the whole ticket: repeat runs, reviews, reverts and later bugs. With enough merged tickets on both sides it says which costs less and, if that is the medium model, the command to use it; koi never switches by itself. `-a` shows the table, `--json` has it as `builds` ([docs](docs/cli.md)) (T-582).
 
 ## v0.14.8 (2026-12-28)
 - The settings `lane.solo` and `lane.solo_review` are gone: they promised that small tickets skip the review, which never happened in the workflows koi ships, so nothing changes there. An old `lane:` section is ignored; in a stage list of your own whose review has only the role `reviewer`, small tickets are now reviewed too (T-558).

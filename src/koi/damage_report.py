@@ -35,6 +35,16 @@ def reverts(cfg) -> list[tuple[str, str]] | None:
         return None
 
 
+def was_merged(t, merged_at: dict[str, str]) -> bool:
+    """The ticket has the commit of its merge, or koi decided one (`merged_at`, `_merge_times`)."""
+    return bool(t.meta.get("merged") or t.id in merged_at)
+
+
+def merged_ids(store, tickets) -> set[str]:
+    at = _merge_times(store)
+    return {t.id for t in tickets if was_merged(t, at)}
+
+
 def bugs(tickets, merged_at: dict[str, str]) -> list[tuple[str, str, str]]:
     """(ticket, bug, day the bug was filed) for each bug that points to a merged ticket. `caused_by` decides;
     without it the bug's title and text must name exactly one ticket merged before it (several are a guess)."""
@@ -47,7 +57,7 @@ def bugs(tickets, merged_at: dict[str, str]) -> list[tuple[str, str, str]]:
 
         def merged(tid: str) -> bool:
             t = by_id.get(tid)
-            return t is not None and tid != b.id and bool(t.meta.get("merged") or tid in merged_at)
+            return t is not None and tid != b.id and was_merged(t, merged_at)
 
         cause = str(b.meta.get("caused_by") or "")
         if cause:
@@ -89,12 +99,18 @@ def _author(runs: list, when: str):
     return next((r for r in reversed(before) if r["quality"] == 1), before[-1] if before else None)
 
 
-def _late(cfg, store, tickets, runs) -> tuple[list[tuple], bool]:
-    """((ticket, "revert" | "bug", bug id, run or None), ...) and whether git could tell the reverts."""
+def late(cfg, store, tickets) -> tuple[list[tuple[str, str, str, str]], bool]:
+    """What showed up after the merge: ((ticket, "revert" | "bug", bug id, when), ...) and whether git could tell the
+    reverts. The one rule for `koi cost`, the model choice and `build_compare`."""
     back = reverts(cfg)
-    found = [(tid, "revert", "", _author(runs.get(tid, []), ts)) for tid, ts in back or []]
-    found += [(tid, "bug", bug, _author(runs.get(tid, []), day)) for tid, bug, day in bugs(tickets, _merge_times(store))]
-    return found, back is not None
+    found = [(tid, "revert", "", ts) for tid, ts in back or []]
+    return found + [(tid, "bug", bug, day) for tid, bug, day in bugs(tickets, _merge_times(store))], back is not None
+
+
+def _late(cfg, store, tickets, runs) -> tuple[list[tuple], bool]:
+    """`late` with the coding run to blame (or None) in place of the time."""
+    found, known = late(cfg, store, tickets)
+    return [(tid, kind, bug, _author(runs.get(tid, []), when)) for tid, kind, bug, when in found], known
 
 
 def _own(rows) -> list[tuple]:
@@ -127,7 +143,7 @@ def report(cfg, store, tickets, only: set[str] | None = None) -> dict:
     """`tickets`: those with any damage, worst first. `models`: every model with measured or blamed coding runs.
     `only`: ticket ids to look at (None: all). A ticket's numbers are those of its last measured run."""
     runs = _build_runs(store)
-    late, known = _late(cfg, store, tickets, runs)
+    after, known = _late(cfg, store, tickets, runs)
     per_t: dict[str, dict] = {}
     per_m: dict[str, dict] = {}
 
@@ -149,7 +165,7 @@ def report(cfg, store, tickets, only: set[str] | None = None) -> dict:
         m["outside_lines"] += lines
         m["deleted_tests"] += tests
         m["sent_back"] += r["sent_back"]
-    for tid, kind, bug, run in late:
+    for tid, kind, bug, run in after:
         if only is not None and tid not in only:
             continue
         t = ticket(tid)
