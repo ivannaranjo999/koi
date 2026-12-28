@@ -135,6 +135,8 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 
 When a ticket changes a user interface, the prompt of its coding runs (builder, uiux) contains a design guide: the text of Anthropic's [`frontend-design`](https://github.com/anthropics/skills) skill (Apache-2.0, see `NOTICE`), 9.1 KB or about 2,300 tokens per run. It is in the prompt itself, not a file to open, and works with every AI tool and workflow. The ticket, the project's rules and its existing design system come before the guide. All other prompts are unchanged.
 
+After the guide, when the agent image has `koi-shot`, one sentence asks the run to look at the [states and one film strip](getting-started.md#film-strips-and-states) of each control or animation it changed, and to fix cut-off shadows, jumps, flicker and overlap. Without such a change it skips them. The uiux role has the same step under "UI checks", also when the guide is off.
+
 A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no AI):
 
 - its role, or a later coding role of its plan, is `uiux`;
