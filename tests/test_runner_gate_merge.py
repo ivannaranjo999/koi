@@ -58,7 +58,7 @@ def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
     remote, e = _released(cfg, tmp_path)
     import json
     e.store.set("unreleased_tickets", json.dumps(["T-90"]))
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e.runner.verify_result = (125, VETH)
     t = e.board.create("Fix crash", hotfix=True)
     for _ in range(10):
@@ -76,7 +76,7 @@ def test_release_stops_on_docker_failure_without_tag(cfg, tmp_path):
     from test_release import _dev_setup
     cfg.runner.kind = "docker"
     remote = _dev_setup(cfg, tmp_path)
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     e = make_engine(cfg, happy_agent)
     e.store.set("unreleased_tickets", json.dumps(["T-404"]))
     e.runner.verify_result = (125, VETH)

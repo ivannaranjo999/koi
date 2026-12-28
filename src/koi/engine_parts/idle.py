@@ -137,7 +137,7 @@ class IdleMixin:
 
     def _sweeps(self) -> None:
         g, sc = self.cfg.git, self.cfg.sweep
-        command = g.verify_command
+        command = self.cfg.commands.verify
         if not command:
             from koi import detect
             command = detect.detect_verify(self.cfg.repo)

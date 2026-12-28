@@ -5,7 +5,7 @@ from __future__ import annotations
 import difflib
 from dataclasses import replace
 
-from koi import config as config_mod, deploy_config, executors, remote_data_config, settings_aliases, settings_models
+from koi import config as config_mod, deploy_config, executors, remote_data_config, settings_models
 from koi.settings_schema import Setting, _default
 from koi.settings_sections import _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, LIVE_GLOBAL, RESTART_KEYS
 
@@ -49,8 +49,7 @@ def _build_registry() -> dict[str, Setting]:
                        "`billing.per_day_usd`/`per_month_usd` of their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
-            key = settings_aliases.canonical(f"{section}.{name}")
-            add(key, "project", spec, _default(cls, name))
+            add(f"{section}.{name}", "project", spec, _default(cls, name))
     out.append(Setting(deploy_config.KEY, "project", "map", {},
                        "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
                        "timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with "
@@ -79,11 +78,6 @@ def all_settings(group: str | None = None) -> list[Setting]:
 
 
 def find(key: str) -> Setting:
-    if key == "max_parallel":
-        raise ValueError("unknown setting 'max_parallel': it was split. Use billing.max_parallel (agents at once "
-                         "per project; machine-wide default with --scope global_default) or max_agents_total "
-                         "(cap across all projects).")
-    key = settings_aliases.canonical(key)
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)

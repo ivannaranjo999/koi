@@ -90,7 +90,7 @@ class MergeMixin:
                 self._conflict_to_builder(m, members, i, list(res))
                 return False
         ctx = {"info": info, "base": base, "timings": {"fetch_merge": time.monotonic() - t0}}
-        if not self.cfg.git.verify_command:
+        if not self.cfg.commands.verify:
             return self._complete_merge(t, members, ws, remote, ctx, 0, "")
         self._submit_verify("merge", t, ws, remote, members=members, **ctx)
         return False  # `poll_background` lands it when the tests end
@@ -176,7 +176,7 @@ class MergeMixin:
         from koi import detect
         g = self.cfg.git
         cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
-        cmd = g.verify_command or ""
+        cmd = self.cfg.commands.verify or ""
         if not detect.is_pytest(cmd):
             return cmd, cpus
         rel: list[str] = []
@@ -191,7 +191,7 @@ class MergeMixin:
 
     def _submit_verify(self, kind: str, t: Ticket, ws: Path, remote: str | None, members: list[Ticket] | None = None,
                        rerun: str = "", **ctx) -> None:
-        """Run `verify_command` (or `rerun`) in ws on the background pool; `poll_background` goes on with the result."""
+        """Run `commands.verify` (or `rerun`) in ws on the background pool; `poll_background` goes on with the result."""
         name, timeout, runner = f"merge-{t.id}", self.cfg.git.verify_timeout_min * 60, self.runner
         members = members or [t]
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
@@ -209,7 +209,7 @@ class MergeMixin:
         A test that fails only now and then must not send the ticket back."""
         if ctx["rerun"]:
             return False
-        plan = sweep.confirm_command(self.cfg.git.verify_command or "", output, bool(ctx["related_first"]),
+        plan = sweep.confirm_command(self.cfg.commands.verify or "", output, bool(ctx["related_first"]),
                                      full=self._verify_plan(ctx["ws"], related=False)[0])
         if plan is None:
             return False

@@ -9,9 +9,14 @@ from typing import Any
 
 from koi import executors, skills as skills_mod
 from koi.config_build import build as _build
-from koi.config_sections import (PROOF_MODES, McpConfig, ProofConfig,
-                                 SkillsConfig)
+from koi.config_sections import PROOF_MODES, CommandsConfig, McpConfig, ProofConfig, SkillsConfig
 from koi.workflow import Workflow, parse_workflow, validate
+
+
+def _build_commands(raw: Any) -> CommandsConfig:
+    if raw is not None and not isinstance(raw, dict):
+        raise ValueError("commands must be a mapping")
+    return _build(CommandsConfig, {k: v for k, v in (raw or {}).items() if k != "deploy"})
 
 
 def _build_mcp(raw: Any) -> McpConfig:
@@ -40,19 +45,6 @@ def _build_workflow(raw: Any, servers: dict | None = None, skills: Any = None) -
     if errors:
         raise ValueError("invalid workflow: " + "; ".join(errors))
     return wf
-
-
-def _legacy_billing(data: Any) -> Any:
-    """`billing.pace_margin_week` (before T-297) maps to pace_week_full=margin, pace_week_slow=margin+0.05."""
-    if not isinstance(data, dict) or "pace_margin_week" not in data:
-        return data
-    data = dict(data)
-    m = data.pop("pace_margin_week")
-    if isinstance(m, bool) or not isinstance(m, (int, float)) or not 0 <= m <= 1:
-        raise ValueError("billing.pace_margin_week must be a number between 0 and 1")
-    data.setdefault("pace_week_full", m)
-    data.setdefault("pace_week_slow", min(m + 0.05, 1))
-    return data
 
 
 def _yaml_off(value: Any) -> Any:

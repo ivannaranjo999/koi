@@ -76,7 +76,7 @@ def test_a_ships_with_group_is_verified_as_one(cfg):
 
 
 def test_code_of_the_resolver_is_verified(cfg, tmp_path):
-    cfg.git.verify_command = VERIFY
+    cfg.commands.verify = VERIFY
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     seen = _watch(e)

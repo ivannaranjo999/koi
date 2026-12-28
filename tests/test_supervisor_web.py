@@ -28,7 +28,7 @@ def home(tmp_path, monkeypatch):
     h = tmp_path / "koihome"
     monkeypatch.setenv("KOI_HOME", str(h))
     (h / "config").mkdir(parents=True)
-    (h / "config" / "koi.yaml").write_text(f"max_parallel: 2\nprojects_root: {tmp_path / 'code'}\ndashboard: false\n")
+    (h / "config" / "koi.yaml").write_text(f"defaults:\n  billing: {{max_parallel: 2}}\nprojects_root: {tmp_path / 'code'}\ndashboard: false\n")
     return h
 
 
@@ -298,11 +298,17 @@ def test_idea_priority_validation(web):
         assert call(url, {"text": "x", "priority": bad})[0] == 400, bad
     assert call(url, {"text": "a", "priority": 2})[0] == 200
     assert call(url, {"text": "b", "priority": "4"})[0] == 200
-    assert call(url, {"text": "c", "urgent": True})[0] == 200
+    assert call(url, {"text": "c", "priority": 1})[0] == 200
     assert call(url, {"text": "d"})[0] == 200
-    assert call(url, {"text": "e", "urgent": True, "priority": 5})[0] == 200
+    assert call(url, {"text": "e", "priority": 5})[0] == 200
     got = {t["title"]: t["priority"] for t in json.loads(call(web + "/api/projects/webby")[1])["tickets"]}
     assert got == {"a": 2, "b": 4, "c": 1, "d": 3, "e": 5}
+
+
+def test_the_old_urgent_flag_is_not_read(web):
+    assert call(web + "/api/projects/webby/ideas", {"text": "f", "urgent": True})[0] == 200
+    tickets = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
+    assert [t["priority"] for t in tickets if t["title"] == "f"] == [3]
 
 
 def test_set_ticket_priority_action(web, home):

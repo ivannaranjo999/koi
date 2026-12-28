@@ -30,12 +30,12 @@ def _kind(body: dict, required: bool = False) -> str:
 
 
 def _priority(body: dict, required: bool = False) -> int:
-    """`priority` must be an integer 1-5; without it the legacy `urgent` flag means 1, else 3."""
+    """`priority` must be an integer 1-5; without it the answer is 3 (normal)."""
     value = body.get("priority")
     if value is None or value == "":
         if required:
             raise ApiError(HTTPStatus.BAD_REQUEST, "priority must be 1-5")
-        return 1 if body.get("urgent") else 3
+        return 3
     if isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
         value = int(value.strip())
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:

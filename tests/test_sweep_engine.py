@@ -9,7 +9,7 @@ from conftest import git
 
 def setup(cfg, monkeypatch, results, enabled=True):
     cfg.sweep.enabled = enabled
-    cfg.git.verify_command = "pytest -q"
+    cfg.commands.verify = "pytest -q"
     e = make_engine(cfg, lambda role, spec: None)
     calls = []
 
@@ -156,7 +156,7 @@ def test_two_branches_swept_once_each(cfg, monkeypatch):
 
 def test_no_command_skips_with_one_event(cfg, monkeypatch):
     e, calls = setup(cfg, monkeypatch, [flaky()])
-    cfg.git.verify_command = None
+    cfg.commands.verify = None
     from koi import detect
     monkeypatch.setattr(detect, "detect_verify", lambda repo: None)
     e.store.set("paused", "1")

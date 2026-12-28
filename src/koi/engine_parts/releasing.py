@@ -292,8 +292,8 @@ class ReleaseMixin:
                 if not ok:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             job = {"ws": ws, "tag": tag, "notes": notes, "included": included, "remote": remote,
-                   "branches": [rel, work] if split else [work], "command": g.verify_command, "test": lambda: (0, "")}
-            if g.verify_command:
+                   "branches": [rel, work] if split else [work], "command": self.cfg.commands.verify, "test": lambda: (0, "")}
+            if self.cfg.commands.verify:
                 # same CPUs and xdist as a merge verify (the whole suite, not related-first): serial on an
                 # agent's CPUs this took ~9 min on koi itself
                 cmd, cpus = self._verify_plan(ws, related=False)

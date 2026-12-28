@@ -127,8 +127,8 @@ def test_github_token_stays_with_its_project(home, repo, tmp_path):
 
 def test_load_global_reads_config_koi_yaml(home):
     paths.config_dir().mkdir(parents=True)
-    paths.global_config().write_text("max_parallel: 5\n")
-    assert config_mod.load_global().max_parallel == 5
+    paths.global_config().write_text("max_agents_total: 5\n")
+    assert config_mod.load_global().max_agents_total == 5
 
 
 def test_dashboard_mounts_whole_koi_home(home, monkeypatch):

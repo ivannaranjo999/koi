@@ -105,10 +105,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "git": (config_mod.GitConfig, {
         "remote": ("str", "git", "git remote koi pushes to", {}),
-        "base_branch": ("str", "git", "legacy single-branch key: the default for release_branch", {}),
         "work_branch": ("str", "git", "agents branch from here and auto-merge lands here (null: release_branch)",
                         {"nullable": True}),
-        "release_branch": ("str", "git", "where releases live (null: base_branch)", {"nullable": True}),
+        "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
@@ -123,7 +122,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
-        "verify_command": ("str", "commands", "run on the merged code before pushing (null: skip)", {"nullable": True}),
         "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
                       "instead of the requester's git identity, or off for none (null: the requester)",
                       {"nullable": True}),
@@ -137,6 +135,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
         "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
+    }),
+    "commands": (config_mod.CommandsConfig, {  # commands.deploy: settings_registry.py
+        "verify": ("str", "commands", "run on the merged code before pushing (null: skip)", {"nullable": True}),
     }),
     "models": (config_mod.ModelsConfig, {
         "small": ("str", "models", "Claude model of the small tier", {}),
