@@ -8,7 +8,6 @@ import sys
 import time
 
 from koi import config as config_mod
-from koi import ops
 from koi import paths
 from koi import prompt
 from koi import cli, first_tool

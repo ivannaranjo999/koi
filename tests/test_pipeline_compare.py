@@ -79,7 +79,7 @@ def test_unreadable_repo_gives_na(env, repo, tmp_path, where, branch):
     seed(store, board)
     rep = pipeline_compare.report(store, board, tmp_path / where if where else repo, work_branch=branch)
     assert rep["lean"]["reverts"] is None
-    assert "n/a" in pipeline_compare.report_text(rep)
+    assert pipeline_compare.table_rows(rep)[0][-1] == "n/a"
 
 
 def test_overhead_prints_the_table_only_with_done_tickets(env, repo):
@@ -87,11 +87,11 @@ def test_overhead_prints_the_table_only_with_done_tickets(env, repo):
     run(store, "T-099", 1.0)
     empty = overhead.report(store, board, repo=repo, work_branch="main")
     assert empty["pipelines"] == {}
-    assert "PIPELINE" not in overhead.report_text(empty) + cost_view.overhead(empty)
+    assert "PIPELINE" not in cost_view.overhead(empty)
     seed(store, board)
     rep = overhead.report(store, board, repo=repo, work_branch="main")
-    for text in (overhead.report_text(rep), cost_view.overhead(rep)):
-        assert "PIPELINE" in text and pipeline_compare.UNLABELLED in text
+    text = cost_view.overhead(rep)
+    assert "PIPELINE" in text and pipeline_compare.UNLABELLED in text
 
 
 def test_first_run_labels_the_ticket_once(cfg):

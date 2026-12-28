@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
-import random
-from typing import Any
 
 from koi import dropped, gates, limit_reasons, ticket_ids, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, quiet_events, routines, runner_health, same_files

@@ -17,7 +17,6 @@ from typing import Callable
 
 from koi import arch_review, deploy_jobs, jobs, remote_data_jobs
 
-CHIPS = ("ok", "off", "failing", "never ran", "overdue")
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
 SINCE_KEY = "watched_since"  # store key: {name: when koi first saw this routine switched on}, JSON
 
@@ -141,7 +140,6 @@ def load_state(engine, name: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-OUTCOME_KINDS = ("ok", "unverified", "skipped", "failed")
 BAD_OUTCOMES = ("unverified", "skipped", "failed")
 OUTCOME_PREFIX = "outcome:"  # store key per routine: {"kind", "n" (bad in a row), "why"}
 

@@ -11,7 +11,6 @@ from typing import Any
 from koi import mcp_probe
 
 KEY = "mcp_health"
-REQ_KEY = "mcp_test_requests"
 
 
 def _get(store, key: str, default: Any) -> Any:
@@ -73,10 +72,6 @@ def fresh(entry: dict | None, cache_s: int, now: datetime | None = None) -> bool
     return ((now or datetime.now(timezone.utc)) - t).total_seconds() < cache_s
 
 
-def colour(entry: dict | None) -> str:
-    return {"ok": "green", "slow": "amber", "down": "red"}.get((entry or {}).get("status"), "grey")
-
-
 def probe_server(cfg, name: str, **kw) -> mcp_probe.ProbeResult:
     servers = cfg.mcp.parsed()
     if name not in servers:
@@ -85,16 +80,3 @@ def probe_server(cfg, name: str, **kw) -> mcp_probe.ProbeResult:
     secrets = {n: v for n in [*s.secret_env, *s.secret_headers.values()] if (v := cfg.secret(n))}
     return mcp_probe.probe(s, secrets=secrets, runner_kind=cfg.runner.kind, image=cfg.runner.image,
                            timeout_s=cfg.mcp.health_timeout_s, slow_ms=cfg.mcp.health_slow_ms, **kw)
-
-
-def request_test(store, name: str) -> None:
-    reqs = _get(store, REQ_KEY, [])
-    if name not in reqs:
-        store.set(REQ_KEY, json.dumps([*reqs, name]))
-
-
-def take_requests(store) -> list[str]:
-    reqs = _get(store, REQ_KEY, [])
-    if reqs:
-        store.set(REQ_KEY, None)
-    return reqs

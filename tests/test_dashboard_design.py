@@ -53,7 +53,7 @@ def test_light_and_dark_tokens_and_theme_override():
     assert ":root[data-theme=light]" in CSS
     assert "prefers-color-scheme:light" in CSS and ":root:not([data-theme=dark])" in CSS
     assert 'localStorage.setItem("koi.theme"' in INDEX and 'id="themeBtn"' in INDEX
-    for tok in ("--ok", "--warn", "--bad", "--run", "--koi", "--ease", "--dur-2", "--z-drawer", "--tap"):
+    for tok in ("--ok", "--warn", "--bad", "--run", "--koi", "--ease", "--dur-2", "--z-toast", "--tap"):
         assert tok + ":" in CSS
 
 

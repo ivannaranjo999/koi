@@ -1,6 +1,6 @@
 # koi — Design
 
-> Status: v0 implemented · 2026-12-08 (see §17 for where the code differs from this plan)
+> Status: v0 implemented · 2026-12-08 (see §17 and §18 for where the code differs from this plan) · roles brought up to date 2026-12-27
 > An open-source, self-hosted software team made of AI coding agents (Claude Code, Codex, …), run by a coordinator that acts as the team's project manager.
 >
 > **Why "koi":** koi live together in a pond. In the legend, a koi that climbs the waterfall becomes a dragon — a tool that improves itself. The command is `koi`, like `git`.
@@ -9,7 +9,7 @@
 
 ## 1. Vision
 
-You write a goal ("add dark mode", "fix the login bug"). koi turns it into tickets, assigns them to agents (planner, programmer, UI/UX, reviewer, tester), runs them in containers, and reports progress on Telegram. A human approves what matters, such as merges, deploys and anything risky. Everything else runs on its own, including overnight and while you're away.
+You write a goal ("add dark mode", "fix the login bug"). koi turns it into tickets, assigns them to agents (builder, UI/UX, reviewer), runs them in containers, and reports progress on Telegram. A human approves what matters, such as merges, deploys and anything risky. Everything else runs on its own, including overnight and while you're away.
 
 The first project koi works on is **koi itself**.
 
@@ -106,8 +106,8 @@ board/
     G-001-bootstrap-koi.md
   handoffs/
     T-002/
-      01-planner.md
-      02-programmer.md
+      01-builder.md
+      02-reviewer.md
 ```
 
 ### Ticket format
@@ -117,7 +117,7 @@ board/
 id: T-002
 title: Docker runner
 status: in_progress        # see state machine
-role: programmer           # who should do the current stage
+role: programmer           # who writes the code: uiux, or programmer = the builder
 priority: 2                # 1 = highest
 depends_on: [T-001]
 ships_with: [T-003]        # merge only together with these (optional, symmetric)
@@ -141,11 +141,11 @@ Implement DockerRunner that satisfies the Runner interface from T-001.
 - [ ] Unit tests pass
 
 ## Notes
-(human or planner notes)
+(notes of a human or the builder)
 
 ## Log
-- 2026-12-08 10:02 planner: plan written → handoffs/T-002/01-planner.md
-- 2026-12-08 10:15 programmer: started (run r-0042)
+- 2026-12-08 10:02 builder: started (run r-0042)
+- 2026-12-08 10:40 builder: planned, built and checked → handoffs/T-002/01-builder.md
 ```
 
 Humans may edit anything except the fields the coordinator owns (`status`, `attempts`, `branch`, `pr`, `updated`, `## Log`). To move a ticket by hand, use a Telegram command or set `status:` in the file. The coordinator checks every change.
@@ -153,23 +153,22 @@ Humans may edit anything except the fields the coordinator owns (`status`, `atte
 ### State machine
 
 ```
- Backlog ──► Planned ──► In progress ──► Review ──► Testing ──► Ready to merge ──► Done
-    ▲           │              │            │           │              │
-    │           └──────────────┴────────────┴───────────┘              │
-    │                    (failed / changes requested → back one stage) │
-    │                                                                  │
+ Backlog ──► Planned ──► In progress ──► Review ──► Ready to merge ──► Done
+    ▲           │              │            │              │
+    │           └──────────────┴────────────┘              │
+    │            (failed / changes requested → back)       │
+    │                                                      │
     └──── Needs human ◄── (any stage: loop, risk, unclear, out of attempts)
           Paused      ◄── (any running stage: budget, usage limit, /pause)
 ```
 
 | Status | Who acts | Leaves when |
 |---|---|---|
-| `backlog` | Human / planner | Planner writes a plan → `planned` |
+| `backlog` | builder | It starts on the idea → `in_progress`, or splits it into tickets → `split` |
 | `planned` | Coordinator schedules | Dependencies done and a slot is free → `in_progress` |
-| `in_progress` | programmer / uiux | Branch pushed and handoff written → `review`, or the next coding role of a build sequence (planner `build_roles`, e.g. programmer then uiux; ticket meta `then_roles`) continues on the same branch |
-| `review` | reviewer | Approved → `testing`; changes requested → `in_progress` |
-| `testing` | tester (built in until T-553; now a role of your own) | Pass → `ready_to_merge`; fail → `in_progress` |
-| `ready_to_merge` | **Human** | Human merges the PR → `done` |
+| `in_progress` | builder / uiux | Branch pushed and handoff written → `review`, or the next coding role of a build sequence (`build_roles` in the builder's result, e.g. builder then uiux; ticket meta `then_roles`) continues on the same branch |
+| `review` | reviewer | Approved → `ready_to_merge`; changes requested → `in_progress` |
+| `ready_to_merge` | Coordinator, or **Human** with `git.auto_merge` off | Checks of the merged code pass and it lands, or the human merges the PR → `done` |
 | `needs_human` | **Human** | Human answers on Telegram or edits the ticket |
 | `paused` | Coordinator | Budget or usage available again → previous status |
 | `done` | — | — |
@@ -227,7 +226,7 @@ Every decision the engine takes writes one row to the `decisions` table of `stat
 | A run failed or timed out | Haiku | `retry` / `replan` / `needs_human`, plus one sentence why |
 | A ticket has `role: auto` or `model: auto` | Haiku | Role and model choice |
 | Daily summary (or `/summary`) | Haiku | A short Telegram message |
-| A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **planner agent**, which splits it into tickets only when the parts are independent or one ticket would exceed ~15 turns; each new ticket carries a `split_reason` that is stored in its front matter and in the `split` decision |
+| A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **builder**, which plans and builds it, or splits it into tickets only when the parts are independent or one ticket would exceed ~15 turns; each new ticket carries a `split_reason` that is stored in its front matter and in the `split` decision |
 
 The Brain gets small, fixed prompts with only the facts it needs (ticket front matter, last handoff, error tail). It never reads the whole repo.
 
@@ -239,11 +238,9 @@ The Brain gets small, fixed prompts with only the facts it needs (ticket front m
 
 | Role | Does | Allowed to | Default model |
 |---|---|---|---|
-| **planner** | Splits goals into tickets; writes a plan for each ticket | Read repo, write plan and handoff. **No code changes.** | Opus |
-| **programmer** | Implements the plan, adds tests, commits to branch | Read/write repo, run tests, push branch | Sonnet (Opus for tickets marked hard) |
-| **uiux** | Visual and interaction work, screenshots | Same as programmer, plus browser/screenshot tools | Sonnet |
+| **builder** | Owns a ticket from idea to checked change: plans it (or splits a big idea), builds it with tests, runs the product, checks its own diff | Read/write repo, run tests, commit to the ticket branch | By ticket size (§18, Models) |
+| **uiux** | Visual and interaction work, screenshots | Same as the builder, plus browser/screenshot tools | Sonnet |
 | **reviewer** | Reviews the **diff only** against the plan and acceptance criteria | Read repo and diff, write review. **No code changes.** | Sonnet |
-| **tester** (built in until T-553; now a role of your own) | Runs the app and tests (incl. `scripts/ci_check.py`, a local replay of the GitHub CI job), checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
 | **resolver** | Resolves a merge conflict koi's automatic rules could not (auto-merge only), in the conflicted merge checkout | Edit inside conflict regions, run the verify command, commit the merge. Context: only the hunks and both tickets' goals. Never pushes. | Haiku, one tier up on a second try |
 
 Each role is one file, `roles/<role>.md` (system prompt plus allowed tools plus default model), kept **byte-for-byte stable** so prompt caching works.
@@ -271,7 +268,7 @@ Output:
   /out/handoff.md       (required: what I did, what's left, files that matter, open questions)
   /out/result.json      (status: success | failed | blocked | needs_human, summary, risk flags)
   /out/stream.jsonl     (full event log → dashboard "agent chat")
-  git: commits pushed to the ticket branch (programmer/uiux only)
+  git: commits pushed to the ticket branch (builder/uiux only)
 Exit code: 0 = finished (see result.json), non-zero = crashed
 ```
 
@@ -282,7 +279,7 @@ The coordinator reads the `result` event from `stream.jsonl` for **cost, token u
 Maximum about 40 lines. Template:
 
 ```markdown
-# T-002 · programmer · run r-0042
+# T-002 · builder · run r-0042
 ## Done
 ## Not done / next step
 ## Files that matter
@@ -294,7 +291,7 @@ The next agent reads the ticket, the handoffs and the project summary, **not** t
 
 ### Project summary (shared memory)
 
-`board/project-summary.md`: one page covering the stack, layout, how to run tests and conventions. The planner updates it when something important changes. Every agent reads it first instead of exploring the repo from scratch.
+`board/project-summary.md`: one page covering the stack, layout, how to run tests and conventions. The builder updates it when something important changes. Every agent reads it first instead of exploring the repo from scratch.
 
 ### Project brain (knowledge base)
 
@@ -302,7 +299,7 @@ Not the coordinator "Brain" of §5: this is a per-project folder of short markdo
 
 - **Why: tokens.** Agents spend much of a run rediscovering the layout. A few short notes (`Brief`, `Map`, and only the area maps the ticket's `brain_areas` names, capped at `brain.max_context_bytes`) are copied into `ctx/brain/` and read first. Notes are capped at `brain.max_note_lines` so they stay cheap: a longer note is never rejected, koi splits it into an index and sub-notes when staged, and archives old Log/Decisions entries after a merge.
 - **Why apply after merge: parallel branches.** Several tickets run at once on separate branches. If notes changed the brain as soon as a run finished, other runs would read knowledge about code that may never merge, and a rejected or abandoned ticket would leave false notes behind. So a successful run's `out/brain/` is validated (name whitelist, line limit, `updated:` frontmatter, secret patterns) and staged in `brain-pending/<ticket>/`; the notes are applied (atomic write per note) only when the ticket is done after a merge, and `Log.md` gets one line per merged ticket, older months rolling into `Log YYYY-MM.md`. Failed tickets keep their pending notes for retries, and every later run of the ticket gets them in `ctx/brain-staged/` (the reviewer reviews them there, since they are not in the diff).
-- **Brain-first flow.** The shared role prompt (stable text) holds the note rules and "brain first, then only the files the map points to"; every role says so, the reviewer also checks that map notes touched by the diff are updated. The planner owns `Decisions.md` and sets `brain_areas` per ticket, which drives which area maps are assembled. A missing `Brief.md` is flagged in the planner's user prompt (variable data stays out of the system prompt), and the planner then creates a cheap "Build the project brain" ticket first; the engine has no special bootstrap logic.
+- **Brain-first flow.** The shared role prompt (stable text) holds the note rules and "brain first, then only the files the map points to"; every role says so, the reviewer also checks that map notes touched by the diff are updated. The builder writes `Decisions.md` and sets `brain_areas` per ticket, which drives which area maps are assembled. A missing `Brief.md` is flagged in the builder's user prompt (variable data stays out of the system prompt), and the planner then creates a cheap "Build the project brain" ticket first; the engine has no special bootstrap logic.
 - **Never in the way.** Assembly, staging and applying are wrapped so a brain error is only an event; it never fails a run or blocks a merge.
 
 ---
@@ -398,7 +395,7 @@ The README must state these rules plainly. Re-check the terms before each releas
 These are built into the design, not left as advice:
 
 1. The Engine uses no tokens. Only failures, `auto` choices and summaries reach the Brain, and those use Haiku.
-2. Each role has a default model. Opus is used only for planning and tickets marked `hard`.
+2. Each role has a default model. The ticket's size and risk pick the model (§18, Models).
 3. Fresh session per run, plus a handoff of 40 lines or fewer, plus a project summary of one page or less.
 4. The reviewer gets the diff and the plan, not the whole repo.
 5. `--max-turns`, timeouts and per-ticket caps on every run.
@@ -456,7 +453,7 @@ The bot talks **only to chat IDs in `telegram.allowed_chat_ids`**. Messages from
 | Command | Does |
 |---|---|
 | `/status` | Active runs, queue, paused, waiting for you |
-| `/goal <text>` | Create a goal → backlog ticket for the planner |
+| `/goal <text>` | Create a goal → backlog ticket for the builder |
 | `/ticket T-012` | Show ticket and latest handoff |
 | `/approve T-012` · `/reject T-012 <why>` | Answer a `needs_human` question |
 | `/pause` · `/resume` | All of koi (or `/pause T-012`) |
@@ -512,8 +509,7 @@ limits:
   max_attempts_per_stage: 2
 
 roles:
-  planner:    { model: opus,   max_parallel: 1 }
-  programmer: { model: sonnet, max_parallel: 2 }
+  builder:    { model: auto,   max_parallel: 2 }
   uiux:       { model: sonnet, max_parallel: 1 }
   reviewer:   { model: sonnet }
 
@@ -548,7 +544,7 @@ koi/
     Dockerfile
     entrypoint.sh      # builds the claude -p call from env, writes /out
   roles/
-    planner.md  programmer.md  uiux.md  reviewer.md
+    builder.md  uiux.md  reviewer.md
   deploy/
     compose.yaml
     helm/koi/
@@ -568,7 +564,7 @@ Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `do
 ### v0: "it runs one ticket end to end" (local, Docker)
 - Board reader/writer, ticket state machine, SQLite store
 - Agent image and entrypoint; DockerRunner
-- planner → programmer → reviewer → tester on a single ticket
+- builder → reviewer on a single ticket
 - Cost recorded per run; `koi status` on the command line
 - **Done when:** a ticket written by hand goes from `planned` to `ready_to_merge` with a PR on GitHub and no human help.
 
@@ -595,10 +591,10 @@ Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `do
 
 1. **Subscription terms change.** The rules were checked on 2026-12-08 (see §7). Re-check them before every release, and watch whether the separate monthly credit for headless use comes back.
 2. **`/usage` text format.** It is readable text, not a documented API, so it can change with any Claude Code update. Use a strict parser with tests, and fall back safely when parsing fails. Also capture what a run's output looks like when it hits a limit mid-run (ticket T-010).
-3. **Parallel branches conflicting.** Two tickets touching the same files. First approach: the planner marks file areas in each ticket, and the scheduler avoids running overlapping tickets at the same time. (T-067 relaxed this: `touches` is now a preference plus a cap, `limits.max_same_file`, and overlapping tickets merge later. T-389: the cap is 1 for new projects, Merging counts too, and `src/koi/same_files.py` owns the rule.) Later: rebase and retry. (Implemented in T-004: optional `touches` on tickets, overlap-aware scheduling, and sync sends branches that no longer merge cleanly back for a rebase.)
+3. **Parallel branches conflicting.** Two tickets touching the same files. First approach: the builder marks file areas in each ticket, and the scheduler avoids running overlapping tickets at the same time. (T-067 relaxed this: `touches` is now a preference plus a cap, `limits.max_same_file`, and overlapping tickets merge later. T-389: the cap is 1 for new projects, Merging counts too, and `src/koi/same_files.py` owns the rule.) Later: rebase and retry. (Implemented in T-004: optional `touches` on tickets, overlap-aware scheduling, and sync sends branches that no longer merge cleanly back for a rebase.)
 4. **Is `/usage` per account or per machine?** The percentages look account-wide, but the "what's contributing" list says "sessions on this machine only". Containers on the same account should see the same percentages. Check this in T-010.
-5. **Tester for UI apps.** Needs a headless browser in the image and maybe emulators. Start with web and CLI projects only.
-6. **Project summary drift.** If it gets out of date, agents get confused. The planner checks it on every goal.
+5. **Checking UI apps.** The agent image has a headless browser (`koi-shot`); emulators are missing, so web and CLI projects only.
+6. **Project summary drift.** If it gets out of date, agents get confused. The builder corrects it when it is out of date.
 
 ---
 
@@ -614,7 +610,7 @@ These are written by hand. Once v0 works, koi picks up the rest.
 | T-004 | Store: SQLite schema for runs, costs, events | T-001 |
 | T-005 | Runner protocol + DockerRunner | T-001 |
 | T-006 | Agent image + entrypoint (`claude -p`, writes `/out`) | — |
-| T-007 | Role files: planner, programmer, reviewer, tester | — |
+| T-007 | Role files | — |
 | T-008 | Engine: state machine + single-ticket pipeline | T-003, T-004, T-005 |
 | T-009 | `koi` CLI: `up`, `down`, `status`, `goal` | T-008 |
 | T-010 | Usage reader: parse `claude -p "/usage"` (session %, week %, resets) with tests; capture what a run looks like when it hits a limit | T-006 |
@@ -646,15 +642,16 @@ The goal is that the human only brings ideas.
 
 | Area | Decision |
 |---|---|
-| No planner role (T-555) | The sections above describe a planner that writes a plan for a programmer. The `default` workflow never used it, so its prompt, settings and `limits.plan_ahead` are gone: the builder plans, splits, re-plans and closes "not a bug". A planning stage of your own is a normal custom role. |
-| No programmer role (T-556) | Where the sections above say programmer, the builder runs. Its prompt and settings are gone; `role: programmer` stays the value of tickets and means the builder (`run_role` in `engine_parts/common.py`). |
+| No planner role (T-555) | The first plan had a planner that wrote a plan for a programmer. The `default` workflow never used it, so it is gone: the builder plans, splits, re-plans and closes "not a bug". A planning stage of your own is a normal custom role. |
+| No programmer role (T-556) | The builder does its work. `role: programmer` stays the value of tickets and means the builder (`run_role` in `engine_parts/common.py`). |
+| No tester role (T-553) | koi runs `commands.verify` on the merged code of every merge, so no agent repeats the full suite. A test step with an agent is a role of your own (`docs/workflow.md`). |
 | Who decides | The builder is the product owner. Agent questions (`needs_human`) and tickets stuck after `max_attempts` failures or `max_bounces` rejections go back to the builder with a coordinator handoff explaining why (up to `max_replans`). A human is asked only when the builder can't continue, or for `human_only` questions: money, security, legal, privacy, irreversible or public actions. |
-| Merging | `git.auto_merge`: the merge happens in a scratch checkout of the **latest** base (`--no-ff`, message starts with the ticket id). `git.verify_command` runs on the merged tree in the agent image (no credentials). The base is `git.work_branch` (default `koi/dev` for new projects; legacy `base_branch` configs have work == `release_branch`). A missing work branch is created from `git.release_branch` on the first tick and before each merge, and pushed if there is a remote; an existing one is never reset. Releases to the release branch are a separate step (see Releases). Then a normal (never forced) push of the work branch, branch deletion, and a fast-forward of the host checkout if it is clean and on the base. A failing check is a "bounce" back to the programmer, with the details in a handoff. A merge conflict is not a bounce (it is not the programmer's fault): conflicts only in `CHANGELOG.md` or `merge=union` files are resolved by the coordinator (`git merge-file --union`); others escalate cheaply (T-069, `limits.conflict_resolver`): `gitops.merge_keep_conflict` leaves the scratch checkout mid-merge; `conflicts.apply_rules` (no AI) handles union files, `git.conflict_rules` and lockfiles (base side + regenerate via `runner.run_command`, skipped when the tool is missing); what remains goes to a `resolver` run started directly by `Engine._start_resolver` (honours pause, the budget gate and `roles.resolver.max_parallel`, else the merge is retried at the next sync) whose `repo/` IS the moved merge checkout and whose `ctx/` holds only `conflicts.md`, `tickets.md`, `prompt.md`, `system.md` (no `_common.md`). `_finish_resolver` checks one merge commit of (base, branch) without markers, then `_merge_from` continues with the remaining group members, `verify_command` and the push. A failed try or failed verify pushes nothing and retries one tier up (`RESOLVER_TRIES` = 2, state key `resolver:<ticket>`); then the programmer rebases and the conflict counts in `conflicts`, which escalates to `needs_human` at `limits.max_conflict_retries` (default 3). `_check_conflicts` skips review/testing tickets when auto_merge and the resolver are on (merge() handles them); otherwise `_conflict(t, why, base_sha)` keeps `conflict_base:<id>` and does not count a conflict whose base sha changed since the last one (`conflict_races:<id>`, cap 3x the limit -> `needs_human`) (T-186). Changes outside the hunks (`conflicts.extra_changes`) set `resolution_extra` and add a `Resolution diff` handoff; merges are final, so this never blocks. Each resolution is a `conflict` event. `koi init`/`koi project new` add `CHANGELOG.md merge=union` to `.gitattributes`. |
-| Integrate early | `git.integrate_early` (default true): at the end of `Engine.merge`, `Engine.integrate_early` calls `gitops.update_branch` for every other ticket with a branch in in_progress/review/testing/ready_to_merge/needs_human/paused: in a scratch workspace it merges the work branch INTO the ticket branch (merge, not rebase, so pushed history stays valid; a branch with no own commits is fast-forwarded), resolves union files, then moves the host branch forward only (`advance_local_branch`) and pushes it without `+` or lease when it is already on the remote. A real conflict changes nothing and sets `conflict_with_base` (OWNED, cleared on the next clean update or merge). Tickets with an active run are skipped and kept in the `integrate_pending` state key; `check_runs` retries them right after their run finishes. Status never changes: review/test results stay valid because `verify_command` runs on the merged code at merge time. Every failure is only an `integrate_*` event; the triggering merge has already succeeded. |
+| Merging | `git.auto_merge`: the merge happens in a scratch checkout of the **latest** base (`--no-ff`, message starts with the ticket id). `git.verify_command` runs on the merged tree in the agent image (no credentials). The base is `git.work_branch` (default `koi/dev` for new projects; legacy `base_branch` configs have work == `release_branch`). A missing work branch is created from `git.release_branch` on the first tick and before each merge, and pushed if there is a remote; an existing one is never reset. Releases to the release branch are a separate step (see Releases). Then a normal (never forced) push of the work branch, branch deletion, and a fast-forward of the host checkout if it is clean and on the base. A failing check is a "bounce" back to the builder, with the details in a handoff. A merge conflict is not a bounce (it is not the builder's fault): conflicts only in `CHANGELOG.md` or `merge=union` files are resolved by the coordinator (`git merge-file --union`); others escalate cheaply (T-069, `limits.conflict_resolver`): `gitops.merge_keep_conflict` leaves the scratch checkout mid-merge; `conflicts.apply_rules` (no AI) handles union files, `git.conflict_rules` and lockfiles (base side + regenerate via `runner.run_command`, skipped when the tool is missing); what remains goes to a `resolver` run started directly by `Engine._start_resolver` (honours pause, the budget gate and `roles.resolver.max_parallel`, else the merge is retried at the next sync) whose `repo/` IS the moved merge checkout and whose `ctx/` holds only `conflicts.md`, `tickets.md`, `prompt.md`, `system.md` (no `_common.md`). `_finish_resolver` checks one merge commit of (base, branch) without markers, then `_merge_from` continues with the remaining group members, `verify_command` and the push. A failed try or failed verify pushes nothing and retries one tier up (`RESOLVER_TRIES` = 2, state key `resolver:<ticket>`); then the builder rebases and the conflict counts in `conflicts`, which escalates to `needs_human` at `limits.max_conflict_retries` (default 3). `_check_conflicts` skips review/testing tickets when auto_merge and the resolver are on (merge() handles them); otherwise `_conflict(t, why, base_sha)` keeps `conflict_base:<id>` and does not count a conflict whose base sha changed since the last one (`conflict_races:<id>`, cap 3x the limit -> `needs_human`) (T-186). Changes outside the hunks (`conflicts.extra_changes`) set `resolution_extra` and add a `Resolution diff` handoff; merges are final, so this never blocks. Each resolution is a `conflict` event. `koi init`/`koi project new` add `CHANGELOG.md merge=union` to `.gitattributes`. |
+| Integrate early | `git.integrate_early` (default true): at the end of `Engine.merge`, `Engine.integrate_early` calls `gitops.update_branch` for every other ticket with a branch in in_progress/review/testing/ready_to_merge/needs_human/paused: in a scratch workspace it merges the work branch INTO the ticket branch (merge, not rebase, so pushed history stays valid; a branch with no own commits is fast-forwarded), resolves union files, then moves the host branch forward only (`advance_local_branch`) and pushes it without `+` or lease when it is already on the remote. A real conflict changes nothing and sets `conflict_with_base` (cleared on the next clean update or merge). Tickets with an active run are skipped and kept in the `integrate_pending` state key; `check_runs` retries them right after their run finishes. Status never changes: review/test results stay valid because `verify_command` runs on the merged code at merge time. Every failure is only an `integrate_*` event; the triggering merge has already succeeded. |
 | Releases | `Engine.release` (CLI `koi release`, Telegram `/release`, or `auto_release` in the tick after scheduling) works in a scratch checkout of the work branch: merge release-branch-only commits (hotfixes) back as `Merge <release> (<last tag or sha>) into <work>`, abort on a real conflict; version from `CHANGELOG.md` `## Unreleased` (BREAKING major, add/new/feat/support/introduce minor, else patch; first `0.1.0`; `--version` must be greater); `koi/release.py` (pure) bumps `pyproject.toml`/`package.json`(+lock via npm)/`Cargo.toml` and rolls the changelog; commit `Release prep vX.Y.Z` on the work branch; check the release branch is an ancestor; one `--no-ff` merge commit `Release vX.Y.Z` (body = changelog notes) of the work tip onto the release tip, so `--first-parent` lists releases and both branches end identical; `verify_command` on that merge commit; annotated tag on it; one `git push --atomic` of release branch, work branch and tag without `+` or lease, so the remote only accepts fast-forwards (local-only repos: forward-only `update-ref`/`merge --ff-only`). Nothing is published before every step passed; a refused push deletes the local tag. Auto: `git.release: auto`, no active runs, tickets in the `unreleased_tickets` state key (appended when koi merges or sees a merge on the remote, cleared on release), and a release rule fired (idle, hotfix, a finished feature, or `release_every`; feature and `release_every` after `release_debounce_minutes` without a merge; only an incomplete `ships_with` group blocks). Failures set `release_failed_at` (retry after `remote_sync_minutes`) and notify once per distinct message, so there is no retry storm. |
 | Self-update | `git.self_update` (koi's own repo only): after a merge has fast-forwarded the checkout koi runs from, the supervisor checks that the new code imports, runs `python -m koi smoke` with it (read-only: no DB, no migration, no mkdir; JSON status of every project's config and board) and requires every project it has loaded to report `ok` (otherwise: no restart, one `error` notice per checkout HEAD, old code keeps running; 60 s timeout), then exits its loop and `exec`s itself. Agent containers keep running and the new process adopts them from SQLite. When install.sh installed koi (`~/.koi/state/install.json`), the supervisor first runs `koi update` logic (`koi/lifecycle.py`: latest semver tag or `main`, the recorded uv/pipx/venv method, image rebuild only on a `koi.code` label change) instead of relying on the checkout. With `work_branch != release_branch` only a successful `release()` triggers it (merges land on the work branch), and only when koi's checkout is on the release branch at the release commit. |
 | Install lifecycle | `koi update` / `koi uninstall` (`koi/lifecycle.py`): pure planning (source selection, install argv, ordered uninstall `Step`s) plus executors with an injectable `run`, so tests need no Docker, network or pip. Uninstall deletes only paths inside `~/.koi` or the recorded `koi` path and keeps `~/.koi` unless asked. |
-| Models | `models.small/medium/large` (default haiku/sonnet/opus). The builder writes `complexity` and `risk` (`normal|sensitive`) per ticket. A sensitive ticket gets at least the medium tier for every role (so its reviewer is never on the cheapest model); after a replan caused by a model-quality failure the failing role keeps its tier as a floor (`min_tiers[role]`, T-290; the old `min_tier` is still read), which steps one tier down after each success; other failures reset to normal routing. Only model-quality outcomes count for escalation and floors (T-335): infra outcomes (`infra`, `start_failed`, `host_restart`, `stopped`, `limit`, `no_credential`, start exceptions) go through `Engine._infra_fail` (no attempt, no judging, 3 in a row to a human) and `Engine.drop_infra_floors` removes floors that came only from them (no finished or non-infra failed run of that role) once per process; `koi retry` resets `infra_failures`. `models.routing[role][complexity]` gives a tier. `models.quality_bias` (T-388, `src/koi/quality_bias.py`; default `quality`) puts builder, programmer and reviewer on the large tier for medium and large tickets, and learning never goes below it there; explicit routing wins. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. Learning (T-075, `models.learning`, `src/koi/modelstats.py`): the engine judges runs (`runs.quality` 1/0/NULL: bounce, replan, failure, merge-time failure → 0; merged without trouble → 1; interrupted runs are never judged) and `Engine.choose_model` picks the cheapest tier whose recency-weighted success rate is within `max_worse` of the best (≥ `min_samples` each), with a small `explore_rate` of trying one tier down. Sensitive tickets never go below the default; escalation and the kept floor lift the tier, mark the run `runs.escalated` and keep it out of the stats (as are out-of-turns runs); the reason is stored in `runs.model_reason`. T-358: the last allowed attempt always runs one tier up (`_tier_index`); a stall (out of turns, no progress) raises the role's floor one tier for the next run (`_stall_escalation`, ticket meta `floor_why[role]` says why), and a re-plan with "without progress" keeps it. |
+| Models | `models.small/medium/large` (default haiku/sonnet/opus). The builder writes `complexity` and `risk` (`normal|sensitive`) per ticket. A sensitive ticket gets at least the medium tier for every role (so its reviewer is never on the cheapest model); after a replan caused by a model-quality failure the failing role keeps its tier as a floor (`min_tiers[role]`, T-290; the old `min_tier` is still read), which steps one tier down after each success; other failures reset to normal routing. Only model-quality outcomes count for escalation and floors (T-335): infra outcomes (`infra`, `start_failed`, `host_restart`, `stopped`, `limit`, `no_credential`, start exceptions) go through `Engine._infra_fail` (no attempt, no judging, 3 in a row to a human) and `Engine.drop_infra_floors` removes floors that came only from them (no finished or non-infra failed run of that role) once per process; `koi retry` resets `infra_failures`. `models.routing[role][complexity]` gives a tier. `models.quality_bias` (T-388, `src/koi/quality_bias.py`; default `quality`) puts builder and reviewer on the large tier for medium and large tickets, and learning never goes below it there; explicit routing wins. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. Learning (T-075, `models.learning`, `src/koi/modelstats.py`): the engine judges runs (`runs.quality` 1/0/NULL: bounce, replan, failure, merge-time failure → 0; merged without trouble → 1; interrupted runs are never judged) and `Engine.choose_model` picks the cheapest tier whose recency-weighted success rate is within `max_worse` of the best (≥ `min_samples` each), with a small `explore_rate` of trying one tier down. Sensitive tickets never go below the default; escalation and the kept floor lift the tier, mark the run `runs.escalated` and keep it out of the stats (as are out-of-turns runs); the reason is stored in `runs.model_reason`. T-358: the last allowed attempt always runs one tier up (`_tier_index`); a stall (out of turns, no progress) raises the role's floor one tier for the next run (`_stall_escalation`, ticket meta `floor_why[role]` says why), and a re-plan with "without progress" keeps it. |
 | Docs | All coding roles must update the README, `docs/` and help text, plus `CHANGELOG.md` (`## Unreleased`). The reviewer requests changes if they're missing. The builder's acceptance criteria always list docs. |
 | Scheduling order | `Engine.candidates()` sorts by: bug first (T-130), then priority (1 before 5), then `Workflow.depth(status)` descending (closer to done wins only ties; stage index counted from `planned`; backlog, planned and unknown statuses are 0), then the `touches` preference, then number. T-132 had put stage before priority; T-232 reversed that so priority comes first. Only the order changes; per-role and budget limits are unchanged. |
 | Many projects | `Supervisor` owns one `Engine` per project. `max_parallel` in `~/.koi/config/koi.yaml` caps agents across all projects. Subscription projects share **one** `SubscriptionBudget` (usage limits are per account) and pause together, with one notice. API projects keep their own caps. Projects at equal priority are interleaved fairly. |

@@ -27,12 +27,12 @@ class VerdictsMixin:
         if isinstance(fw, dict) and role in fw:
             self.board.update(t.id, floor_why={k: v for k, v in fw.items() if k != role})
 
-    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
+    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "") -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
         self._once("floor", lambda: self._decay_floor(t, role))
         t = self.board.get(t.id)
         stage = self._stage(t, role)
-        target = target or stage.on_pass
+        target = stage.on_pass
         extra: dict[str, Any] = {}
         if t.meta.get("loops"):
             extra["loops"] = {k: v for k, v in dict(t.meta["loops"]).items() if k != stage.id}

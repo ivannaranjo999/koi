@@ -186,14 +186,6 @@ class AutoIdeasConfig:
     koi_project: bool | None = None  # null = auto (true when this repo is koi's own source); true/false forces it
 
 
-@dataclass
-class LaneConfig:
-    solo: bool = True  # a small, non-sensitive ticket is built by one agent (plan, build, test); the reviewer may be skipped
-    solo_review: str = "sensitive_or_medium"  # always | never | sensitive_or_medium: when a solo-lane ticket is still reviewed
-
-SOLO_REVIEW = ("always", "never", "sensitive_or_medium")
-
-
 ISSUE_EVENTS = ("created", "status", "started", "merged", "released", "needs_human")
 
 

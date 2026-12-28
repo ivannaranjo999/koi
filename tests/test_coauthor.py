@@ -179,11 +179,6 @@ def test_workspace_author(tmp_path, monkeypatch):
     out = g("log", "-1", f"--format={fmt}", cwd=ws2)
     assert out.startswith(f"{ADA}|koi <koi@localhost>|") and KOI_TRAILER in out
     assert len(g("log", "-1", "--format=%P", cwd=ws2).split()) == 2
-    # merge_many: author as optional 4th element
-    ws3 = tmp_path / "ws3"
-    ok, _, n = gitops.merge_many_in_workspace(host, ws3, "refs/heads/main", [("feat", "Merge feat", trailers, BOB)])
-    assert ok and n == 1
-    assert g("log", "-1", "--format=%an <%ae>", cwd=ws3) == BOB
     # without author nothing changes
     ws4 = tmp_path / "ws4"
     gitops.merge_in_workspace(host, ws4, "refs/heads/main", "feat", "Merge feat")

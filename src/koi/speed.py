@@ -56,12 +56,6 @@ def gate_text(gate_info, running: int | None = None, with_resume: bool = True, w
     return text if raw else times.localize(text)
 
 
-def gate_line(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True,
-              raw: bool = False) -> str:
-    """Alias of `gate_text` kept for the dashboard and `koi status` callers."""
-    return gate_text(gate_info, running, with_resume, with_setting, raw)
-
-
 def gate_info_of(gate, max_parallel: int, running: int) -> dict:
     """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
 
@@ -233,8 +227,3 @@ def all_projects_info(gate_info, speed) -> dict:
                       same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
                       pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")),
                       held=sp.get("held"), windows=sp.get("windows"))
-
-
-def all_projects_speed(gate_info, speed) -> str:
-    """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
-    return all_projects_info(gate_info, speed)["text"]

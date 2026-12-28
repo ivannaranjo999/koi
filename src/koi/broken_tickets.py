@@ -30,9 +30,6 @@ class BrokenTicket:
         where = f", line {self.line}" if self.line else ""
         return f"broken: {self.file}{where}: {self.error}"
 
-    def describe_fix(self) -> str:
-        return f"{self.describe()}; fix: {self.hint}"
-
     def shares_number_with(self, tid: str, other: str) -> None:
         """Say that `other` is the file koi uses for this ticket number."""
         self.error += f"; {tid} is already {other}"

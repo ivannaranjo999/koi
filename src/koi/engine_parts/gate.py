@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import random
-from typing import Any
 
 from koi import times
 from koi import executors, ops, outage, pause_check, push_text, quiet_events, runner_health, tool_hold

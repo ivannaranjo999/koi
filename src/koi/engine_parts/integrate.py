@@ -55,23 +55,6 @@ class IntegrateMixin:
         self.store.set("integrate_pending", json.dumps(sorted(pending)) if pending else None)
         return results
 
-    def refresh_inflight(self, wait: bool = True) -> dict[str, str]:
-        """Idle job (called by the idle-jobs runner, T-145): fetch, then merge the work branch into every
-        in-flight ticket branch. No AI, no rebase, no force; conflicts only set `conflict_with_base`."""
-        if not self.cfg.git.integrate_early:
-            return {}
-        if wait:
-            self._startup_refreshed = True  # this pass is the refresh; no second one in the background
-        t0 = time.monotonic()
-        try:
-            self.sync_remote(force=True)
-            res = self.integrate_early(wait=wait)
-        except Exception as e:
-            routines.report(self, "branch_refresh", False, f"refresh failed: {e}")
-            raise
-        routines.report(self, "branch_refresh", True, f"{len(res)} branches refreshed", time.monotonic() - t0)
-        return res
-
     def _integrate_git(self, t_id: str, branch: str, base: str) -> tuple[str, str]:
         """The git work of a refresh (safe off the engine thread): merge `base` into `branch` in a scratch ws."""
         g, repo = self.cfg.git, self.cfg.repo

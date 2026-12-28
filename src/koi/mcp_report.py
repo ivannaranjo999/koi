@@ -144,22 +144,3 @@ def unused(store, last_n: int = 20, min_share: float = 0.1, *,
                         "text": f"{name} costs ~{tpr} tokens per run, used in {used} of the last {n} runs of stage "
                                 f"{st}: disable it for this stage? (koi mcp assign {st} ...)"})
     return out
-
-
-def run_detail(store, run_id: int) -> dict[str, Any]:
-    d = store.mcp_for_run(run_id)
-    for s in d["servers"]:
-        s["fixed_tokens"] = (s["schema_tokens"] or 0) * (s["turns"] or 0)
-    return d
-
-
-def cost_lines(store, since_iso: str) -> list[str]:
-    rep = report(store, since_iso)
-    t = rep["totals"]
-    if not rep["servers"]:
-        return []
-    lines = [f"MCP (estimated): {t['calls']} calls, {t['errors']} errors, ~{t['est_tokens']} tokens "
-             f"(~${t['est_usd']:.2f} share of cost)"]
-    for x in rep["tickets"][:5]:
-        lines.append(f"  {x['ticket_id']:<10} ~{x['est_tokens']} tokens (~${x['est_usd']:.2f})")
-    return lines
