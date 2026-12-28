@@ -37,7 +37,7 @@ def _left(cfg, store) -> tuple[list[tuple[gitclean.TicketBranch, bool]], dict, l
     tickets = Board.for_config(cfg).tickets()
     busy = {r["ticket_id"] for r in store.active_runs()}
     finished = {t.id: t for t in tickets if t.status in FINISHED and t.id not in busy}
-    keep = {g.work_branch, g.release_branch, g.base_branch} | {t.meta.get("branch") for t in tickets if t.id not in finished}
+    keep = {g.work_branch, g.release_branch} | {t.meta.get("branch") for t in tickets if t.id not in finished}
     remote = g.remote if gitops.has_remote(repo, g.remote) else None
     refs = gitclean.kept_refs(repo, remote, [g.work_branch, g.release_branch])
     return [(b, gitclean.contained(repo, b.sha, refs)) for b in gitclean.ticket_branches(repo, remote)

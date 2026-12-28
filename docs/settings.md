@@ -107,7 +107,7 @@ commands:
 
 `commands.deploy` holds the deploy environments (koi runs them on your machine; set by you in the project's file): see [Deploys](deploy.md). `data.remote` holds the commands that fetch data from another machine, under the same rule: see [Data on another machine](data.md#data-on-another-machine).
 
-The old name `git.verify_command` still works, in the files and in `koi config get/set` (no change needed). If one file has both, `commands.verify` wins. A project's value beats a machine-wide one under either name. Writing or resetting a setting through koi moves it to the new key and removes the old one from that file.
+A project's `commands.verify` beats a machine-wide one. koi does not read setting names of older versions: a key it does not know is an error that names the key (`unknown GitConfig keys: ...`), like a typo.
 
 #### How settings are resolved
 
@@ -193,9 +193,8 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `limits.tick_seconds` | int | `5` | ≥ 1 | no | project and machine-wide | seconds between engine ticks |
 | `limits.remote_sync_minutes` | int | `5` | ≥ 0 | no | project and machine-wide | minutes between fetches of the remote |
 | `git.remote` | str | `origin` |  | no | project and machine-wide | git remote koi pushes to |
-| `git.base_branch` | str | `main` |  | no | project and machine-wide | legacy single-branch key: the default for release_branch |
 | `git.work_branch` | str | `null` | or null | no | project and machine-wide | agents branch from here and auto-merge lands here (null: release_branch) |
-| `git.release_branch` | str | `null` | or null | no | project and machine-wide | where releases live (null: base_branch) |
+| `git.release_branch` | str | `null` | or null | no | project and machine-wide | where releases live (null: main) |
 | `git.release` | enum | `auto` | auto \| manual | no | project and machine-wide | auto: koi decides after each merge whether to release; manual: only `koi release` |
 | `git.release_every` | int | `5` | ≥ 0 | no | project and machine-wide | merged tickets that justify a release on their own (0 = off) |
 | `git.release_idle_blocked_hours` | float | `24` | ≥ 0 | no | project and machine-wide | release when no tickets are open and only ones waiting for you (needs_human, approval gates) older than this many hours remain (0 = off) |
@@ -205,7 +204,6 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `git.push` | bool | `true` |  | no | project and machine-wide | push branches that pass review and tests |
 | `git.open_pr` | bool | `true` |  | no | project and machine-wide | open a PR when GITHUB_TOKEN is set (only when auto_merge is off) |
 | `git.auto_merge` | bool | `false` |  | no | project and machine-wide | merge by itself once review and tests pass |
-| `commands.verify` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
 | `git.co_author` | str | `null` | or null | no | project and machine-wide | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
 | `git.commit_identity` | enum | `human-author` | human-author \| koi-author \| off | no | project and machine-wide | who authors commits: human-author (the requester or git.co_author authors, koi is co-author), koi-author (koi authors, requester co-authors), off (no credit) |
 | `git.verify_related_first` | bool | `true` |  | no | project and machine-wide | pytest verify: run the tests related to the change first (a failure stops at once); the full suite always follows; with more than 10 related files only the full suite |
@@ -213,6 +211,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `git.delete_merged_branch` | bool | `true` |  | no | project and machine-wide | delete a ticket branch after it is merged |
 | `git.self_update` | bool | `false` |  | no | project and machine-wide | this project is koi itself: pull and restart after merging |
 | `git.integrate_early` | bool | `true` |  | no | project and machine-wide | after each merge, merge the work branch into in-flight branches |
+| `commands.verify` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
 | `models.small` | str | `haiku` |  | no | project and machine-wide | Claude model of the small tier |
 | `models.medium` | str | `sonnet` |  | no | project and machine-wide | Claude model of the medium tier |
 | `models.large` | str | `opus` |  | no | project and machine-wide | Claude model of the large tier |

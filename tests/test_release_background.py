@@ -19,7 +19,7 @@ from test_release_lock import _dev_setup
 def testing(cfg, tmp_path, monkeypatch):
     """An engine whose release v0.1.0 is being tested; `go` lets the tests end with `result`."""
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
-    cfg.git.verify_command, cfg.git.release = "pytest", "auto"
+    cfg.commands.verify, cfg.git.release = "pytest", "auto"
     e = make_engine(cfg, happy_agent)
     e.go, e.result, e.told, e.remote_repo = threading.Event(), (0, "ok"), [], remote
 

@@ -37,7 +37,7 @@ class CommandsInDocker(FakeRunner):
 
 
 def _merging(cfg, tmp_path, docker):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     docker.slow.add("make test")
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(5, "feature\n")})

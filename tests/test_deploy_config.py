@@ -86,17 +86,17 @@ def test_projects_without_deploy_load_as_before(proj):
     assert config_mod.load(proj).deploy == {}
 
 
-def test_deploy_next_to_old_and_new_command_names(proj):
+def test_deploy_next_to_the_verify_command(proj):
     path = write(proj, {"deploy": RAW})
     raw = yaml.safe_load(path.read_text())
-    raw["git"]["verify_command"] = "make test"
+    raw["commands"]["verify"] = "make test"
     path.write_text(yaml.safe_dump(raw, sort_keys=False))
     cfg = config_mod.load(proj)
-    assert cfg.git.verify_command == "make test"
+    assert cfg.commands.verify == "make test"
     assert list(cfg.deploy) == ["dev", "prod"]
-    settings.set_value("project", proj, "git.verify_command", "make t2")  # moves the old name next to deploy
+    settings.set_value("project", proj, "commands.verify", "make t2")
     cfg = config_mod.load(proj)
-    assert cfg.git.verify_command == "make t2" and list(cfg.deploy) == ["dev", "prod"]
+    assert cfg.commands.verify == "make t2" and list(cfg.deploy) == ["dev", "prod"]
 
 
 def test_machine_wide_deploy_is_ignored_and_refused(proj):

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi no longer reads setting names of older versions. `git.verify_command` (now `commands.verify`), `git.base_branch` (now `git.release_branch`), `billing.pace_margin_week` (now `billing.pace_week_full` and `billing.pace_week_slow`) and a `max_parallel` at the top of `koi.yaml` (now `defaults.billing.max_parallel`) are errors that name the unknown key, and so is any unknown key under `commands:`. The dashboard's idea request no longer reads `urgent`; it sends `priority`. Files with the current names work as before. A self-update now also checks `koi.yaml` and keeps the old version running when the new one cannot load it ([docs](docs/settings.md)) (T-586).
 
 ## v0.14.9 (2026-12-28)
 - koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).

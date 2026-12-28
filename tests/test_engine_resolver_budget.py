@@ -62,7 +62,7 @@ def test_zero_means_unlimited(cfg, tmp_path):
 
 def test_the_clean_ticket_lands_before_the_conflict_is_solved(cfg, tmp_path):
     e, t, _ = _conflicted(cfg, tmp_path)
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     clean = _clean_ticket(e, cfg)
     e.sync_remote()
     assert list(e._merges) == [clean.id] and "another merge" in e._parked_merge[t.id]["why"]

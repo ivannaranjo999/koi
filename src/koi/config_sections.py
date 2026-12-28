@@ -67,9 +67,8 @@ class LimitsConfig:
 @dataclass
 class GitConfig:
     remote: str = "origin"
-    base_branch: str = "main"  # legacy single-branch key: the default for release_branch
     work_branch: str | None = None  # where agents branch from and auto-merge lands (default: release_branch)
-    release_branch: str | None = None  # where releases live (default: base_branch)
+    release_branch: str | None = None  # where releases live (default: main)
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
     release_every: int = 5  # merged tickets that are enough for a release on their own; 0 = off
     release_idle_blocked_hours: float = 24  # no open tickets, only ones waiting for you this old: release; 0 = off
@@ -79,7 +78,6 @@ class GitConfig:
     push: bool = True  # push ready branches to the remote
     open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
-    verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
     verify_related_first: bool = True  # pytest verify: run the tests related to the change first, then the full suite
     co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
@@ -92,8 +90,7 @@ class GitConfig:
     conflict_rules: list[dict[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        # Old koi.yaml files only have base_branch: work == release, i.e. single-branch behaviour.
-        self.release_branch = self.release_branch or self.base_branch
+        self.release_branch = self.release_branch or "main"
         self.work_branch = self.work_branch or self.release_branch
         if self.release not in ("auto", "manual"):
             raise ValueError("git.release must be 'auto' or 'manual'")
@@ -112,6 +109,13 @@ class GitConfig:
                 isinstance(r, dict) and isinstance(r.get("glob"), str) and isinstance(r.get("command"), str)
                 and set(r) <= {"glob", "command"} for r in self.conflict_rules):
             raise ValueError("git.conflict_rules must be a list of {glob, command}")
+
+
+@dataclass
+class CommandsConfig:
+    """`commands:` without `commands.deploy`, which deploy_config.py reads from the project's own file only."""
+
+    verify: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
 
 
 @dataclass

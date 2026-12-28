@@ -76,7 +76,7 @@ def test_registers_first_then_opens_a_new_chat(world, repo, capsys):
     assert cli.main(["init", str(repo)]) == 0
     assert world.asked == []
     cfg = config_mod.load("repo")
-    assert cfg.git.verify_command == "cargo test" and cfg.git.auto_merge is False
+    assert cfg.commands.verify == "cargo test" and cfg.git.auto_merge is False
     order = [c[0] if c[0] != "exec" else c[3] for c in world.calls]
     assert order == ["version", "version", "ensure", "has-session", "new-window", "attach", "inspect"]
     assert ("ensure", "repo") in world.calls  # the new project is already there: its repo gets mounted
@@ -92,7 +92,7 @@ def test_flags_are_kept(world, repo):
     assert cli.main(["init", str(repo), "--name", "p", "--auto-merge", "--verify", "make x", "--branch", "main",
                      "--runner", "docker"]) == 0
     cfg = config_mod.load("p")
-    assert cfg.git.auto_merge and cfg.git.verify_command == "make x" and cfg.runner.kind == "docker"
+    assert cfg.git.auto_merge and cfg.commands.verify == "make x" and cfg.runner.kind == "docker"
     assert world.asked == []
 
 
@@ -322,7 +322,7 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
     assert ["config", "set"] in ran and ["config", "ls"] in ran and ["todo", "apply"] in ran
     cfg = config_mod.load("demo")
     assert cfg.workflow == preset("design")
-    assert cfg.git.verify_command == "npm test" and cfg.git.push is False
+    assert cfg.commands.verify == "npm test" and cfg.git.push is False
     assert cfg.knowledge.sources == [{"path": "~/vault", "read_first": ["Agent Brief.md"]}]
     assert [t.title for t in Board.for_config(cfg).tickets()] == ["Project skeleton: a web app"]
 
@@ -372,7 +372,7 @@ def test_the_brief_example_changes_a_setting(blank):
     assert "## Set up or change a project" in brief
     command = re.search(r"`koi (-p NAME config set commands\.verify) VALUE`", brief).group(1)
     assert cli.main([*command.replace("NAME", "demo").split(), "make check"]) == 0
-    assert config_mod.load("demo").git.verify_command == "make check"
+    assert config_mod.load("demo").commands.verify == "make check"
 
 
 def test_the_brief_example_sets_knowledge_sources(blank):
