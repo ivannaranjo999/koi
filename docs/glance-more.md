@@ -37,7 +37,7 @@ tool_update  ✓ ok      3d ago  in 4d      6m  newest agent CLIs
 
 ## Dashboard
 
-Same words, symbols and bars. Scope: Speed panel, pause line, health alerts, Queue tab. A bar is a
+Same words, symbols and bars. Scope: Summary, Speed panel, pause line, health alerts, Queue tab. A bar is a
 graphic there (same rounding rules not needed: exact percent width), with the mark as a 2px line and the
 number as text. Each bar has a text label for screen readers: `session: 36% used, 13% of time passed, slow`.
 
@@ -48,6 +48,10 @@ number as text. Each bar has a text label for screen readers: `session: 36% used
 | Pause line | `‖ paused · by you` or `‖ paused · usage · until 02:59` | what still runs, how to resume |
 | Health alerts | one row each: symbol, name, fact (`✗ deploy production · 502`) | full text and the fix |
 | Queue tab | counts, running, then `waits for` groups: word + count + ids | each ticket's sentence and setting |
+
+A usage bar has a line where koi stops (your reserve) and a line for the even pace (the time passed). The top bar,
+Summary and the speed panel draw the same bar (`usageTrack` in `glance.js`) and take its words from one function,
+`usageWords`; a line koi cannot know is left out. The states have no new words.
 
 "why" is a native `<details>`: closed by default, keyboard operable. On a phone (under 500px) each window
 takes two lines (name and numbers, then the bar) and nothing scrolls sideways.
