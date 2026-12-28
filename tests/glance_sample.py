@@ -19,7 +19,8 @@ from koi.supervisor import state_path
 from koi.speed import gate_info_of
 from koi.store import Store
 
-SESSION_USED, SESSION_PASSED, WEEK_USED, WEEK_PASSED = 36, 13, 3, 14
+# the default line is 70%, so the even pace stands at 13% and 14%
+SESSION_USED, SESSION_PASSED, WEEK_USED, WEEK_PASSED = 36, 18.6, 3, 20
 STAGES = [("backlog", 14), ("planned", 16), ("in_progress", 3), ("review", 9), ("testing", 5),
           ("ready_to_merge", 6), ("needs_human", 3), ("paused", 4), ("done", 12)]
 TITLES = [
@@ -33,7 +34,7 @@ TITLES = [
 
 
 def usage_text(now: dt.datetime) -> str:
-    def at(passed: int, span: int) -> str:
+    def at(passed: float, span: int) -> str:
         t = now + dt.timedelta(seconds=span * (1 - passed / 100))
         return f"{t:%b} {t.day}, {t.hour % 12 or 12}:{t:%M}{'am' if t.hour < 12 else 'pm'} (UTC)"
 

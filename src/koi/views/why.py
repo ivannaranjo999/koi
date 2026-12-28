@@ -30,10 +30,10 @@ def window_table(windows) -> str:
     rows, unicode = [], symbols()
     for w in windows if isinstance(windows, list) else []:
         pct, ahead = w.get("pct"), w.get("ahead")
-        rows.append((w.get("name"), glance.bar(pct, w.get("passed"), unicode=unicode),
+        rows.append((w.get("name"), glance.bar(pct, w.get("target"), unicode=unicode),
                      "?" if pct is None else f"{pct:.0f}%", "?" if ahead is None else f"{ahead:+.0f}" if ahead else "0",
                      glance.window_state(w), when(w.get("resets"))))
-    return table(["", "used", "", "pace", "now", "resets"], rows, right=[2, 3]) + "\n| = time passed" if rows else ""
+    return table(["", "used", "", "pace", "now", "resets"], rows, right=[2, 3]) + f"\n{glance.BAR_LEGEND}" if rows else ""
 
 
 def setting_lines(project: str | None, keys: list[str]) -> str:

@@ -16,9 +16,9 @@ NOW = dt.datetime.now(dt.timezone.utc)
 
 
 def windows(state="slow"):
-    return [{"name": "session", "pct": 36, "passed": 13, "ahead": 23, "state": state,
+    return [{"name": "session", "pct": 36, "passed": 19, "target": 13, "ahead": 23, "state": state,
              "resets": (NOW + dt.timedelta(hours=4)).isoformat()},
-            {"name": "week", "pct": 3, "passed": 14, "ahead": -11, "state": "ok",
+            {"name": "week", "pct": 3, "passed": 20, "target": 14, "ahead": -11, "state": "ok",
              "resets": (NOW + dt.timedelta(days=5)).isoformat()}]
 
 

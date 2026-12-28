@@ -49,21 +49,21 @@ def _reset(w: dict, now: dt.datetime, long: bool) -> str:
     return f"{at:%H:%M}" if (at - now).total_seconds() < DAY else f"{at:%a}"
 
 
-def bar(pct: float | None, passed: float | None, unicode: bool) -> str:
+def bar(pct: float | None, target: float | None, unicode: bool) -> str:
     """The bar with its number, always the same length."""
-    return f"{glance.bar(pct, passed, unicode=unicode)} {'?' if pct is None else f'{pct:.0f}%':>4}"
+    return f"{glance.bar(pct, target, unicode=unicode)} {'?' if pct is None else f'{pct:.0f}%':>4}"
 
 
 def cells(rows: list[dict], now: dt.datetime, unicode: bool, long: bool = False) -> list[tuple]:
-    """(name, bar with number, passed, pace, state, reset) for each window."""
+    """(name, bar with number, target, pace, state, reset) for each window."""
     out, weeks = [], 0
     for w in rows:
         name = str(w.get("name") or "week")
         if name == "week":
             weeks += 1
             name = f"week {weeks}" if weeks > 1 else name  # a limit of one model has a week of its own
-        passed, ahead = w.get("passed"), w.get("ahead")
-        out.append((name, bar(w.get("pct"), passed, unicode), "?" if passed is None else f"{passed:.0f}%",
+        target, ahead = w.get("target"), w.get("ahead")
+        out.append((name, bar(w.get("pct"), target, unicode), "?" if target is None else f"{target:.0f}%",
                     "?" if ahead is None else f"{ahead:+.0f}" if round(ahead) else "0", glance.window_state(w),
                     _reset(w, now, long)))
     return out
@@ -86,15 +86,15 @@ def render(u, cfg=None, full: bool = False, now: dt.datetime | None = None) -> s
     if not body:
         out = "No limits reported."
     elif long:
-        heads = ["", "USED", "PASSED", "PACE", "NOW"] + (["AGENTS"] if cfg else []) + ["RESETS"]
+        heads = ["", "USED", "TARGET", "PACE", "NOW"] + (["AGENTS"] if cfg else []) + ["RESETS"]
         most = cfg.billing.max_parallel if cfg else 0
         agents = {"ok": most, "slow": min(1, most), "stop": 0}
         out = textfmt.table(heads, [(*c[:5], *([f"{agents.get(c[4], '?')} of {most}"] if cfg else []), c[5])
                                     for c in body], right=[2, 3])
     else:
         out = textfmt.table(["", "USED", "PACE", "NOW", "RESETS"], [(*c[:2], *c[3:]) for c in body], right=[2])
-    if any(w.get("passed") is not None for w in rows):
-        out += "\n| = time passed"
+    if any(w.get("target") is not None for w in rows):
+        out += f"\n{glance.BAR_LEGEND}"
     if full and u.raw:
         out += "\n\n" + textfmt.plain(u.raw.strip())
     return out

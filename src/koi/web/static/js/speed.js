@@ -2,8 +2,8 @@
 // Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
 // Shown as the top-bar status sentence (shell.js), the Home card and the board header; each opens the #speedPanel details dialog.
 const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
-const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
-  "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.pace_resume_margin":"how far under the limit koi goes on after a pause","billing.reserve_for_me":"usage koi keeps for you",
+const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week's even pace koi still runs 1 agent",
+  "billing.pace_week_full":"how far ahead of the week's even pace koi runs at full speed","billing.pace_resume_margin":"how far under the limit koi goes on after a pause","billing.reserve_for_me":"usage koi keeps for you",
   "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
   "limits.max_same_file":"in-flight tickets that may touch the same file","billing.per_day_usd":"API spending per day","billing.per_month_usd":"API spending per month"};
 function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
@@ -32,7 +32,7 @@ function renderPauseLine(sp){
 function winRow(w, lead){
   const n = w.name === "week" ? "Week (7 days)" : w.name === "session" ? "Session (5 hours)" : w.name;
   const ahead = w.ahead == null ? "timing unknown" : `${w.ahead > 0 ? w.ahead + " points ahead" : w.ahead < 0 ? (-w.ahead) + " points behind" : "on pace"}`;
-  return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, w.pct == null ? "?" : `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`),
+  return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, w.pct == null ? "?" : `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`), el("td",{}, w.target == null ? "?" : `${w.target}%`),
     el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
 }
 // Bars and short words first; the sentences, bands and settings sit in the closed "why" (#speedWhy, static markup,
@@ -46,7 +46,7 @@ function fillSpeed(sp){
     sp && !ws.length ? "No usage window details yet (API billing, or koi has not read /usage)." : ""]
     .filter(Boolean).map(t=>el("p",{class:"small"}, ...timeNodes(t))));
   if (ws.length){
-    const heads = ["window","used","time passed","pace","bands","resets"];
+    const heads = ["window","used","time passed","even pace","pace","bands","resets"];
     why.append(el("h3",{}, "Usage windows"), el("div",{class:"rowswrap"}, el("table",{class:"rows speedwins","aria-label":"Usage windows"},
       el("thead",{}, el("tr",{}, ...heads.map(h=>el("th",{scope:"col"}, h)))),
       el("tbody",{}, ...ws.map(w=>winRow(w, lead && w.name === lead.name))))));

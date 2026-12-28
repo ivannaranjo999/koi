@@ -62,12 +62,13 @@ def test_cost_actions_resume_and_first(cfg):
 
 
 def test_forecast_math(cfg):
+    from koi import pacing
     store, board = setup(cfg)
     u = Usage(weeks=[Window(40, NOW + dt.timedelta(days=5))], subscription=True)  # 2 of 7 days elapsed
     d = digest.build(cfg, store, board, now=NOW, usage=u)
     assert round(d.week_projected) == 140
-    assert "week 40% stop · week ~140% by reset, limit hits first" in digest.render(d)
-    assert digest.forecast(0, NOW, NOW) is None
+    assert "week 40% stop · week ~140% by reset, 70% line hits first" in digest.render(d)
+    assert pacing.forecast("week", Window(0, NOW), NOW) is None
 
 
 def test_render_worst_case_line_limit(cfg):

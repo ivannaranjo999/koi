@@ -7,7 +7,7 @@ import pytest
 from koi import config as config_mod
 from koi import ops, pause_check, usage
 from koi.budget import SubscriptionBudget
-from koi.pacing import SESSION_SECONDS, WEEK_SECONDS, PaceHold, resume_ahead
+from koi.pacing import SESSION_SECONDS, WEEK_SECONDS, Pace, PaceHold
 from koi.store import Store
 
 from engine_helpers import make_engine
@@ -16,10 +16,11 @@ UTC = dt.timezone.utc
 
 
 class Clock:
-    """A subscription whose usage and time the test moves. Session limit +30, week limit +10."""
+    """A subscription whose usage and time the test moves. Session limit +30, week limit +10.
+    Nothing is kept for the person, so the even pace is the time passed; other lines: `test_pacing_line.py`."""
 
     def __init__(self, cfg, tmp_path, session=(5, 50), week=(5, 50)):
-        cfg.billing.max_parallel, cfg.billing.pace, cfg.billing.reserve_for_me = 3, "even", 0.1
+        cfg.billing.max_parallel, cfg.billing.pace, cfg.billing.reserve_for_me = 3, "even", 0
         self.cfg, self.db = cfg, tmp_path / "global.db"
         self.now = dt.datetime.now(UTC).replace(microsecond=0)
         self.session, self.week = session[0], week[0]
@@ -48,8 +49,8 @@ def test_waits_until_the_margin_under_the_limit(cfg, tmp_path, kind, i, length, 
     g = c.budget.gate()
     assert g.allowed == 0 and g.kind == kind
     assert g.resume_at == c.now + dt.timedelta(seconds=length * 0.03)  # +(limit + 1) now, goes on at limit - 2
-    assert f"catch up to +{limit - 2}, 2 under the limit" in g.message and "billing.pace_resume_margin: 2" in g.message
-    assert f"goes on at +{limit - 2}" in g.numbers and f"+{limit - 2}" in g.reason
+    assert "to catch up, 2 under the limit" in g.message and "billing.pace_resume_margin: 2" in g.message
+    assert g.numbers.endswith(f"{limit + 1} ahead (limit +{limit})") and "2 under the limit" in g.reason
     c.pass_points(1.5, length)  # under the limit again, but not by the margin
     assert c.budget.gate().allowed == 0 and c.state(i) == "stop"
     c.now = g.resume_at
@@ -90,7 +91,7 @@ def test_margin_zero_is_the_limit_and_a_large_margin_stops_at_on_pace(cfg, tmp_p
     assert g.resume_at == c.now + dt.timedelta(seconds=SESSION_SECONDS * 0.01)
     c.now = g.resume_at
     assert c.budget.gate().allowed == 1
-    assert resume_ahead(0.04, 10) == 0
+    assert Pace(used=50, share=.5, line=100, full_max=2, slow_max=4, margin=10).go == 0
 
 
 def test_bad_stored_hold_is_ignored(tmp_path):

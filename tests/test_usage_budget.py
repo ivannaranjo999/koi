@@ -107,10 +107,10 @@ def _paced(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_END, week=10):
 
 @pytest.mark.parametrize("pct,elapsed,pace,allowed", [
     (5, 10, "even", 3),     # behind pace
-    (20, 10, "even", 3),    # exactly at elapsed + margin
+    (17, 10, "even", 3),    # exactly at the even pace (10% of the 70% line) + margin
     (25, 10, "even", 1),    # slightly ahead
-    (40, 10, "even", 1),    # edge of the slow band
-    (41, 10, "even", 0),    # far ahead: wait
+    (37, 10, "even", 1),    # edge of the slow band
+    (38, 10, "even", 0),    # far ahead: wait
     (35, 0, "even", 0),
     (45, 10, "even", 0),
     (45, 10, "burst", 3),   # burst = old behaviour
@@ -123,9 +123,9 @@ def test_pace_table(cfg, tmp_path, pct, elapsed, pace, allowed):
 def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 41, 10).gate()
     assert g.allowed == 0 and "pacing" in g.reason
-    # resumes when elapsed reaches 13% (41 - 30 + the margin of 2), i.e. 3% of 5 h from now
+    # resumes when the even pace reaches 16%: half of the 54 points left to the 70% line is 27, minus the margin of 2 = 25
     now = _END - dt.timedelta(seconds=SESSION_SECONDS * 0.9)
-    assert g.resume_at == _END - dt.timedelta(seconds=SESSION_SECONDS * 0.87)
+    assert abs(g.resume_at - _END + dt.timedelta(seconds=SESSION_SECONDS * (1 - 16 / 70))) < dt.timedelta(milliseconds=1)
     assert now < g.resume_at <= _END
 
 
@@ -314,14 +314,14 @@ def _weekly(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_WEND, session=
 
 @pytest.mark.parametrize("pct,elapsed,allowed", [
     (5, 2, 3),      # early week, within margin
-    (20, 2, 0),     # early week, 18 ahead: wait
-    (9, 2, 1),      # early week, 7 ahead: 1 agent
+    (20, 2, 0),     # early week, 19 ahead: wait
+    (9, 2, 1),      # early week, 8 ahead: 1 agent
     (40, 2, 0),     # early week, far ahead: wait
-    (44, 40, 3),    # on pace
-    (47, 40, 1),    # 7 ahead (full 5, slow 10)
+    (32, 40, 3),    # on pace: 28 of the 70% line
+    (35, 40, 1),    # 7 ahead (full 5, slow 10)
     (55, 20, 0),    # over the band
-    (65, 80, 3),    # below pace at a fixed-line level
-    (69, 85, 3),
+    (55, 80, 3),    # below pace at a fixed-line level
+    (59, 85, 3),
 ])
 def test_week_pace_table(cfg, tmp_path, pct, elapsed, allowed):
     assert _weekly(cfg, tmp_path, pct, elapsed).gate().allowed == allowed
@@ -337,15 +337,16 @@ def test_week_pace_late_week_stop_line(cfg, tmp_path):
 def test_week_pace_wait_text_and_resume(cfg, tmp_path):
     g = _weekly(cfg, tmp_path, 40, 2).gate()
     assert g.allowed == 0
-    assert "week 40% used but 2% of the week has passed" in g.reason and "week to catch up" in g.reason
+    assert "week 40% used, even pace 1% (2% of the week passed), 38.6 ahead (limit +10)" in g.reason and "week to catch up" in g.reason
     now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.98)
-    assert g.resume_at == _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.68)  # goes on at 40 - 10 + 2 = 32% elapsed
+    # goes on when the even pace is 40 - 10 + 2 = 32% on its way to the 70% line
+    assert abs(g.resume_at - _WEND + dt.timedelta(seconds=WEEK_SECONDS * (1 - 32 / 70))) < dt.timedelta(milliseconds=1)
     assert now < g.resume_at <= _WEND
 
 
 def test_week_pace_slow_text(cfg, tmp_path):
-    g = _weekly(cfg, tmp_path, 47, 40).gate()
-    assert g.allowed == 1 and "week 47% used but 40% of the week has passed, 7 ahead (limit +10): pacing to 1 agent" in g.reason
+    g = _weekly(cfg, tmp_path, 35, 40).gate()
+    assert g.allowed == 1 and "week 35% used, even pace 28% (40% of the week passed), 7 ahead (limit +10): pacing to 1 agent" in g.reason
 
 
 def test_week_margin_is_configurable(cfg, tmp_path):
@@ -367,8 +368,8 @@ def test_week_unknown_reset_falls_back_to_fixed_line(cfg, tmp_path):
 
 
 def test_on_pace_session_not_slowed_by_fixed_line(cfg, tmp_path):
-    assert _paced(cfg, tmp_path, 60, 55).gate().allowed == 3  # on pace at 60%
-    assert _paced(cfg, tmp_path, 60, 55, pace="burst").gate().allowed == 1
+    assert _paced(cfg, tmp_path, 55, 75).gate().allowed == 3  # on pace at 55%
+    assert _paced(cfg, tmp_path, 55, 75, pace="burst").gate().allowed == 1
 
 
 def test_pace_config_values(tmp_path):
@@ -427,14 +428,14 @@ def test_api_month_cap_names_its_setting(cfg, tmp_path):
 
 
 def test_week_bands_default_and_custom(cfg, tmp_path):
-    assert _weekly(cfg, tmp_path, 38, 14).gate().allowed == 0  # 24 ahead
+    assert _weekly(cfg, tmp_path, 38, 14).gate().allowed == 0  # 28 ahead
     g = _weekly(cfg, tmp_path, 38, 14).gate()
-    assert g.resume_at and g.resume_at <= _WEND and "24 ahead (limit +10)" in g.reason
-    assert _weekly(cfg, tmp_path, 27, 20).gate().allowed == 1  # +7
-    assert _weekly(cfg, tmp_path, 23, 20).gate().allowed == 3  # +3
-    cfg.billing.pace_week_full, cfg.billing.pace_week_slow = 0.2, 0.3
-    assert _weekly(cfg, tmp_path, 38, 20).gate().allowed == 3
-    assert _weekly(cfg, tmp_path, 45, 20).gate().allowed == 1
+    assert g.resume_at and g.resume_at <= _WEND and "28.2 ahead (limit +10)" in g.reason
+    assert _weekly(cfg, tmp_path, 21, 20).gate().allowed == 1  # +7
+    assert _weekly(cfg, tmp_path, 17, 20).gate().allowed == 3  # +3
+    cfg.billing.pace_week_full, cfg.billing.pace_week_slow = 0.2, 0.3  # at 20% of the week at most 28 (half of 70 - 14)
+    assert _weekly(cfg, tmp_path, 32, 20).gate().allowed == 3
+    assert _weekly(cfg, tmp_path, 40, 20).gate().allowed == 1
     assert _weekly(cfg, tmp_path, 55, 20).gate().allowed == 0
 
 
@@ -464,8 +465,8 @@ def test_status_text_shows_week_line(cfg, tmp_path):
 # --- T-298: Gate.numbers (comma style, for the "Slowed to A of M agents: <numbers>" wording) ------------------
 def test_gate_numbers_for_each_slowdown_kind(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 25, 10).gate()  # session pace, slightly ahead
-    assert g.kind == "session_pace" and g.numbers == "session 25% used, 10% of the window passed"
-    assert _paced(cfg, tmp_path, 41, 10).gate().numbers == "session 41% used, 10% of the window passed, goes on at +28"
+    assert g.kind == "session_pace" and g.numbers == "session 25% used, even pace 7% (10% of the window passed), 18 ahead (limit +30)"
+    assert _paced(cfg, tmp_path, 41, 10).gate().numbers == "session 41% used, even pace 7% (10% of the window passed), 34 ahead (limit +30)"
     assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().numbers == "session 35% used, reset time unknown"
     cfg.billing.max_parallel = 3
     g = _sub(cfg, tmp_path, 55, 20).gate()
@@ -486,15 +487,15 @@ def test_gate_numbers_week_pace_has_ahead(cfg, tmp_path):
     cfg.billing.pace = "even"
     g = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now).gate()
     assert g.kind == "week_pace", g
-    assert g.numbers.startswith("week 40% used, 20% of the week passed, 20 ahead (limit +")
+    assert g.numbers.startswith("week 40% used, even pace 14% (20% of the week passed), 26 ahead (limit +10)")
 
 
 def test_gate_windows_and_cause_t299(cfg, tmp_path):
-    """T-299: every subscription gate carries its cause and one dict per window (used, passed, ahead, bands)."""
+    """T-299: every subscription gate carries its cause and one dict per window (used, passed, target, ahead, bands)."""
     g = _paced(cfg, tmp_path, 25, 10).gate()
     assert g.cause == "session_pace"
     s = next(w for w in g.windows if w["name"] == "session")
-    assert (s["pct"], s["passed"], s["ahead"], s["full"], s["slow"]) == (25, 10, 15, 10, 30)
+    assert (s["pct"], s["passed"], s["target"], s["ahead"], s["full"], s["slow"]) == (25, 10, 7, 18, 10, 30)
     assert next(w for w in g.windows if w["name"] == "week")["passed"] is None  # unknown reset
     assert _paced(cfg, tmp_path, 5, 10).gate().cause == ""  # full speed
 
