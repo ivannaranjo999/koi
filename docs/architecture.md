@@ -80,6 +80,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `release_recover.py` | the record of a release while it is published and what git says became of it; `ReleaseMixin.settle_release` acts on a leftover one (no engine import) |
 | `first_tool.py`, `tool_offer.py` | which AI tool a new project gets; the same choice through state.json and the request file for the dashboard |
+| `ci_results.py`, `ci_host.py`, `engine_parts/ci_watch.py`, `ci_results_doctor.py` | failing tests on the git host: watched commits, series, item and bug (pure); the requests to GitHub; `CiWatchMixin.ci_watch_tick` reads on its own worker thread; the lines of `koi doctor` |
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `image_refresh.py` | the job of a usage pause: agent image on an updated base, next tool update built ahead |
 | `package_cache.py` | the pip and npm downloads the runs of a project share: folder, variables for the runners, size limit |

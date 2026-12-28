@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi now notices when a project's tests on GitHub keep failing: after two failures in a row on the work branch, or one on a release, Needs you shows one item with the failed job and a link, and koi files one bug. It closes the item when the tests pass again. `koi doctor` shows the last result, `koi job show ci_results` the routine. Public repositories need no key; a private one needs `Actions: read` on the project's `GITHUB_TOKEN` ([docs](docs/merging.md#tests-on-github)) (T-591).
 - Dashboard: pressing a tab no longer shows two grey bars beside it. A pressed button or card now gets a tint inside its own shape, tabs and links only change colour, and the keyboard focus ring is no longer cut off (T-589).
 
 ## v0.14.12 (2026-12-28)

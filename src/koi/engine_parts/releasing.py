@@ -188,6 +188,7 @@ class ReleaseMixin:
         return tag[1:]
 
     def _complete_publish(self, rec: dict) -> None:
+        self._note_published(rec)
         if (problem := release_recover.complete(self.cfg.repo, rec)):
             self.notify(f"{self.cfg.name}: {rec['tag']} is released, but a branch here did not follow: {problem}",
                         kind="error", push=False)

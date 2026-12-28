@@ -44,6 +44,7 @@ Home answers "what do I need to do?".
 | New rule? | **Accept** or **Dismiss** a [house rule](roles.md#house-rules) an agent proposes |
 | Failed deploy or fetch | **Try again** or **Fetch again**, or **Dismiss** ([deploys](deploy.md), [fetches](data.md#seeing-and-repeating-a-fetch)) |
 | Agent tools | An update of the AI tools failed: follow the card, then **Done** |
+| Tests on the git host | The tests on GitHub keep failing: open the failed run. koi files a bug and closes the card when they pass; **Dismiss** hides it ([tests on GitHub](merging.md#tests-on-github)) |
 | koi health | A problem with koi itself, with its fix |
 
 ### AI tool of a new project
