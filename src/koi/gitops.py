@@ -10,13 +10,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from koi.gitcore import (  # noqa: F401  (re-exported)
-    AGENT_IDENTITY, GitError, git, ref_exists, tree_id, changed_files, base_ref, is_ancestor,
+    AGENT_IDENTITY, GitError, git, ref_exists, base_ref, is_ancestor,
     current_branch,
 )
 from koi.gitmerge import (  # noqa: F401  (re-exported)
-    merge_in_workspace, branch_base, merge_hotfix, merge_back, merge_many_in_workspace, is_union_file,
+    merge_in_workspace, branch_base, merge_back, is_union_file,
     _resolve_union, save_resolution, publish_merge, merge_into_workspace, merge_keep_conflict,
-    merge_base, unmerged_files, merging, abort_merge, conclude_merge, advance_local_branch,
+    unmerged_files, merging, abort_merge, conclude_merge, advance_local_branch,
     fast_forward_checkout, update_branch, merges_cleanly, is_merged,
 )
 from koi.gitremote import (  # noqa: F401  (re-exported)

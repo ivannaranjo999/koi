@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import copy
 import os
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from koi import deploy_config, effort as effort_mod, executors, local_ai, paths, remote_data_config, skills as skills_mod
+from koi import deploy_config, executors, local_ai, paths, remote_data_config, skills as skills_mod
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (  # noqa: F401  (re-exported)
@@ -23,8 +23,8 @@ from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
-    ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
-    GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LaneConfig, LimitsConfig, McpConfig, ProofConfig,
+    ISSUE_EVENTS, PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
+    GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
     RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
@@ -51,7 +51,6 @@ class Config:
     mcp: McpConfig = field(default_factory=McpConfig)
     skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
-    lane: LaneConfig = field(default_factory=LaneConfig)
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     runs: RunsConfig = field(default_factory=RunsConfig)
@@ -273,7 +272,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         skills=skills,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),
         sweep=_build(SweepConfig, raw.get("sweep")),
-        lane=_build(LaneConfig, raw.get("lane")),
         auto_ideas=_build(AutoIdeasConfig, raw.get("auto_ideas")),
         jobs=_build(JobsConfig, raw.get("jobs")),
         runs=_build(RunsConfig, raw.get("runs")),

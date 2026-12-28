@@ -275,7 +275,6 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
     rep = modelstats.report(s, type("C", (), {"models": ModelsConfig(),
                                               "roles": {}})(), NOW)
     assert any(r["model"] == "haiku" and r["out_of_turns"] == 12 for r in rep["rows"])
-    assert "no turns" in modelstats.report_text(rep)
 
 
 def test_no_lower_keeps_the_default_tier(tmp_path):

@@ -28,11 +28,11 @@ def overview(web):
     return json.loads(text)
 
 
-def test_gate_line_resume_time():
+def test_gate_text_resume_time():
     resume = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)).isoformat()
-    assert "back to full about" in ops.gate_line({**LIMITED, "resume_at": resume})
-    assert "back to full" not in ops.gate_line({**LIMITED, "resume_at": resume}, with_resume=False)
-    assert ops.gate_line(None) == "" and ops.gate_line({"allowed": 3, "max": 3, "message": "x"}) == ""
+    assert "back to full about" in ops.gate_text({**LIMITED, "resume_at": resume})
+    assert "back to full" not in ops.gate_text({**LIMITED, "resume_at": resume}, with_resume=False)
+    assert ops.gate_text(None) == "" and ops.gate_text({"allowed": 3, "max": 3, "message": "x"}) == ""
 
 
 def test_html_has_speed_line_and_setting_commands(web):

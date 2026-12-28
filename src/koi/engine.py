@@ -7,9 +7,7 @@ budget allows, release when due (`git.release: auto`). All ticket status changes
 from __future__ import annotations
 
 import datetime as dt
-import json
 import threading
-import time
 from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
@@ -23,14 +21,14 @@ from koi import config as config_mod
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
-from koi.workflow import BUILD_ROLES, END, Stage
+from koi.workflow import BUILD_ROLES, Stage
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
 from koi.engine_parts.common import (  # noqa: F401  re-exports
-    ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES, IDLE_STATES,
+    ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES,
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
-    MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, StreamStats, USAGE_WARN_AFTER, _brain_areas, _child_priority,
+    MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, USAGE_WARN_AFTER, _brain_areas, _child_priority,
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, parse_stream, read_result, role_for, run_role, run_stage, stage_of, touches_overlap,
+    integrate_statuses, read_result, role_for, run_role, run_stage, stage_of, touches_overlap,
 )
 from koi.engine_parts.architecture import ArchitectureMixin
 from koi.engine_parts.deploying import DeployMixin

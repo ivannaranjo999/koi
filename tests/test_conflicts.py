@@ -193,13 +193,12 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
 def test_fetch_merge_timing_after_a_resolver_counts_only_the_resumed_call(cfg, tmp_path, monkeypatch):
     # T-270: the resolver's time (here a clock jump of 1e6 s while it runs) must not end up in fetch_merge
     import time as time_mod
-    from koi import engine as engine_mod
     cfg.git.verify_command = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False  # the first _merge_from call stops at the conflict
     real = time_mod.monotonic
-    monkeypatch.setattr(engine_mod.time, "monotonic", lambda: real() + 1e6)
+    monkeypatch.setattr(time_mod, "monotonic", lambda: real() + 1e6)
     settle(e)
     e.check_runs()
     settle(e)

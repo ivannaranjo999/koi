@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import random
-from typing import Any
 
 from koi import damage_report, effort, escalation, executors, modelstats
 from koi.board import Ticket

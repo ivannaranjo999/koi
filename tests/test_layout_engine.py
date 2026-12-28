@@ -38,7 +38,7 @@ MIXINS = {
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
-    "integrate_statuses _norm_path touches_overlap StreamStats parse_stream read_result _coding_roles role_for "
+    "integrate_statuses _norm_path touches_overlap read_result _coding_roles role_for "
     "_child_priority _coding_complexity _brain_areas _now _tail _pr_body"
 ).split()
 

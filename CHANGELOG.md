@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- The settings `lane.solo` and `lane.solo_review` are gone: they promised that small tickets skip the review, which never happened in the workflows koi ships, so nothing changes there. An old `lane:` section is ignored; in a stage list of your own whose review has only the role `reviewer`, small tickets are now reviewed too (T-558).
+- Removed code that nothing in koi reached any more: old plain-text versions of reports, git helpers of the former batch merge, leftovers of the dashboard's MCP test button and unused colours. No command, setting or page changes. `DESIGN.md`, `README.md` and the docs describe the roles koi really has: builder, uiux, reviewer, resolver and architect (T-559).
 
 - Dashboard: three places in the top bar. The Pond (opens first) has only the water, a sentence on what happens and the idea box; Summary has Needs you, usage with a stop line and an even-pace line, Now (with Restart and Stop), Next, Done today and Released; Board is as before. `#/home` opens the Pond (T-564).
 

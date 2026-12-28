@@ -71,10 +71,8 @@ class McpGateMixin:
         mcp_health.record(self.store, res)
 
     def mcp_health_tick(self) -> None:
-        """Test requests, the interval check and down/recovered notices. Never raises."""
+        """The interval check and down/recovered notices. Never raises."""
         try:
-            for name in mcp_health.take_requests(self.store):
-                self._mcp_probe_submit(name)
             servers = self.cfg.mcp.parsed()
             used: dict[str, list[str]] = {}
             for st in self.cfg.workflow.stages:

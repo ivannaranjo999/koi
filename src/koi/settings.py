@@ -37,7 +37,7 @@ import yaml
 from koi import config as config_mod, paths, settings_aliases, settings_models, yamledit
 from koi.settings_registry import REGISTRY, _build_registry, _live, all_settings, find  # noqa: F401  (re-exported)
 from koi.settings_schema import (  # noqa: F401  (re-exported)
-    APPLIES_TO, GROUPS, LABELS, NOT_SETTINGS, RESET, SCOPES, SECRET_SCOPES, TYPES, Setting, _default, _Reset, label_for,
+    GROUPS, LABELS, NOT_SETTINGS, RESET, SCOPES, SECRET_SCOPES, TYPES, Setting, _default, _Reset, label_for,
 )
 from koi.settings_sections import (  # noqa: F401  (re-exported)
     _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, OWNER_ONLY, PROJECT_ONLY, RESTART_KEYS,

@@ -17,7 +17,7 @@ from typing import Callable
 from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
-from koi.pacing import (PACE_MARGIN, PACE_SLOW_BAND, SESSION_SECONDS, WEEK_SECONDS, PaceHold, pace_lines,  # noqa: F401
+from koi.pacing import (PACE_MARGIN, PACE_SLOW_BAND, SESSION_SECONDS, WEEK_SECONDS, PaceHold,  # noqa: F401
                         resume_ahead, resume_time, week_key)
 from koi.store import Store
 
