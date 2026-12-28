@@ -2,6 +2,7 @@
 
 import os
 import signal
+import socket
 import stat
 import subprocess
 import time
@@ -166,17 +167,27 @@ def wait_for(check, seconds=15):
     return found
 
 
+def answers(path):
+    """Whether something accepts connections on the unix socket `path`. After a crash its file is still there."""
+    with socket.socket(socket.AF_UNIX) as s:
+        try:
+            s.connect(str(path))
+        except OSError:
+            return False
+    return True
+
+
 def test_the_terminal_server_is_restarted_after_a_crash(box):
     base, home = box
     fake(base, "tmux", TMUX)
     sock = base / "term.sock"
     with subprocess.Popen(["bash", str(SCRIPT)], cwd=home, stderr=subprocess.PIPE, text=True) as p:
         try:
-            wait_for(sock.exists)
-            first, inode = server_pid(sock), sock.stat().st_ino
+            wait_for(lambda: answers(sock))
+            first = server_pid(sock)
             os.kill(first, signal.SIGKILL)
             wait_for(lambda: server_pid(sock) not in (0, first))
-            wait_for(lambda: sock.exists() and sock.stat().st_ino != inode)
+            wait_for(lambda: answers(sock))
             assert stat.S_IMODE(sock.stat().st_mode) == 0o600
             assert p.poll() is None  # the container, and the chat in it, keep running
         finally:

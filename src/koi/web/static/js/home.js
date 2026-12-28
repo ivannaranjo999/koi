@@ -1,4 +1,5 @@
-// ---- Home (T-478): the idea box, Needs you (needs.js), Now, Next, Done today, and the new-project question.
+// ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question (T-478, T-564).
+// Now, usage and Released are summary.js.
 const HOME_STAGES_OFF = new Set(["backlog","split","needs_human","paused","done","dropped"]);
 
 // Stage as small progress: one mark per working stage of the workflow, in board order; the plain name beside it.
@@ -26,33 +27,25 @@ function homeList(id, rows, data, empty){
   box.dataset.shown = key;
   redrawKeeping(box, rows.length ? rows : [el("li",{class:"muted","data-row":"none"}, empty)]);
 }
-// Now counts AI runs and work without AI alike (checks, merges, deploys): both are in the queue's `running`.
 function renderWork(d, snap){
-  const byId = new Map((d.tickets||[]).map(t=>[t.id, t]));
   const running = snap ? snap.running||[] : [];
   // koi names no next ticket while it is stopped or paused: show what is open, so a new project shows its idea.
   const named = snap ? snap.next||[] : [];
   const next = (named.length || running.length ? named
     : (d.tickets||[]).filter(t=>t.status==="planned"||t.status==="backlog").sort(byPriority)).slice(0,3);
-  const nowData = running.map(e=>[d.name, e.id, e.title, (byId.get(e.ticket)||{}).status, e.activity]);
-  homeList("#nowList", running.map(e=>{
-    const t = byId.get(e.ticket);
-    return homeItem(d, e.ticket, e.title || (e.activity||"background work").replace(/_/g," "), t ? stageSteps(d, t.status) : null);
-  }), [d.name, nowData], "Nothing is running.");
-  homeList("#nextList", next.map(e=>homeItem(d, e.id, e.title)), [d.name, next.map(e=>[e.id, e.title])], "Nothing is waiting to start.");
+  homeList("#nextList", next.map(e=>homeItem(d, e.id || e.ticket, e.title || ((d.tickets||[]).find(t=>t.id === (e.ticket || e.id))||{}).title)), [d.name, next.map(e=>[e.id, e.title])], "Nothing is waiting to start.");
   const done = d.done_today||[];
   homeList("#doneList", done.map(t=>doneItem(d, t)), [d.name, done], "Nothing finished yet today.");
 }
 function renderHome(o){
   const none = !o.projects.length, create = none || !!state.newProject;
-  $("#newProj").hidden = !create; $("#homeMain").hidden = create;
+  $("#newProj").hidden = !create; $("#homeCols").hidden = create; $("#ideaForm").hidden = create;
   renderHealth(o);
-  if (create) return;
-  const d = state.project && state.project.name===state.selected ? state.project : null;
+  const d = !create && state.project && state.project.name===state.selected ? state.project : null;
   const empty = !!d && !(d.tickets||[]).length && !d.closed.total;
-  $("#homeEmpty").hidden = !empty; $("#homeCols").hidden = !d || empty;
-  if (empty) $("#homeEmpty").textContent = "This project has nothing yet: send your first idea above and the team starts.";
-  if (d && !empty) renderWork(d, state.queue);
+  $("#homeEmpty").hidden = !empty;
+  if (empty) $("#homeEmpty").textContent = "This project has nothing yet: send your first idea on the Pond and the team starts.";
+  if (d) renderWork(d, state.queue);
 }
 
 // The idea box.
@@ -105,11 +98,11 @@ function projectCreated(o){
   if (!r.no_kai) return kaiShow(true, true, true);
   homeNote(`${r.project} is created and the team starts on your idea. kAI was not opened: ${r.no_kai}.`);
 }
-// No setup chat: Home says why. A kAI panel without a chat would only cover the page, so it closes; the kAI button opens it again.
+// No setup chat: the page says why. A kAI panel without a chat would only cover the page, so it closes; the kAI button opens it again.
 function setupFailed(r){
   homeNote(r.message, true);
   if (!kai.open || kai.ws) return;
   const inside = $("#kaiPanel").contains(document.activeElement);
   kaiShow(false);
-  if (inside) $("#homeNote button").focus();  // the idea box may still be hidden here
+  if (inside) $("#homeNote button").focus();  // the note sits above every place
 }

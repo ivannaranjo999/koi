@@ -8,30 +8,60 @@ Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves
 outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
 water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
 tickets, danger and what needs you. The pairing page looks the same.
+A pressed button or card is tinted inside its own shape; tabs and links only change colour.
 
 ## Open it
 
 `koi up` starts it in Docker on **http://localhost:7777**, and `koi down` stops it. `koi dash` starts it on its own,
 `koi dash --local` without Docker. It works without AI, except the kAI panel.
 
-The **top bar** is on every page: the project, one short status (click it for the reason), your Claude usage,
-**Pause**, **Stop all** (asks first), **Phone**, **Board**, **kAI** and light or dark. The koi logo goes Home.
+There are three places, named in the top bar: **Pond** (opens first), **Summary** and **Board**. Old addresses such as
+`#/home` open the Pond.
 
-On a phone the bar is one slim row that stays on top and gets slimmer as you scroll: the logo, the project (tap to
-switch), a status mark with your session and week usage (tap for the reason), **Board** and **⋯**. The **⋯** button opens
-the rest: usage with short reset times, **Pause**, **Stop all**, **Phone**, **kAI** and light or dark.
+The **top bar** is on every place: the places, the project, one short status (click it for the reason), your Claude usage,
+**Pause**, **Stop all** (asks first), **Phone**, **kAI** and light or dark. The koi logo goes to the Pond.
 
-## Home
+Each usage bar has two lines: **koi stops here** (your reserve) and **even pace** (where usage should be now, left out
+when koi does not know how much of the window has passed).
 
-Home answers "what do I need to do?".
+On a phone the bar is one slim row that stays on top: the logo, the three places, a status mark with your session and week
+usage (tap for the reason) and **⋯**, which opens the rest: the project, usage with short reset times, **Pause**,
+**Stop all**, **Phone**, **kAI** and light or dark.
+
+## Pond
+
+Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.");
+**needs you** opens Summary on *Needs you*. The sentence stands on the water itself, where the light is calm so that it
+reads well.
 
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
-- **Needs you**: everything that waits for you, answered in its card; hidden when empty. Each card says what it blocks,
-  and the cards that block something come first ([what it means](cli.md#what-koi-todo-lists)).
-- **Now, Next, Done today**: click a title to open the ticket. Done work shows its first picture.
-- **New project**: Home asks "What do you want to build?" when there is no project; later choose **+ New project…** in the
-  project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
+- **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
+  the project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
   opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
+- **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
+  a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
+  Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
+  tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
+  open; with many agents on a small screen the water grows and the page scrolls.
+
+The water stands still while another place is open or the browser tab is hidden. With reduced motion it is one still
+picture. Without WebGL it is plain water colour with the same fish. A slow device first gets a less sharp picture, then
+30 frames a second.
+
+## Summary
+
+"Today so far": everything to read or answer.
+
+- **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
+  blocks, and the cards that block something come first ([what it means](cli.md#what-koi-todo-lists)).
+- **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
+  state and the reset time.
+- **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
+  CPU and memory, plus the project's work without AI (checks, merges). An agent that may be stuck has a badge such as
+  `! looping`; **why** says what koi saw. A click on the title opens the live feed; **Stop** and **Restart** are the same
+  as there.
+- **Next, Done today**: click a title to open the ticket. Done work shows its first picture.
+- **Released**: the last versions koi published, with their time, automatic and manual alike.
 
 | Card in Needs you | What you do |
 |---|---|
@@ -50,21 +80,6 @@ Home answers "what do I need to do?".
 The form proposes the tool found on the machine koi runs on, or your setting `new_project_tool`. `local-ai` also asks
 for the model and the server address as seen from that machine. The page never asks for a key: run `koi doctor` when the
 project is there. While koi is not running the page cannot know the tools and proposes `claude`.
-
-## Pond
-
-**Pond** (in the top bar, under **⋯** on a phone, or **See all agents in the pond** under *Now*) shows every running agent
-of all projects, side by side: one card each, with its role, ticket, what it does now, the time so far, the cost (`known
-when it ends` while the tool tells none), the model and, when known, turns, changed files, tests, CPU and memory. An agent
-that may be stuck has a badge such as `! looping`; **why** says what koi saw. Those come first, then the longest running.
-The project name shows only when agents of more than one project run.
-
-The water at the top of the page has one koi for each running agent. A new agent swims in, an ended one swims out. Each fish has a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`). Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or tapping on the water makes ripples.
-
-The water stands still while another page is open, the browser tab is hidden or the pond is scrolled away. With reduced motion it is one still picture. Without WebGL it is plain water colour with the same fish. A slow device first gets a less sharp picture, then 30 frames a second.
-
-A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are the same as there. The list is what the
-[queue](queue.md) lists as running with an AI; checks and merges stay in Home and the Queue tab.
 
 ## Board
 
@@ -156,7 +171,7 @@ use the buttons there. If kAI cannot start, the panel says why and what to do.
 
 ## Settings and reports
 
-Settings and reports are `koi` commands; kAI proposes the same ones when you ask it. Old bookmarks open Home or the Board.
+Settings and reports are `koi` commands; kAI proposes the same ones when you ask it. Old bookmarks open the Pond or the Board.
 
 | You want | Command |
 |---|---|
@@ -204,7 +219,7 @@ To stay signed in:
 
 A link to koi on another website opens koi without the cookie (it is `SameSite=Strict`); the pairing page notices the valid login and goes on to the dashboard by itself.
 
-What is exposed: the same dashboard (Home, Board, tickets, actions, kAI) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request for data needs the paired-device cookie (`HttpOnly`, so no script can read it); without it a phone gets only the pairing page, its styles and icons. The local port is unchanged.
+What is exposed: the same dashboard (Pond, Summary, Board, tickets, actions, kAI) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request for data needs the paired-device cookie (`HttpOnly`, so no script can read it); without it a phone gets only the pairing page, its styles and icons. The local port is unchanged.
 
 **Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 

@@ -1,0 +1,25 @@
+/* ---------- Summary (T-564, js/summary.js): usage, the agents of Now, Released ---------- */
+body[data-place=summary] .placeh{font-family:var(--serif);font-weight:400;font-size:clamp(32px,4vw,44px)}
+.sumcol{display:flex;flex-direction:column;gap:28px;min-width:0}
+/* the column is narrow on every screen: name and numbers, the bar, the reset (as on phones) */
+#sumUsage{display:grid;gap:16px}
+#sumUsage .ubar{grid-template-columns:1fr auto auto auto}
+#sumUsage .uname,#sumUsage .upct,#sumUsage .upace,#sumUsage .uword{grid-row:1}
+#sumUsage .uname{font-weight:600}
+#sumUsage .utrack{grid-row:2;grid-column:1/-1}
+#sumUsage .ureset{grid-row:3;grid-column:1/-1}
+.ulegend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 0}
+.ulegend i{display:inline-block;width:2px;height:12px;margin-right:6px;vertical-align:-1px}
+.lpace{background:var(--text)}
+.lstop{background:var(--koi)}
+.nowhead{display:flex;flex-direction:column}
+.nowrow .ptitle{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;box-shadow:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.nowrow p{margin:2px 0}
+.nowfacts{display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
+.pphase{color:var(--run);font-weight:600}
+.pwhy{border:0;background:none;padding:0}
+.pwhy summary{display:inline-flex;align-items:center;min-height:var(--tap);min-width:var(--tap);cursor:pointer;color:var(--muted);text-decoration:underline}
+.pwhy ul{margin:0;padding-left:18px}
+.nowrow .runctl{display:flex;gap:8px;margin-top:6px}
+.nowrow .runctl button{min-height:var(--tap);min-width:var(--tap)}
+.homelist li.rel{display:flex;justify-content:space-between;gap:12px}

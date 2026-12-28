@@ -72,7 +72,7 @@ what it does, why it fits and which role gets it. "None needed" is a normal answ
 
 ### A new project from the dashboard
 
-"What do you want to build?" on Home creates the project, files your idea as a ticket and then opens the same kind of chat
+"What do you want to build?" on the Pond creates the project, files your idea as a ticket and then opens the same kind of chat
 in the kAI panel. kAI knows your idea and its ticket, so it files none: it talks about the stack, the commands and who
 merges, while the agents can already work. The first time, its image is built, which takes minutes; koi goes on meanwhile.
 
@@ -80,7 +80,7 @@ merges, while the agents can already work. The first time, its image is built, w
 |---|---|
 | Docker is missing or kAI cannot start | the project and the idea are there, and the page says why. Fix it and open kAI: the setup chat opens then. koi forgets it when it restarts: say "set up NAME" in kAI |
 | subscription without a Claude token | kAI opens with Claude Code's login screen |
-| the project uses another tool and no Claude credential is set | kAI is not opened, and Home says so |
+| the project uses another tool and no Claude credential is set | kAI is not opened, and the page says so |
 | the name is taken | nothing is created; the page says so and keeps your text |
 | the dashboard cannot show the terminal (`koi dash --local`) | the setup chat is in `koi chat` |
 
@@ -151,8 +151,9 @@ shows kAI is disconnected (the dashboard closes its panel), and Claude Code star
 ends with an error, the terminal stays open: press Enter to start it again.
 
 The container is kept while nothing changed. It is recreated, and the chat continued, when koi's code, the
-list of projects, an `.env` file, `kai.model` or the billing mode changed. koi checks this each time kAI is
-opened.
+list of projects, the `.env` files, `kai.model` or the billing mode changed. koi checks this each time kAI is
+opened. An `.env` file counts as changed when it is new, replaced, or deleted and made again; an edit in place
+keeps the container (except on a disk that stores no creation times).
 
 It gets the Claude login of the machine-wide billing mode: `CLAUDE_CODE_OAUTH_TOKEN` (subscription) or
 `ANTHROPIC_API_KEY` (api) from `config/secrets.env` or your environment, not from a project's `.env`. If you

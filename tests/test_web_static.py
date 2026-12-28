@@ -21,7 +21,7 @@ def test_every_tab_button_has_a_pane_that_the_switcher_hides():
     assert buttons == ["board", "deps", "queue"]
     # the switcher sets `hidden` on the pane of every tab of the Board place
     assert 'for (const t of PLACES.board.tabs) $("#tab-"+t).hidden' in HTML, "tab switcher loop not found"
-    assert 'board:{title:"Board", tabs:["board","deps","queue"]}' in HTML
+    assert 'board:{title:"Board", head:"Board", tabs:["board","deps","queue"]}' in HTML
     for name in buttons:
         assert f'id="tab-{name}"' in HTML, f"no pane for tab {name}"
 

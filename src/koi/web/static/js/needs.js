@@ -1,4 +1,4 @@
-// ---- Needs you (T-478): one list of everything that waits for the person, answered in place on Home.
+// ---- Needs you (T-478): one list of everything that waits for the person, answered in place on Summary.
 // Sources: gates, held tickets and failed deploys (gates.js, holds.js),
 // human steps and data (GET /api/actions) and koi's health alerts. Agent text only goes in through el().
 async function loadNeeds(){
@@ -12,7 +12,7 @@ async function loadNeeds(){
 function showNeedsCount(n){
   $("#needsN").textContent = n ? String(n) : "";
   if (n !== showNeedsCount.n) $("#needsSay").textContent = n ? `${n} thing${n===1?" needs":"s need"} you.` : showNeedsCount.n ? "Nothing needs you now." : "";
-  showNeedsCount.n = n || 0; setTitle();
+  showNeedsCount.n = n || 0; setTitle(); drawSentence();
 }
 // An answered card goes away with the button that was pressed: the keyboard goes on from the heading, not from the top.
 function keepNeedsFocus(on){

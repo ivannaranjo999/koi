@@ -3,6 +3,7 @@ const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"]
 const $ = s => document.querySelector(s);
 // light/dark: follows the system until the toggle is used; the choice is kept in localStorage
 function themeNow(){ return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
+document.addEventListener("touchstart", ()=>{}, {passive:true});  // iOS Safari shows :active only with a touch listener (press.css)
 document.getElementById("themeBtn").addEventListener("click", () => {
   const next = themeNow() === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next; try { localStorage.setItem("koi.theme", next); } catch (e) {}

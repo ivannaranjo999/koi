@@ -3,9 +3,8 @@
 .skip:focus{top:8px}
 .placeh{grid-column:1/-1;margin:0;color:var(--navy);font-family:var(--serif);font-size:var(--fs-2xl);font-weight:400;outline:none}
 main:focus{outline:none}
-body:not([data-place=home]) .home-only{display:none}
-body[data-place=home] #projPanel{display:none}
-body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
+body:not([data-place=board]) #projPanel{display:none}
+body:not([data-place=summary]) main{grid-template-columns:minmax(0,1fr)}
 .tabs{overflow-x:auto}
 @media (max-width: 700px){
   .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
@@ -41,7 +40,7 @@ table.rows tbody tr:last-child td{border-bottom:0}
 }
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
-/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
+/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Summary and the board header, details dialog. */
 .speedline.warn{color:var(--warn);border-color:var(--warn-line)}
 .speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
 #projPanel .speedline{width:auto;max-width:48ch;margin:0}
