@@ -151,8 +151,9 @@ shows kAI is disconnected (the dashboard closes its panel), and Claude Code star
 ends with an error, the terminal stays open: press Enter to start it again.
 
 The container is kept while nothing changed. It is recreated, and the chat continued, when koi's code, the
-list of projects, an `.env` file, `kai.model` or the billing mode changed. koi checks this each time kAI is
-opened.
+list of projects, the `.env` files, `kai.model` or the billing mode changed. koi checks this each time kAI is
+opened. An `.env` file counts as changed when it is new, replaced, or deleted and made again; an edit in place
+keeps the container (except on a disk that stores no creation times).
 
 It gets the Claude login of the machine-wide billing mode: `CLAUDE_CODE_OAUTH_TOKEN` (subscription) or
 `ANTHROPIC_API_KEY` (api) from `config/secrets.env` or your environment, not from a project's `.env`. If you

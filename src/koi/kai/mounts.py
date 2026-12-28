@@ -12,6 +12,7 @@ from pathlib import Path
 from koi import config as config_mod
 from koi import mounts as data_mounts
 from koi import paths
+from koi.kai import birth
 
 ENV_EXAMPLES = (".env.example", ".env.sample", ".env.template")  # committed on purpose, no values
 
@@ -33,15 +34,17 @@ class Plan:
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (project, why its repo is not there)
 
     def identity(self) -> list[list]:
-        """The hidden files as inodes. A file replaced by rename loses its cover, so a new inode must count
-        as a change even though its path is the same."""
+        """The hidden files themselves, not their paths: a file that is replaced, or deleted and made again, loses
+        its cover, so it must count as a change. The inode number alone does not tell: ext4 gives a deleted file's
+        number to the next new one. The creation time does, and an edit in place keeps it. A disk without creation
+        times falls back to the change time: kAI then also restarts after an edit, but never misses a new file."""
         out = []
         for path in self.hidden:
             try:
                 st = path.stat()
-                out.append([str(path), st.st_dev, st.st_ino])
+                out.append([str(path), st.st_dev, st.st_ino, birth.born_ns(path) or st.st_ctime_ns])
             except OSError:
-                out.append([str(path), 0, 0])
+                out.append([str(path), 0, 0, 0])
         return out
 
 
