@@ -28,7 +28,7 @@ class LearningConfig:
     enabled: bool = True
     max_worse: float = 0.10  # a cheaper model may score this far below the best one
     min_samples: int = 5  # judged runs a model needs before it counts
-    explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets)
+    explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets, see modelstats.choose)
     half_life_days: float = 30  # older runs weigh less
     damage_weight: float = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)
 

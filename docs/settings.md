@@ -219,7 +219,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `models.default_complexity` | enum | `medium` | small \| medium \| large | no | project and machine-wide | complexity of tickets no agent has rated |
 | `models.escalate` | bool | `true` |  | no | project and machine-wide | failed attempts or rejections move the next run up a tier |
 | `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up |
-| `models.quality_bias` | enum | `quality` | cost \| balanced \| quality | no | project and machine-wide | where code is written and reviewed (builder, reviewer), cost: cheapest good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets. `koi models` shows the expected cost |
+| `models.quality_bias` | enum | `quality` | cost \| balanced \| quality | no | project and machine-wide | where code is written and reviewed (builder, reviewer), cost: the medium tier, then the cheapest good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets, where a small share of first builds tries the medium tier (`models.learning.explore_rate`). `koi models` shows the expected cost |
 | `brain.enabled` | bool | `true` |  | no | project and machine-wide | give agents the project brain and update it after merges |
 | `brain.path` | path | `null` | or null | no | project and machine-wide | where the notes live (null: projects/<n>/brain) |
 | `brain.max_note_lines` | int | `60` | ≥ 1 | no | project and machine-wide | longer notes are split into an index and sub-notes |
@@ -267,7 +267,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
 | `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |
-| `models.learning.explore_rate` | float | `0.1` | 0–1 | no | project and machine-wide | chance to try one tier below the default (never on sensitive tickets) |
+| `models.learning.explore_rate` | float | `0.1` | 0–1 | no | project and machine-wide | chance to try one tier below the default (never on sensitive tickets; of the work `models.quality_bias` lifts only the first build of a medium ticket) |
 | `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | project and machine-wide | older runs count half as much every this many days |
 | `models.learning.damage_weight` | float | `1.0` | 0–1 | no | project and machine-wide | how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore) |
 | `models.tools.<tool>.<tier>` | str | `""` |  | no | project and machine-wide | model this agent tool uses for the tier; empty = the tool's own default model (codex: its own choice; local-ai: `local.model`) |

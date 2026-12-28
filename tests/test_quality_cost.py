@@ -66,3 +66,13 @@ def test_no_rows_without_a_change(cfg, store):
     assert est["rows"] == [] and est["total_week_delta"] == 0
     cfg.models = _build_models({"quality_bias": "cost"})
     assert quality_cost.estimate(store, cfg)["rows"] == []
+
+
+def test_the_builder_has_an_expected_cost(cfg, store):
+    """`quality` builds medium tickets on opus; with `cost` they would run on sonnet (T-581)."""
+    add(store, "builder", "sonnet", 6, 1.0)
+    add(store, "builder", "opus", 24, 3.0)
+    r = quality_cost.estimate(store, cfg)["rows"][0]
+    assert (r["role"], r["before"], r["after"], r["week_delta"]) == ("builder", "sonnet", "opus", pytest.approx(14))
+    cfg.models = _build_models({"quality_bias": "balanced"})
+    assert quality_cost.estimate(store, cfg)["rows"] == []

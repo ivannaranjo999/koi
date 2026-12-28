@@ -11,6 +11,7 @@ from koi.board import Ticket
 # outcomes of runs in which the agent never did its work: they say nothing about where a stage started
 _NOT_RUN = ("infra", "start_failed", "no_credential")
 SMALL_FIX = "small fix:"  # how the reason of a cheap fix round starts (koi.fix_rounds)
+EXPLORE = "explore:"  # how the reason of a run that tries a cheaper model starts (koi.modelstats)
 CAUSES = ("escalation", "default", "learned", "fixed", "other")
 
 
@@ -75,7 +76,7 @@ def origin(store, t: Ticket, role: str, tool: str, complexity: str, risk: str, o
 
 
 def is_learned(reason: str) -> bool:
-    return reason.startswith(("learned:", "explore:", "kept on "))  # a kept run repeats a learned choice
+    return reason.startswith(("learned:", EXPLORE, "kept on "))  # a kept run repeats a learned choice
 
 
 def run_cause(row) -> str:

@@ -146,8 +146,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                                {"choices": config_mod.TIERS}),
         "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
         "escalate_after": ("int", "models", "failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up", {"min": 1}),
-        "quality_bias": ("enum", "models", "where code is written and reviewed (builder, reviewer), cost: cheapest "
-                         "good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets. "
+        "quality_bias": ("enum", "models", "where code is written and reviewed (builder, reviewer), cost: the medium "
+                         "tier, then the cheapest good-enough model; balanced: the large tier on large tickets; quality: also on "
+                         "medium tickets, where a small share of first builds tries the medium tier (`models.learning.explore_rate`). "
                          "`koi models` shows the expected cost", {"choices": quality_bias.BIASES}),
     }),
     "brain": (config_mod.BrainConfig, {

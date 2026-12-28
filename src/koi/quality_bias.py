@@ -1,8 +1,9 @@
 """`models.quality_bias`: how much success weighs against cost where code is written and reviewed. Pure functions.
 
-`cost` leaves the cheap default routing and learning alone, `balanced` lifts large tickets to the strongest tier,
-`quality` medium ones too. Small tickets and every other role always keep the cheap routing. The cost of the choice
-is estimated in quality_cost.py."""
+`cost` leaves the cheap default routing (the medium tier for every build) and learning alone, `balanced` lifts large
+tickets to the strongest tier, `quality` medium ones too. Learning never picks a lower tier for lifted work; the one
+exception is a small share of first medium builds that try the medium tier (`ModelsMixin._first_normal_build`). Small
+tickets and every other role always keep the cheap routing. The cost of the choice is estimated in quality_cost.py."""
 
 from __future__ import annotations
 
