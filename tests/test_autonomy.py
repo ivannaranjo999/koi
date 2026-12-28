@@ -102,7 +102,7 @@ def _with_remote(cfg, tmp_path):
 
 def test_auto_merge_pushes_to_main_and_cleans_up(cfg, tmp_path):
     remote = _with_remote(cfg, tmp_path)
-    cfg.git.verify_command = "python3 -m pytest -q"
+    cfg.commands.verify = "python3 -m pytest -q"
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Ship it")
     run_until_quiet(e)
@@ -119,7 +119,7 @@ def test_auto_merge_pushes_to_main_and_cleans_up(cfg, tmp_path):
 
 def test_failed_verification_sends_ticket_back(cfg, tmp_path):
     remote = _with_remote(cfg, tmp_path)
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e = make_engine(cfg, happy_agent)
     e.runner.verify_result = (1, "1 failed")
     t = e.board.create("Breaks main")

@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, paths, settings_aliases, settings_models, yamledit
+from koi import config as config_mod, paths, settings_models, yamledit
 from koi.settings_registry import REGISTRY, _build_registry, _live, all_settings, find  # noqa: F401  (re-exported)
 from koi.settings_schema import (  # noqa: F401  (re-exported)
     GROUPS, LABELS, NOT_SETTINGS, RESET, SCOPES, SECRET_SCOPES, TYPES, Setting, _default, _Reset, label_for,
@@ -85,15 +85,6 @@ def _lookup(data: Any, path: list[str]) -> tuple[bool, Any]:
     return True, data
 
 
-def _lookup_named(data: Any, path: list[str]) -> tuple[bool, Any]:
-    """_lookup, falling back to the key's old names in the same file."""
-    for p in (path, *settings_aliases.old_paths(path)):
-        present, value = _lookup(data, p)
-        if present:
-            return True, value
-    return False, None
-
-
 def _default_for(s: Setting, scope: str, name: str | None) -> Any:
     """The built-in default; that of `models.routing.*` depends on the `models.quality_bias` in force."""
     if not s.key.startswith("models.routing."):
@@ -117,7 +108,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    present, value = _lookup_named(data, _path_for(s, scope))
+    present, value = _lookup(data, _path_for(s, scope))
     default = _default_for(s, scope, name)
     if not present:
         value = default
@@ -172,14 +163,10 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
             new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
         elif value is RESET:
             new = yamledit.delete_key(new, _path_for(s, scope))
-            if scope == "global_default" or settings_aliases.old_names(s.key):
+            if scope == "global_default" or s.key == "commands.verify":
                 new = _prune_empty(new, _path_for(s, scope)[:-1])
         else:
             new = yamledit.set_value(new, _path_for(s, scope), value)
-        if scope not in SECRET_SCOPES:
-            new = settings_aliases.drop_old(new, _path_for(s, scope), yamledit.delete_key, _prune_empty)
-    if new != old and scope in ("global", "global_default"):
-        new = _migrate_legacy(new)
     if new == old:
         if scope in SECRET_SCOPES and file_for(scope, name).exists():
             file_for(scope, name).chmod(0o600)
@@ -189,7 +176,7 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
 
 
 def _prune_empty(text: str, path: list[str]) -> str:
-    """Remove `path` and its parents while they are empty, so no `defaults:` (null) is left in the file."""
+    """Remove `path` and its parents while they are empty, so no `defaults:` or `commands:` (null) is left in the file."""
     while path:
         ok, value = _lookup(yaml.safe_load(text) if text.strip() else None, path)
         if not ok or value not in (None, {}):
@@ -197,17 +184,6 @@ def _prune_empty(text: str, path: list[str]) -> str:
         text = yamledit.delete_key(text, path)
         path = path[:-1]
     return text
-
-
-def _migrate_legacy(text: str) -> str:
-    """A top-level `max_parallel` in koi.yaml becomes `defaults.billing.max_parallel` (only if that is unset)."""
-    data = yaml.safe_load(text) if text.strip() else None
-    if not isinstance(data, dict) or "max_parallel" not in data:
-        return text
-    old = data["max_parallel"]
-    if isinstance(old, int) and not isinstance(old, bool) and old >= 1 and not _lookup(data, ["defaults", "billing", "max_parallel"])[0]:
-        text = yamledit.set_value(text, ["defaults", "billing", "max_parallel"], old)
-    return yamledit.delete_key(text, ["max_parallel"])
 
 
 def set_value(scope: str, name: str | None, key: str, value: Any) -> Path | None:
@@ -271,7 +247,7 @@ def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    return _lookup_named(data, path)
+    return _lookup(data, path)
 
 
 class _IndentedDumper(yaml.SafeDumper):

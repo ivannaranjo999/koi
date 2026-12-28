@@ -35,7 +35,7 @@ def proj(repo, monkeypatch, folder):
 
 def run(*argv):
     try:
-        return cli.main(["skills", *argv])
+        return cli.main(["skill", *argv])
     except SystemExit as e:  # koi exits through SystemExit for refusals
         return e.code
 
@@ -161,7 +161,7 @@ def test_remove_unknown(proj):
 
 def test_no_action_is_usage_error(proj):
     with pytest.raises(SystemExit) as e:
-        cli.main(["skills"])
+        cli.main(["skill"])
     assert e.value.code != 0
 
 

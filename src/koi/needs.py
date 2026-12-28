@@ -105,12 +105,22 @@ def _listed_otherwise(t) -> bool:
     return t.meta.get("return_to") == "done" and bool(human_actions.blocking_open(t))
 
 
+def done_command(tid: str) -> str:
+    """The command that marks a ticket done by hand."""
+    return f"koi edit {tid} --status done"
+
+
+def finishes(n: Need) -> bool:
+    """Marking it done is what the person does: the work is merged."""
+    return n.command == done_command(n.ticket)
+
+
 def hold_command(t, reason: str, cfg=None, store=None) -> str:
     """What a person runs to let the ticket go on. Where a plain retry would end in the same hold at once, the
     command also removes its cause."""
     retry = f"koi retry {t.id}"
     if t.meta.get("return_to") == "done":  # merged already: working on it again would be wrong
-        return f"koi done {t.id}"
+        return done_command(t.id)
     if wants_answer(reason):
         return f'{retry} --note "your answer"'
     if cfg is not None and store is not None and reason.startswith("ticket budget of $"):
@@ -125,7 +135,7 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
 
 def chat_command(tid: str, command: str) -> str:
     """The Telegram form of a `hold_command`, "" when there is none."""
-    return {f"koi retry {tid}": f"/retry {tid}", f"koi done {tid}": f"/done {tid}",
+    return {f"koi retry {tid}": f"/retry {tid}", done_command(tid): f"/done {tid}",
             f'koi retry {tid} --note "your answer"': f"/retry {tid} your answer"}.get(command, "")
 
 
@@ -202,7 +212,7 @@ def todo(n: Need) -> str:
         return "apply the setting, or change it yourself and mark this done"
     if n.kind != "hold":
         return _TODO[n.kind]
-    if n.command.startswith("koi done "):
+    if finishes(n):
         return "mark it done: the work is merged"
     if n.command.startswith("koi config set "):
         return "raise the limit, then retry"

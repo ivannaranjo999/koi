@@ -30,7 +30,7 @@ def home(tmp_path, monkeypatch):
     # the real `python -m koi smoke` subprocess must import this checkout's code
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(filter(None, [str(SRC), os.environ.get("PYTHONPATH")])))
     (h / "config").mkdir(parents=True)
-    (h / "config" / "koi.yaml").write_text("max_parallel: 2\ndashboard: false\n")
+    (h / "config" / "koi.yaml").write_text("defaults:\n  billing: {max_parallel: 2}\ndashboard: false\n")
     return h
 
 
@@ -146,6 +146,17 @@ def test_cli_smoke_prints_json(home, tmp_path, capsys):
     projects.init_project(make_repo(tmp_path, "alpha"), "alpha")
     assert cli.main(["smoke"]) == 0
     assert json.loads(capsys.readouterr().out) == {"projects": {"alpha": "ok"}}
+
+
+def test_a_koi_yaml_the_new_code_cannot_load_keeps_the_old_code(home, tmp_path):
+    """The projects load, but `koi up` could not start: no restart into it (real `python -m koi smoke`)."""
+    projects.init_project(make_repo(tmp_path, "alpha"), "alpha")
+    (home / "config" / "koi.yaml").write_text("max_parallel: 2\n")
+    sup = sup_with(["alpha"])
+    ok, reason = sup.smoke_check()
+    assert not ok and "unknown GlobalConfig keys: max_parallel" in reason
+    sup.maybe_restart()
+    assert not sup.restart_requested
 
 
 def test_smoke_is_hidden_from_the_command_list(capsys):

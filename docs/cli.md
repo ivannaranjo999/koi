@@ -70,11 +70,11 @@ A ticket in an approve stage waits for your OK. `koi todo` lists these gates fir
 - `koi todo done T-3 G1` says OK.
 - `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`.
 
-A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi done`, `koi edit --status done` and `koi move … done` refuse while a gate is open. See [approval gates](workflow.md#approval-gates).
+A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi edit --status done` refuses while a gate is open. See [approval gates](workflow.md#approval-gates).
 
 ### Closing or pausing a ticket
 
-When you close a ticket (`koi edit T-3 --status done`, `koi done T-3`), pause it (`koi pause T-3`) or move it to
+When you close a ticket (`koi edit T-3 --status done`), pause it (`koi pause T-3`) or move it to
 another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
 tick or two: its agent (any AI tool, any runner), its command stage and its merge tests. The same
 holds for the dashboard, Telegram and kAI. The answer says so when something was running.
@@ -88,7 +88,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 
 ### Dropping a ticket
 
-`koi drop T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails.
+`koi drop T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `koi edit T-3 --status done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails.
 
 - What works on the ticket stops first, as [above](#closing-or-pausing-a-ticket).
 - The ticket leaves `koi ls` and `koi status`, moves to the Done column of the board with the tag `dropped` and its reason, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi ls -s dropped`.
@@ -148,11 +148,6 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
 
-**Older names still work** and are hidden from help, so scripts keep working: `goal` and `new` (now `idea`,
-`idea --ready`), `why` (`show`), `queue` (`ls --queue`), `done` and `move` (`edit --status`), `actions`
-(`todo`; its `list`/`resolve`/`apply`), `jobs` and `skills` (`job`, `skill`), and `service`, `image`,
-`brain`, `ci-check`, `uninstall` (now under `system`).
-
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi system service` explains `install`, `uninstall` and `status`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
 
 ### koi status and koi ls
@@ -187,7 +182,7 @@ Like docker or kubectl, and the same for every command (T-383):
 
 Run a command in a terminal **without** its required arguments and koi asks for them, with defaults in brackets:
 
-- `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
+- `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
 - **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "It is a bug" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The builder classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
 - `koi show`, `why`, `retry`, `edit`: pick a ticket from a numbered list (`edit` without a flag then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.

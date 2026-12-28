@@ -93,7 +93,7 @@ else
   die "koi was installed but the koi command was not found. Add $BIN_DIR to PATH and run: koi doctor"
 fi
 
-# ---- record how koi was installed (read by `koi update` and `koi uninstall`)
+# ---- record how koi was installed (read by `koi update` and `koi system uninstall`)
 printf '{"method": "%s", "source": "%s", "version": "%s", "bin": "%s", "installed": "%s"}\n' \
   "$KOI_INSTALLER" "$KOI_REPO" "$REF" "$KOI_BIN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$KOI_HOME/state/install.json"
 
@@ -118,7 +118,7 @@ fi
 
 # ---- first checks
 if [ "$DOCKER" = 1 ]; then
-  "$KOI_BIN" image build </dev/null || warn "the agent image build failed; run '$KOI image build' later."
+  "$KOI_BIN" system image build </dev/null || warn "the agent image build failed; run '$KOI system image build' later."
 fi
 "$KOI_BIN" doctor </dev/null || true
 
@@ -129,5 +129,5 @@ koi $REF is installed. Next:
   $KOI project new my-app --idea "what you want built"     # or: $KOI project add ~/Code/your-repo
   $KOI up -d                                                # starts the team and the dashboard
   open http://localhost:7777                                # the dashboard
-Update later with '$KOI update'; remove with '$KOI uninstall'. Your data lives in $KOI_HOME.
+Update later with '$KOI update'; remove with '$KOI system uninstall'. Your data lives in $KOI_HOME.
 EOT

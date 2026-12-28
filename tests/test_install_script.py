@@ -73,7 +73,7 @@ def test_uv_install(env):
     assert data["source"] == "https://example.invalid/koi.git"
     assert data["bin"] == str(home / ".local/bin/koi")
     assert "docker info" in " ".join(calls(log))
-    assert "koi image build" in calls(log) and "koi doctor" in calls(log)  # doctor failing is not fatal
+    assert "koi system image build" in calls(log) and "koi doctor" in calls(log)  # doctor failing is not fatal
     assert "koi up -d" in r.stdout and "http://localhost:7777" in r.stdout
 
 
@@ -98,7 +98,7 @@ def test_no_tags_uses_main_and_no_docker_skips_image(env):
     r = run(e)
     assert r.returncode == 0, r.stderr
     assert json.loads((home / ".koi/state/install.json").read_text())["version"] == "main"
-    assert "koi image build" not in calls(log)
+    assert "koi system image build" not in calls(log)
     assert "docker" in r.stderr
 
 
@@ -155,14 +155,14 @@ def test_a_named_tool_reaches_the_command_and_the_image(koi_env, variable, args,
         e["KOI_TOOLS"] = variable
     r = run(e, *args)
     assert r.returncode == 0, r.stderr
-    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS={tools}]" for c in (f"system tool {tools}", "image build", "doctor")]
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS={tools}]" for c in (f"system tool {tools}", "system image build", "doctor")]
 
 
 def test_no_choice_and_no_terminal(koi_env):
     e, log = koi_env
     r = run(e)
     assert r.returncode == 0 and "tty" not in r.stderr
-    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS=]" for c in ("system tool", "image build", "doctor")]
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS=]" for c in ("system tool", "system image build", "doctor")]
 
 
 def test_an_older_koi_without_the_command_still_installs(koi_env):
@@ -170,7 +170,7 @@ def test_an_older_koi_without_the_command_still_installs(koi_env):
     e.update(TOOL_FAILS="1", KOI_TOOLS="codex")
     r = run(e)
     assert r.returncode == 0 and "no AI tool was chosen" in r.stderr
-    assert "koi image build [KOI_TOOLS=]" in calls(log)
+    assert "koi system image build [KOI_TOOLS=]" in calls(log)
 
 
 @pytest.mark.parametrize("args", [["--bogus"], ["codex"], ["--tool"], ["--tool", ""], ["--tool="]])
@@ -210,4 +210,4 @@ def test_curl_pipe_sh_asks_once_in_a_terminal(koi_env):
             sent = True
     assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0, seen
     os.close(fd)
-    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi system tool", "answer=codex", "koi image build", "koi doctor"]
+    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi system tool", "answer=codex", "koi system image build", "koi doctor"]

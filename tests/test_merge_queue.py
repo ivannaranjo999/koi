@@ -42,7 +42,7 @@ class Gates:
 
 
 def _engine(cfg):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     cfg.git.auto_merge = True
     (cfg.repo / "shared.py").write_text("".join(LINES))
     git("add", ".", cwd=cfg.repo)

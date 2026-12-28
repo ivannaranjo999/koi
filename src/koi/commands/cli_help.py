@@ -1,5 +1,5 @@
-"""koi's help layout: the grouped command list (`koi -h`), the older names that still work, and the
-verb aliases (list -> ls, remove -> rm) every noun group accepts."""
+"""koi's help layout: the grouped command list (`koi -h`) and the verb aliases (list -> ls, remove -> rm) every
+noun group accepts."""
 from __future__ import annotations
 
 import argparse
@@ -51,14 +51,6 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("system", "service, image, tool, brain, ci-check, uninstall"),
     ]),
 ]
-
-# Older command names that still work (hidden from help) -> the current way to say it.
-COMMAND_ALIASES = {
-    "goal": "idea", "new": "idea --ready", "queue": "ls", "done": "edit ID --status done",
-    "move": "edit ID --status S", "actions": "todo", "jobs": "job", "skills": "skill",
-    "service": "system service", "image": "system image", "brain": "system brain",
-    "uninstall": "system uninstall", "ci-check": "system ci-check",
-}
 
 
 class _Choices(tuple):

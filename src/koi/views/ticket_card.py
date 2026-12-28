@@ -176,7 +176,7 @@ def next_step(t, st: State, store, alive: bool = True) -> str:
     if code == "no_branch":
         return f"koi retry {t.id} --to in_progress"
     if code == "auto_merge_off":
-        return f"merge its branch, then: koi done {t.id}"
+        return f"merge its branch, then: {needs.done_command(t.id)}"
     verb = "goes on" if code.startswith("check_") or st.reasons[0].get("blocks") == "merge" else "starts"
     return f"{verb} by itself {when_clears(st.reasons[0])}".rstrip()
 

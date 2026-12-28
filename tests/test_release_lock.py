@@ -75,7 +75,7 @@ def test_never_deletes_someone_elses_lock(tmp_path):
 
 def test_engine_second_release_refuses_while_first_runs(cfg, tmp_path):
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     e = make_engine(cfg, happy_agent)
     started, go = threading.Event(), threading.Event()
     real = e.runner.run_command
@@ -104,7 +104,7 @@ def test_engine_second_release_refuses_while_first_runs(cfg, tmp_path):
 
 def test_engine_stale_lock_cleared_and_removed_after_failure(cfg, tmp_path):
     _dev_setup(cfg, tmp_path, "- Add f.py\n")
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     _write(cfg.release_lock_path, pid=_dead_pid())
     e = make_engine(cfg, happy_agent)
     e.runner.run_command = lambda *a, **k: (1, "boom")

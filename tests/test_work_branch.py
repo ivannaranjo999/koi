@@ -8,13 +8,17 @@ from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine, run_until_quiet
 
 
-def test_legacy_base_branch_means_one_branch(tmp_path):
-    (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {base_branch: trunk}\n")
+def test_release_branch_alone_means_one_branch(tmp_path):
+    (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {release_branch: trunk}\n")
     g = config_mod.load(tmp_path / "koi.yaml").git
     assert g.work_branch == g.release_branch == "trunk"
     (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {work_branch: dev}\n")
     g = config_mod.load(tmp_path / "koi.yaml").git
     assert (g.work_branch, g.release_branch) == ("dev", "main")
+    for text in ("", "git: {release_branch: null}\n"):
+        (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\n" + text)
+        g = config_mod.load(tmp_path / "koi.yaml").git
+        assert (g.work_branch, g.release_branch) == ("main", "main")
 
 
 def test_release_mode_validated(tmp_path):

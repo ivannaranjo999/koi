@@ -42,7 +42,7 @@ def _image_cli(monkeypatch, *argv):
     seen = []
     monkeypatch.setattr(docker_runner.subprocess, "call", lambda argv: seen.append(argv) or 0)
     monkeypatch.setattr(config_mod, "projects", lambda: [])
-    code = cli.main(["image", "build", *argv])
+    code = cli.main(["system", "image", "build", *argv])
     return code, seen
 
 

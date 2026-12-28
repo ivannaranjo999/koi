@@ -10,12 +10,11 @@ from koi.commands import data_todo, deploy_todo, gate_todo, rules_todo, todo_lis
 
 
 def cmd_actions(args) -> int:
-    text = getattr(args, "text", None)  # `koi actions` has none
-    if text and args.action != "answer":  # an answer's text with another verb is not silently dropped
-        cli._SUBS[args.cmd].error(f"unrecognized arguments: {' '.join(text)} (only for `koi todo answer`)")
+    if args.text and args.action != "answer":  # an answer's text with another verb is not silently dropped
+        cli._SUBS[args.cmd].error(f"unrecognized arguments: {' '.join(args.text)} (only for `koi todo answer`)")
     if gate_todo.handles(args):
         return gate_todo.run(args)
-    if getattr(args, "json", False) and args.action != "list":
+    if args.json and args.action != "list":
         cli._SUBS[args.cmd].error("--json lists: use it with `koi todo` or `koi todo ls`")
     if deploy_todo.handles(args):  # a failed deploy: the DEPLOY pseudo ticket
         return deploy_todo.run(args)

@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from koi import mounts as data_mounts, package_cache, runner_health
+from koi import ci_parity, mounts as data_mounts, package_cache, runner_health
 from koi.config import RunnerConfig
 from koi.local_ai import HOST_ALIAS
 from koi.runners import RunSpec, RunState, containers, read_exit_code, write_script
@@ -20,15 +20,15 @@ KOI_SRC = "/opt/koi-src"
 
 
 def _container_command(command: str) -> tuple[str, list[str]]:
-    """`koi ci-check [args]` -> `python3 -m koi.ci_parity [args]` plus docker args that mount the installed koi
+    """`koi system ci-check [args]` -> `python3 -m koi.ci_parity [args]` plus docker args that mount the installed koi
     package read-only and put it on PYTHONPATH (the agent image has no `koi`). Other commands pass unchanged."""
-    if command.split()[:2] != ["koi", "ci-check"]:
+    module = ci_parity.module_command(command)
+    if module is None:
         return command, []
     import koi
 
-    rest = command.strip()[len("koi"):].lstrip()[len("ci-check"):]
     pkg = Path(koi.__file__).resolve().parent
-    return ("python3 -m koi.ci_parity" + rest,
+    return (module,
             ["-v", f"{pkg}:{KOI_SRC}/koi:ro", "-e", f"PYTHONPATH={KOI_SRC}", *_cache_args()])
 
 
@@ -37,7 +37,7 @@ PACKAGES = "/koi-packages"  # an agent run's package cache
 
 
 def _cache_args() -> list[str]:
-    """A host folder kept between `koi ci-check` runs for downloads only: CI pythons fetched by uv and pip's wheel cache.
+    """A host folder kept between `koi system ci-check` runs for downloads only: CI pythons fetched by uv and pip's wheel cache.
     Each check still builds fresh venvs in a fresh clone; without it every check downloaded them again."""
     from koi import paths
 

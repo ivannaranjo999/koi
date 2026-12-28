@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.14.10 (2026-12-28)
+- The older command names `goal`, `new`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `ci-check` and `uninstall` are gone; koi now treats them like any unknown command. Use `koi idea` (`--ready`), `koi ls --queue`, `koi edit T-3 --status S`, `koi todo`, `koi job`, `koi skill` and `koi system service|image|brain|ci-check|uninstall`. Before you update, look at your scripts and at `koi config get commands.verify`: `koi ci-check` there must become `koi system ci-check`. Telegram's `/goal` and `/done` stay ([docs](docs/cli.md)) (T-585).
+- Internal: koi's own brain note `Map - Index - Other modules` is now an index with six notes by topic. No change in behaviour (T-539).
+- koi no longer reads setting names of older versions. `git.verify_command` (now `commands.verify`), `git.base_branch` (now `git.release_branch`), `billing.pace_margin_week` (now `billing.pace_week_full` and `billing.pace_week_slow`) and a `max_parallel` at the top of `koi.yaml` (now `defaults.billing.max_parallel`) are errors that name the unknown key, and so is any unknown key under `commands:`. The dashboard's idea request no longer reads `urgent`; it sends `priority`. Files with the current names work as before. A self-update now also checks `koi.yaml` and keeps the old version running when the new one cannot load it ([docs](docs/settings.md)) (T-586).
+
 ## v0.14.9 (2026-12-28)
 - koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).
 - koi no longer moves a `~/.koi` in the flat layout of before 9 December 2026 (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`) to today's layout, and `koi down` no longer looks for its pid file. `koi doctor` lists such files as unknown items. Homes in today's layout are not affected ([docs](docs/storage.md)) (T-584).
