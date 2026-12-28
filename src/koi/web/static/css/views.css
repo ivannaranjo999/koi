@@ -40,7 +40,7 @@ table.rows tbody tr:last-child td{border-bottom:0}
 }
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
-/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
+/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Summary and the board header, details dialog. */
 .speedline.warn{color:var(--warn);border-color:var(--warn-line)}
 .speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
 #projPanel .speedline{width:auto;max-width:48ch;margin:0}

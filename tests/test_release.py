@@ -6,7 +6,7 @@ import json
 import pytest
 
 from conftest import git, settle
-from koi import detect, gitops, release as rel
+from koi import detect, gitops, release as rel, releases_log
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine as _make_engine, run_until_quiet
 
@@ -120,6 +120,7 @@ def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
     e.runner.run_command = lambda ws, c, to, name=None, cpus=None: seen_cpus.append(cpus) or real(ws, c, to, name, cpus)
     e.store.set("unreleased_tickets", json.dumps(["T-404"]))
     assert e.release_text() == "released v0.1.0"
+    assert [r["tag"] for r in releases_log.recent(e.store)] == ["v0.1.0"]  # the Summary's Released list
     assert seen_cpus == ["5"]  # the release verify gets the merge verify's CPUs, not an agent's
     assert e.runner.verified == [detect.parallel_verify("pytest", detect.verify_cpu_count(cfg.limits.verify_cpus))]
     main, dev = git("rev-parse", "main", cwd=remote), git("rev-parse", "dev", cwd=remote)
@@ -146,6 +147,7 @@ def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
     _commit(cfg.repo, {"CHANGELOG.md": log}, "T-2: fix")
     git("push", "-q", "origin", "dev", cwd=cfg.repo)
     assert e.release_text() == "released v0.1.1"
+    assert [r["tag"] for r in releases_log.recent(e.store)] == ["v0.1.1", "v0.1.0"]
 
 
 def test_hotfix_on_main_is_merged_into_dev_first(cfg, tmp_path):
