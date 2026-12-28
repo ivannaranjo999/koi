@@ -96,3 +96,13 @@ def test_prompts_differ_only_by_the_line():
 @pytest.mark.parametrize("role", ["_common", "reviewer", "diffreview", "resolver"])
 def test_role_files_name_the_rules(role):
     assert "ctx/house-rules.md" in prompts.builtin_text(role)
+
+
+@pytest.mark.parametrize("role", ["builder", "uiux"])
+def test_who_builds_checks_the_rules_against_the_own_diff(role):
+    assert "go through its rules one by one against your diff" in prompts.builtin_text(role)
+
+
+@pytest.mark.parametrize("role", ["reviewer", "diffreview"])
+def test_a_review_names_the_kind_of_each_finding(role):
+    assert "`finding_kinds`" in prompts.builtin_text(role) or '`"finding_kinds"`' in prompts.builtin_text(role)
