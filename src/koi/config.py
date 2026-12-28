@@ -95,10 +95,6 @@ class Config:
         return self.state_dir / paths.DB_NAME
 
     @property
-    def pid_path(self) -> Path:
-        return self.state_dir / paths.PID_NAME
-
-    @property
     def release_lock_path(self) -> Path:
         return self.state_dir / paths.RELEASE_LOCK_NAME
 
