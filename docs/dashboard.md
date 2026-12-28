@@ -8,6 +8,7 @@ Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves
 outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
 water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
 tickets, danger and what needs you. The pairing page looks the same.
+A pressed button or card is tinted inside its own shape; tabs and links only change colour.
 
 ## Open it
 

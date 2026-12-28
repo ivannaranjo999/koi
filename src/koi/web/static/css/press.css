@@ -1,0 +1,26 @@
+/* ---------- the press effect (T-589), loaded last ----------
+   A tint inside the element's own box: a background layer follows the corner radius, no container can cut it off,
+   and nothing moves or changes size. It takes its colour from the text, so it shows on every kind of button, day and night.
+   Never an outline, shadow or transform here (tests/test_dashboard_press.py). */
+:root{-webkit-tap-highlight-color:transparent}  /* the browser's own grey box; the rules below answer a touch */
+
+/* boxed things: buttons, links drawn as buttons, ticket cards, the fish labels of the pond */
+:is(button,a.btn,.tk,.fishtag):not(:where(.tabs button,button.status,.ptitle,.tk.group,.tk.group button:not(.chip))):active:not(:disabled){
+  background-image:linear-gradient(color-mix(in srgb,currentColor 14%,transparent),color-mix(in srgb,currentColor 14%,transparent))}
+/* a pond card is pressed through its title, which covers it; the card keeps its own ground under the tint */
+.pcard:has(.ptitle:active){background-image:linear-gradient(color-mix(in srgb,var(--text) 10%,transparent),color-mix(in srgb,var(--text) 10%,transparent)),linear-gradient(var(--card),var(--card))}
+
+/* things that look like text: only their colour changes */
+a:not(.btn,.fishtag,.tk):active,
+summary:active,
+.tabs button:active,
+.tk.group button.t:active,
+button.status:not(:disabled):active .stext{color:var(--muted)}
+/* those that are muted already go the other way */
+.tabs button:not(.on):active,
+.ideaopts summary:active,.pwhy summary:active,.sheet .feed summary:active,.foot a:active{color:var(--text)}
+button.status:not(:disabled):active .pillusage b{color:var(--muted)}
+
+/* a ring around these would be cut off by the box that scrolls them, so it sits inside */
+.tabs button:focus-visible,.tk:focus-visible,.health summary:focus-visible,.qrow>summary:focus-visible{outline-offset:-2px}
+#tab-deps .chk input:focus-visible{outline-offset:0}

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: pressing a tab no longer shows two grey bars beside it. A pressed button or card now gets a tint inside its own shape, tabs and links only change colour, and the keyboard focus ring is no longer cut off (T-589).
 
 ## v0.14.10 (2026-12-28)
 - The older command names `goal`, `new`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `ci-check` and `uninstall` are gone; koi now treats them like any unknown command. Use `koi idea` (`--ready`), `koi ls --queue`, `koi edit T-3 --status S`, `koi todo`, `koi job`, `koi skill` and `koi system service|image|brain|ci-check|uninstall`. Before you update, look at your scripts and at `koi config get commands.verify`: `koi ci-check` there must become `koi system ci-check`. Telegram's `/goal` and `/done` stay ([docs](docs/cli.md)) (T-585).
