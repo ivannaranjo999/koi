@@ -6,7 +6,7 @@ import sys
 
 from koi import cli, human_actions, needs, ops, prompt
 from koi.board import Board
-from koi.commands import data_todo, deploy_todo, gate_todo, rules_todo, todo_list, tools_todo
+from koi.commands import data_todo, deploy_todo, gate_todo, rules_todo, tests_todo, todo_list, tools_todo
 
 
 def cmd_actions(args) -> int:
@@ -20,6 +20,8 @@ def cmd_actions(args) -> int:
         return deploy_todo.run(args)
     if tools_todo.handles(args):  # a failed tool update: the TOOLS pseudo ticket
         return tools_todo.run(args)
+    if tests_todo.handles(args):  # failing tests on the git host: the TESTS pseudo ticket
+        return tests_todo.run(args)
     if rules_todo.handles(args):  # a house rule an agent proposed: the RULES pseudo ticket
         return rules_todo.run(args)
     if data_todo.handles(args):

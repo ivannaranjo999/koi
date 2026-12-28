@@ -2,7 +2,10 @@
 
 ## Unreleased
 - Dashboard: Board, Dependencies and Queue have the new, quieter look: serif column titles, space instead of boxes, flat cards and tinted tags that meet contrast day and night, and nothing on them moves. All data stays ([docs](docs/dashboard.md#board)) (T-565).
+
+## v0.14.14 (2026-12-28)
 - After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
+- koi now notices when a project's tests on GitHub keep failing: after two failures in a row on the work branch, or one on a release, Needs you shows one item with the failed job and a link, and koi files one bug. It closes the item when the tests pass again. `koi doctor` shows the last result, `koi job show ci_results` the routine. Public repositories need no key; a private one needs `Actions: read` on the project's `GITHUB_TOKEN` ([docs](docs/merging.md#tests-on-github)) (T-591).
 
 ## v0.14.13 (2026-12-28)
 - Agents can see what happens during a click, a hover or an animation: `koi-shot --strip click:SELECTOR` puts frames before, during and after an action in one picture, each with its measured time, and `--states SELECTOR` shows an element normal, hovered, focused and pressed. Runs of tickets that change a user interface use both for the controls and animations they changed. The agent image is rebuilt once after the update ([docs](docs/getting-started.md#film-strips-and-states)) (T-590).

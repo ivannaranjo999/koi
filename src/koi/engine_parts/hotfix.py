@@ -138,6 +138,7 @@ class HotfixMixin:
             if ok:
                 gitops.publish_merge(repo, ws, info, remote, work)
                 if remote:
+                    self.note_ci_push("work", info, [work], False)
                     gitops.fast_forward_checkout(repo, remote, work)
                 self.store.event("merge_back", f"{rel} ({tag}) merged into {work}", t.id)
                 return
