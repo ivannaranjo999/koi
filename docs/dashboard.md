@@ -30,7 +30,8 @@ usage (tap for the reason) and **⋯**, which opens the rest: the project, usage
 ## Pond
 
 Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.");
-**needs you** opens Summary on *Needs you*.
+**needs you** opens Summary on *Needs you*. The sentence stands on the water itself, where the light is calm so that it
+reads well.
 
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
 - **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
@@ -39,7 +40,8 @@ Only water, one sentence and the idea box. The sentence says what happens ("Two 
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
-  tapping on the water makes ripples.
+  tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
+  open; with many agents on a small screen the water grows and the page scrolls.
 
 The water stands still while another place is open or the browser tab is hidden. With reduced motion it is one still
 picture. Without WebGL it is plain water colour with the same fish. A slow device first gets a less sharp picture, then

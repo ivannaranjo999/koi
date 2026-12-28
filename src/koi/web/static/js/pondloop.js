@@ -11,7 +11,7 @@ const pondReduce = matchMedia("(prefers-reduced-motion: reduce)");
 const pondKois = new Map();  // key -> fish
 const pondMarks = new Map();   // key -> {node, sig, full, short, prev, open}
 let pondGl = null, pondFrame = 0, pondLast = 0, pondInView = true, pondLevel = 0, pondSeen = false;
-let pondWidth = 0, pondHeight = 0, pondSharp = 1, pondNight = null, pondDrops = [], pondSpent = 0, pondCounted = 0;
+let pondWidth = 0, pondHeight = 0, pondSharp = 1, pondBox = null, pondNight = null, pondDrops = [], pondSpent = 0, pondCounted = 0;
 
 function pondShown(){ return document.body.dataset.place === "pond" && !document.hidden && pondInView; }
 // Start or stop the loop; without motion, draw the one still picture instead.
@@ -40,31 +40,60 @@ function pondTick(now){
   }
   pondDraw(now, Math.min(.05, gap / 1000 || .016));
 }
+// The boxes of the sentence and the idea box on the stage.
+function pondTexts(){
+  return [...$("#pondFront").children].filter(n=>n.offsetWidth)
+    .map(n=>({x0:n.offsetLeft, y0:n.offsetTop, x1:n.offsetLeft + n.offsetWidth, y1:n.offsetTop + n.offsetHeight}));
+}
+// The stage is high enough for the words and for the water the fish need.
+function pondGrow(){
+  const words = pondWords(pondTexts()), fish = [...pondKois.values()].filter(f=>!f.leaving).length;
+  let height = 0;
+  if (words && fish){
+    const need = pondNeed(fish, pondStage.clientWidth) + 2 * ROOM_GAP;
+    if (pondStage.clientWidth <= 640) height = words.y1 - words.y0 + need;
+    else if (pondStage.clientWidth - words.x1 < ROOM_SIDE + ROOM_GAP) height = words.y1 + need;
+  }
+  const style = height > 520 ? `${Math.ceil(height)}px` : "";
+  if (pondStage.style.minHeight !== style) pondStage.style.minHeight = style;
+}
 function pondResize(){
+  pondGrow();
   const width = pondStage.clientWidth, height = pondStage.clientHeight;
   if (!width || !height) return false;
   const sharp = Math.min(window.devicePixelRatio || 1, 1.5) * POND_LEVELS[pondLevel].sharp;
-  if (width === pondWidth && height === pondHeight && sharp === pondSharp) return true;
+  const words = pondWords(pondTexts()), moved = JSON.stringify(words) !== JSON.stringify(pondBox);
+  if (width === pondWidth && height === pondHeight && sharp === pondSharp && !moved) return true;
   const resized = width !== pondWidth || height !== pondHeight;
-  [pondWidth, pondHeight, pondSharp] = [width, height, sharp];
-  for (const c of [pondSurface, pondShoal]){ c.width = Math.round(width * sharp); c.height = Math.round(height * sharp); }
-  if (resized){
-    pondHome(true);
-    pondMeasure();
+  if (resized || sharp !== pondSharp){
+    [pondWidth, pondHeight, pondSharp] = [width, height, sharp];
+    for (const c of [pondSurface, pondShoal]){ c.width = Math.round(width * sharp); c.height = Math.round(height * sharp); }
+  }
+  pondBox = words;
+  if (resized || moved){
+    pondHome(resized);
+    if (resized) pondMeasure();
   }
   return true;
 }
 // Give every fish its water and size; `move` puts them there at once (first picture, or a stage of another size).
+// A fish that would now be under the words is put into its new water at once too.
 function pondHome(move){
   const stay = [...pondKois.values()].filter(f=>!f.leaving).sort((a, b)=>a.order - b.order);
-  const scale = fishScale(stay.length, pondWidth);
+  const rooms = pondRooms(pondWidth, pondHeight, pondBox);
+  if (!rooms.length) rooms.push([0, 0, pondWidth, pondHeight]);
+  const share = pondShare(stay.length, rooms), scale = fishScale(stay.length, pondWidth);
+  const seen = rooms.map(()=>0);
   stay.forEach((f, i)=>{
-    const zone = fishZone(i, stay.length, pondWidth, pondHeight);
+    const at = share[i], room = pondSwim(rooms[at]);
+    const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
+    const k = Math.max(.22, Math.min(scale, size / 200));
     f.zone = zone;
-    f.k = scale * (.9 + fishSeed(f.hash, 2) * .2);
-    if (!move && !f.fresh) return;
-    const made = fishMake(f.key, zone, scale);
-    Object.assign(f, made, {order:f.order, fresh:f.fresh});
+    f.k = k * (.9 + fishSeed(f.hash, 2) * .2);
+    f.bounds = fishBounds(room, f.k);
+    f.beside = room[0] > 0;
+    if (!move && !f.fresh && (f.entering || fishInside(f, f.bounds))) return;
+    Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   });
 }
@@ -78,12 +107,11 @@ function pondMeasure(){
   }
 }
 function pondLabels(){
-  // the sentence and the idea box: each is a box no label may cover
-  const blocked = [...$("#pondFront").children].filter(n=>n.offsetWidth).map(n=>({x0:n.offsetLeft, y0:n.offsetTop, x1:n.offsetLeft + n.offsetWidth, y1:n.offsetTop + n.offsetHeight}));
+  const blocked = pondTexts();  // the sentence and the idea box: each is a box no label may cover
   const marks = [...pondTags.children].map(li=>pondMarks.get(li.dataset.key));
   const items = marks.map(mark=>{
-    const [x, y] = fishAnchor(pondKois.get(mark.key));
-    return {x, y, full:mark.full, short:mark.short, prev:mark.prev};
+    const f = pondKois.get(mark.key), [x, y] = fishAnchor(f);
+    return {x, y, full:mark.full, short:mark.short, prev:mark.prev, body:fishBox(f)};
   });
   placeLabels(items, {x0:8, y0:8, x1:pondWidth - 8, y1:pondHeight - 8}, blocked).forEach((p, i)=>{
     const mark = marks[i];
@@ -106,7 +134,7 @@ function pondDraw(now, dt){
   }
   pondDrops = pondDrops.filter(d=>now - d[2] < 5000);
   if (pondGl) pondGl.draw({fish:pondShoal, width:pondWidth, height:pondHeight, scale:pondSharp, night:pondNight,
-                           time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now});
+                           time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now, words:pondBox});
   pondLabels();
 }
 // The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}.
@@ -173,7 +201,9 @@ function pondRipple(e, strength){
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", pondSync);
   pondReduce.addEventListener("change", pondSync);
   document.addEventListener("visibilitychange", pondSync);
-  new ResizeObserver(pondSync).observe(pondStage);
+  // the words change size (Options, a longer sentence): the fish make room, with or without motion
+  const sized = new ResizeObserver(pondSync);
+  for (const node of [pondStage, ...$("#pondFront").children]) sized.observe(node);
   new IntersectionObserver(seen=>{ pondInView = seen[seen.length - 1].isIntersecting; pondSync(); }).observe(pondStage);
   document.fonts.ready.then(()=>{ pondMeasure(); pondSync(); });
 })();
