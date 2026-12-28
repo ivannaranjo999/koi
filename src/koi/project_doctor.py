@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from koi import config as config_mod
-from koi import migrate
+from koi import home_layout
 from koi.config import Config
 
 if TYPE_CHECKING:
@@ -16,16 +16,11 @@ if TYPE_CHECKING:
 
 def check_layout(cfg: Config) -> list[Check]:
     from koi.doctor import Check
-    out: list[Check] = []
-    left = migrate.leftovers()
-    if left:
-        out.append(Check("old ~/.koi layout", False, "leftovers: " + ", ".join(left),
-                         "start koi (`koi up`) to migrate", required=False))
-    unknown = migrate.unknown_leftovers()
-    if unknown:
-        out.append(Check("unknown ~/.koi items", False, "not part of the layout: " + ", ".join(n for n, _ in unknown),
-                         "; ".join(f"{n}: {fix}" for n, fix in unknown), required=False))
-    return out
+    unknown = home_layout.unknown_leftovers()
+    if not unknown:
+        return []
+    return [Check("unknown ~/.koi items", False, "not part of the layout: " + ", ".join(n for n, _ in unknown),
+                  "; ".join(f"{n}: {fix}" for n, fix in unknown), required=False)]
 
 
 def check_tickets(cfg: Config) -> list[Check]:

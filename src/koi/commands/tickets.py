@@ -148,7 +148,7 @@ def _refused(board: Board, tid: str, status: str) -> bool:
 
 def _stops(cfg, board: Board, tid: str) -> str:
     """What the running koi will stop after this status change, to add to the answer."""
-    return person_stop.notice(cfg, Store(cfg.db_path), board, tid, bool(cli._pid_alive(cfg)))
+    return person_stop.notice(cfg, Store(cfg.db_path), board, tid, bool(cli._pid_alive()))
 
 
 def cmd_retry(args) -> int:
@@ -297,7 +297,7 @@ def cmd_ls(args) -> int:
         return 0
     if not rows:
         return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
-    print(_ls_table(rows, notes_view.of(snap, rows, bool(cli._pid_alive(cfg))), store))
+    print(_ls_table(rows, notes_view.of(snap, rows, bool(cli._pid_alive())), store))
     return 0
 
 

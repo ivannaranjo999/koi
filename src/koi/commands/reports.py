@@ -103,7 +103,7 @@ def cmd_jobs(args) -> int:
                     and not prompt.confirm(f"Deploy to {env.name} now?", False):
                 print("nothing changed")
                 return 1
-            res = routines.run(e, args.name, running=bool(cli._pid_alive(e.cfg)))
+            res = routines.run(e, args.name, running=bool(cli._pid_alive()))
             print(res)
             if res.startswith(f"{args.name}: failed"):
                 return 1
@@ -220,7 +220,7 @@ def cmd_release(args) -> int:
     if not text.startswith("released"):
         return 1
     g = cfg.git
-    if g.self_update and g.work_branch != g.release_branch and cli._pid_alive(cfg):
+    if g.self_update and g.work_branch != g.release_branch and cli._pid_alive():
         tag = text.split()[-1]
         if e.self_updated:
             from koi.supervisor import submit_request
