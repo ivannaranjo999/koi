@@ -5,12 +5,11 @@ import datetime as dt
 import json
 from dataclasses import dataclass, field
 
-from koi import idea_skips, needs, pause as pause_mod, queue, queue_places, times
+from koi import idea_skips, needs, pacing, pause as pause_mod, queue, queue_places, times
 from koi.engine import active_statuses
 from koi.views import chat, usage as usage_view
 
 MAX_ITEMS = 8
-WEEK = dt.timedelta(days=7)
 
 
 @dataclass
@@ -27,6 +26,7 @@ class Digest:
     first: list[dict] = field(default_factory=list)  # {id, title}
     week_pct: float | None = None
     week_projected: float | None = None
+    week_line: float = 100  # koi stops at this used %
     usage_known: bool = False
     routines: list[dict] = field(default_factory=list)  # {name, chip}: overdue, never ran or failing
     ideas: list[dict] = field(default_factory=list)  # {ticket, text}: ideas koi filed in the period
@@ -52,16 +52,6 @@ def _local_updated(t) -> dt.datetime | None:
         return dt.datetime.strptime(str(t.meta.get("updated", "")), "%Y-%m-%d %H:%M").astimezone()
     except ValueError:
         return None
-
-
-def forecast(pct: float, resets: dt.datetime | None, now: dt.datetime) -> float | None:
-    """Projected week usage at the reset, or None when it cannot be told."""
-    if resets is None or pct <= 0:
-        return None
-    elapsed = WEEK - (resets - now)
-    if elapsed <= dt.timedelta(0):
-        return None
-    return pct * WEEK.total_seconds() / elapsed.total_seconds()
 
 
 def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, since: dt.datetime | None = None,
@@ -110,7 +100,7 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
         week = next((w for w in usage.weeks if w.pct > 0), None) or (usage.weeks[0] if usage.weeks else None)
         if week:
             d.week_pct = week.pct
-            d.week_projected = forecast(week.pct, week.resets, now)
+            d.week_projected, d.week_line = pacing.forecast("week", week, now), pacing.stop_line(cfg.billing)
     d.routines = attention_routines(cfg, store, board, now)
     from koi import autoideas
     d.ideas = autoideas.filed_ideas(store, since.isoformat())
@@ -157,7 +147,7 @@ def _week(d: Digest) -> list[str]:
     states = [f"{w['name']} {w['pct']:.0f}% {w['state']}" for w in d.windows] or [f"week {d.week_pct:.0f}%"]
     out = [" · ".join(states)]
     if d.week_projected is not None:
-        note = ", limit hits first" if d.week_projected > 100 else ""
+        note = f", {d.week_line:.0f}% line hits first" if d.week_projected > d.week_line else ""
         out.append(f"week ~{d.week_projected:.0f}% by reset{note}")
     return out
 
