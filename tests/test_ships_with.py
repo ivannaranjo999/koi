@@ -89,7 +89,7 @@ def test_ship_group_is_symmetric_transitive_and_ordered(cfg):
 
 def test_partner_not_ready_nothing_merges_then_all_merge_once(cfg, tmp_path, monkeypatch):
     remote = _with_remote(cfg, tmp_path)
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     pushes = _count_pushes(monkeypatch)
     e = make_engine(cfg, agent())
     a, b = _pair(e)
@@ -148,7 +148,7 @@ def test_group_conflict_pushes_nothing_and_routes_the_conflicting_ticket(cfg, tm
 
 def test_group_verify_failure_pushes_nothing_and_bounces_the_last(cfg, tmp_path, monkeypatch):
     remote = _with_remote(cfg, tmp_path)
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     pushes = _count_pushes(monkeypatch)
     e = make_engine(cfg, agent())
     e.runner.verify_result = (1, "2 failed")

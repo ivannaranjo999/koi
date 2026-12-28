@@ -375,11 +375,11 @@ def test_pace_config_values(tmp_path):
     from koi import config as config_mod
     f = tmp_path / "p.yaml"
     for v in ("session", "week", "even", "burst"):
-        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n  pace_margin_week: 0.05\n")
+        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n  pace_week_full: 0.04\n  pace_week_slow: 0.2\n")
         c = config_mod.load(f, with_secrets=False)
-        assert c.billing.pace == v and c.billing.pace_week_full == 0.05 and c.billing.pace_week_slow == 0.1
+        assert c.billing.pace == v and c.billing.pace_week_full == 0.04 and c.billing.pace_week_slow == 0.2
     assert (config_mod.BillingConfig().pace_week_full, config_mod.BillingConfig().pace_week_slow) == (0.05, 0.1)
-    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_margin_week: 2\n")
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_week_slow: 2\n")
     with pytest.raises(ValueError):
         config_mod.load(f, with_secrets=False)
 

@@ -13,7 +13,7 @@ def _restart(e):
 
 
 def test_a_restart_during_the_tests_keeps_the_solved_conflict(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     e.merge(t)
@@ -31,7 +31,7 @@ def test_a_restart_during_the_tests_keeps_the_solved_conflict(cfg, tmp_path):
 
 def test_unmoved_base_push_failure_still_raises(cfg, tmp_path, monkeypatch):
     from koi import gitops
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
 
@@ -49,7 +49,7 @@ def test_unmoved_base_push_failure_still_raises(cfg, tmp_path, monkeypatch):
 
 
 def test_release_gate_counts_resolver_and_parked(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
     assert e._merges_in_flight() == []

@@ -111,7 +111,7 @@ def test_release_decision_and_release_are_recorded(cfg, tmp_path):
 
 
 def test_resolver_start_and_merge_are_recorded(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False

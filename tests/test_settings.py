@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import config as config_mod, paths, projects, settings, settings_aliases
+from koi import config as config_mod, paths, projects, settings
 from koi.settings import RESET
 from koi.settings_sections import LIVE_GLOBAL
 
 SECTION_CLASSES = {
     "billing": config_mod.BillingConfig, "runner": config_mod.RunnerConfig, "limits": config_mod.LimitsConfig,
-    "git": config_mod.GitConfig, "brain": config_mod.BrainConfig, "telegram": config_mod.TelegramConfig,
+    "git": config_mod.GitConfig, "commands": config_mod.CommandsConfig, "brain": config_mod.BrainConfig, "telegram": config_mod.TelegramConfig,
     "models": config_mod.ModelsConfig,
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
@@ -34,7 +34,7 @@ def demo(home, repo):
     projects.init_project(repo, "demo")
     return "demo"
 
-GLOBAL_FILE_ONLY = {"defaults", "max_parallel"}  # max_parallel: legacy, migrated to defaults.billing  # edited in config/koi.yaml, not through `koi config`
+GLOBAL_FILE_ONLY = {"defaults"}  # edited in config/koi.yaml, not through `koi config`
 
 
 # ------------------------------------------------------------------ schema
@@ -44,7 +44,7 @@ def test_every_dataclass_field_has_a_setting():
         for f in dataclasses.fields(cls):
             if (cls.__name__, f.name) in settings.NOT_SETTINGS:
                 continue
-            if settings_aliases.canonical(f"{section}.{f.name}") not in settings.REGISTRY:
+            if f"{section}.{f.name}" not in settings.REGISTRY:
                 missing.append(f"{section}.{f.name}")
     for f in dataclasses.fields(config_mod.GlobalConfig):
         if f.name in GLOBAL_FILE_ONLY:
@@ -73,7 +73,7 @@ def test_defaults_come_from_the_dataclasses():
     for section, cls in SECTION_CLASSES.items():
         inst = cls()
         for f in dataclasses.fields(cls):
-            key = settings_aliases.canonical(f"{section}.{f.name}")
+            key = f"{section}.{f.name}"
             if key in settings.REGISTRY and f.name not in ("work_branch", "release_branch"):
                 assert settings.REGISTRY[key].default == getattr(inst, f.name), key
     g = config_mod.GlobalConfig()
@@ -107,8 +107,8 @@ def test_registry_is_well_formed():
     ("billing.max_parallel", "3", 3), ("billing.reserve_for_me", "0.5", 0.5), ("billing.per_day_usd", "7", 7.0),
     ("git.push", "yes", True), ("git.push", "OFF", False), ("git.push", "true", True), ("git.push", "no", False),
     ("telegram.chat_ids", "1, 2", [1, 2]), ("telegram.chat_ids", "[3]", [3]), ("telegram.chat_ids", "", []),
-    ("brain.append_only", "A.md,B.md", ["A.md", "B.md"]), ("git.verify_command", "null", None),
-    ("git.verify_command", "make test", "make test"), ("runner.kind", "local", "local"),
+    ("brain.append_only", "A.md,B.md", ["A.md", "B.md"]), ("commands.verify", "null", None),
+    ("commands.verify", "make test", "make test"), ("runner.kind", "local", "local"),
 ])
 def test_parse_strings(key, text, value):
     s = settings.find(key)
@@ -204,15 +204,14 @@ def test_global_scope_creates_file(home):
     assert config_mod.load_global().dashboard_port == 7777
 
 
-def test_old_base_branch_only_file_loads_and_edits(home, repo):
-    path = paths.project_config("old")
+def test_an_edit_keeps_comments_and_unknown_top_level_keys(home, repo):
+    path = paths.project_config("mine")
     path.parent.mkdir(parents=True)
-    path.write_text(f"# old file\nproject:\n  repo: {repo}  # mine\ngit:\n  base_branch: trunk\nmy_extra: 1\n")
-    settings.set_value("project", "old", "git.auto_merge", True)
-    text = path.read_text()
-    assert text == (f"# old file\nproject:\n  repo: {repo}  # mine\ngit:\n  base_branch: trunk\n"
-                    "  auto_merge: true\nmy_extra: 1\n")
-    cfg = config_mod.load("old")
+    head = f"# my file\nproject:\n  repo: {repo}  # mine\ngit:\n  release_branch: trunk\n"
+    path.write_text(head + "my_extra: 1\n")
+    settings.set_value("project", "mine", "git.auto_merge", True)
+    assert path.read_text() == head + "  auto_merge: true\nmy_extra: 1\n"
+    cfg = config_mod.load("mine")
     assert cfg.git.work_branch == "trunk" and cfg.git.auto_merge
 
 
@@ -318,25 +317,6 @@ def test_project_only_keys_refused_machine_wide(home):
     for key in ("project.repo", "project.enabled", "runner.kind", "ANTHROPIC_API_KEY", "dashboard_port"):
         with pytest.raises(ValueError):
             settings.apply_changes("global_default", None, {key: "x"})
-
-
-def test_legacy_max_parallel(home):
-    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
-    paths.global_config().write_text("max_parallel: 4\ndashboard_port: 8000\n")
-    with pytest.raises(ValueError, match="billing.max_parallel"):
-        settings.find("max_parallel")
-    settings.set_value("global", None, "dashboard_port", 8001)
-    text = paths.global_config().read_text()
-    assert "\nmax_parallel" not in "\n" + text
-    g = config_mod.load_global()
-    assert g.defaults == {"billing": {"max_parallel": 4}} and g.dashboard_port == 8001
-
-
-def test_legacy_does_not_override_new(home):
-    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
-    paths.global_config().write_text("max_parallel: 4\ndefaults:\n  billing:\n    max_parallel: 3\n")
-    settings.set_value("global", None, "dashboard_port", 8001)
-    assert config_mod.load_global().defaults == {"billing": {"max_parallel": 3}}
 
 
 def test_max_agents_total(home):

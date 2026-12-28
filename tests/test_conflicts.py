@@ -166,7 +166,7 @@ def test_configured_rule_rebuilds_a_generated_file(tmp_path):
 
 # ---------------------------------------------------------------- resolver
 def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     agent = resolving_agent()
     e, t, remote = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
@@ -193,7 +193,7 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
 def test_fetch_merge_timing_after_a_resolver_counts_only_the_resumed_call(cfg, tmp_path, monkeypatch):
     # T-270: the resolver's time (here a clock jump of 1e6 s while it runs) must not end up in fetch_merge
     import time as time_mod
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False  # the first _merge_from call stops at the conflict
@@ -284,7 +284,7 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_builder(cfg, tmp_pat
 
 
 def test_a_resolution_that_fails_the_tests_is_kept_in_the_branch_for_the_builder(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     e.runner.verify_result = (1, "3 failed")
@@ -437,7 +437,7 @@ def test_resolver_model_tiers(cfg):
 
 
 def test_merge_verify_command_runs_in_the_background_without_marking_the_engine_busy(cfg, tmp_path):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(5, "feature\n")})  # different lines: merges cleanly
     assert e.merge(t) is False  # tests run in the background

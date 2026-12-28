@@ -81,7 +81,7 @@ def test_a_run_gets_the_rules_of_its_own_folder(cfg):
         seen[role] = (spec.tools, (spec.workdir / "ctx" / "prompt.md").read_text(), spec.workdir)
         happy_agent(role, spec)
 
-    cfg.git.verify_command = cases.VERIFY
+    cfg.commands.verify = cases.VERIFY
     engine = make_engine(cfg, script)
     engine.board.create("Add feature")
     run_until_quiet(engine)

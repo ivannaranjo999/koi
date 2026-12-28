@@ -55,10 +55,10 @@ class MergeCompleteMixin:
                     self._judge(m.id, BUILD_ROLES, 0)
                 self.board.add_handoff(m.id, "coordinator", (
                     f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
-                    f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
+                    f"{g.work_branch}\nCommand: `{self.cfg.commands.verify}` (exit {code})\n{group_note}\n"
                     f"```\n{output[-3000:]}\n```\n\n"
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
-            why = f"`{g.verify_command}` failed on the merged code"
+            why = f"`{self.cfg.commands.verify}` failed on the merged code"
             for mid in solved:
                 self.store.set(f"resolution:{mid}", None)
             if solved:  # the solved conflict may have caused it, not the builder: not a bounce
@@ -85,7 +85,7 @@ class MergeCompleteMixin:
         timings = {**ctx["timings"], "push": time.monotonic() - p0}
         timings = {k: round(v, 1) for k, v in timings.items()}
         extra_data: dict = {"timings": timings}
-        if g.verify_command:
+        if self.cfg.commands.verify:
             extra_data["verify"] = "ran"
         ids = [m.id for m in members]
         for m in members:

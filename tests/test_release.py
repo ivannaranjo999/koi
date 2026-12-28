@@ -112,7 +112,7 @@ def _dev_setup(cfg, tmp_path, entries="- Fix a typo\n"):
 def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
     cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     cfg.limits.verify_cpus = "5"
     e = make_engine(cfg, happy_agent)
     seen_cpus = []
@@ -191,7 +191,7 @@ def test_conflicting_hotfix_stops_before_publishing(cfg, tmp_path):
 
 def test_verify_failure_publishes_nothing(cfg, tmp_path):
     remote = _dev_setup(cfg, tmp_path)
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     e = make_engine(cfg, happy_agent)
     e.runner.verify_result = (1, "1 failed")
     before = git("ls-remote", str(remote), cwd=tmp_path)
@@ -204,7 +204,7 @@ def test_verify_failure_publishes_nothing(cfg, tmp_path):
 def test_main_moved_meanwhile_is_refused_not_forced(cfg, tmp_path):
     """Someone pushes to main between our fetch and our push: the push is rejected, nothing moves."""
     remote = _dev_setup(cfg, tmp_path)
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     e = make_engine(cfg, happy_agent)
     hot = tmp_path / "hot"
     git("clone", "-q", "-b", "main", str(remote), str(hot), cwd=tmp_path)
@@ -372,7 +372,7 @@ def test_auto_release_every_n_while_not_idle(cfg, tmp_path):
 
 def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     remote = _auto_setup(cfg, tmp_path)
-    cfg.git.verify_command = "pytest"
+    cfg.commands.verify = "pytest"
     cfg.git.release = "manual"
     e = make_engine(cfg, changelog_agent)
     e.release_model_fn = lambda prompt, model: "YES: ship"
