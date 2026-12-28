@@ -10,7 +10,7 @@ api = async (path, body)=>{
 refresh = async ()=>{};
 
 const NOTHING = {closed:{total:0, auto:0, rev:1}, groups:[], tickets:[], columns:null, deps:{nodes:[], cycles:[], critical_path:[]}};
-const WINDOWS = [{name:"session", pct:41, resets:null}, {name:"week", pct:63, resets:null}];
+const WINDOWS = [{name:"session", passed:50, target:50, pct:41, resets:null}, {name:"week", pct:63, resets:null}];
 const PROJECT = {name:"p", paused:false, billing:"api", runner:"local", health:[{text:"disk is nearly full", severity:"doctor", name:"disk"}]};
 const overview = paused => ({version:"1", projects:[{...PROJECT, paused}], usage:{windows:WINDOWS, reserve_for_me:0.2},
   supervisor:{running:true}, speed:{text:"as fast as it may", windows:[], settings:[]}});
@@ -100,7 +100,7 @@ const SCENES = {
   "ticket view, dropped": ()=>ticketView({status:"dropped"}),
   "ticket view, blocked": ()=>ticketView({status:"needs_human", blocked:{reason:"why", questions:["which?"]}}),
   "run view": async ()=>{ openRun("p", {id:7, role:"reviewer", ticket:"T-1", status:"running"}); return [$("#drawer")]; },
-  "pond": async ()=>[box(pondCard({project:"p", run:7, ticket:"T-1", role:"reviewer", role_name:"reviewer", running:true, warnings:[], signals:{}}, "k", false))],
+  "pond": async ()=>[box(nowAgent({project:"p", run:7, ticket:"T-1", role:"reviewer", role_name:"reviewer", running:true, warnings:[], signals:{}}, "k", false))],
   "phone": async ()=>{
     LAN.status = {on:true, url:"http://192.168.0.2:8642"}; LAN.devices = [{id:"ph1", label:"mine", expires:1}];
     redrawPhone(); return [$("#phoneBody")];

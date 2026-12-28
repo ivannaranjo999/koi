@@ -1,4 +1,4 @@
-"""Dashboard shell (T-256, T-477): top bar, Home and Board, hash routes."""
+"""Dashboard shell (T-256, T-477): top bar, Pond, Summary and Board, hash routes."""
 from koi.web import assets
 from koi.web.assets import page_source
 import re
@@ -7,18 +7,18 @@ from koi.web import server
 
 HTML = page_source()
 CSS = assets.css_bundle().decode()
-PLACES = ["home", "board", "pond"]
+PLACES = ["pond", "summary", "board"]
 
 
 def _places_js():
     block = re.search(r"const PLACES = \{(.*?)\n\};", HTML, re.S).group(1)
-    return {m.group(1): re.findall(r'"(\w+)"', m.group(2)) for m in re.finditer(r"(\w+):\{title:\"\w+\", tabs:\[([^\]]*)\]", block)}
+    return {m.group(1): re.findall(r'"(\w+)"', m.group(2)) for m in re.finditer(r"(\w+):\{title:\"\w+\", head:\"[^\"]+\", tabs:\[([^\]]*)\]", block)}
 
 
-def test_only_home_board_and_pond_are_places():
+def test_only_pond_summary_and_board_are_places():
     header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
-    assert re.findall(r'href="#/(\w+)"', header) == ["home", "board", "pond"]
-    assert set(re.findall(r'href="#/([\w/]+)"', HTML)) == {"home", "board", "pond", "board/queue"}
+    assert re.findall(r'href="#/(\w+)"', header) == ["pond", "pond", "summary", "board"]
+    assert set(re.findall(r'href="#/([\w/]+)"', HTML)) == {"pond", "summary", "board", "board/queue"}
     assert "Old pages" not in HTML and "oldNav" not in HTML
 
 
@@ -43,7 +43,7 @@ def test_routing_and_a11y_hooks():
     assert 'addEventListener("hashchange"' in HTML
     assert "aria-current" in HTML and 'setAttribute("aria-current","page")' in HTML
     assert 'class="skip" id="skipLink" href="#main"' in HTML and 'id="main"' in HTML
-    # the skip link must not change the hash (#main is not a route; it would jump to Home)
+    # the skip link must not change the hash (#main is not a route; it would jump to the Pond)
     i = HTML.index('$("#skipLink").addEventListener("click"')
     assert "preventDefault()" in HTML[i:i + 200] and ".focus()" in HTML[i:i + 200]
     assert 'id="placeH"' in HTML and "h.focus(" in HTML  # focus moves on route change
@@ -59,7 +59,7 @@ def test_js_ids_and_panels_still_exist():
 
 
 def test_shell_css_layouts():
-    assert "body:not([data-place=home]) .home-only{display:none}" in CSS
+    assert "body:not([data-place=board]) #projPanel{display:none}" in CSS
     assert "env(safe-area-inset-bottom)" in CSS
     assert "max-width:1600px" not in CSS and "380px}" not in CSS  # pages use the whole width
     assert "@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}" in CSS

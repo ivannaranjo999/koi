@@ -1,9 +1,7 @@
-/* ---------- Home (T-478): idea box, Needs you, Now, Next, Done today ---------- */
+/* ---------- Summary (T-478, T-564): Needs you, Next, Done today; the idea box of the Pond; new project ---------- */
 .home{display:flex;flex-direction:column;gap:20px;min-width:0}
-.homemain{display:flex;flex-direction:column;gap:20px;min-width:0}
 .home h2{font-size:var(--fs-xl);margin:0 0 10px}
 .home .card{margin:0;min-width:0}
-.idea h2{font-size:var(--fs-2xl)}
 .idealine{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
 .idealine textarea{flex:1 1 280px;width:auto;min-width:0;min-height:48px;field-sizing:content;max-height:40vh}
 .idealine button{min-height:48px;padding-inline:22px}
@@ -17,7 +15,9 @@
 .needgrid,.homecols{display:grid;gap:14px;align-items:start}
 .needgrid{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
 .needgrid>div{display:contents}
-.homecols{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.homecols{grid-template-columns:minmax(0,1fr);gap:28px 40px}
+@media (min-width:760px){.homecols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.homecols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}}
 #needs .na{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
 #needs .na:first-child{border-top:1px solid var(--line);padding-top:14px}
 #needs .howrow{justify-content:flex-start;flex-wrap:wrap}

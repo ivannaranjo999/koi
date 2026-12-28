@@ -44,7 +44,7 @@ An unknown tool name or an older release without the command gives a warning and
 
 ### From the dashboard
 
-With no projects yet, Home asks "What do you want to build?". One answer creates the project in your projects folder, files the idea and opens kAI's [setup chat](kai.md#a-new-project-from-the-dashboard). Without Docker or a Claude login the project and the idea are created all the same.
+With no projects yet, the Pond asks "What do you want to build?". One answer creates the project in your projects folder, files the idea and opens kAI's [setup chat](kai.md#a-new-project-from-the-dashboard). Without Docker or a Claude login the project and the idea are created all the same.
 
 ### `koi init`
 

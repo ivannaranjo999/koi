@@ -4,14 +4,11 @@
    Never an outline, shadow or transform here (tests/test_dashboard_press.py). */
 :root{-webkit-tap-highlight-color:transparent}  /* the browser's own grey box; the rules below answer a touch */
 
-/* boxed things: buttons, links drawn as buttons, ticket cards, the fish labels of the pond */
-:is(button,a.btn,.tk,.fishtag):not(:where(.tabs button,button.status,.ptitle,.tk.group,.tk.group button:not(.chip))):active:not(:disabled){
+/* boxed things: buttons, ticket cards, the fish labels of the pond */
+:is(button,.tk,.fishtag):not(:where(.tabs button,button.status,.ptitle,.tk.group,.tk.group button:not(.chip))):active:not(:disabled){
   background-image:linear-gradient(color-mix(in srgb,currentColor 14%,transparent),color-mix(in srgb,currentColor 14%,transparent))}
-/* a pond card is pressed through its title, which covers it; the card keeps its own ground under the tint */
-.pcard:has(.ptitle:active){background-image:linear-gradient(color-mix(in srgb,var(--text) 10%,transparent),color-mix(in srgb,var(--text) 10%,transparent)),linear-gradient(var(--card),var(--card))}
-
 /* things that look like text: only their colour changes */
-a:not(.btn,.fishtag,.tk):active,
+a:not(.fishtag,.tk):active,
 summary:active,
 .tabs button:active,
 .tk.group button.t:active,

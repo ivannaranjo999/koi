@@ -8,7 +8,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, ticket_times, tool_offer, workflow as workflow_mod
+from koi import releases_log, __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, ticket_times, tool_offer, workflow as workflow_mod
 from koi.disksize import tree_bytes
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
@@ -209,7 +209,8 @@ def project_detail(name: str) -> dict:
             "columns": board_columns(cfg), "tickets": rows,
             "groups": [g.row() for g in split_groups.open_groups(tickets)], "closed": api_closed.summary(tickets),
             "deps": depgraph.analyze([api_closed.graph_row(t) for t in tickets]),
-            "done_today": api_home.done_today(name, tickets)}
+            "done_today": api_home.done_today(name, tickets),
+            "releases": releases_log.recent(store)}
 
 
 def closed_page(name: str, query: dict) -> dict:

@@ -15,13 +15,13 @@ function fishHash(text){
 function fishSeed(hash, n){ return (Math.imul(hash ^ (n * 2654435761), 2246822519) >>> 0) / 4294967296; }
 // Smaller fish on phones and when there are many.
 function fishScale(count, width){ return (width <= 640 ? .62 : 1) * Math.max(.5, Math.min(1.1, 1.15 - count * .055)); }
-// The home water of fish i of n: one cell of a grid over the stage, below the headline.
-function fishZone(i, n, width, height){
-  const x0 = 30, y0 = 80, w = Math.max(1, width - 60), h = Math.max(1, height - y0 - 40);
-  const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / h)))), rows = Math.ceil(n / cols);
-  const col = i % cols, row = Math.floor(i / cols), cw = w / cols, rh = h / rows;
-  return [x0 + col * cw + cw * .2, y0 + row * rh + rh * .2, x0 + (col + 1) * cw - cw * .2, y0 + (row + 1) * rh - rh * .2];
+// Where the nose and the spine may be in a room, so that fins and tail stay inside it too.
+function fishBounds([x0, y0, x1, y1], k){
+  const m = Math.min(64 * k, (x1 - x0) / 2, (y1 - y0) / 2);
+  return [x0 + m, y0 + m, x1 - m, y1 - m];
 }
+function fishHold([x, y], [x0, y0, x1, y1]){ return [Math.max(x0, Math.min(x1, x)), Math.max(y0, Math.min(y1, y))]; }
+function fishInside(f, b){ return f.sp.every(p=>p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]); }
 function fishMake(key, zone, scale){
   const hash = fishHash(key), x = (zone[0] + zone[2]) / 2, y = (zone[1] + zone[3]) / 2, h = fishSeed(hash, 1) * 6.283;
   const size = scale * (.9 + fishSeed(hash, 2) * .2);
@@ -29,13 +29,16 @@ function fishMake(key, zone, scale){
           look:FISH_LOOKS[hash % FISH_LOOKS.length],
           sp:FISH_SHAPE.map((_, j)=>[x - Math.cos(h) * j * 13 * size, y - Math.sin(h) * j * 13 * size])};
 }
+// A fish beside the words comes and goes on the right, so it never passes under them.
+function fishLeft(f, width){ return !f.beside && f.x < width / 2; }
 // Put a new fish just outside an edge, heading in.
 function fishEnter(f, width){
-  const left = f.x < width / 2, dx = (left ? -90 : width + 90) - f.x;
+  f.entering = true;
+  const left = fishLeft(f, width), dx = (left ? -90 : width + 90) - f.x;
   f.x += dx; f.h = left ? 0 : Math.PI; f.v = 90;
   f.sp = f.sp.map((_, j)=>[f.x - Math.cos(f.h) * j * 13 * f.k, f.y]);
 }
-function fishLeave(f, width){ f.leaving = true; f.tx = f.x < width / 2 ? -400 : width + 400; f.ty = f.y; f.age = 0; }
+function fishLeave(f, width){ f.leaving = true; f.tx = fishLeft(f, width) ? -400 : width + 400; f.ty = f.y; f.age = 0; }
 function fishGone(f, width){ return f.leaving && (f.age > 15 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
 function fishSwim(f, dt){
   const z = f.zone, hurry = f.leaving;
@@ -50,15 +53,26 @@ function fishSwim(f, dt){
   f.wave += dt * (2 + f.v * .045);
   const heading = f.h + Math.sin(f.wave) * .13, step = 13 * f.k;
   f.x += Math.cos(heading) * f.v * dt; f.y += Math.sin(heading) * f.v * dt;
+  // Once it has arrived, a fish never leaves its room: nose and every point of the spine are held inside.
+  const b = hurry ? null : f.bounds;
+  if (b && f.entering && fishHold([f.x, f.y], b).join() === [f.x, f.y].join()) f.entering = false;
+  const held = b && !f.entering;
+  if (held) [f.x, f.y] = fishHold([f.x, f.y], b);
   f.sp[0] = [f.x, f.y];
   for (let j = 1; j < f.sp.length; j++){
     const p = f.sp[j - 1], q = f.sp[j];
     const a = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.sin(f.wave - j * .42) * .004 * j;
     f.sp[j] = [p[0] + Math.cos(a) * step, p[1] + Math.sin(a) * step];
+    if (held) f.sp[j] = fishHold(f.sp[j], b);
   }
 }
 // Where this fish's label wants to be: under its middle.
 function fishAnchor(f){ return [f.sp[6][0], Math.max(...f.sp.map(p=>p[1])) + 30 * f.k]; }
+// The box a label should leave to the fish itself.
+function fishBox(f){
+  const xs = f.sp.map(p=>p[0]), ys = f.sp.map(p=>p[1]), m = 20 * f.k;
+  return {x0:Math.min(...xs) - m, y0:Math.min(...ys) - m, x1:Math.max(...xs) + m, y1:Math.max(...ys) + m};
+}
 function fishPaint(g, f){
   const sc = f.k, w = 23 * sc, sp = f.sp, N = sp.length, look = f.look;
   const angle = j=>{ const p = sp[Math.max(0, j - 1)], q = sp[Math.min(N - 1, j + 1)]; return Math.atan2(p[1] - q[1], p[0] - q[0]); };

@@ -54,8 +54,8 @@ def chromium():
 
 PAGE = (f"<!doctype html><style>{assets.css_bundle().decode()}</style>"
         '<div class="tabs"><button class="on">Board</button><button>Queue</button></div>'
-        '<p><button id="plain">Pause</button> <button class="primary">Send</button> <a class="btn" href="#">Pond</a></p>'
-        '<div class="tk" tabindex="0">card</div><div class="pcard"><button class="ptitle">agent</button></div>')
+        '<p><button id="plain">Pause</button> <button class="primary">Send</button></p>'
+        '<div class="tk" tabindex="0">card</div>')
 
 LOOK = """e => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
   return {shadow: s.boxShadow, image: s.backgroundImage, color: s.color, box: [r.x, r.y, r.width, r.height]}; }"""
@@ -63,7 +63,7 @@ LOOK = """e => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
 
 @pytest.mark.parametrize("selector,tinted", [
     (".tabs button.on", False), (".tabs button:not(.on)", False),
-    ("#plain", True), (".primary", True), ("a.btn", True), (".tk", True),
+    ("#plain", True), (".primary", True), (".tk", True),
 ])
 def test_a_held_button(chromium, selector, tinted):
     page = chromium.new_page()
@@ -78,19 +78,6 @@ def test_a_held_button(chromium, selector, tinted):
         assert ("linear-gradient" in held["image"]) is tinted
         if not tinted:
             assert held["color"] != before["color"]
-    finally:
-        page.close()
-
-
-def test_a_pond_card_is_tinted_through_its_title(chromium):
-    page = chromium.new_page()
-    try:
-        page.set_content(PAGE)
-        card = page.locator(".pcard")
-        before = card.evaluate(LOOK)["image"]
-        page.locator(".ptitle").hover()
-        page.mouse.down()
-        assert card.evaluate(LOOK)["image"] != before and page.locator(".ptitle").evaluate(LOOK)["image"] == "none"
     finally:
         page.close()
 
