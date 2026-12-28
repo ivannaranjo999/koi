@@ -1,18 +1,4 @@
-# Issue mirror and where koi keeps things
-
-The issue mirror and the `~/.koi` layout.
-
-### Issue mirror
-
-With `issues.mode: mirror` koi keeps one issue per ticket current on your git host (GitHub, Gitea/Forgejo or GitLab): it is created with the ticket, updated on each status change, run start, merge, release and `needs_human`, and closed when the ticket is done. `issues.events` limits which events update the issue. The host and provider are detected from the git remote (`issues.provider`, `issues.base_url` override); the token comes from `GITHUB_TOKEN`, `GITEA_TOKEN` or `GITLAB_TOKEN` (env or koi's `.env` files, minimal scope: issues write on this repo). Without a provider or token koi logs one `issues` event and stays off. Mirror failures never change a ticket. Default `off`: no HTTP call, nothing stored.
-
-What is mirrored: one issue per ticket (title `T-nnn: title`, a status/summary body with the branch and PR when known), labels `<prefix>:<status>`, `<prefix>:<kind>` and so on, and a hidden marker `koi:ticket=T-nnn` in the body. koi only edits issues that carry its marker and that it created; your own issues are never touched. Token scopes: GitHub fine-grained token with Issues read/write on this repo (classic: `repo`/`public_repo`); Gitea/Forgejo `write:issue` (and `write:repository` for labels); GitLab `api`.
-
-- `koi system issues sync [-p project]` pushes every ticket now (ignores debounce and backoff, waits for the host) and prints created / updated / unchanged / failed counts. It says so when `issues.mode` is off or the provider or token is missing.
-- `koi doctor` shows an `issues` line only when `issues.mode: mirror`: provider and repo, whether a token is set (never its value) and the host's answer. A missing token or a network failure is a warning, never a failure.
-- Importing issues labelled `koi-idea` into tickets is future work.
-
-### Where koi keeps things
+# Where koi keeps things
 
 Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every path comes from `src/koi/paths.py`.
 
@@ -48,7 +34,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
 
 **Run folders** (`runs/<id>-<ticket>-<role>/`): `ctx/` and `out/` (prompt, handoff, transcript, proof) stay for a while ([below](#how-long-run-folders-stay)); `repo/`, `home/`, `data/` and `knowledge/` (copies, often several MB) are removed when the run ends, however it ends. If koi itself fails while processing a finished run, it first copies the agent's commits into your repo, marks the run `finish_error` and moves the ticket to `needs_human` (a merge-conflict resolver run counts as a failed try and the merge is retried). When `koi up` starts, it also removes copies left by ended runs, for example after koi was killed (event `run_copies_removed`).
 
-#### How long run folders stay
+## How long run folders stay
 
 The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small. Days count from the end of the run:
 
@@ -60,7 +46,7 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 
 `koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
 
-#### Cleaning up ~/.koi, Docker and old branches
+## Cleaning up ~/.koi, Docker and old branches
 
 The daily job `home_cleanup` (no AI) waits until no agent of the project works, so it runs while koi is paused for tokens or between two runs:
 
@@ -72,7 +58,7 @@ The daily job `home_cleanup` (no AI) waits until no agent of the project works, 
 
 The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi job show home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (`koi home size`). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
 
-#### Backups
+## Backups
 
 The daily job `backup` (no AI, also runs beside agents) writes one archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), and keeps the newest 7 (`backup_keep`, `0` = make none):
 
@@ -90,6 +76,6 @@ tar -xzf ~/.koi/state/backups/koi-20261226T120000Z.tar.gz -C ~/.koi
 koi up -d
 ```
 
-**Upgrading from the old flat layout** (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`, …): the first `koi` command of the new version (except `koi down` and `koi doctor`) moves everything to the layout above, once. It refuses (nothing moved) while the old koi is running or an agent run is still alive: `koi down` stops the old koi, then start again with `koi up`. Runs left marked running by a koi that crashed or a machine that rebooted do not block it: the new koi marks them interrupted and restarts them. It never overwrites an existing file, logs each `moved A -> B`, writes `state/backup-<time>.tar.gz` (mode 600) with your old config and `.env` files, rewrites run paths in the run history, and builds `config/secrets.env` from the first project's tokens. Per-project `brain/`, `brain-pending/` and any other folder move to `projects/<n>/`; a folder with only brain dirs (no `koi.yaml`) becomes `projects/<n>/brain`. `state.json`/`koi.pid` already written by the new koi are kept (the old ones are dropped) and the old `koi.log` is kept as `state/logs/koi.log.pre-migration`. `koi doctor` only reports leftovers and unknown items in `~/.koi` with a suggested fix (it never migrates). `~/.koi/README.md` explains the tree.
+`koi doctor` lists items in `~/.koi` that are not part of this layout, with a suggested fix; it never moves or deletes them. `~/.koi/README.md` explains the tree.
 
 Secrets precedence, per project: the real environment wins, then `config/projects/<n>.env`, then `config/secrets.env`. Empty `KEY=` placeholders are ignored. `GITHUB_TOKEN` from a project file stays with that project (it is not put into koi's shared process environment). koi creates the `.env` files with mode 600 and `koi doctor` checks it.

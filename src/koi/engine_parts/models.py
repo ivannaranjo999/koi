@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 
-from koi import damage_report, effort, escalation, executors, modelstats
+from koi import damage_report, effort, escalation, executors, fix_rounds, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.config_models import shown
@@ -99,6 +99,20 @@ class ModelsMixin:
             return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
         if self._role_cfg(role).model != "auto":
             return self.cfg.models.fixed(self._role_cfg(role).model, tool), f"fixed by {role} config", False
+        normal = self._normal_plan(t, role, tool)
+        return self._small_fix(t, role, tool, normal[0]) or normal
+
+    def _small_fix(self, t: Ticket, role: str, tool: str, normal: str) -> tuple[str, str, bool] | None:
+        """The plan of a fix round with only small findings: the medium tier, when the normal model is above it."""
+        names = self.cfg.models.names(tool)
+        medium = names[TIERS.index("medium")]
+        if not medium or not normal or normal not in names or names.index(normal) <= TIERS.index("medium"):
+            return None
+        fix = fix_rounds.applies(self.store, t, role, self._floor(t, role))
+        return (medium, fix_rounds.reason(fix, medium, normal), False) if fix else None
+
+    def _normal_plan(self, t: Ticket, role: str, tool: str) -> tuple[str, str, bool]:
+        """`_model_plan` by routing, learning, escalation and the kept floor, without fixed models and small fixes."""
         m = self.cfg.models
         names = m.names(tool)
         label = [shown(x, tool) for x in names]
@@ -109,6 +123,7 @@ class ModelsMixin:
         failures = self._failures(t, role)
         lc = m.learning
         lift = m.lifted(role, complexity)  # models.quality_bias: learning never goes below the routed tier
+        try_lower = lift and self._first_normal_build(t, role, complexity, risk)  # the one exception: a small share
         note = f" (quality_bias {m.quality_bias})" if lift else ""
         pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
         choice = held = origin = None
@@ -124,7 +139,7 @@ class ModelsMixin:
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
                 choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck,
-                                           no_lower=lift)
+                                           no_lower=lift, explore_lifted=try_lower)
                 base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck,
                                                 no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
@@ -166,6 +181,12 @@ class ModelsMixin:
         if tier == pick or not names[tier]:
             return names[tier], pick_reason, False
         return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}{note}", False
+
+    def _first_normal_build(self, t: Ticket, role: str, complexity: str, risk: str) -> bool:
+        """Lifted work that may explore the tier below: the first build of a medium ticket of normal risk. A retry or a
+        new plan resets the counts of the ticket, so its earlier runs are asked too."""
+        return (role == "builder" and complexity == "medium" and risk == "normal" and not self._repeats(t, role)
+                and self._floor(t, role) is None and not fix_rounds.worked(self.store, t.id))
 
     def _kept_reason(self, t: Ticket, role: str, model: str, run: int) -> str:
         why = escalation.cause(self.store, t, *self._failure_parts(t, role))

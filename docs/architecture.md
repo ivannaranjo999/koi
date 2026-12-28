@@ -11,6 +11,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
+| `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
 | `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi models` |
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
@@ -69,6 +70,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
+| `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi models` (reads only, changes no setting) |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
 | `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
@@ -82,7 +84,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `image_refresh.py` | the job of a usage pause: agent image on an updated base, next tool update built ahead |
 | `package_cache.py` | the pip and npm downloads the runs of a project share: folder, variables for the runners, size limit |
 | `verify_env.py` | the fixed variables of the project's test command for agent runs: read, filter, prompt sentence |
-| `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
+| `engine_parts/housekeeping.py`, `idle.py` | digests, brain upkeep; idle work |
 | `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`) and the terminal server on a unix socket (`term.py`, WebSocket frames in `ws.py`), and starting it for the dashboard (`requests.py`; the endpoint is `web/api_kai.py`), see [kAI](kai.md) |
 | `web/` | the dashboard: `server.py` (host check, pairing gate, routing), one `api_*.py` per area (`api_board`, `api_closed`, `api_home`, `api_activity`, `api_proof`, `api_gates`, `api_data`, `api_actions`, `api_kai`), `phone_login.py` (pairing, sign-in again and the cookie of the LAN port), `common.py`, `assets.py` and `static/`. It has only the endpoints the page uses; settings, workflow, MCP, models, jobs and releases are `koi` commands, see [dashboard](dashboard.md) |
 | `split_groups.py` | split ideas as groups: parts, progress text, order; the board's Split column, the ticket view, the SPLIT rows of `koi status` and the `koi show` card |

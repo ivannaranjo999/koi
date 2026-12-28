@@ -48,7 +48,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("release", "Release the work branch now"),
         ("doctor", "Check the setup and say what to fix"),
         ("update", "Update koi"),
-        ("system", "service, image, tool, brain, issues, ci-check, uninstall"),
+        ("system", "service, image, tool, brain, ci-check, uninstall"),
     ]),
 ]
 
@@ -56,7 +56,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
 COMMAND_ALIASES = {
     "goal": "idea", "new": "idea --ready", "queue": "ls", "done": "edit ID --status done",
     "move": "edit ID --status S", "actions": "todo", "jobs": "job", "skills": "skill",
-    "service": "system service", "image": "system image", "brain": "system brain", "issues": "system issues",
+    "service": "system service", "image": "system image", "brain": "system brain",
     "uninstall": "system uninstall", "ci-check": "system ci-check",
 }
 

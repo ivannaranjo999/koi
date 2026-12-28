@@ -17,14 +17,14 @@ from koi import deploy_config, executors, local_ai, paths, remote_data_config, s
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (  # noqa: F401  (re-exported)
-    _build_issues, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
+    _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
     _legacy_billing, _yaml_off)
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
-    ISSUE_EVENTS, PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
-    GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
+    PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
+    GitConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
     RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
@@ -55,7 +55,6 @@ class Config:
     jobs: JobsConfig = field(default_factory=JobsConfig)
     runs: RunsConfig = field(default_factory=RunsConfig)
     architecture_review: ArchitectureReviewConfig = field(default_factory=ArchitectureReviewConfig)
-    issues: IssuesConfig = field(default_factory=IssuesConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -93,10 +92,6 @@ class Config:
     @property
     def db_path(self) -> Path:
         return self.state_dir / paths.DB_NAME
-
-    @property
-    def pid_path(self) -> Path:
-        return self.state_dir / paths.PID_NAME
 
     @property
     def release_lock_path(self) -> Path:
@@ -276,7 +271,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         jobs=_build(JobsConfig, raw.get("jobs")),
         runs=_build(RunsConfig, raw.get("runs")),
         architecture_review=_build(ArchitectureReviewConfig, raw.get("architecture_review")),
-        issues=_build_issues(raw.get("issues")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.14.9 (2026-12-28)
+- koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).
+- koi no longer moves a `~/.koi` in the flat layout of before 9 December 2026 (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`) to today's layout, and `koi down` no longer looks for its pid file. `koi doctor` lists such files as unknown items. Homes in today's layout are not affected ([docs](docs/storage.md)) (T-584).
+- With the default `models.quality_bias: quality`, about one in ten first builds of a normal medium ticket now tries the medium model (`models.learning.explore_rate`), until koi has `models.learning.min_samples` judged builds of it; if such a build is sent back or fails, the strongest model takes over. koi never switches the default by itself; `koi models` compares both ([docs](docs/workflow.md#trying-the-medium-model-on-lifted-builds)) (T-581).
+- `models.quality_bias: cost` and `balanced` now do for builds what the docs say: installs on `cost` build medium and large tickets on the medium tier, installs on `balanced` medium ones (before, both used the strongest tier). To keep the strongest: `koi config set models.routing.builder.medium large` (T-581).
+- `koi models` compares medium builds that started on the medium model with those on the strongest one by the cost of the whole ticket: repeat runs, reviews, reverts and later bugs. With enough merged tickets on both sides it says which costs less and, if that is the medium model, the command to use it; koi never switches by itself. `-a` shows the table, `--json` has it as `builds` ([docs](docs/cli.md)) (T-582).
+- When a review finds only small things (docs, changelog, a house rule, a missing test), the fix runs once on the medium model instead of the strongest one; if that is not enough, the strongest takes over. `koi why T-3` shows it as `small fix: …`. The builder and uiux also check the house rules against their own diff before they finish ([docs](docs/workflow.md)) (T-580).
+
 ## v0.14.8 (2026-12-28)
 - The settings `lane.solo` and `lane.solo_review` are gone: they promised that small tickets skip the review, which never happened in the workflows koi ships, so nothing changes there. An old `lane:` section is ignored; in a stage list of your own whose review has only the role `reviewer`, small tickets are now reviewed too (T-558).
 - Removed code that nothing in koi reached any more: old plain-text versions of reports, git helpers of the former batch merge, leftovers of the dashboard's MCP test button and unused colours. No command, setting or page changes. `DESIGN.md`, `README.md` and the docs describe the roles koi really has: builder, uiux, reviewer, resolver and architect (T-559).

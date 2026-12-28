@@ -5,7 +5,7 @@ import shutil
 from test_supervisor_web import home, make_repo, supervisor  # noqa: F401 - `home` is a fixture
 
 from koi import config as config_mod
-from koi import migrate, paths, projects
+from koi import home_layout, paths, projects
 
 
 def two(tmp_path):
@@ -54,4 +54,4 @@ def test_an_error_that_cannot_be_recorded_does_not_stop_the_tick(home, tmp_path,
 
 def test_the_folder_of_kai_is_known(tmp_path):
     (tmp_path / "kai").mkdir()
-    assert migrate.unknown_leftovers(tmp_path) == []
+    assert home_layout.unknown_leftovers(tmp_path) == []

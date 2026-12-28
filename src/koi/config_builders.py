@@ -9,7 +9,7 @@ from typing import Any
 
 from koi import executors, skills as skills_mod
 from koi.config_build import build as _build
-from koi.config_sections import (ISSUE_EVENTS, PROOF_MODES, IssuesConfig, McpConfig, ProofConfig,
+from koi.config_sections import (PROOF_MODES, McpConfig, ProofConfig,
                                  SkillsConfig)
 from koi.workflow import Workflow, parse_workflow, validate
 
@@ -66,19 +66,6 @@ def _build_proof(raw: Any) -> ProofConfig:
     if p.mode not in PROOF_MODES:
         raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
     return p
-
-
-def _build_issues(raw: Any) -> IssuesConfig:
-    i = _build(IssuesConfig, raw)
-    i.mode = _yaml_off(i.mode)
-    if i.mode not in ("off", "mirror"):
-        raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
-    if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
-        raise ValueError(f"issues.provider must be github, gitea, gitlab or empty, not {i.provider!r}")
-    bad = [e for e in i.events if e not in ISSUE_EVENTS]
-    if bad:
-        raise ValueError(f"unknown issues.events: {', '.join(map(str, bad))} (known: {', '.join(ISSUE_EVENTS)})")
-    return i
 
 
 def _build_tool_limits(raw) -> dict[str, dict[str, int]]:

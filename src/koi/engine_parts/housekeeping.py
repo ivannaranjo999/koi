@@ -1,4 +1,4 @@
-"""Mirror, digest and brain housekeeping methods of Engine."""
+"""Digest and brain housekeeping methods of Engine."""
 
 from __future__ import annotations
 
@@ -17,82 +17,6 @@ from koi.engine_parts.common import DIGEST_EVERY_H, DIGEST_HOUR
 class HousekeepingMixin:
     _data_pool: BackgroundPool | None = None  # own worker: walking a huge folder must not hold a merge check
     _data_day = ""  # the day data_tick last looked for the project's data
-
-    # ------------------------------------------------------------ issue mirror (T-224)
-    def _get_mirror(self):
-        """The Mirror when issues.mode is mirror and a provider and token exist, else None. Never raises."""
-        cfg = self.cfg.issues
-        if cfg.mode != "mirror":
-            if self.mirror is not None:
-                self.mirror = None
-            self._mirror_off = False
-            return None
-        if self.mirror is not None:
-            return self.mirror
-        if self._mirror_off:
-            return None
-        try:
-            from koi.issues import mirror as mirror_mod, providers
-
-            provider = self.issue_provider
-            if provider is None:
-                remote = gitops.git("remote", "get-url", self.cfg.git.remote, cwd=self.cfg.repo, check=False)
-                found = providers.detect(remote, cfg.provider or None, cfg.base_url or None)
-                token = self.cfg.secret(providers.token_env(found[0])) if found else None
-                if not found or not token:
-                    self._mirror_off = True
-                    self.store.event("issues", "issues: no token/provider (issues.mode is mirror but "
-                                     + ("no provider detected from the git remote" if not found
-                                        else f"{providers.token_env(found[0])} is not set") + "); mirror stays off")
-                    return None
-                provider = providers.make(found[0], found[1], found[2], token)
-            self.mirror = mirror_mod.Mirror(self.store, provider, cfg.label_prefix)
-        except Exception as e:  # noqa: BLE001
-            self._mirror_off = True
-            try:
-                self.store.event("issues", f"issues: mirror could not start: {type(e).__name__}")
-            except Exception:  # noqa: BLE001
-                pass
-            return None
-        return self.mirror
-
-    def _mirror_notify(self, ticket_id: str, *events: str) -> None:
-        """Mark a ticket dirty when one of `events` is enabled in issues.events. Never raises."""
-        try:
-            if self.cfg.issues.mode != "mirror" or not set(events) & set(self.cfg.issues.events):
-                return
-            m = self._get_mirror()
-            if m is not None:
-                m.notify(ticket_id)
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _board_changed(self, kind: str, t, changes: dict) -> None:
-        if self.cfg.issues.mode != "mirror":
-            return
-        if kind == "created":
-            self._mirror_notify(t.id, "created")
-            return
-        events = []
-        if "status" in changes:
-            events.append("status")
-            if changes["status"] == "needs_human":
-                events.append("needs_human")
-        if changes.get("log") == "merged" or changes.get("merged"):
-            events.append("merged")
-        if changes.get("released"):
-            events.append("released")
-        if events:
-            self._mirror_notify(t.id, *events)
-
-    def _mirror_flush(self) -> None:
-        try:
-            m = self._get_mirror()
-            if m is not None:
-                m.flush(self.board.tickets(), extras=lambda t: {k: t.meta[k] for k in ("branch", "pr")
-                                                                 if t.meta.get(k)})
-        except Exception:  # noqa: BLE001
-            pass
 
     # ------------------------------------------------------------ data for agents (T-421)
     def _data_submit(self, key: str, fn) -> None:

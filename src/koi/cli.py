@@ -26,7 +26,7 @@ from koi.commands.tickets import (  # noqa: E402,F401
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
 from koi.commands.drop_cmd import cmd_drop, cmd_undrop  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
-    cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
+    cmd_usage, cmd_cost, _digest_usage, cmd_digest, _jobs_engine, cmd_jobs, cmd_models,
     cmd_release, cmd_brain, _run_list, cmd_logs,
 )
 from koi.commands.maintenance import (  # noqa: E402,F401
@@ -49,7 +49,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 )
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_config, _args_models, _args_init, _args_service, _args_show, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_doctor, _args_actions, _args_todo,
-    _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
+    _args_move, _args_brain, _args_jobs, _args_rule, _args_ci_check, _args_skills, _args_image,
     _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
 )
 from koi.commands.parser import (  # noqa: E402,F401
@@ -69,28 +69,22 @@ def _cfg(args) -> config_mod.Config:
     return config_mod.find_project(getattr(args, "project", None))
 
 
-def _pid_alive(cfg=None) -> int | None:
+def _pid_alive() -> int | None:
     """The supervisor's pid (one `koi up` for all projects), if it is running."""
     from koi.kai import inside
 
     if inside.inside():  # a pid of the host means nothing in kAI's container
         return inside.supervisor_pid()
-    from koi.migrate import old_pid_path
     from koi.supervisor import pid_path
 
-    # old_pid_path: a koi started before the ~/.koi layout migration, so `koi down` can stop it
-    for path in (pid_path(), getattr(cfg, "pid_path", None), old_pid_path()):
-        if not path:
-            continue
-        try:
-            pid = int(path.read_text().strip())
-            if pid == os.getpid():  # after a self-update koi exec()s itself and keeps its pid
-                continue
-            os.kill(pid, 0)
-            return pid
-        except (OSError, ValueError):
-            continue
-    return None
+    try:
+        pid = int(pid_path().read_text().strip())
+        if pid == os.getpid():  # after a self-update koi exec()s itself and keeps its pid
+            return None
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- commands
@@ -209,7 +203,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
-    "issues": {"action": {"sync": "create or update one issue per ticket now, ignoring debounce and backoff"}},
     "jobs": {"action": {"list": "show idle jobs with last and next run",
                         "show": "one routine's details and history: koi job show NAME",
                         "run": "run one now, ignoring its schedule: koi job run NAME"}},
@@ -363,7 +356,7 @@ class _KoiParser(argparse.ArgumentParser):
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    from koi import migrate
+    from koi import home_layout
     from koi.kai import inside
 
     in_kai = inside.inside()
@@ -371,11 +364,9 @@ def main(argv: list[str] | None = None) -> int:
     if why:
         print(f"koi: {why}", file=sys.stderr)
         return 1
-    # in kAI's container: never migrate, its check for a running koi cannot see the host's processes
-    # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
-    # `smoke` is read-only: it must see the data exactly as it is, so it never migrates
-    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
-        return 1
+    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports
+    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check"):
+        home_layout.write_readme()
     try:
         return int(args.fn(args) or 0)
     except BrokenTicketError as e:

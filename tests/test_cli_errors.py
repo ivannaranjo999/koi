@@ -176,3 +176,9 @@ def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
     cli.main(["status"])
     assert "usage line" not in capsys.readouterr().out
     assert cli.main(["digest"]) == 0
+
+
+@pytest.mark.parametrize("argv", [["issues", "sync"], ["system", "issues", "sync"]])
+def test_the_removed_board_copy_is_an_unknown_command(proj, capsys, argv):
+    """T-570: no alias and no transition message."""
+    assert "invalid choice: 'issues'" in usage_error(argv, capsys)

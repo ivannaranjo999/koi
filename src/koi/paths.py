@@ -84,7 +84,7 @@ def kai_status_json() -> Path:
 
 
 def backup_archives_glob() -> str:
-    """Name pattern, inside state_dir(), of the archives `koi.migrate` makes (old config and .env files)."""
+    """Name pattern, inside state_dir(), of archives an earlier koi left there: they hold .env files, so kAI must not see them."""
     return "backup-*.tar.gz"
 
 

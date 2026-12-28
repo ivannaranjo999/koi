@@ -13,7 +13,8 @@ _LEARNING: dict[str, tuple] = {
     "max_worse": ("float", "models", "a cheaper model may score this far below the best one (success rate)",
                   {"min": 0, "max": 1}),
     "min_samples": ("int", "models", "judged runs a model needs before the history counts", {"min": 1}),
-    "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
+    "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive "
+                     "tickets; of the work `models.quality_bias` lifts only the first build of a medium ticket)",
                      {"min": 0, "max": 1}),
     "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
     "damage_weight": ("float", "models", "how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)",

@@ -8,7 +8,7 @@ def test_cheap_defaults_and_overrides():
     assert c.DEFAULT_ROLES["reviewer"].max_turns == 25
     assert c.DEFAULT_ROLES["builder"].max_turns == 60 and c.DEFAULT_ROLES["resolver"].max_turns == 30
     r = c._default_routing()
-    assert r["uiux"]["large"] == "medium" and r["builder"]["large"] == "large"
+    assert r["uiux"]["large"] == "medium" and set(r["builder"].values()) == {"medium"}
     m = c._build_models({})
     assert m.escalate_after == 2
     assert c._build_models({"escalate_after": 1}).escalate_after == 1
@@ -188,7 +188,6 @@ def test_unquoted_off_loads_as_off(tmp_path):
     import pytest
     assert _load_yaml(tmp_path, "proof:\n  mode: off\n").proof.mode == "off"
     assert _load_yaml(tmp_path, "proof:\n  mode: 'off'\n").proof.mode == "off"
-    assert _load_yaml(tmp_path, "issues:\n  mode: off\n").issues.mode == "off"
     with pytest.raises(ValueError):
         _load_yaml(tmp_path, "proof:\n  mode: on\n")
 

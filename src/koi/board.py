@@ -317,20 +317,10 @@ class Board:
         t = Ticket(self.root / f"{tid}-{slugify(title)}.md", full, "\n" + body.lstrip("\n"))
         self._write(t)
         self._save_counter(tid)
-        self._observed("created", t, {})
         return t
 
     keep_status = None  # optional callback(ticket) -> True: koi must not move it now (see `Engine._holding_person`)
     handoff_twin = None  # optional callback(tid, role, text) -> the same handoff, when koi wrote it before it was killed
-    observer = None  # optional callback(kind, ticket, changes); never allowed to break a board write
-
-    def _observed(self, kind: str, t: "Ticket", changes: dict) -> None:
-        if self.observer is not None:
-            try:
-                self.observer(kind, t, changes)
-            except Exception:  # noqa: BLE001
-                pass
-
     @staticmethod
     def _write(t: Ticket) -> None:
         """Replace the file in one step, so a reader never sees it empty or half written."""
@@ -361,7 +351,6 @@ class Board:
         if log:
             t.body = append_log(t.body, log)
         self._write(t)
-        self._observed("updated", t, {**changes, **({"log": log} if log else {})})
         return t
 
     def set_body(self, tid: str, body: str, log: str | None = None) -> Ticket:
@@ -370,7 +359,6 @@ class Board:
         t.body = append_log(body, log) if log else body
         t.meta["updated"] = now_str()
         self._write(t)
-        self._observed("updated", t, {"body": True})
         return t
 
     def add_handoff(self, tid: str, role: str, text: str) -> Path:

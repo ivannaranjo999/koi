@@ -97,7 +97,6 @@ class RunStartMixin:
             raise executors.McpUnsupportedError(f"MCP unsupported for tool {tool}: stage {stage.id} lists MCP "
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
-        self._mirror_notify(t.id, "started")
         self._label_pipeline(t)
         plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
         model, why_model, escalated = self._model_plan(t, role, plan_tool)

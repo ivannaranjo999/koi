@@ -1,4 +1,4 @@
-"""Command handlers: koi usage/cost/digest/issues/jobs/models/release/brain/logs."""
+"""Command handlers: koi usage/cost/digest/jobs/models/release/brain/logs."""
 from __future__ import annotations
 
 import sys
@@ -78,44 +78,6 @@ def cmd_digest(args) -> int:
     return 0
 
 
-def cmd_issues(args, provider=None) -> int:
-    """`koi system issues sync`: push every ticket to the issue mirror now and wait."""
-    from koi.issues import mirror as mirror_mod, setup
-    from koi.store import Store
-
-    cfg = cli._cfg(args)
-    if cfg.issues.mode != "mirror":
-        print("koi system issues sync: issues.mode is off; set `issues.mode: mirror` first (koi config set issues.mode mirror).",
-              file=sys.stderr)
-        return 1
-    if provider is None:
-        provider, _found, problem = setup.resolve(cfg)
-        if provider is None:
-            print(f"koi system issues sync: {problem}", file=sys.stderr)
-            return 1
-    store = Store(cfg.db_path)
-    tickets = cli._stores(cfg)[1].tickets()
-    before = {r["ticket_id"]: r for r in store.issue_map_all()}
-    m = mirror_mod.Mirror(store, provider, cfg.issues.label_prefix)
-    m.resync_all(tickets)
-    m.flush(tickets, wait=True, extras=lambda t: {k: t.meta[k] for k in ("branch", "pr") if t.meta.get(k)})
-    created = updated = skipped = failed = 0
-    for t in tickets:
-        old, new = before.get(t.id), store.issue_map_get(t.id)
-        if not new or new.get("number") is None or new.get("fail_count"):
-            failed += 1
-        elif not old or old.get("number") is None:
-            created += 1
-        elif old.get("last_hash") != new.get("last_hash"):
-            updated += 1
-        else:
-            skipped += 1
-    print(f"issues sync: {created} created, {updated} updated, {skipped} unchanged/skipped, {failed} failed")
-    if failed:
-        print("see `koi logs` / events for the reasons", file=sys.stderr)
-    return 1 if failed else 0
-
-
 def _jobs_engine(cfg):
     from koi.engine import Engine
     from koi.notify import Notifier
@@ -141,7 +103,7 @@ def cmd_jobs(args) -> int:
                     and not prompt.confirm(f"Deploy to {env.name} now?", False):
                 print("nothing changed")
                 return 1
-            res = routines.run(e, args.name, running=bool(cli._pid_alive(e.cfg)))
+            res = routines.run(e, args.name, running=bool(cli._pid_alive()))
             print(res)
             if res.startswith(f"{args.name}: failed"):
                 return 1
@@ -206,7 +168,7 @@ def cmd_jobs(args) -> int:
 def cmd_models(args) -> int:
     import json as _json
 
-    from koi import damage_report, modelstats, quality_cost
+    from koi import build_compare, damage_report, modelstats, quality_cost
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
@@ -216,6 +178,8 @@ def cmd_models(args) -> int:
                             bug_ids={t.id for t in tickets if t.kind == "bug"})
     rep["damage"] = damage_report.report(cfg, store, tickets)
     rep["quality_bias"] = quality_cost.estimate(store, cfg, harm, role=args.role)
+    if args.role in (None, "builder"):
+        rep["builds"] = build_compare.report(cfg, store, tickets)
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role],
@@ -256,7 +220,7 @@ def cmd_release(args) -> int:
     if not text.startswith("released"):
         return 1
     g = cfg.git
-    if g.self_update and g.work_branch != g.release_branch and cli._pid_alive(cfg):
+    if g.self_update and g.work_branch != g.release_branch and cli._pid_alive():
         tag = text.split()[-1]
         if e.self_updated:
             from koi.supervisor import submit_request
