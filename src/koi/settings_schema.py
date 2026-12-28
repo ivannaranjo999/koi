@@ -99,7 +99,7 @@ LABELS = {
     "limits.max_bounces": "Review rejections allowed",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
-    "git.base_branch": "Base branch", "commands.verify": "Verify command",
+    "commands.verify": "Verify command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "OPENAI_API_KEY": "OpenAI API key for codex", "COPILOT_GITHUB_TOKEN": "GitHub token for copilot",
     "GEMINI_API_KEY": "Gemini API key for gemini",

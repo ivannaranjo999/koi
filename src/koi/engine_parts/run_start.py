@@ -218,7 +218,7 @@ class RunStartMixin:
                 package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
-            spec.tools = role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command, root)
+            spec.tools = role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.commands.verify, root)
             if tool != "command":
                 spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
                 (ctx / "system.md").write_text(prompts.system_prompt(

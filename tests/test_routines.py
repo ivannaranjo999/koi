@@ -208,7 +208,7 @@ def test_digest_reports(cfg):
 
 def test_sweep_reports(cfg, monkeypatch):
     cfg.sweep.enabled = True
-    cfg.git.verify_command = "pytest -q"
+    cfg.commands.verify = "pytest -q"
     e = eng(cfg)
     monkeypatch.setattr(sweep_mod, "sweep", lambda *a, **k: sweep_mod.SweepResult(True, [], [], "", 1.0, "pytest -q"))
     e.store.set("paused", "1")
@@ -224,7 +224,7 @@ def test_sweep_reports(cfg, monkeypatch):
 
 def test_sweep_skip_reports(cfg, monkeypatch):
     cfg.sweep.enabled = True
-    cfg.git.verify_command = ""
+    cfg.commands.verify = ""
     from koi import detect
     monkeypatch.setattr(detect, "detect_verify", lambda repo: None)
     e = eng(cfg)

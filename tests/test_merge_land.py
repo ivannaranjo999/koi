@@ -10,7 +10,7 @@ def _events(e, tid):
 
 def test_rejected_push_is_merged_and_tested_again(cfg, tmp_path, monkeypatch):
     from koi import gitops
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(5, "feature\n")})
     real, calls = gitops.publish_merge, []
@@ -46,7 +46,7 @@ def _race_once(cfg, monkeypatch, change):
 
 
 def test_resolved_merge_is_kept_when_the_base_moves(cfg, tmp_path, monkeypatch):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     _race_once(cfg, monkeypatch, {"other.txt": "x\n"})
@@ -64,7 +64,7 @@ def test_resolved_merge_is_kept_when_the_base_moves(cfg, tmp_path, monkeypatch):
 
 
 def test_resolved_merge_kept_with_overlap_retests_without_resolver(cfg, tmp_path, monkeypatch):
-    cfg.git.verify_command = "make test"
+    cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     _race_once(cfg, monkeypatch, {"app.py": _replace(1, "base\n").replace("line 10\n", "other\n")})

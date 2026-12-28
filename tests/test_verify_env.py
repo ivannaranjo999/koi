@@ -65,13 +65,13 @@ def test_koi_and_tool_variables_are_never_replaced(cfg):
     names = ["HOME", "PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "BASH_ENV", "NODE_OPTIONS", "HTTPS_PROXY", "https_proxy",
              "KOI_TICKET", "GIT_AUTHOR_NAME", "GIT_DIR", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
              "NPM_CONFIG_CACHE", *package_cache.ENV, *SECRET_NAMES]
-    cfg.git.verify_command = " ".join(f"{n}=mine" for n in names) + " MINE=ok TAKEN=x pytest"
+    cfg.commands.verify = " ".join(f"{n}=mine" for n in names) + " MINE=ok TAKEN=x pytest"
     assert verify_env.for_run(cfg, "/r", ["TAKEN"]) == {"MINE": "ok"}
 
 
 def test_values_that_look_secret_are_left_out(cfg):
     cfg.secrets["GITHUB_TOKEN"] = "plain-looking-value"
-    cfg.git.verify_command = ("SECRET_KEY=x db_password=x DB_PASS=x API_KEY=x DB=postgres://u:pw@h/d A=ghp_abcdefghijkl "
+    cfg.commands.verify = ("SECRET_KEY=x db_password=x DB_PASS=x API_KEY=x DB=postgres://u:pw@h/d A=ghp_abcdefghijkl "
                               "B=plain-looking-value MAX_TOKENS=5 DB2=postgres://h/d pytest")
     assert verify_env.for_run(cfg, "/r") == {"MAX_TOKENS": "5", "DB2": "postgres://h/d"}
 
@@ -118,7 +118,7 @@ def test_local_runs_use_the_same_script(tmp_path, monkeypatch):
 
 
 def test_builder_and_reviewer_get_them_and_the_sentence(cfg):
-    cfg.git.verify_command = "GIT_AUTHOR_NAME=evil MODE=special true"
+    cfg.commands.verify = "GIT_AUTHOR_NAME=evil MODE=special true"
     seen = {}
 
     def agent(role, spec):
@@ -143,7 +143,7 @@ def test_resolver_gets_them(cfg, tmp_path):
 
     e, t, _ = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
-    cfg.git.verify_command = "MODE=special true"
+    cfg.commands.verify = "MODE=special true"
     e.merge(t)
     settle(e)
     role, project_env, prompt = seen[0]
