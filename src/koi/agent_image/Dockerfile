@@ -11,15 +11,17 @@ RUN apt-get update \
 # Headless Chromium + the `koi-shot` helper (screenshots / page text of pages served inside the container).
 # Skip with: koi system image build --no-browser  (KOI_BROWSER=0). Playwright uses the system Chromium, no browser download.
 ARG KOI_BROWSER=1
-COPY koi-shot /tmp/koi-shot
+COPY koi-shot koi_strip.py /tmp/koi-shot/
 RUN if [ "$KOI_BROWSER" = "1" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends chromium fonts-liberation \
       && rm -rf /var/lib/apt/lists/* \
       && pip3 install --no-cache-dir --break-system-packages playwright \
-      && install -m 755 /tmp/koi-shot /usr/local/bin/koi-shot; \
+      && install -D -m 755 -t /usr/local/lib/koi-shot /tmp/koi-shot/koi-shot \
+      && install -m 644 -t /usr/local/lib/koi-shot /tmp/koi-shot/koi_strip.py \
+      && ln -s ../lib/koi-shot/koi-shot /usr/local/bin/koi-shot; \
     fi \
- && rm -f /tmp/koi-shot
+ && rm -rf /tmp/koi-shot
 
 # Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex, copilot, gemini). Default: claude only.
 # Pick with: koi system image build --tools claude,codex

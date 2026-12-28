@@ -3,6 +3,9 @@
 
 koi-shot URL [--locale es-ES] [--size 390x844] [--click SELECTOR]... [--wait-for SELECTOR]
              [--scale 0.5] [--out out/shots/x.png] [--text]
+koi-shot URL --strip click:SELECTOR   frames before, during and after an action in one picture, each with its time
+             (also hover:, focus:, scroll[:], none[:]) [--frames 8] [--ms 1000] [--slow 4] [--area SELECTOR|page]
+koi-shot URL --states SELECTOR        one element normal, hovered, focused and pressed side by side
 Only localhost, 127.0.0.1, [::1] and file:// URLs are allowed.
 """
 import argparse
@@ -10,7 +13,11 @@ import os
 import sys
 from urllib.parse import urlparse
 
-VERSION = "koi-shot 1"
+# koi_strip.py lies beside the real file, also when this one is started through a link
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import koi_strip  # noqa: E402
+
+VERSION = "koi-shot 2"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -42,9 +49,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--size", default="1280x800", help="viewport WIDTHxHEIGHT (default 1280x800)")
     p.add_argument("--click", action="append", default=[], metavar="SELECTOR", help="click a selector (repeatable, in order)")
     p.add_argument("--wait-for", default=None, metavar="SELECTOR", help="wait until this selector is visible")
-    p.add_argument("--scale", type=float, default=0.5, help="device scale factor (default 0.5)")
+    p.add_argument("--scale", type=float, default=0.5, help="device scale factor (default 0.5; strips and states choose their own size)")
     p.add_argument("--out", default="out/shots/shot.png", help="PNG path (default out/shots/shot.png)")
     p.add_argument("--text", action="store_true", help="print the visible text (body.innerText) instead of a screenshot")
+    p.add_argument("--strip", default=None, metavar="ACTION[:SELECTOR]",
+                   help="film strip: frames around click:, hover:, focus:, scroll[:] or none[:] (a running animation) "
+                        "in one picture, each with its measured time; --click runs before it")
+    p.add_argument("--states", default=None, metavar="SELECTOR",
+                   help="the element normal, hovered, focused and pressed side by side")
+    p.add_argument("--frames", type=int, default=8, help="frames of the strip (default 8)")
+    p.add_argument("--ms", type=int, default=None,
+                   help="length of the strip (default 1000), or how long each state is watched (default 600)")
+    p.add_argument("--slow", type=float, default=None, metavar="N",
+                   help="run CSS animations N times slower (default: only when the frames are under 17 ms apart)")
+    p.add_argument("--area", default="", metavar="SELECTOR|page",
+                   help="what the strip or states show (default: the element with some space around it)")
     p.add_argument("--version", action="store_true")
     return p
 
@@ -60,10 +79,11 @@ def run(args) -> int:
     if exe is None:
         print("koi-shot: system Chromium not found (build the image without --no-browser)", file=sys.stderr)
         return 3
+    film = args.strip or args.states
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=exe, args=["--no-sandbox"])
         try:
-            ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=args.scale,
+            ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1 if film else args.scale,
                                       **({"locale": args.locale} if args.locale else {}))
             page = ctx.new_page()
             page.goto(args.url)
@@ -71,7 +91,9 @@ def run(args) -> int:
                 page.click(sel)
             if args.wait_for:
                 page.wait_for_selector(args.wait_for, state="visible")
-            if args.text:
+            if film:
+                koi_strip.shoot(browser, page, args)
+            elif args.text:
                 print(page.inner_text("body"))
             else:
                 os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
@@ -96,6 +118,7 @@ def main(argv=None) -> int:
         return 2
     try:
         parse_size(args.size)
+        koi_strip.check(args)
     except ValueError as e:
         print(f"koi-shot: {e}", file=sys.stderr)
         return 2
