@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: pressing a tab no longer shows two grey bars beside it. A pressed button or card now gets a tint inside its own shape, tabs and links only change colour, and the keyboard focus ring is no longer cut off (T-589).
 
 ## v0.14.12 (2026-12-28)
 - kAI: opening kAI now also hides a repository's `.env` again when the file was deleted and made again and the disk (ext4) gave the new file the old one's inode number; before, koi could miss that and kAI could read the file ([docs](docs/kai.md)) (T-592).
