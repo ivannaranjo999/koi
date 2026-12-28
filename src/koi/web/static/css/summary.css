@@ -4,7 +4,7 @@ body[data-place=summary] .placeh{font-family:var(--serif);font-weight:400;font-s
 .urow{display:grid;grid-template-columns:4.5em minmax(60px,1fr) auto;gap:12px;align-items:center;min-height:32px}
 .ulegend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 0}
 .ulegend i{display:inline-block;width:2px;height:12px;margin-right:6px;vertical-align:-1px}
-.lpace{background:var(--ok)}
+.lpace{background:var(--text)}
 .lstop{background:var(--koi)}
 .nowhead{display:flex;flex-direction:column}
 .nowrow .ptitle{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;box-shadow:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
