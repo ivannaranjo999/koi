@@ -15,22 +15,32 @@ function speedParts(sp){
   return [...head, sp.resume_at ? "until " + fmtWhen(sp.resume_at) : null].filter(Boolean);
 }
 function speedNodes(sp){ return speedParts(sp).flatMap((p,i)=>i ? [" · ", ...[p].flat()] : [p].flat()); }
+const clampPct = v => Math.max(0, Math.min(100, v));
+// The one bar of a usage window: used, the even-pace line (`target`; none when unknown) and where koi stops.
+function usageTrack(w, stop, attrs){
+  return el("span", attrs, el("i",{style:`width:${clampPct(w.pct || 0)}%`}),
+    w.target == null ? null : el("b",{class:"upassed",style:`left:${clampPct(Math.round(w.target))}%`,title:"Even pace: where usage should be now"}),
+    stop == null ? null : el("b",{class:"ustop",style:`left:${clampPct(stop)}%`,title:"koi stops here (your reserve)"}));
+}
+// The words of one usage window, for every place that shows it: `pct`, `reset`, `short` (the reset in the least room,
+// for the phone sheet) and `label`, all of it as one text for screen readers.
+function usageWords(w){
+  const pct = w.pct == null ? "?" : Math.round(w.pct) + "%", state = w.state && w.state !== "?" ? w.state : "";
+  const at = fmtWhen(w.resets), reset = at ? "resets " + at : "reset ?";
+  const label = [`${w.name} ${w.pct == null ? "usage unknown" : pct + " used"}`,
+    w.target == null ? "even pace unknown" : `even pace ${Math.round(w.target)}%`, state, at ? reset : "reset time unknown"].filter(Boolean).join(", ");
+  return {pct, state, reset, short: at ? "resets " + fmtReset(w.resets) : reset, label};
+}
 // One usage window: name, bar (used, with a line at the even pace), number, pace, state word, reset.
 function usageBar(w){
-  const used = w.pct == null ? null : Math.round(w.pct), target = w.target == null ? null : Math.round(w.target);
-  const state = w.state && w.state !== "?" ? w.state : "";
-  const label = [`${w.name} ${used == null ? "usage unknown" : used + "% used"}`,
-    target == null ? "even pace unknown" : `even pace ${target}%`, state].filter(Boolean).join(", ");
-  const pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
-  const clamp = v => Math.max(0, Math.min(100, v));
-  return el("span",{class:"ubar" + (state ? " " + state : "")},
+  const t = usageWords(w), pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
+  return el("span",{class:"ubar" + (t.state ? " " + t.state : "")},
     el("span",{class:"uname","aria-hidden":"true"}, w.name),
-    el("span",{class:"utrack",role:"img","aria-label":label}, el("i",{style:`width:${clamp(used || 0)}%`}),
-      target == null ? null : el("b",{style:`left:${clamp(target)}%`})),
-    el("span",{class:"upct","aria-hidden":"true"}, used == null ? "?" : used + "%"),
+    usageTrack(w, stopAt(state.overview), {class:"utrack",role:"img","aria-label":t.label}),
+    el("span",{class:"upct","aria-hidden":"true"}, t.pct),
     el("span",{class:"upace",title:"points used ahead (+) or behind (-) the even pace"}, pace),
-    el("span",{class:"uword","aria-hidden":"true"}, state),
-    el("span",{class:"ureset"}, w.resets ? "resets " + fmtWhen(w.resets) : "reset ?"));
+    el("span",{class:"uword","aria-hidden":"true"}, t.state),
+    el("span",{class:"ureset","aria-hidden":"true"}, t.reset));
 }
 // The short word of one wait reason (a queue reason, gate or group). `title` is the fallback; a raw code is made readable.
 function waitWord(r, title){

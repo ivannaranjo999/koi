@@ -2,6 +2,7 @@
 .bar{position:relative;height:8px;border-radius:6px;background:var(--inset2);overflow:hidden;border:1px solid var(--line)}
 .bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));}
 .bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.6}
+.bar>b.ustop{background:var(--koi);opacity:1}
 /* Full width (T-477): a content column and a side column that collapses below the breakpoint. */
 main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}

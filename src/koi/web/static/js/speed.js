@@ -1,6 +1,6 @@
 // ---- Speed: why koi runs fewer agents than it may (top-bar sentence, board header, details dialog).
 // Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
-// Shown as the top-bar status sentence (shell.js), the Home card and the board header; each opens the #speedPanel details dialog.
+// Shown as the top-bar status sentence (shell.js), the Summary and the board header; each opens the #speedPanel details dialog.
 const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
 const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week's even pace koi still runs 1 agent",
   "billing.pace_week_full":"how far ahead of the week's even pace koi runs at full speed","billing.pace_resume_margin":"how far under the limit koi goes on after a pause","billing.reserve_for_me":"usage koi keeps for you",
@@ -40,7 +40,7 @@ function winRow(w, lead){
 function fillSpeed(sp){
   fill($("#speedText"), ...(sp ? speedNodes(sp) : [mark("‖ "), "stopped"]));
   const ws = sp && sp.windows || [], lead = sp && leadWindow(sp);
-  fill($("#speedWins"), ws.length ? el("div",{class:"speedwinlist"}, ...ws.map(usageBar)) : sp ? el("p",{class:"muted small"}, "no usage reading") : null);
+  fill($("#speedWins"), ws.length ? el("div",{class:"speedwinlist"}, ...ws.map(w=>usageBar(w))) : sp ? el("p",{class:"muted small"}, "no usage reading") : null);
   const why = $("#speedSaid");
   fill(why, ...[sp ? sp.text : "koi is not running.", sp && sp.detail, sp && sp.also ? "Also limiting: " + sp.also + "." : "",
     sp && !ws.length ? "No usage window details yet (API billing, or koi has not read /usage)." : ""]

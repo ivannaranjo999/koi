@@ -21,13 +21,17 @@ function labelSpot(item, [w, h], area, taken, reach){
   }
   return best;
 }
-// items: {x, y (wanted top centre), full:[w,h], short:[w,h], prev:[x,y]|null}; blocked: boxes {x0,y0,x1,y1}.
+// items: {x, y (wanted top centre), full:[w,h], short:[w,h], prev:[x,y]|null,
+// body (the box of its fish, optional)}; blocked: boxes {x0,y0,x1,y1}.
 // All labels are full when each finds room near its fish, else all are short (ticket and role).
 function placeLabels(items, area, blocked){
+  const bodies = items.map(item=>item.body).filter(Boolean);
   const pass = (size, reach, from = items)=>{
     const taken = blocked.slice();
     return from.map(item=>{
-      const at = labelSpot(item, item[size], area, taken, reach);
+      // first a place that covers no fish either; near its own fish, else the fish give way to the words only
+      const at = bodies.length && labelSpot(item, item[size], area, taken.concat(bodies), Math.min(reach, 150))
+        || labelSpot(item, item[size], area, taken, reach);
       if (at) taken.push({x0:at[0], y0:at[1], x1:at[0] + item[size][0], y1:at[1] + item[size][1]});
       return at ? {x:at[0], y:at[1], short:size === "short", hidden:false} : {x:0, y:0, short:true, hidden:true};
     });

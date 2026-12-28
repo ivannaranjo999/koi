@@ -36,7 +36,7 @@ def test_times_have_one_set_of_formats_and_one_element_builder_each():
     core = (assets.JS_DIR / "core.js").read_text()
     assert HTML.count("new Intl.DateTimeFormat(") == core.count("new Intl.DateTimeFormat(") == 5 and HTML.count("new Intl.RelativeTimeFormat(") == 1
     assert HTML.count('el("time"') == 2  # relEl and whenEl
-    assert "whenEl(t.at)" in HTML  # Done today on Home
+    assert "whenEl(t.at)" in HTML  # Done today on Summary
 
 
 def test_formats_use_the_browser_locale_not_a_fixed_one():
