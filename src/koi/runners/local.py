@@ -10,7 +10,6 @@ home/ (spec.auth_files).
 from __future__ import annotations
 
 import os
-import shlex
 import shutil
 import signal
 import subprocess
@@ -19,18 +18,17 @@ import threading
 import time
 from pathlib import Path
 
-from koi import mounts as data_mounts, package_cache
+from koi import ci_parity, mounts as data_mounts, package_cache
 from koi.config import SECRET_NAMES
 from koi.executors import credentials
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 
 def _local_command(command: str) -> str:
-    """`koi ci-check [args]` runs as `<this python> -m koi.ci_parity [args]` when `koi` is not on PATH."""
-    if command.split()[:2] != ["koi", "ci-check"] or shutil.which("koi"):
+    """`koi system ci-check [args]` runs as `<this python> -m koi.ci_parity [args]` when `koi` is not on PATH."""
+    if shutil.which("koi"):
         return command
-    rest = command.strip()[len("koi"):].lstrip()[len("ci-check"):]
-    return f"{shlex.quote(sys.executable)} -m koi.ci_parity{rest}"
+    return ci_parity.module_command(command, sys.executable) or command
 
 
 class LocalRunner:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard: three places in the top bar. The Pond (opens first) has only the water, a sentence on what happens and the idea box; Summary has Needs you, usage with a stop line and an even-pace line, Now (with Restart and Stop), Next, Done today and Released; Board is as before. `#/home` opens the Pond (T-564). Usage reads the same in the top bar, Summary and the speed panel, whose stop line now sits at your reserve.
+- The older command names `goal`, `new`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `ci-check` and `uninstall` are gone; koi now treats them like any unknown command. Use `koi idea` (`--ready`), `koi ls --queue`, `koi edit T-3 --status S`, `koi todo`, `koi job`, `koi skill` and `koi system service|image|brain|ci-check|uninstall`. Before you update, look at your scripts and at `koi config get commands.verify`: `koi ci-check` there must become `koi system ci-check`. Telegram's `/goal` and `/done` stay ([docs](docs/cli.md)) (T-585).
 
 ## v0.14.9 (2026-12-28)
 - koi no longer copies its board to GitHub, GitLab or Gitea issues: the command `koi system issues` (and `koi issues`), the settings `issues.*` and the secrets `GITEA_TOKEN` and `GITLAB_TOKEN` are gone. It was off by default; pull requests and releases work as before (T-570).

@@ -235,8 +235,8 @@ def test_cli_drop_ls_and_undrop(cli, capsys):
     assert main(["undrop", t.id]) == 1
 
 
-@pytest.mark.parametrize("args", [["retry"], ["retry", "--to", "planned"], ["resume"], ["pause"], ["done"],
-                                  ["move", "backlog"], ["edit", "--title", "New", "--status", "backlog"]])
+@pytest.mark.parametrize("args", [["retry"], ["retry", "--to", "planned"], ["resume"], ["pause"], ["edit", "--status", "done"],
+                                  ["edit", "--status", "backlog"], ["edit", "--title", "New", "--status", "backlog"]])
 def test_cli_only_undrop_takes_a_ticket_out_of_dropped(cli, capsys, args):
     t = cli.create("X")
     main(["drop", t.id, "-r", "no"])

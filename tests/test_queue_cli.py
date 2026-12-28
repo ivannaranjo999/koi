@@ -1,4 +1,4 @@
-"""koi queue, queue.load/render_text and GET /api/queue (T-331)."""
+"""koi ls --queue, queue.load/render_text and GET /api/queue (T-331)."""
 
 import json
 
@@ -58,19 +58,19 @@ def test_load_missing_and_broken(tmp_path):
 
 
 def test_cli_queue(web, home, capsys):
-    assert cli.main(["-p", "webby", "queue"]) == 0
+    assert cli.main(["-p", "webby", "ls", "--queue"]) == 0
     assert "No queue yet" in capsys.readouterr().out
     Store(load_project("webby").db_path).set("queue", json.dumps(SNAP))
-    assert cli.main(["-p", "webby", "queue"]) == 0
+    assert cli.main(["-p", "webby", "ls", "--queue"]) == 0
     assert "waits for the moon" in capsys.readouterr().out
-    assert cli.main(["-p", "webby", "queue", "--json"]) == 0
+    assert cli.main(["-p", "webby", "ls", "--queue", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == SNAP
 
 
 def test_api_and_json_carry_the_same_merge_queue(web, home, capsys):
     line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "merging", "text": "runs", "blocked_by": []}]
     Store(load_project("webby").db_path).set("queue", json.dumps({**SNAP, "merge_queue": line}))
-    assert cli.main(["-p", "webby", "queue", "--json"]) == 0
+    assert cli.main(["-p", "webby", "ls", "--queue", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["merge_queue"] == line
     assert json.loads(call(f"{web}/api/queue?project=webby")[1])["queue"]["merge_queue"] == line
 

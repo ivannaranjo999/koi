@@ -56,7 +56,7 @@ def hold_rows(cfg, store: Store, tickets) -> list[dict]:
     it done makes sense (it is merged)."""
     return [{"project": cfg.name, "ticket": n.ticket, "title": n.title, "reason": n.raw["reason"],
              "questions": needs.asked(n.raw["reason"]), "answer": needs.wants_answer(n.raw["reason"]),
-             "command": "" if n.chat else n.command, "finish": n.command.startswith("koi done "),
+             "command": "" if n.chat else n.command, "finish": needs.finishes(n),
              "since": _iso_local(n.since)}
             for t in tickets if (n := needs.hold(t, cfg, store))]
 
