@@ -1,5 +1,6 @@
 """T-563: the living pond (js/pondloop.js, pondlabels.js, fish.js): when it asks for frames, and where labels go."""
 import json
+import re
 import shutil
 import subprocess
 
@@ -8,7 +9,7 @@ import pytest
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondlabels.js", "pondloop.js", "pond.js")}
+FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js", "pond.js", "summary.js")}
 
 
 def run_js(code):
@@ -43,7 +44,7 @@ ROW = "{key:'a/1', order:'x', title:'t', meta:'m', brief:'b', warned:false, open
 
 
 def loop(script):
-    code = PAGE + FILES["fish.js"] + FILES["pondlabels.js"] + FILES["water.js"] + FILES["pondloop.js"]
+    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES["water.js"] + FILES["pondloop.js"]
     return run_js(code + f"\nconst out = [];\npondShowAgents([{ROW}], 'say');\n{script}\nconsole.log(JSON.stringify(out));")
 
 
@@ -74,13 +75,13 @@ def test_slow_frames_lower_the_resolution_before_the_frame_rate():
 
 @node
 def test_labels_never_cover_each_other_or_the_text():
-    code = FILES["fish.js"] + FILES["pondlabels.js"] + """
+    code = FILES["pondroom.js"] + FILES["pondlabels.js"] + """
     const out = [];
     for (const [w, h, full] of [[1250, 544, [200, 46]], [1250, 440, [240, 46]], [358, 590, [170, 46]], [296, 460, [170, 46]]])
       for (let n = 1; n <= 12; n++) for (const crowd of [false, true]){
         const text = {x0:12, y0:12, x1:220, y1:52};
         const items = [...Array(n)].map((_, i)=>{
-          const z = fishZone(i, n, w, h);
+          const z = pondZone(i, n, [0, 0, w, h]).zone;
           return {x:crowd ? 20 : (z[0] + z[2]) / 2, y:crowd ? 20 : (z[1] + z[3]) / 2, full, short:[130, 44], prev:null};
         });
         const area = {x0:8, y0:8, x1:w - 8, y1:h - 8};
@@ -96,35 +97,82 @@ def test_labels_never_cover_each_other_or_the_text():
     assert [row for row in run_js(code) if not row[3]] == []
 
 
-def test_the_water_is_behind_the_cards_and_hidden_from_screen_readers():
+def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     page = assets.page_source()
     assert '<canvas id="pondWater" aria-hidden="true">' in page and '<canvas id="pondShoal" aria-hidden="true">' in page
-    assert page.index('id="pondStage"') < page.index('id="pondList"')
+    assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS
     assert parts.index("fish.js") < parts.index("pondloop.js") < parts.index("pond.js")
-    for name in ("water.js", "fish.js", "pondlabels.js", "pondloop.js"):
+    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js"):
         assert "innerHTML" not in FILES[name]
 
 
-def test_label_text_has_a_solid_ground_so_the_water_cannot_lower_its_contrast():
+def test_label_text_has_a_solid_ground_and_the_sentence_has_none():
     # --text and --muted on --card meet AA in both themes (test_dashboard_design)
     css = (assets.CSS_DIR / "pond.css").read_text()
-    assert ".pondtext,.fishtag{background:var(--card);color:var(--text);" in css
+    assert ".pondfront .idea,.fishtag{background:var(--card);color:var(--text)}" in css
     assert ".fishtag .meta{color:var(--muted)" in css
+    assert ".pondtext{color:var(--text)}" in css and ".pondtext{background" not in css
+    assert "c=ca(q+G*.05)*mix(.08,1.,m)" in FILES["water.js"]  # the light is calm behind the words
 
 
 @node
-def test_the_label_and_the_card_share_the_warning_mark():
+def test_no_fish_ever_swims_under_the_words():
+    code = FILES["fish.js"] + FILES["pondroom.js"] + """
+    const out = [];
+    // stage, words: desktop, desktop with Options open, phone, phone with Options open (the page has grown)
+    for (const [w, h, x0, y0, x1, y1] of [[1280, 736, 56, 77, 838, 300], [1280, 736, 56, 77, 838, 520],
+                                          [390, 780, 12, 540, 378, 768], [390, 900, 12, 390, 378, 888]])
+      for (const n of [1, 2, 3, 12]){
+        const rooms = pondRooms(w, h, {x0, y0, x1, y1}), share = pondShare(n, rooms), seen = rooms.map(()=>0);
+        let bad = 0;
+        for (let i = 0; i < n; i++){
+          const room = rooms[share[i]], {zone, size} = pondZone(seen[share[i]]++, share.filter(s=>s === share[i]).length, room);
+          const f = fishMake("run/" + i, zone, Math.max(.22, Math.min(fishScale(n, w), size / 200)));
+          f.bounds = fishBounds(room, f.k);
+          for (let t = 0; t < 2000; t++){
+            fishSwim(f, .03);
+            bad += f.sp.filter(p=>p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1).length;
+            bad += f.sp.filter(p=>p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h).length;
+          }
+        }
+        out.push([w, h, n, rooms.length > 0, bad]);
+      }
+    console.log(JSON.stringify(out));
+    """
+    assert [row for row in run_js(code) if not (row[3] and row[4] == 0)] == []
+
+
+def test_the_sentence_is_readable_on_the_calm_water():
+    def lum(rgb):
+        c = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+
+    # the water's own colours (water.js), against --text of the two themes (tokens.css)
+    tokens = (assets.CSS_DIR / "tokens.css").read_text()
+    texts = [tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)) for h in re.findall(r"--text:#([0-9a-fA-F]{6})", tokens)]
+    waters = [tuple(map(float, m.split(","))) for m in re.findall(r"vec3\((\.\d+,\.\d+,\.\d+)\)", FILES["water.js"])]
+    assert len(waters) == 4 and len(texts) >= 2
+    for text in texts:
+        ground = waters[2:] if lum(text) > .5 else waters[:2]  # night water under light text, day under dark
+        for water in ground:
+            hi, lo = sorted((lum(text), lum(water)), reverse=True)
+            assert (hi + .05) / (lo + .05) >= 7
+
+
+@node
+def test_the_label_and_now_share_the_warning_mark():
     out = run_js("""
     const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || "", kids, style:{setProperty(){}}, dataset:{}});
     const text = (n)=>n == null ? "" : typeof n === "string" ? n : n.kids.map(text).join("");
     const find = (n, cls)=>n == null || typeof n === "string" ? [] : [...(n.cls.includes(cls) ? [n] : []), ...n.kids.flatMap(k=>find(k, cls))];
     const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[];
-    """ + FILES["pond.js"] + """
+    """ + FILES["pond.js"] + FILES["summary.js"] + """
+    const state = {};
     const a = {project:"p", run:1, ticket:"T-1", role:"builder", role_name:"builder", title:"t", warnings:["w"], warning_word:"looping",
                signals:{}, running:true, cost:"", model:""};
     const row = pondRow(a), calm = pondRow({...a, warnings:[], warning_word:""});
-    console.log(JSON.stringify([row.meta, row.brief, find(pondCard(a, "k", false), "pbadge").map(text), calm.meta, calm.brief]));
+    console.log(JSON.stringify([row.meta, row.brief, find(nowAgent(a, "k", false), "pbadge").map(text), calm.meta, calm.brief]));
     """)
     mark = "!\u00a0"
     assert out == [f"T-1, builder, 5 min, {mark}looping", f"{mark}T-1, builder", [f"{mark}looping"], "T-1, builder, 5 min", "T-1, builder"]

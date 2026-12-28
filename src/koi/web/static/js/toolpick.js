@@ -1,4 +1,4 @@
-// "AI tool" of a new or added project (T-503): the fields in the new-project form on Home
+// "AI tool" of a new or added project (T-503): the fields in the new-project form on the Summary
 // (#newTool). The choices come from /api/overview `ai_tools`: what the supervisor found on the host.
 const LOCAL_TOOL = "local-ai";
 const toolPicks = {};

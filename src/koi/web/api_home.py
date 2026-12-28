@@ -1,4 +1,4 @@
-"""What Home needs beyond the board: the tickets finished today, each with its first proof picture."""
+"""What the Summary needs beyond the board: the tickets finished today, each with its first proof picture."""
 
 from __future__ import annotations
 

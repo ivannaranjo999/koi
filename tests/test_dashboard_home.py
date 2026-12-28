@@ -1,4 +1,4 @@
-"""T-478: Home answers "what do I need to do?": idea box, Needs you, Now, Next, Done today, new project."""
+"""T-478, T-564: the Pond and Summary answer "what do I need to do?": idea box, Needs you, Now, Next, Done today, new project."""
 
 import datetime as dt
 import json
@@ -18,7 +18,7 @@ NEEDS = (assets.JS_DIR / "needs.js").read_text()
 
 def test_home_has_the_idea_box_needs_you_now_next_and_done():
     main = MARKUP[MARKUP.index("<main"):MARKUP.index("</main>")]
-    order = [main.index(f'id="{i}"') for i in ("ideaText", "needs", "nowList", "nextList", "doneList")]
+    order = [main.index(f'id="{i}"') for i in ("ideaText", "needs", "sumUsage", "nowList", "nextList", "doneList", "releasedList")]
     assert order == sorted(order)
     assert 'aria-keyshortcuts="Control+Enter"' in main and "e.ctrlKey||e.metaKey" in HTML
     assert "/ideas`" in HTML and 'id="ideaPriority"' in main and 'id="ideaBug"' in main
@@ -63,8 +63,9 @@ def test_empty_states_and_new_project():
 
 
 def test_cards_share_the_row_and_wrap_without_script():
-    for grid in (".needgrid", ".homecols"):
+    for grid in (".needgrid",):
         assert re.search(re.escape(grid) + r"\{grid-template-columns:repeat\(auto-fit,minmax\(min\(\d+px,100%\),1fr\)\)", CSS)
+    assert ".homecols{grid-template-columns:minmax(0,1fr)" in CSS
     assert "overflow-wrap:anywhere" in CSS
 
 

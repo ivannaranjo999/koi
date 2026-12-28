@@ -89,7 +89,7 @@ when koi has one project). An unknown code shows its plain `text`.
 Board place → **Queue** tab (next to Board and Dependencies) renders `/api/queue`: the Now sentence,
 a pipeline strip (one chip per stage with its count; a gate icon and short text where a rule holds the flow), then
 RUNNING NOW, MERGE QUEUE (position, stage and what the ticket waits for; T-446), NEXT UP (rank + tags) and WAITING grouped by reason code with "starts when ...". Click a row for
-the ordering rule, its key parts, `lost_to` and all its reasons. Home shows what runs and the first 3
+the ordering rule, its key parts, `lost_to` and all its reasons. Summary's **Now** shows what runs, and **Next** the first 3
 tickets of NEXT UP for the selected project. Known codes get a nicer
 icon and title from a small map in `src/koi/web/static/js/queue.js` (`Q_CODES`); an unknown code shows the server icon (or a bullet)
 and the reason's own text. All server text goes in as text nodes.
