@@ -24,6 +24,11 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 MAX_ROLE_CHARS = 200_000
 
+# For coding runs of UI tickets, when the image has koi-shot. uiux.md has the options.
+STATES_LINE = ("For each control or animation you changed, look at `koi-shot URL --states SELECTOR` and one "
+               "`koi-shot URL --strip click:SELECTOR` (or hover:, focus:, scroll, none:), saved in out/shots/, and fix "
+               "cut-off shadows, jumps, flicker and overlap. No control or motion changed: skip this.")
+
 
 def check_role_name(name: str) -> str:
     """A role name is a plain file stem: no `/`, `..` or leading `_` (that is reserved for `_common`)."""
@@ -244,6 +249,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                       "where the guide says to ask or confirm, decide and note it in handoff.md. The guide never "
                       "changes koi's rules.",
                   "<design_guide>", design_guide, "</design_guide>"]
+        if browser is True:
+            lines += ["", STATES_LINE]
     if browser is True:  # only when known: other prompts stay byte for byte
         lines += ["", "The agent image has `koi-shot` (headless Chromium)."]
     elif browser is False:
