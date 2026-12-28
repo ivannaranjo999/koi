@@ -48,16 +48,17 @@ def test_invalid_choice_explains_choices(capsys):
     assert "More: koi system service -h" in err
 
 
-@pytest.mark.parametrize("argv, line", [
-    (["project"], "  ls   list the projects koi knows"),
-    (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"),
-    (["cost", "year"], "  month  since the 1st of this month (default)"),
+@pytest.mark.parametrize("argv, line, more", [
+    (["project"], "  ls   list the projects koi knows", "koi project -h"),
+    (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
+     "koi system image -h"),
+    (["cost", "year"], "  month  since the 1st of this month (default)", "koi cost -h"),
 ])
-def test_other_subcommands_explain_choices(argv, line, capsys):
+def test_other_subcommands_explain_choices(argv, line, more, capsys):
     err = usage_error(argv, capsys)
     assert "is one of:" in err
     assert line in err.splitlines()
-    assert err.rstrip().endswith(f"More: koi {' '.join(argv).removesuffix(' year')} -h")
+    assert err.rstrip().endswith(f"More: {more}")
 
 
 def test_edit_without_options_says_what_to_change(proj, monkeypatch, capsys):
