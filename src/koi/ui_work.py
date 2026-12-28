@@ -39,7 +39,8 @@ _WORDS = re.compile(
     r")(?![\w/-]|\.\w)", re.I)
 
 
-def _ui_file(name: str) -> bool:
+def is_ui_file(name: str) -> bool:
+    """Whether a file is part of what a user interface looks like, by its name (tests are not)."""
     path = PurePosixPath(name.lower())
     if TEST_FOLDERS & set(path.parts) or _TEST_FILE.search(path.name):
         return False
@@ -61,7 +62,7 @@ def is_ui(ticket: Ticket) -> bool:
     if is_design(ticket):
         return True
     if ticket.touches:
-        return any(_ui_file(f) for f in ticket.touches)
+        return any(is_ui_file(f) for f in ticket.touches)
     return bool(_WORDS.search(f"{ticket.title}\n{_section(ticket.body, 'Goal')}"))
 
 

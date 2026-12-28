@@ -16,7 +16,6 @@ from koi.config import CodeConfig
 CODE_EXTS = (".py", *archtwins.JS_EXTS, ".vue", ".svelte", ".css", ".scss", ".sh", ".go", ".rs", ".java", ".kt",
              ".swift", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".rb", ".php", ".scala", ".lua", ".dart", ".ex",
              ".sql")
-TEST_DIRS = {"tests", "test", "__tests__", "testdata"}
 GENERATED = re.compile(rb"@generated|code generated .*do not edit", re.I)
 HISTORY_DAYS = 7  # how far back to look without a usable `since_sha`
 
@@ -67,9 +66,7 @@ def _code_files(repo, rev: str) -> dict[str, str]:
         info, path = meta.split(), raw.decode("utf-8", "replace")
         if len(info) != 3 or not info[0].startswith(b"100") or not path.endswith(CODE_EXTS):
             continue  # not a regular file (link, submodule) or not code
-        parts = path.split("/")
-        if (TEST_DIRS.intersection(parts[:-1]) or parts[-1] == "conftest.py"
-                or codesize._match(path, (*codesize.TEST_GLOBS, *defaults.size_exclude))):
+        if codesize.is_test(path) or codesize._match(path, defaults.size_exclude):
             continue
         files[path] = info[2].decode()
     skip = codesize.vendored(Path(repo), list(files))

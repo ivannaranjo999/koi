@@ -72,6 +72,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
 | `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi models` (reads only, changes no setting) |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
+| `ok_scope.py` | which changes after an OK keep it (tests, docs) and the sentences about it; the files come from `gitops.changed_since` (pure) |
 | `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/deploying.py`, `deploys.py`, `deploy_process.py` | `DeployMixin.deploy_tick`: starts, follows and reports deploys; state, requests and targets (what is due); the detached command on the host, its files, its end and `look`, the one answer to what it does now |
@@ -80,6 +81,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `release_recover.py` | the record of a release while it is published and what git says became of it; `ReleaseMixin.settle_release` acts on a leftover one (no engine import) |
 | `first_tool.py`, `tool_offer.py` | which AI tool a new project gets; the same choice through state.json and the request file for the dashboard |
+| `ci_results.py`, `ci_host.py`, `engine_parts/ci_watch.py`, `ci_results_doctor.py` | failing tests on the git host: watched commits, series, item and bug (pure); the requests to GitHub; `CiWatchMixin.ci_watch_tick` reads on its own worker thread; the lines of `koi doctor` |
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `image_refresh.py` | the job of a usage pause: agent image on an updated base, next tool update built ahead |
 | `package_cache.py` | the pip and npm downloads the runs of a project share: folder, variables for the runners, size limit |

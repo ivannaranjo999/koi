@@ -25,6 +25,15 @@ def is_doc(path: str) -> bool:
     return PurePosixPath(path).suffix.lower() in DOC_SUFFIXES
 
 
+def is_project_doc(path: str) -> bool:
+    """Whether a file only describes the project: prose in the top `docs/` folder, a README or changelog anywhere, or
+    a file such as CONTRIBUTING.md at the root. Prose elsewhere may be part of the product (a page, a prompt)."""
+    p = PurePosixPath(path)
+    if p.name.split(".")[0].lower() in ("readme", "changelog") and (is_doc(path) or p.suffix.lower() in ("", ".txt")):
+        return True
+    return is_doc(path) and (p.stem.isupper() if len(p.parts) == 1 else p.parts[0].lower() in ("docs", "doc"))
+
+
 def _edits(base: list[str], side: list[str]) -> list[Edit]:
     """The changes of one side. An insertion that could sit at several places is moved to the first one, so that
     both sides name the same place in the same way."""

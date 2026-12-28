@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from pathlib import Path
-from koi import human_actions, config as config_mod, feed, needs, ops, rule_proposals, run_load, run_signals, run_warnings, streamfile, tool_update
+from koi import ci_results, human_actions, config as config_mod, feed, needs, ops, rule_proposals, run_load, run_signals, run_warnings, streamfile, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -18,7 +18,7 @@ from koi.web.api_needs import Marks
 def actions_view() -> dict:
     """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what
     blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), proposed house
-    rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
+    rules (`kind: rule`), failing tests on the git host (`kind: tests`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
@@ -35,6 +35,8 @@ def actions_view() -> dict:
                     for n in needs.dropped_deps(cfg, tickets)]
             data += [{**f, "project": name, "ticket": tool_update.TICKET, "title": "Agent tools", "kind": "tools"}
                      for f in tool_update.failures(cfg)]
+            if tests := ci_results.item(Store(cfg.db_path)):
+                data.append({**tests, "project": name, "ticket": ci_results.TICKET, "title": "Tests on the git host"})
             data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}
                      for p in rule_proposals.todo_rows(cfg, Store(cfg.db_path))]
         except Exception:
@@ -56,6 +58,10 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
         if ticket.upper() == tool_update.TICKET and not apply:
             tool_update.dismiss(cfg)
             return {"ok": True, "message": "dismissed; the image was not changed"}
+        if ticket.upper() == ci_results.TICKET and not apply:
+            if not ci_results.dismiss(Store(cfg.db_path)):
+                raise KeyError("these tests no longer fail")
+            return {"ok": True, "message": ci_results.dismissed_text()}
         if ticket.upper() == rule_proposals.TICKET:
             store = Store(cfg.db_path)
             if apply:

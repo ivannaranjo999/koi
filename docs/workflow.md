@@ -150,7 +150,7 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
   on_fail: in_progress    # where your answer goes; default in_progress, must be a stage with a coding role
 ```
 
-- **Who is asked about:** `when: design` asks only about design work: tickets with the role `uiux` (also when it was only one of the roles that built it), and tickets whose coding agent wrote `"design": true` in its `result.json` because their aim is to change how a user interface looks. koi keeps that mark as `design: true` in the ticket; it is needed because the builder takes ideas that nobody gave a role. Screenshots in the proof or changed UI files are no reason to ask. Every other ticket goes on; `koi why T-12` and the ticket's log say why it was not asked about. Once koi has asked about a ticket, it asks again after every later change by an agent.
+- **Who is asked about:** `when: design` asks only about design work: tickets with the role `uiux` (also when it was only one of the roles that built it), and tickets whose coding agent wrote `"design": true` in its `result.json` because their aim is to change how a user interface looks. koi keeps that mark as `design: true` in the ticket; it is needed because the builder takes ideas that nobody gave a role. Screenshots in the proof or changed UI files are no reason to ask. Every other ticket goes on; `koi why T-12` and the ticket's log say why it was not asked about. Once koi has asked about a ticket, later changes by an agent need your OK too, except those named under *What an OK covers*.
 - **The question** has an id (`G1`, `G2`, …). koi sends it once (Telegram too, when set up), also after a restart, and it has no timeout.
 - **Answering it:** in the terminal (also in kAI):
   - `koi todo` lists open gates first; `koi todo show T-12 G1` prints the checklist, the branch and the paths of the latest screenshots.
@@ -158,7 +158,11 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
   - `koi todo answer T-12 G1 "make the title smaller"` sends it back to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
   - A running koi acts on the decision at its next tick. `koi show --full` shows `waits for your OK since …`, Telegram `/status` `waits for your OK`; `koi status` and `koi ls` show `! OK` and `! you: OK`.
 - `koi edit T-12 --status done` and Telegram `/done T-12` refuse while a gate is open: they would skip the gate and the merge.
-- An OK is valid for the work you saw: if an agent writes code on the ticket later (a merge conflict or a failed check sent back), koi asks again. A conflict solved by koi's conflict resolver does not ask again.
+- **What an OK covers:** the work you saw. If an agent works on the ticket again later (a merge conflict or a failed check sent back), koi compares the ticket's own changes at your OK with those now; what only came in from the work branch does not count.
+  - The OK stays, and the ticket goes on by itself, when nothing differs or only tests and docs do. Tests are known by their folder (`tests/`, `__tests__/`, …) or name (`test_*`, `*.spec.*`, …). Docs are prose files in the top `docs/` folder, READMEs and changelogs, and files such as `CONTRIBUTING.md` at the root. `koi why T-12` and the ticket's log say that the OK was kept and why.
+  - koi asks again after any other change: a UI file (also a page inside `docs/`), other code, prose elsewhere (it may be a page or a prompt), or when it cannot compare (for example with git before 2.38, or an OK from before this version). The new question says in one line what changed since your last OK.
+  - If you answered with a change instead of an OK, koi always asks again after the fix.
+  - A conflict solved by koi's conflict resolver does not ask again by itself.
 - Moving the ticket by hand to another stage (`koi edit T-12 --status S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
 - Hotfix tickets wait at the gate too. Agents cannot give the OK.
 - The stage has no agent, so `roles`, `tool`, `command`, `mcp` and `skills` are errors there. `ready_to_merge` and the statuses koi uses itself cannot be approve stages.

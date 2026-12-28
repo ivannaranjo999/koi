@@ -248,6 +248,22 @@ def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
     return {0: True}.get(proc.returncode)
 
 
+def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
+    """Files in which `branch` differs from its earlier commit `old`, without what came in from `base` meanwhile:
+    `old` is merged with the part of `base` the branch has now, and that tree is compared with the branch. A file
+    where this merge conflicts counts as changed unless the branch has the version of `old`. Raises GitError when git
+    cannot tell (commit gone, no common history, git < 2.38)."""
+    ref = f"refs/heads/{branch}"
+    came_in = gitcore.git("merge-base", ref, base, cwd=host)
+    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", old, came_in],
+                          cwd=host, capture_output=True, text=True)
+    if proc.returncode not in (0, 1) or not proc.stdout.strip():
+        raise gitcore.GitError(f"git merge-tree: {proc.stderr.strip() or 'no result'}")
+    out = gitcore.git("diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none",
+                      proc.stdout.split()[0], f"{ref}^{{tree}}", cwd=host)
+    return [f for f in out.split("\0") if f]
+
+
 def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
     """True if the branch is in base (merge / rebase) or a squash commit names the ticket."""
     if gitcore.ref_exists(host, f"refs/heads/{branch}") and subprocess.run(

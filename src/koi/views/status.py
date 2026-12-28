@@ -11,7 +11,7 @@ from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
 
 QUIET = ("backlog", "done", "split", "paused", "dropped")  # listed only while they run or are next, or with -a
-PROBLEMS = ("deploy", "tools", "fetch")  # kinds of `needs` that are something broken, not a question
+PROBLEMS = ("deploy", "tools", "fetch", "tests")  # kinds of `needs` that are something broken, not a question
 USAGE_CAUSES = ("week_pace", "session_pace", "usage_line")  # the usage bars show these
 MAX_YOU, MAX_NEXT, MAX_RANKED = 3, 6, 2
 _OPEN = {"in_progress": "building", "ready_to_merge": "merging", "needs_human": "you"}
@@ -119,7 +119,7 @@ def broken_rows(broken) -> list[tuple[str, str, str]]:
 def problems(broken, mine: list, warned: list[tuple[str, str, str]]) -> str:
     """One line each, with its command; the command gets its own line where both do not fit."""
     rows = [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in broken_rows(broken)]
-    rows += [("failed", plain(n.text), n.command) for n in mine if n.kind in PROBLEMS]
+    rows += [("failed", times.localize(plain(n.text)), n.command) for n in mine if n.kind in PROBLEMS]
     rows += [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in warned]
     limit, uni, out = textfmt.width(), textfmt.symbols(), []
     for symbol, text, fix in rows:

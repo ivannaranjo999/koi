@@ -35,6 +35,7 @@ def details(cfg, t: Ticket, g: dict) -> str:
         ("Ticket", f"{t.id} {t.title}"),
         ("Gate", str(g["id"])),
         ("Status", times.localize(gates.wait_note(t))),
+        ("Why again", g.get("changed") or None),
         ("Check", [str(c) for c in g.get("checklist") or []] or "-"),
         ("Branch", t.meta.get("branch") or "-"),
         ("Screenshots", screenshots(cfg, t.id) or "-"),

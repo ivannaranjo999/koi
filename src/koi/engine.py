@@ -60,13 +60,15 @@ from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
 from koi.engine_parts.person_stops import PersonStopsMixin
 from koi.engine_parts.drops import DropsMixin
+from koi.engine_parts.ci_watch import CiWatchMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
-             DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin):
+             DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
+             CiWatchMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -264,6 +266,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.auto_release, "checking for a release"),
                     (self.deploy_tick, "checking deploys"),  # after the release: one deploy covers both
                     (self.remote_data_tick, "fetching remote data"),
+                    (self.ci_watch_tick, None),
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
                     (self.report_broken, None), (self.data_tick, None), (self.watch_runs, None),

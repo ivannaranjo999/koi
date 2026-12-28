@@ -135,6 +135,17 @@ def _workflow_files(repo: Path) -> list[Path]:
     return sorted(wf.glob("*.y*ml")) if wf.is_dir() else []
 
 
+def test_workflows(repo: Path) -> set[str]:
+    """The GitHub workflow files that run a test command, as paths in the repo."""
+    out = set()
+    for f in _workflow_files(Path(repo)):
+        info = CiInfo()
+        _from_workflow(_load(f), info)
+        if info.test:
+            out.add(f.relative_to(repo).as_posix())
+    return out
+
+
 def ci_test_command(repo: Path) -> tuple[str, str] | None:
     """The first test command a CI file runs and that file's path in the repo; no fallback guesses."""
     repo = Path(repo)

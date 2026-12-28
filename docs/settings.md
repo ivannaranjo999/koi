@@ -276,7 +276,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `COPILOT_GITHUB_TOKEN` | secret | — | secret | yes | project .env, shared .env | GitHub token for copilot runs (fine-grained, permission "Copilot Requests"); GITHUB_TOKEN is never used for them |
 | `GEMINI_API_KEY` | secret | — | secret | yes | project .env, shared .env | Gemini API key for gemini runs (or run `gemini` once on the host and choose Login with Google) |
 | `KOI_LOCAL_API_KEY` | secret | — | secret | yes | project .env, shared .env | optional key of the local AI server (`local.base_url`); Ollama needs none |
-| `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests (fine-grained, this repo only: contents and pull requests write) |
+| `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests and reads the test results of a private repository (fine-grained, this repo only: contents and pull requests write, actions and checks read) |
 | `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->
 

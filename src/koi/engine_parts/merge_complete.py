@@ -82,6 +82,8 @@ class MergeCompleteMixin:
             return self._base_moved(t, ctx["base"], now)
         finally:
             self._landing = None
+        if remote:
+            self.note_ci_push("work", info, [g.work_branch], bool(self.cfg.commands.verify))
         timings = {**ctx["timings"], "push": time.monotonic() - p0}
         timings = {k: round(v, 1) for k, v in timings.items()}
         extra_data: dict = {"timings": timings}
