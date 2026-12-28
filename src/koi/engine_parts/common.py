@@ -11,7 +11,7 @@ from typing import Any, Iterable
 
 from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
-from koi.executors import Usage, parse_stream_json
+from koi.executors import Usage
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
 
 
@@ -60,17 +60,8 @@ def touches_overlap(a: list[str], b: list[str]) -> bool:
                     or y.startswith(x + "/") or x.startswith(y + "/")):
                 return True
     return False
-IDLE_STATES = ("idle", "blocked")
 LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|hit your .{0,40}limit"
                         r"|out of (?:extra )?usage|credit", re.I)
-
-
-StreamStats = Usage  # kept for older callers
-
-
-def parse_stream(path: Path) -> StreamStats:
-    """Claude Code stream-json -> usage (thin wrapper over the claude executor)."""
-    return parse_stream_json(path)
 
 
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
@@ -189,7 +180,6 @@ def _brain_areas(raw: Any) -> list[str]:
 
 
 RISKS = ("normal", "sensitive")
-
 
 
 def _now() -> str:

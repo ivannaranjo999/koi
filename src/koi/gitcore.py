@@ -25,17 +25,6 @@ def ref_exists(repo: Path, ref: str) -> bool:
                           capture_output=True).returncode == 0
 
 
-def tree_id(cwd: Path, ref: str = "HEAD") -> str:
-    """The tree id of `ref` (what the files are, not how they got there); computed by koi, never by an agent."""
-    return git("rev-parse", f"{ref}^{{tree}}", cwd=cwd)
-
-
-def changed_files(cwd: Path, a: str, b: str) -> set[str]:
-    """Files that differ between two refs (`git diff --name-only a b`), empty when either is unknown."""
-    out = git("diff", "--name-only", a, b, cwd=cwd, check=False)
-    return {line for line in out.splitlines() if line}
-
-
 def base_ref(repo: Path, remote: str, branch: str) -> str:
     """The base work starts from: the remote's branch if we have it, else the local branch."""
     remote_ref = f"refs/remotes/{remote}/{branch}"

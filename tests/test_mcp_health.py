@@ -23,21 +23,12 @@ def test_down_and_recovered_once_and_persist(tmp_path):
     assert [k for _, k, _ in h.take_notices(Store(db))] == ["recovered"]
 
 
-def test_requests_round_trip(tmp_path):
-    s = Store(tmp_path / "s.db")
-    h.request_test(s, "a"); h.request_test(s, "b"); h.request_test(s, "a")
-    assert h.take_requests(s) == ["a", "b"]
-    assert h.take_requests(s) == []
-
-
-def test_fresh_and_colour():
+def test_fresh():
     e = res().to_dict()
     from datetime import datetime, timezone
     assert h.fresh(e, 300, datetime(2026, 1, 1, 0, 1, tzinfo=timezone.utc))
     assert not h.fresh(e, 300, datetime(2026, 1, 1, 1, 0, tzinfo=timezone.utc))
     assert not h.fresh(None, 300)
-    assert [h.colour(x) for x in (res().to_dict(), res(status="slow").to_dict(), res(status="down").to_dict(), None)] == \
-        ["green", "amber", "red", "grey"]
 
 
 def test_settings_defaults_and_validation():

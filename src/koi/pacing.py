@@ -10,35 +10,14 @@ from __future__ import annotations
 import datetime as dt
 import json
 import sqlite3
-from typing import TYPE_CHECKING
 
 from koi import usage as usage_mod
-
-if TYPE_CHECKING:
-    from koi.config import Config
 
 SESSION_SECONDS = 5 * 3600  # length of the subscription session window
 WEEK_SECONDS = 7 * 86400  # length of the weekly window
 PACE_MARGIN = 0.1  # `even` pacing: usage may run this far ahead of the elapsed share of the window
 PACE_SLOW_BAND = 0.2  # ...and this much further ahead still gets 1 agent
 EPS = 1e-6  # points: a resume time is computed from these numbers and must not miss its own line by rounding
-
-
-def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) -> list[str]:
-    """`week: 38% used, 14% passed, 24 ahead (limit +10)` per week window with a plausible reset time."""
-    now = now or dt.datetime.now(dt.timezone.utc)
-    out = []
-    for w in u.weeks:
-        if w.resets is None:
-            continue
-        left = (w.resets - now).total_seconds()
-        if left <= 0 or left > WEEK_SECONDS:
-            continue
-        elapsed = (1 - left / WEEK_SECONDS) * 100
-        ahead = w.pct - elapsed
-        out.append(f"week: {w.pct:.0f}% used, {elapsed:.0f}% passed, {ahead:.0f} ahead "
-                   f"(limit +{cfg.billing.pace_week_slow * 100:.0f})")
-    return out
 
 
 def resume_ahead(slow: float, margin: float) -> float:

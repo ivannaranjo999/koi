@@ -73,24 +73,12 @@ class Setting:
         return label_for(self.key)
 
     @property
-    def applies_to(self) -> str:
-        """subscription, api or both: which billing mode makes this setting matter."""
-        return APPLIES_TO.get(self.key, "both")
-
-    @property
     def path(self) -> list[str]:
         """Where the key lives inside its YAML file."""
         return self.key.split(".")
 
 
-# billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
-APPLIES_TO = {
-    "billing.reserve_for_me": "subscription", "billing.pace": "subscription",
-    "billing.pace_week_full": "subscription", "billing.pace_week_slow": "subscription", "billing.pace_resume_margin": "subscription", "billing.slow_band": "subscription",
-    "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
-    "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
-    "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
-}
+# LABELS override the generated label (key -> text)
 LABELS = {
     "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "new_project_tool": "AI tool for new projects", "dashboard": "Start dashboard",
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",

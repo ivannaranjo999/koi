@@ -105,7 +105,6 @@ def test_gitlab_block_script_and_custom_tags(tmp_path):
 def test_hosts(tmp_path, url, host):
     d = d_of(mk(tmp_path, remote=url))
     assert d.git_host == host
-    assert d.issue_tracker == (host if host in ("github", "gitlab") else None)
 
 
 def test_branches(tmp_path):

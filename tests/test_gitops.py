@@ -114,19 +114,3 @@ def test_set_trailers_rejects_newlines_and_quotes(repo, tmp_path):
     (ws / "a.txt").write_text("a")
     gitops.commit_leftovers(ws, "m")
     assert _msg(ws).endswith("Co-authored-by: O'Neil $(touch /tmp/koi-pwn) <o@x.io>")
-
-
-def test_merge_many_per_branch_trailers(repo, tmp_path):
-    for n, who in (("a", "Ada <ada@example.com>"), ("b", "Bo <bo@example.com>")):
-        w = tmp_path / n
-        gitops.prepare_workspace(repo, w, "HEAD", f"koi/{n}")
-        (w / f"{n}.txt").write_text(n)
-        git("add", "-A", cwd=w)
-        git("commit", "-q", "-m", n, cwd=w)
-        gitops.harvest(repo, w, f"koi/{n}")
-    ws = tmp_path / "m"
-    ok, _, n = gitops.merge_many_in_workspace(repo, ws, "HEAD", [
-        ("koi/a", "merge a", ["Co-authored-by: Ada <ada@example.com>"]), ("koi/b", "merge b")])
-    assert ok and n == 2
-    assert _msg(ws, "HEAD^") == "merge a\n\nCo-authored-by: Ada <ada@example.com>"
-    assert _msg(ws) == "merge b"

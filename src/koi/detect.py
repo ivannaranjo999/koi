@@ -29,7 +29,6 @@ class Detected:
     default_tool: str | None = None
     docker: bool = False
     runner: str = "local"  # suggested runner
-    issue_tracker: str | None = None  # host hint only (github/gitlab)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -124,7 +123,6 @@ def detect(repo: Path, which=shutil.which, run=subprocess.run) -> Detected:
     except Exception:  # detection must never stop setup
         pass
     d.git_host = host_of(_git(repo, "remote", "get-url", "origin", run=run))
-    d.issue_tracker = d.git_host if d.git_host in ("github", "gitlab") else None
     d.base_branch = detect_branch(repo, run=run)
     d.work_branch = detect_work_branch(repo, run=run)
     d.rules_files = [n for n in RULES_FILES if (repo / n).is_file()] + (["docs/"] if (repo / "docs").is_dir() else [])

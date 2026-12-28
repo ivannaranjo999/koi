@@ -52,7 +52,6 @@ class Window:
     pct: float
     resets: dt.datetime | None
     span_s: float | None = None  # window length in seconds ("of 5h"); informational
-    span_part_s: float | None = None  # first duration of "4h 23m of 5h", in seconds
     day: tuple[int, int] | None = None  # ("day 3 of 7") -> (3, 7)
 
     @property
@@ -77,10 +76,6 @@ class Usage:
     def windows(self) -> list[Window]:
         return ([self.session] if self.session else []) + self.weeks
 
-    @property
-    def peak(self) -> float:
-        return max((w.pct for w in self.windows), default=0.0)
-
     def summary(self, raw: bool = False) -> str:
         """`raw=True`: reset times as UTC tokens (stored or dashboard text), else local."""
         parts = []
@@ -102,11 +97,6 @@ def ended_within(u: "Usage | None", now: dt.datetime, seconds: float) -> bool:
     """True when a window of a reading taken `seconds` ago ended since (plus the grace): time to read again."""
     return any(w.resets and 0 <= (now - w.resets).total_seconds() - RESET_GRACE_S < seconds
                for w in (u.windows if u else []))
-
-
-def any_reset_unknown(u: "Usage") -> bool:
-    """True when some window has a percentage but no reset time (shown as "reset time unknown")."""
-    return any(w.resets is None and not w.not_started for w in u.windows)
 
 
 def parse_reset(text: str, now: dt.datetime) -> dt.datetime | None:
@@ -162,7 +152,7 @@ def _window(pct: float, rest: str, now: dt.datetime) -> Window:
             if w.resets is None:
                 w.resets = parse_reset(seg[6:], now)
         elif m := _SPAN.match(seg):
-            w.span_part_s, w.span_s = _seconds(m.group("a")), _seconds(m.group("b"))
+            w.span_s = _seconds(m.group("b"))
         elif m := _DAY.match(seg):
             w.day = (int(m.group(1)), int(m.group(2)))
     return w

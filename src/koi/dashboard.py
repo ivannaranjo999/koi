@@ -87,11 +87,6 @@ def _drop_restart_policy() -> None:
         _docker("update", "--restart", "no", CONTAINER)
 
 
-def container_code() -> str | None:
-    info = container_info()
-    return info[0] if info else None
-
-
 def lan_addresses(gcfg) -> list[str]:
     """Private addresses to publish on when the LAN is on; clear error when there are none."""
     try:

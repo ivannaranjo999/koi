@@ -236,7 +236,7 @@ def test_sweep_skip_reports(cfg, monkeypatch):
 
 def test_branch_refresh_reports(cfg):
     e = eng(cfg)
-    e.refresh_inflight()
+    e.sync_remote(force=True)  # the first one after a start refreshes them
     assert row(e, "branch_refresh", dt.datetime.now(UTC))["last_ok"] is True
 
 

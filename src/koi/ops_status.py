@@ -12,13 +12,6 @@ from koi.same_files import shares_lines
 from koi.store import Store
 from koi.ticket_times import merge_timings
 
-STATUS_ICON = {
-    "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖", "dropped": "×",
-}
-
-CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
-
 
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
     """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""

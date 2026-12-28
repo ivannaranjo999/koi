@@ -39,7 +39,6 @@ def test_stage_tokens_cache_share_and_missing_stream(env, tmp_path):
     s = rep["stages"][0]
     assert (s["tokens"], s["cache_share"], s["turns"]) == (450, 0.75, 7)
     assert s["turns_before_edit"] is None
-    assert "edit=n/a" in overhead.report_text(rep)
 
 
 def test_turns_before_first_edit_from_stream(tmp_path):
@@ -93,7 +92,6 @@ def test_empty_store(env):
     store, board = env
     rep = overhead.report(store, board)
     assert rep["stages"] == [] and rep["split"]["split"]["avg_cost"] is None
-    assert "no finished runs" in overhead.report_text(rep)
 
 
 @pytest.fixture
@@ -205,8 +203,6 @@ def test_resolver_block_weekly_spend_and_redone(env):
     b = overhead.resolver_block(store, now=T0 + dt.timedelta(days=1))
     assert b == {"weekly_cost": 0.25, "redone_resolutions": 2}
     assert overhead.resolver_block(store, now=T0 + dt.timedelta(days=9))["weekly_cost"] == 0
-    assert "Resolver spend (7 days): $0.25; redone resolutions: 2" in overhead.report_text(
-        {"stages": [], "resolver": b})
 
 
 def test_why_shows_resolver_line(env):

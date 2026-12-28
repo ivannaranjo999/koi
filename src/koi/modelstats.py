@@ -33,7 +33,6 @@ class Choice:
     reason: str
 
 
-OUT_OF_TURNS = ("max_turns", "max_turns_continue")  # run outcomes: the turn cap was too small, not the model weak
 STUCK_MIN_RUNS = 3  # out-of-turns runs in the last STUCK_DAYS before a model counts as stuck for a stage
 STUCK_DAYS = 14
 CAP_DAYS = 60
@@ -257,25 +256,3 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
                       "default": default_model(cfg, tool, role, cx, risk)})
     return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples,
             "effort": effortstats.report(store, cfg, bug_ids, now)}
-
-
-def report_text(rep: dict, role: str | None = None) -> str:
-    rows = [r for r in rep["rows"] if not role or r["role"] == role]
-    picks = [p for p in rep["picks"] if not role or p["role"] == role]
-    if not rows:
-        return "no data yet: model scores appear once agent runs have been judged" + (f" for role {role}" if role else "")
-    out = []
-    for ro in sorted({r["role"] for r in rows}):
-        out.append(f"{ro}")
-        out.append(f"  {'tool':<7} {'model':<10} {'cmplx':<7} {'risk':<10} {'runs':>7} {'success':>8} {'avg $':>7} {'avg tok':>9} {'no turns':>8}")
-        for r in (x for x in rows if x["role"] == ro):
-            runs = f"{r['judged']}/{r['total']}"
-            rate = "-" if r["success_rate"] is None else _pct(r["success_rate"])
-            cost = "-" if r["avg_cost"] is None else f"{r['avg_cost']:.2f}"
-            tok = "-" if r["avg_tokens"] is None else str(r["avg_tokens"])
-            out.append(f"  {r['tool']:<7} {r['model']:<10} {r['complexity'] or '-':<7} {r['risk'] or '-':<10} "
-                       f"{runs:>7} {rate:>8} {cost:>7} {tok:>9} {r.get('out_of_turns', 0):>8}")
-        for p in (x for x in picks if x["role"] == ro):
-            out.append(f"  would pick now: {p['complexity'] or '-'}/{p['risk'] or '-'} → {p['model']} ({p['reason']})")
-        out.append("")
-    return "\n".join(out).rstrip()

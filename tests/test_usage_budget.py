@@ -26,7 +26,6 @@ def test_parse_real_sample():
     assert u.session.resets == dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID)
     assert u.weeks[0].pct == 75
     assert u.weeks[0].resets == dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)
-    assert u.peak == 75
 
 
 def test_parse_reset_variants():
@@ -216,7 +215,7 @@ def test_fixture_new_format():
     u = _fx("new.txt")
     assert u.session.pct == 72
     assert u.session.resets == dt.datetime(2026, 12, 11, 18, 40, tzinfo=MADRID)
-    assert (u.session.span_part_s, u.session.span_s) == (4 * 3600 + 23 * 60, 5 * 3600)
+    assert u.session.span_s == 5 * 3600
     assert u.weeks[0].pct == 73
     assert u.weeks[0].resets == dt.datetime(2026, 12, 15, 19, 0, tzinfo=MADRID)
     assert u.weeks[0].day == (3, 7)
@@ -248,14 +247,12 @@ def test_summary_shows_reset_time_unknown_per_window():
     s = u.summary()
     assert s.startswith("session 40% (reset time unknown), week 75% (resets ")
     assert "reset time unknown" not in s.split("week")[1]
-    assert usage.any_reset_unknown(u)
 
 
 def test_summary_unchanged_when_every_window_has_a_reset():
     when = dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID)
     u = usage.Usage(session=usage.Window(63, when), weeks=[usage.Window(75, when)])
     assert "unknown" not in u.summary()
-    assert not usage.any_reset_unknown(u)
 
 
 def test_usage_text_says_reset_unknown_for_a_window_without_reset():
@@ -451,13 +448,6 @@ def test_week_bands_config(tmp_path):
         f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  {bad}\n")
         with pytest.raises(ValueError):
             config_mod.load(f, with_secrets=False)
-
-
-def test_pace_lines(cfg):
-    from koi.budget import pace_lines
-    now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.86)
-    u = usage.Usage(session=None, weeks=[usage.Window(38, _WEND), usage.Window(5, None)], subscription=True)
-    assert pace_lines(u, cfg, now) == ["week: 38% used, 14% passed, 24 ahead (limit +10)"]
 
 
 def test_status_text_shows_week_line(cfg, tmp_path):

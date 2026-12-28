@@ -239,41 +239,6 @@ def _na(v, fmt="{}"):
     return "n/a" if v is None else fmt.format(v)
 
 
-def report_text(rep: dict) -> str:
-    facts = []
-    if rep.get("resolver"):
-        facts.append(f"Resolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
-                     f"redone resolutions: {rep['resolver']['redone_resolutions']}")
-    if not rep["stages"]:
-        return "\n".join(["Multi-agent overhead: no finished runs yet", *facts])
-    out = ["Multi-agent overhead (no AI; cache = cache-read share of input tokens, edit = turns before first edit)"]
-    for s in rep["stages"]:
-        out.append(f"  {s['ticket']:<8} {s['role']:<10} runs={s['runs']:<2} tokens={s['tokens']:<9} "
-                   f"cache={_na(None if s['cache_share'] is None else round(s['cache_share'] * 100), '{}%'):<5} turns={s['turns']:<4} "
-                   f"edit={_na(s['turns_before_edit'])}  ${s['cost']:.2f}")
-    out.append("Split vs unsplit tickets (a split counts the parent and its children as one unit)")
-    for k in ("split", "unsplit"):
-        g = rep["split"][k]
-        out.append(f"  {k:<8} units={g['units']} tickets={g['tickets']} avg cost={_na(g['avg_cost'], '${:.2f}')} "
-                   f"avg bounces={_na(g['avg_bounces'], '{:.1f}')} quality={_na(g['quality'])}")
-    o = rep["overlap"]
-    out.append(f"Parallel overlap with shared touches: {len(o['pairs'])} pair(s), resolver runs={o['resolver_runs']} "
-               f"(${o['resolver_cost']:.2f}), conflicts={o['conflicts']}")
-    for p in o["pairs"]:
-        out.append(f"  {' + '.join(p['tickets'])}: {', '.join(p['shared'])}")
-    out += facts
-    if rep.get("pipelines"):
-        out.append(pipeline_compare.report_text(rep["pipelines"]))
-    mo = rep.get("models")
-    if mo and mo["per_model"]:
-        share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
-        out.append(f"Models: opus share of cost {share} (${mo['opus_cost']:.2f} of ${mo['cost']:.2f}); escalated runs "
-                   f"{mo['escalated_runs']} (${mo['escalated_cost']:.2f}, of which opus ${mo['escalated_opus_cost']:.2f})")
-        for k, m in sorted(mo["per_model"].items()):
-            out.append(f"  {k:<28} runs={m['runs']:<3} ${m['cost']:.2f}  escalated={m['escalated_runs']} (${m['escalated_cost']:.2f})")
-    return "\n".join(out)
-
-
 def summary(rep: dict) -> dict | None:
     """Headline numbers of a report (None without finished runs): totals, split vs unsplit cost, re-read share."""
     st = rep["stages"]

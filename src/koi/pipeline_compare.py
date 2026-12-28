@@ -85,12 +85,3 @@ def table_rows(rep: dict) -> list[tuple]:
     return [(name, g["tickets"], f"${g['avg_cost']:.2f}", f"{g['runs_per_ticket']:.1f}", f"{g['bounces']:.1f}",
              f"{g['docs_bounces']:.1f}", f"{g['replans']:.1f}", "n/a" if g["reverts"] is None else g["reverts"])
             for name, g in rep.items()]
-
-
-def report_text(rep: dict) -> str:
-    """The plain table ("" when no ticket qualifies)."""
-    if not rep:
-        return ""
-    rows = [HEADERS] + [[str(c) for c in r] for r in table_rows(rep)]
-    widths = [max(len(r[i]) for r in rows) for i in range(len(HEADERS))]
-    return "\n".join([TITLE] + ["  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows])

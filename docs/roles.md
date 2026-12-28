@@ -18,11 +18,11 @@ Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading 
 
 ## Commands of limited roles
 
-The reviewer, the planner and the architect do not write code, so they do not get the whole shell. Their default tool lists allow:
+The reviewer and the architect do not write code, so they do not get the whole shell. Their default tool lists allow:
 
 | who | commands |
 |---|---|
-| all three | `git log`, `git show`, `git ls-files`, `ls`, also as `git -C <the run's repo>`; writing and editing files in the run's `out/` folder; the Write and Edit tools work only there |
+| both | `git log`, `git show`, `git ls-files`, `ls`, also as `git -C <the run's repo>`; writing and editing files in the run's `out/` folder; the Write and Edit tools work only there |
 | reviewer | also `git diff`, `git status` (with `-C` too), `cat`, `head`, `tail`, `wc`, `grep`, `echo`, and the project's test command (`commands.verify`), also with `timeout N` in front for the usual values of N |
 
 Claude Code itself also allows commands that only read (`git grep`, `sort`, `diff`, `sed -n`). It refuses everything else, for each part of a line joined with `;`, `|` or `&&`: `git commit`, `git push`, `rm`, a redirect into the repository, and `awk`, which can write files and start programs. The run's prompt lists the allowed commands. This applies to Claude; other agent tools do not use these lists.

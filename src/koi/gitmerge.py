@@ -26,12 +26,6 @@ def branch_base(git_cfg, hotfix: bool = False) -> str:
     return git_cfg.release_branch if hotfix else git_cfg.work_branch
 
 
-def merge_hotfix(host: Path, ws: Path, release_branch: str, branch: str, message: str,
-                 trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
-    """Merge a hotfix branch into the release branch in ws. (True, sha) or (False, conflicting files)."""
-    return merge_in_workspace(host, ws, f"refs/heads/{release_branch}", branch, message, trailers, author)
-
-
 def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, message: str | None = None,
                trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
     """Merge the release branch into the work branch in ws so a hotfix reaches dev.
@@ -45,28 +39,6 @@ def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, messa
     if not ok:
         return False, f"merging {release_branch} into {dev_branch} conflicts: {info}"
     return True, info
-
-
-def merge_many_in_workspace(host: Path, ws: Path, base: str,
-                            branches: list[tuple]) -> tuple[bool, str, int]:
-    """Merge several (branch, message[, trailers[, author]]) tuples in order onto `base` in one fresh ws, one merge commit each.
-
-    Returns (True, final sha, len(branches)) or (False, conflicting files, index of the branch that conflicted).
-    The host repo is not touched."""
-    if not branches:
-        raise gitcore.GitError("nothing to merge")
-    branch, message, *rest = branches[0]
-    ok, info = merge_in_workspace(host, ws, base, branch, message, *(rest + [None, None])[:2])
-    if not ok:
-        return False, info, 0
-    for i, (branch, message, *rest) in enumerate(branches[1:], start=1):
-        gitworkspace.set_trailers(ws, rest[0] if rest else None)
-        gitworkspace.set_author(ws, rest[1] if len(rest) > 1 else None)
-        gitcore.git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
-        ok, info = merge_into_workspace(ws, branch, message)
-        if not ok:
-            return False, info, i
-    return True, info, len(branches)
 
 
 def is_union_file(cwd: Path, path: str) -> bool:
@@ -172,11 +144,6 @@ def merge_keep_conflict(ws: Path, ref: str, message: str) -> tuple[bool, str | l
         gitcore.git("merge", "--abort", cwd=ws, check=False)
         raise gitcore.GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
     return False, files
-
-
-def merge_base(ws: Path, a: str, b: str) -> str:
-    """The best common ancestor of two commits in ws (what a merge commit was built on)."""
-    return gitcore.git("merge-base", a, b, cwd=ws).strip()
 
 
 def unmerged_files(ws: Path) -> list[str]:

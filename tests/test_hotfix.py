@@ -43,7 +43,7 @@ def _setup(repo):
 
 def test_hotfix_merge_and_back(repo, tmp_path):
     _setup(repo)
-    ok, sha = gitops.merge_hotfix(repo, tmp_path / "ws1", "main", "hot", "T-1: hotfix")
+    ok, sha = gitops.merge_in_workspace(repo, tmp_path / "ws1", "refs/heads/main", "hot", "T-1: hotfix")
     assert ok
     git("fetch", "-q", str(tmp_path / "ws1"), "+HEAD:refs/heads/main2", cwd=repo)
     git("update-ref", "refs/heads/main", sha, cwd=repo)
