@@ -362,12 +362,11 @@ def test_table_puts_problems_first_with_whole_fixes(monkeypatch, columns):
     assert "+ ok    repo" in everything and "+ ok    remote" in everything and "lists them" not in everything
 
 
-def test_table_of_the_old_layout(cfg, monkeypatch):
-    from koi import migrate
-    monkeypatch.setattr(migrate, "leftovers", lambda: ["demo"])
-    monkeypatch.setattr(migrate, "unknown_leftovers", lambda: [])
+def test_table_of_unknown_items(cfg, monkeypatch):
+    from koi import home_layout
+    monkeypatch.setattr(home_layout, "unknown_leftovers", lambda: [("demo", "move it")])
     out = doctor.table(doctor.check_layout(None))
-    assert out.startswith("! warn  old ~/.koi layout") and "fix: start koi (`koi up`) to migrate" in out
+    assert out.startswith("! warn  unknown ~/.koi items") and "demo" in out and "fix: demo: move it" in out
 
 
 def test_cli_doctor_all(cfg, monkeypatch, capsys):

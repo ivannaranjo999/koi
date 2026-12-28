@@ -55,7 +55,7 @@ def _entries(folder: Path) -> list[Path]:
 
 
 def secret_files() -> list[Path]:
-    """The files under KOI_HOME that hold secrets now: .env files, their backups, migration archives."""
+    """The files under KOI_HOME that hold secrets now: .env files, their backups, archives of an earlier koi."""
     out = [p for folder in (paths.config_dir(), paths.projects_config_dir(), paths.config_backups_dir())
            for p in _entries(folder) if paths.is_env_copy(p.name)]
     out += [p for p in _entries(paths.state_dir()) if p.match(paths.backup_archives_glob())]

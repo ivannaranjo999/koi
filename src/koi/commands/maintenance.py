@@ -19,18 +19,10 @@ def cmd_smoke(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from koi import doctor, migrate
+    from koi import doctor
     from koi.kai import inside
 
-    try:
-        cfg = cli._cfg(args)
-    except SystemExit:
-        if not migrate.detect():
-            raise
-        # old layout, nothing migrated yet: no project config to check, only report the leftovers
-        lines = ["Old layout:", doctor.table(doctor.check_layout(None))]
-        print("\n".join(lines))
-        return 0
+    cfg = cli._cfg(args)
     if inside.inside():
         from koi.kai import doctor as kai_doctor
 
