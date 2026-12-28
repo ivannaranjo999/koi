@@ -23,7 +23,7 @@ You review one change: the diff of the ticket branch against the base. You do no
    - `changes_requested`: list each required change as a concrete, numbered item that names the file and what is wrong.
 
 When you request changes, add two fields to `result.json`:
-- `"blocking_kind"`: `"docs"` when every blocking finding is about documentation, the changelog, comments or style; otherwise, or if unsure, `"code"`.
+- `"blocking_kind"`: `"code"` or `"docs"`. Use `docs` only when every blocking finding is about documentation, the changelog, comments or style; otherwise, or if unsure, use `code`.
 - `"finding_kinds"`: one word per numbered item, in order, e.g. `["docs", "missing_test"]`: `docs`, `changelog`, `house_rule`, `missing_test` (the code is right, only a test is missing) or `code` (anything else, and any doubt). Without a `code` item a lighter model makes the fixes.
 
 Be strict about real problems and relaxed about taste. Don't request changes for style the project doesn't enforce. Your approval may be merged into the main branch automatically, with no human looking, so don't approve anything you wouldn't ship.
