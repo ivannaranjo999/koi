@@ -146,18 +146,18 @@ def test_role_set_refuses_empty_and_huge_text(proj, monkeypatch, capsys, text):
 
 # ------------------------------------------------------------------ runs, summary, release
 def test_logs_list(proj, capsys):
-    assert koi("logs", "--list") == 0
+    assert koi("get", "runs") == 0
     out, err = capsys.readouterr()
     assert out == "" and "No runs yet" in err
     store = Store(proj.db_path)
     for tid, role in (("T-1", "builder"), ("T-2", "tester"), ("T-2", "reviewer")):
         store.update_run(store.add_run(tid, role, "sonnet"), status="finished", outcome="success", cost_usd=0.4)
-    assert koi("logs", "--list") == 0
+    assert koi("get", "runs") == 0
     rows = [ln.split() for ln in capsys.readouterr().out.splitlines()]
     assert rows[0] == ["RUN", "TICKET", "ROLE", "STATUS", "COST", "STARTED"]
     assert [r[0] for r in rows[1:]] == ["3", "2", "1"]
     assert rows[1][:6] == ["3", "T-2", "reviewer", "finished,", "success", "$0.40"]
-    assert koi("logs", "--list", "t2", "-n", "1") == 0
+    assert koi("get", "runs", "t2", "-n", "1") == 0
     assert [ln.split()[0] for ln in capsys.readouterr().out.splitlines()] == ["RUN", "3"]
     with pytest.raises(SystemExit) as e:
         koi("logs")
@@ -196,7 +196,7 @@ def test_the_other_page_actions_have_a_command(command):
 
 def test_help_names_the_new_verbs(capsys):
     for argv, words in ((["workflow", "-h"], ("--from", "--yaml")), (["role", "-h"], ("show", "--from")),
-                        (["logs", "-h"], ("--list",)), (["show", "-h"], ("koi show summary",))):
+                        (["logs", "-h"], ("--events",)), (["show", "-h"], ("summary",))):
         with pytest.raises(SystemExit):
             cli.main(argv)
         out = " ".join(capsys.readouterr().out.split())

@@ -20,14 +20,15 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_show, cmd_why, cmd_queue, _refused, _stops, cmd_retry,
-    cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, _ls_table, cmd_edit,
+    _idea_flow, cmd_goal, cmd_show, cmd_why, _refused, _stops, cmd_retry,
+    cmd_move, cmd_pause, cmd_resume, cmd_idea, cmd_edit,
 )
+from koi.commands.get_cmd import _queue_notes  # noqa: E402,F401
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
 from koi.commands.drop_cmd import cmd_drop, cmd_undrop  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, _jobs_engine, cmd_jobs, cmd_models,
-    cmd_release, cmd_brain, _run_list, cmd_logs,
+    cmd_release, cmd_brain, cmd_logs,
 )
 from koi.commands.maintenance import (  # noqa: E402,F401
     cmd_smoke, cmd_doctor, cmd_ci_check, cmd_image, cmd_update, cmd_uninstall,
@@ -45,7 +46,7 @@ from koi.commands.workflow_cmd import (  # noqa: E402,F401
     cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
-    _verbs, _with_verbs, top_help, commands_hint,
+    _verbs, _with_verbs, sections, command_names, top_help, commands_hint,
 )
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_config, _args_models, _args_init, _args_service, _args_show, _args_status, _args_why, _args_doctor, _args_todo,
@@ -284,9 +285,17 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "ready_to_merge": "reviewed and tested; you merge the branch",
         "split": "split into children; becomes done when they all are (set by koi)",
         "done": "finished",
-        "needs_human": 'an agent needs your answer (`koi why T-3`, then `koi retry T-3 --note "your answer"`)',
+        "needs_human": 'an agent needs your answer (`koi describe T-3`, then `koi retry T-3 --note "your answer"`)',
         "paused": "set aside until `koi resume T-3` puts it back",
         "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
+    }},
+    "show": {"id": {
+        "release": "what waits for a release, and the latest release decisions (`-n N`)",
+        "summary": "the project summary agents read",
+    }},
+    "why": {"id": {
+        "usage": "how many agents koi runs now, and the settings that change it",
+        "release": "the release decisions (`--limit N`)",
     }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
@@ -311,12 +320,18 @@ class _KoiParser(argparse.ArgumentParser):
 
     def __init__(self, *a, **kw) -> None:
         super().__init__(*a, **kw)
-        self.suggest_on_error = True  # Python 3.14+: "maybe you meant 'status'?" for a typo (ignored before)
+        # Python 3.14+: "maybe you meant 'status'?" for a typo (ignored before); `error` does it for the commands
+        self.suggest_on_error = self.prog != "koi"
 
     def error(self, message: str) -> None:
         if self.prog == "koi" and "invalid choice" in message:
             # not argparse's flat list, which also has the internal `smoke`: name the bad command, then the grouped command list
             message = message.split(" (choose from")[0]
+            from koi.commands.cli_help import command_names
+            from koi.things.table import nearest
+
+            if guess := nearest(message.rsplit("invalid choice: ", 1)[1].strip("'\""), command_names()):
+                message += f", did you mean: koi {guess}"
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: error: {message}\n{self._what_to_do()}")
 
@@ -345,13 +360,22 @@ class _KoiParser(argparse.ArgumentParser):
         return "\n".join(lines) + "\n"
 
 
+def parse(argv: list[str]) -> argparse.Namespace:
+    """What a person typed, parsed. SystemExit with the usage error when it makes no sense."""
+    from koi.things.parse import rewrite
+
+    parser = _build_parser()
+    return parser.parse_args(rewrite(argv, parser, _SUBS))
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = _build_parser().parse_args(argv)
+    typed = sys.argv[1:] if argv is None else argv
+    args = parse(typed)
     from koi import home_layout
     from koi.kai import inside
 
     in_kai = inside.inside()
-    why = inside.refusal(args, sys.argv[1:] if argv is None else argv) if in_kai else None
+    why = inside.refusal(args, typed) if in_kai else None
     if why:
         print(f"koi: {why}", file=sys.stderr)
         return 1

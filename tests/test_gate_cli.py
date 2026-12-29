@@ -113,11 +113,11 @@ def test_usage_errors_change_nothing(board, argv):
 
 def test_status_ls_show_say_it_waits(board, capsys):
     tid = mk(board)
-    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid, "--full"]):
+    for argv in (["status"], ["get", "tickets"], ["get", "tickets", "-o", "json"], ["describe", tid]):
         capsys.readouterr()
         assert koi(*argv) == 0
         out = capsys.readouterr().out
-        want = "! you: OK" if argv == ["ls"] else "! OK" if argv == ["status"] else "waits for your OK since"
+        want = "! you: OK" if argv == ["get", "tickets"] else "! OK" if argv == ["status"] else "waits for your OK since"
         assert want in out, argv
         assert "2026-12-23T10:00+00:00" not in out, argv
     capsys.readouterr()

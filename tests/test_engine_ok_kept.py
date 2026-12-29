@@ -4,7 +4,7 @@ import pytest
 
 from koi import gates, gitops
 from koi.commands import gate_todo
-from koi.views import why
+from koi.views import ticket as ticket_view
 from koi.workflow import preset
 
 from conftest import git, write_result
@@ -60,7 +60,7 @@ def assert_kept(e, tid, reason):
     t = e.board.get(tid)
     assert t.status == "done" and t.meta["merged"] and len(e.asked) == 1 and len(coding_runs(e)) == 2
     assert t.meta["gate"]["id"] == "G1" and f"your OK (G1) still holds: {reason}" in t.body
-    said = " ".join(why.ticket(e.cfg, e.board, e.store, tid, alive=True).split())
+    said = " ".join(ticket_view.render(e.cfg, e.board, e.store, tid).split())
     assert "your OK (G1) still holds" in said
 
 

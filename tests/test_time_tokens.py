@@ -110,7 +110,7 @@ def test_cli_and_console_show_local_time(web, capsys, monkeypatch, server_tz):  
     e.store.set("paused_until", str(_until()))  # `koi status` says until when
     outputs = [status(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
                ticket_view.render(cfg, e.board, e.store, "T-1", decisions=5)]
-    for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-1", "--full"]):
+    for argv in (["status"], ["get", "tickets", "--queue"], ["get", "tickets"], ["describe", "T-1"]):
         assert main(["-p", cfg.name, *argv]) == 0
         outputs.append(capsys.readouterr().out)
 

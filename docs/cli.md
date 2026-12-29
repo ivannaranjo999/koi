@@ -4,8 +4,8 @@ The `koi` command reference and interactive mode.
 
 ## Commands
 
-The command line is laid out like docker's: a few common commands, then groups that use the same verbs
-everywhere (`ls`, `show`, `add`, `edit`, `rm`; `list`, `remove` and `delete` work too). `koi -h` lists
+Look at things with `koi VERB THING [NAME]`, like kubectl ([below](#verbs-and-things)). Next to it there are a few common
+commands and groups that use the same verbs everywhere (`ls`, `show`, `add`, `edit`, `rm`; `list`, `remove` and `delete` work too). `koi -h` lists
 them grouped; `koi COMMAND -h` explains one. `koi` alone shows the status. Global flags work with every
 command: `-p NAME` (the project; default: the one whose repo you are in), `--no-input` (never ask). Ticket
 ids can be written `T-143`, `t143` or `143`.
@@ -14,24 +14,38 @@ A ticket id is `T-` and a plain number: `T-1`, `T-23`, `T-14233`. koi versions u
 numbers with zeros (`T-007`). Those tickets keep that id, because their branches, commits and runs carry it; new
 tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-007` mean the same ticket.
 
+### Verbs and things
+
+`koi get THING` lists things, `koi get THING NAME` shows one in short, `koi describe THING NAME` shows everything about it.
+
+| Thing | Also | `get` | `describe` |
+|---|---|---|---|
+| `tickets` | `ticket`, `t` | yes | yes |
+| `runs` | `run` | yes | `koi logs RUN` |
+
+- A ticket id alone means that ticket: `koi get T-3` and `koi get 3` are `koi get ticket T-3`.
+- `koi get` alone lists the things it knows, and so does `koi describe`; `koi get tickets -h` explains the options.
+- `koi get ... -o json|yaml|id` prints data for scripts, or only the ids. One ticket is one object, a list is a list.
+- `-p NAME` may also stand after the verb: `koi get tickets -p shop`.
+- `get` and `describe` only read: they never change anything and never print a secret.
+
 ### Common commands
 
 | Command | What it does |
 |---|---|
-| `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-ls): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, how far each split idea is, the latest events (`-a` lists every open ticket instead of the first ones) |
+| `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-get-tickets): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, how far each split idea is, the latest events (`-a` lists every open ticket instead of the first ones) |
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one) plus the dashboard. `koi down` also stops [kAI](kai.md). Stopping keeps the work. |
 | `koi chat` | Talk to [kAI](kai.md), the assistant for using koi, in this terminal. Starts its container when needed (Docker and your Claude login). Ctrl-b, then d leaves without stopping it. Inside that container, commands that need this machine (`up`, `init`, `project new`, …) refuse and print what to run here ([list](kai.md#koi-commands-inside-the-container)). |
 | `koi idea "…" [--bug] [-P 1-5] [--details "…"]` | Give a project an idea; the builder takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` says the ticket is already planned: it is built and never split; `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
-| `koi ls [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-q] [--json]` | Tickets as a table (ID, priority, stage, NOW, title; from 100 columns on also kind and cost). NOW is [one short word](#koi-status-and-koi-ls) or the ticket it waits for. Open tickets only, the ones closest to done first; `-a` adds done and dropped ones, `-s dropped` lists only the dropped ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`; status names as in `--json`). `-q` prints only the ids (for scripts), `--json` every field, with the whole sentence in `note` (`waits: Same-file cap`, `waits for your answer since 2026-12-23 10:00`). `--queue` prints the grouped queue view instead (running now, the merge queue with each ticket's position, stage and what it waits for, next up, waiting by reason; `--json` the raw snapshot; see [queue](queue.md)). |
-| `koi show T-3` | A short card, at most 12 lines: title, the stages of the project's workflow with the current one marked, why the ticket waits (one short word, or the ticket it waits for), cost and runs, and the next step: a command when it needs you, else when it goes on by itself. `proof  missing` or `broken` appears only when the proof of the last coding round is not there. The look: [glance.md](glance.md#koi-show). |
-| `koi show T-3 --full [-n N]` | Everything about the ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 5) in plain words with merge timing and resolver cost, and its runs with the model reason. **TIME** lists the steps in order (each run, with `try 2` when the role ran before, each merge, and `waiting` where nothing ran for a minute or more between two steps) with start, duration, outcome and cost, then the sums: `working` counts steps that overlap once, a running step counts up to now, and `-` means the time was not stored. koi does not store why a past wait happened, so it does not say. It ends with a **Proof** section: for the newest 3 runs that left proof, `run <id> <role> <time>`, then each file (text files as their first 20 lines, images as the full path to open), and `No proof: <reason>` when the latest coding round gave a reason instead; `Proof: none yet` when there is neither. `-n N` alone also prints everything. |
-| `koi why T-3 [--limit N]` | Why it waits, in full: the sentence from the last [queue](queue.md) snapshot, when it ends, the setting that changes it with its value (usage waits also show the usage bars), or what you are asked and the command for it. Then its decisions, newest first (default 10). |
-| `koi why usage` · `koi why release` | How many agents koi runs now and why, the usage windows and every setting that changes it (one line when koi is stopped); the release decisions with their exact input |
-| `koi show release` · `koi show summary` | What waits for a release, the last release and the latest release decisions; the project summary agents read |
+| `koi get tickets [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-o FORMAT]` | Tickets as a table (ID, priority, stage, NOW, title; from 100 columns on also kind and cost). NOW is [one short word](#koi-status-and-koi-get-tickets) or the ticket it waits for. Open tickets only, the ones closest to done first; `-a` adds done and dropped ones, `-s dropped` lists only the dropped ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`; status names as in `-o json`). `-o id` prints only the ids (for scripts), `-o json` or `-o yaml` every field, with the whole sentence in `note` (`waits: Same-file cap`, `waits for your answer since 2026-12-23 10:00`). `--queue` prints the grouped queue view instead (running now, the merge queue with each ticket's position, stage and what it waits for, next up, waiting by reason; with `-o json` the raw snapshot; see [queue](queue.md)). |
+| `koi get T-3` | A short card, at most 12 lines: title, the stages of the project's workflow with the current one marked, why the ticket waits (one short word, or the ticket it waits for), cost and runs, and the next step: a command when it needs you, else when it goes on by itself. `proof  missing` or `broken` appears only when the proof of the last coding round is not there. The look: [glance.md](glance.md#koi-get-t-3). |
+| `koi describe T-3 [-n N]` | First why it waits, in full: the sentence from the last [queue](queue.md) snapshot, when it ends, the setting that changes it with its value (usage waits also show the usage bars), or what you are asked and the command for it. Then everything about the ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 10) in plain words with merge timing and resolver cost, and its runs with the model reason. **TIME** lists the steps in order (each run, with `try 2` when the role ran before, each merge, and `waiting` where nothing ran for a minute or more between two steps) with start, duration, outcome and cost, then the sums: `working` counts steps that overlap once, a running step counts up to now, and `-` means the time was not stored. koi does not store why a past wait happened, so it does not say. It ends with a **Proof** section: for the newest 3 runs that left proof, `run <id> <role> <time>`, then each file (text files as their first 20 lines, images as the full path to open), and `No proof: <reason>` when the latest coding round gave a reason instead; `Proof: none yet` when there is neither. `-n N` alone also prints everything. |
+| `koi why usage` · `koi why release [--limit N]` | How many agents koi runs now and why, the usage windows and every setting that changes it (one line when koi is stopped); the release decisions with their exact input |
+| `koi show release [-n N]` · `koi show summary` | What waits for a release, the last release and the latest release decisions; the project summary agents read |
 | `koi logs T-3` · `koi logs RUN` | What an agent did, in plain sentences: its own words, below them its steps and what it thought before them (`Thinking: ...`, one shortened line each; `!` marks what went wrong, with the reason), and a header with the phase, time, cost and model. Works while the run goes on, and until koi deletes the run's folder (`runs.keep_days`). Without an argument, in a terminal: pick one of the recent runs |
 | `koi logs RUN --full` | The same with every thought in full. Claude gives a summary of its thinking, not the thinking word for word; runs started before koi asked for it (T-394) have no thoughts to show |
 | `koi logs RUN --raw` | The same run with every tool call as the agent sent it (`think` lines are shortened; `--raw --full` prints them whole) |
-| `koi logs --list [T-3] [-n N]` | Recent runs (number, ticket, role, status, cost, start), newest first, without a question; default 15 |
+| `koi get runs [T-3] [-n N]` | Recent runs (number, ticket, role, status, cost, start), newest first; default 15. `-o json` has also the model, the turns and the end |
 | `koi logs --events [T-3] [-n N]` | Every event koi recorded (time, ticket, kind, whole text), also the internal ones `koi status` leaves out; newest last, default 15. A pacing or budget message that only changes its numbers, and the summary of skipped ideas, come at most once an hour |
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--without T-1] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). `--without T-1` takes T-1 out of what the ticket waits for and merges with. |
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question. |
@@ -91,7 +105,7 @@ holds for the dashboard and kAI. The answer says so when something was running.
 `koi drop T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `koi edit T-3 --status done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails.
 
 - What works on the ticket stops first, as [above](#closing-or-pausing-a-ticket).
-- The ticket leaves `koi ls` and `koi status`, moves to the Done column of the board with the tag `dropped` and its reason, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi ls -s dropped`.
+- The ticket leaves `koi get tickets` and `koi status`, moves to the Done column of the board with the tag `dropped` and its reason, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi get tickets -s dropped`.
 - Its branch becomes the tag `dropped/T-3` in your local repository, then koi deletes the branch, also on the remote when `git.push` is on. The tag is not pushed. `git branch NAME dropped/T-3` brings the work back.
 - A split ticket: koi asks whether to drop its open parts too. Without a terminal say `--parts` or `--no-parts`. When every part was dropped, the parent is dropped as well; when some were done, it is done.
 - Tickets that name it in `depends_on` or `ships_with` would wait forever, so they show in Needs you as `depends on dropped T-3`. Go on without it (`koi edit T-5 --without T-3`), undrop it, or drop that ticket too.
@@ -150,11 +164,11 @@ holds for the dashboard and kAI. The answer says so when something was running.
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi system service` explains `install`, `uninstall` and `status`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
 
-### koi status and koi ls
+### koi status and koi get tickets
 
 The words, symbols and bars are those of [glance.md](glance.md). `koi status` shows, in this order:
 
-- the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi ls --queue` has the numbers and the setting;
+- the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi get tickets --queue` has the numbers and the setting;
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, failing tests on GitHub, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
 - `NOW` what runs (work without AI by name: `merge tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
@@ -163,7 +177,7 @@ The words, symbols and bars are those of [glance.md](glance.md). `koi status` sh
 
 With several projects (outside a project's folder) state, usage and the reason stand once at the top, then one block per project.
 
-A ticket waits for one word (`usage`, `role limit`, `same files`, `merge queue`), a ticket id (`T-034`) or you (`! you`). `koi show T-3` and `koi why T-3` say more.
+A ticket waits for one word (`usage`, `role limit`, `same files`, `merge queue`), a ticket id (`T-034`) or you (`! you`). `koi get T-3` and `koi describe T-3` say more.
 
 ### Output
 
@@ -171,7 +185,7 @@ Like docker or kubectl, and the same for every command (T-383):
 
 - In a pipe, on a terminal that is not UTF-8 or with `TERM=dumb`: plain ASCII, no icons, emoji, arrows, middle dots, ellipsis or typographic dashes. A UTF-8 terminal may show the symbols and bars of [glance.md](glance.md), always next to their word or number. Ticket titles and agent text are printed as written.
 - Lists are tables: UPPERCASE headers, columns two spaces apart, numbers right-aligned, no trailing spaces. Lines fit the width of the terminal, or 120 columns in a pipe: a long title is cut with `...`, other long text continues on the next line. Ids and numbers are never cut.
-- Single objects (`koi show --full`, `koi logs`, `koi job show`) are `Key: value` lines, then tables. `koi status` has its own layout ([glance.md](glance.md)).
+- Single objects (`koi describe T-3`, `koi logs`, `koi job show`) are `Key: value` lines, then tables. `koi status` has its own layout ([glance.md](glance.md)).
 - Times are local `YYYY-MM-DD HH:MM`; token counts and sizes are short (`1.2M`, `3.3MB`).
 - Reports show the top 10 rows; `-a` shows all. Lists take `--json` for scripts.
 - An empty result is a short note on stderr, so stdout stays empty for scripts.
@@ -184,7 +198,7 @@ Run a command in a terminal **without** its required arguments and koi asks for 
 
 - `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
 - **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "It is a bug" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The builder classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
-- `koi show`, `why`, `retry`, `edit`: pick a ticket from a numbered list (`edit` without a flag then asks for the status; `retry` lists needs_human tickets first).
+- `koi describe ticket`, `koi retry`, `koi edit`: pick a ticket from a numbered list (`edit` without a flag then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.
 - `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo). Without a terminal, with `--no-input` or with `--yes`, `koi project add` uses the current folder without asking, as before.
 

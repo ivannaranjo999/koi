@@ -2,7 +2,7 @@
 
 Every rule that **orders, holds, skips or limits a start** records a structured reason for the tick it applies.
 At the end of each tick koi builds a **queue snapshot** from those reasons and saves it in the project's store
-under key `queue` (JSON). Plain code, no AI. Later tickets add merge-side reasons, `koi ls --queue` / `/api/queue` and
+under key `queue` (JSON). Plain code, no AI. Later tickets add merge-side reasons, `koi get tickets --queue` / `/api/queue` and
 the dashboard on top of it.
 
 ## Reason fields (`koi.queue.Reason`)
@@ -33,7 +33,7 @@ global reasons with `blocks: release`.
 ### What runs now (T-441)
 
 `Engine.activities` (`src/koi/engine_parts/activity.py`) is the one list of what koi works on: agent runs, and work
-without AI. `running` in the snapshot is that list, and `koi ls --queue`, the notes of `koi ls` and `koi status`, the
+without AI. `running` in the snapshot is that list, and `koi get tickets --queue`, the notes of `koi get tickets` and `koi status`, the
 dashboard's Queue tab, the ticket view and the badge on the board cards all read it from there.
 
 Work without AI has one label everywhere: `merge tests · no AI · 4 min` (`activities.label`; the terminal and the browser
@@ -76,11 +76,11 @@ older koi has no `merge_queue`: readers then show no such section.
 
 ## Reading the snapshot (T-331)
 
-`koi ls --queue [-p project]` prints it in short words ([glance.md](glance.md#koi-ls---queue)): one first line with the agent
+`koi get tickets --queue [-p project]` prints it in short words ([glance.md](glance.md#koi-get-tickets---queue)): one first line with the agent
 slots, the work without AI and the global reason (`agents ■□ 1/2  1 check  slow: session pace`), then `RUNNING`,
 `MERGING` (the merge queue in order: what runs now with its word, then the other ids), `NEXT` (place and id) and one row
 per wait word (`WAITS FOR`, count, tickets and, from 100 columns, `STARTS WHEN`). Empty sections are left out. Sentences,
-numbers and settings are in `koi why T-x`. `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
+numbers and settings are in `koi describe T-x`. `koi get tickets --queue -o json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
 
@@ -97,10 +97,10 @@ and the reason's own text. All server text goes in as text nodes.
 ## Which limit is named (T-410)
 
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
-`limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi ls --queue`, the
+`limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi get tickets --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
-builder 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
+builder 2/2 (roles.<role>.max_parallel)`, are in `koi describe T-x`, `koi why usage`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
@@ -132,7 +132,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | --- | --- |
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
-| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`). When its time is up and the budget still has no room, the pause goes on quietly with a new end; a pacing pause ends only `billing.pace_resume_margin` points under the limit (T-326). In a project that also uses other tools the sentence names the tool whose gate it is: `Paused: Claude week usage ahead of pace. ...`, long form `Paused by Claude week pacing (...)`; those other tools go on and never get this reason (T-432) |
+| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi get tickets --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`). When its time is up and the budget still has no room, the pause goes on quietly with a new end; a pacing pause ends only `billing.pace_resume_margin` points under the limit (T-326). In a project that also uses other tools the sentence names the tool whose gate it is: `Paused: Claude week usage ahead of pace. ...`, long form `Paused by Claude week pacing (...)`; those other tools go on and never get this reason (T-432) |
 | `tool_gate` | a tool other than claude (codex, copilot, gemini, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
 | `ai_outage` | the AI service of the ticket's tool did not answer the last run; `clears_when` is the time of the next try (`data`: `tool`, `until`). Only runs of that tool wait; see [workflow.md](workflow.md) (T-516) |
 | `agents_total` | `max_agents_total` reached across projects |
@@ -175,12 +175,12 @@ Merges also run while koi is paused, so `paused` does not hold a merge (only a p
 
 ## Times in the queue
 
-Times inside sentences in the API and in `koi ls --queue --json` are UTC timestamps such as `2026-12-22T20:23+00:00`. The dashboard shows them in your browser's timezone; `koi ls --queue` shows the host's local time.
+Times inside sentences in the API and in `koi get tickets --queue -o json` are UTC timestamps such as `2026-12-22T20:23+00:00`. The dashboard shows them in your browser's timezone; `koi get tickets --queue` shows the host's local time.
 
 ## The speed sentence
 
-Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi ls --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
+Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi get tickets --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
 
 - **Agent counts** cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the detail reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 it reads `2 of 3 agents (limit 2)`.
 - **The long sentence** (`speed.detail`) has the numbers, the other window (`also …`), the way back and the setting. The dashboard shows it under **why**, with the `koi config set …` command of each setting that changes it.
-- **Gate wording** (long form, for `koi why`): it and the pacing decision record follow what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …`, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)`, `Pausing: the R running agents finish, then koi waits until <time>` or `Paused: …`. R counts the agents running across all projects when they share the subscription budget; an API-budget project counts its own. It is empty at full capacity.
+- **Gate wording** (long form, for `koi describe T-x` and `koi why usage`): it and the pacing decision record follow what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …`, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)`, `Pausing: the R running agents finish, then koi waits until <time>` or `Paused: …`. R counts the agents running across all projects when they share the subscription budget; an API-budget project counts its own. It is empty at full capacity.
