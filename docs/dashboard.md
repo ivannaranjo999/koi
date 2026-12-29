@@ -84,7 +84,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 
 ## Board
 
-**Board** shows what koi is doing and why, in three tabs:
+**Board** shows what koi is doing and why, in three tabs. Columns have no boxes around them: a serif title with its count, and space between them. Cards are flat, and finished tickets step back to their titles and facts. Every tag keeps its word, colour and tooltip, shown as a soft tint. A ticket with an agent on it has a red dot before its number. Nothing on Board, Dependencies or Queue moves.
 
 - **Board**: one column per stage, sorted by priority. *Your OK* (any [approval gate](workflow.md#approval-gates)), *Split*,
   *Needs you* and *Paused* show only with a ticket in them; the other columns always show. A green badge is a running agent, a blue one

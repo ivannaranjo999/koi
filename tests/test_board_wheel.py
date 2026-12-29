@@ -49,8 +49,10 @@ def test_wheel_over_a_column(chromium, name, dx, dy, shift, start, moves):
     try:
         page.set_content(_page())
         page.evaluate("x => { document.querySelector('.board').scrollLeft = x; }", start)
-        page.mouse.move(400, 200)  # over a card
-        assert page.evaluate("!!document.elementFromPoint(400, 200).closest('.cards')")
+        x = page.evaluate("""() => [...document.querySelectorAll('.cards')].map(c => c.getBoundingClientRect())
+            .map(r => (r.left + r.right) / 2).find(x => x > 300 && x < 800)""")
+        page.mouse.move(x, 200)  # over a card, not over the space between two columns
+        assert page.evaluate("x => !!document.elementFromPoint(x, 200).closest('.cards')", x)
         if shift:
             page.keyboard.down("Shift")
         page.mouse.wheel(dx, dy)
