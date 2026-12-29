@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from koi import live_usage, ops, pause_check, usage, usage_probe
+from koi import live_usage, ops, pause_check, speed, usage, usage_probe
 from koi.budget import SubscriptionBudget
 from koi.store import Store
 
@@ -157,5 +157,5 @@ def test_the_speed_panel_has_the_windows_while_every_slot_is_busy(world, cfg):
     world.pct()
     facts = sup.speed_facts()  # no gate was asked: nothing could start
     assert sup.last_gate_info is None
-    info = ops.speed_info(None, running=2, mx=2, windows=facts["windows"])
+    info = speed.speed_info(None, running=2, mx=2, windows=facts["windows"])
     assert info["cause"] == "full" and [(w["name"], w["pct"]) for w in info["windows"]] == [("session", 77), ("week", 37)]

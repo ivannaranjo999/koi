@@ -26,9 +26,9 @@ def _claude_version(cmd: list[str], timeout: int = 20) -> str | None:
 
 def check_runner(cfg: Config) -> list[Check]:
     from koi.doctor import Check
-    from koi import doctor
+    from koi import doctor, tool_doctor
     if cfg.runner.kind == "local":
-        return doctor.check_claude_cli(cfg)
+        return tool_doctor.check_claude_cli(cfg)
     proc = doctor._run(["docker", "info"])
     if proc is None or proc.returncode != 0:
         return [Check("docker", False, "not reachable", "install/start Docker and make sure your user can run `docker info`")]
@@ -37,10 +37,10 @@ def check_runner(cfg: Config) -> list[Check]:
     ok = img is not None and img.returncode == 0
     out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi system image build`"))
     if ok:
-        from koi import lifecycle
-        st = lifecycle.image_state(cfg.runner.image)
+        from koi import agent_images
+        st = agent_images.image_state(cfg.runner.image)
         current = not st["stale"] and not st.get("label_missing")
-        detail = "matches the code" if current else (lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT)
+        detail = "matches the code" if current else (agent_images.STALE_IMAGE_TEXT if st["stale"] else agent_images.STALE_LABEL_TEXT)
         from koi import runner_health
         started, why = runner_health.probe(cfg.runner.image)
         problem = None if started else runner_health.classify(why)
@@ -52,8 +52,8 @@ def check_runner(cfg: Config) -> list[Check]:
             out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
                              required=False))
         out.append(Check("agent image current", current, detail, "run `koi system image build`", required=False))
-        out += doctor.check_versions(cfg)
-        shot = doctor._claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
+        out += tool_doctor.check_versions(cfg)
+        shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
                          "run `koi system image build` (without --no-browser)", required=False))
     return out
@@ -66,7 +66,6 @@ def _runtime_binary(name: str, ver: str) -> str:
 def check_ci(cfg: Config) -> list[Check]:
     """Informational: the verify command with its source, and the CI runtime versions."""
     from koi.doctor import Check
-    from koi import doctor
     from koi.ci import detect_ci
     from koi.detect import detect
     try:
@@ -84,7 +83,7 @@ def check_ci(cfg: Config) -> list[Check]:
     for name, vers in info.runtimes.items():
         out.append(Check(f"ci {name}", True, "CI covers " + ", ".join(vers), required=False))
         if cfg.runner.kind == "docker":  # `koi system ci-check` as the verify command runs in the agent container: look there
-            out += doctor._ci_runtimes_in_image(cfg, name, vers)
+            out += _ci_runtimes_in_image(cfg, name, vers)
             continue
         missing = [v for v in vers if not shutil.which(_runtime_binary(name, v))]
         if name != "python" and vers:

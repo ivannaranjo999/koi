@@ -13,15 +13,9 @@ from __future__ import annotations
 from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
-from koi.ops_brain import _brain_warnings, apply_brain, settle_brain, settled_pending  # noqa: F401  (re-exported)
-from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start)  # noqa: F401  (re-exported)
-from koi.ops_status import (_STEP_ORDER, decision_text, decisions_text,  # noqa: F401  (re-exported)
-                            merge_timing_text, resolution_text)
-from koi.same_files import effective_touches, shares_with  # noqa: F401 (re-exports)
+from koi.ops_brain import apply_brain
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
-from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, gate_info_of,  # noqa: F401 (re-exports)
-                       gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 # ticket fields of a new start (re-plan, retry, undrop): the counters and the small fix round belong to the work before it
@@ -46,7 +40,8 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
 
 
 def retry(board: Board, tid: str, note: str | None = None, to: str | None = None, workflow=None) -> str:
-    from koi.engine import ACTIVE_STATUSES, active_statuses  # lazy: engine imports ops
+    from koi.engine import active_statuses  # lazy: engine imports ops
+    from koi.engine_parts.common import ACTIVE_STATUSES
 
     active = active_statuses(workflow) if workflow is not None else ACTIVE_STATUSES
 

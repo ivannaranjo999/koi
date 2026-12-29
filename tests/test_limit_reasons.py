@@ -4,7 +4,7 @@ import json
 import threading
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from koi import limit_reasons, ops, queue, speed, textfmt
+from koi import limit_reasons, queue, speed, textfmt
 from koi.budget import Gate
 from koi.supervisor import Supervisor
 from screens import status
@@ -35,7 +35,7 @@ def _facts(e):
 
 def _sentence(e):
     f = _facts(e)
-    return ops.speed_sentence(None, f["running"], f["max"], ready=f["ready"], held=f["held"])
+    return speed.speed_sentence(None, f["running"], f["max"], ready=f["ready"], held=f["held"])
 
 
 def _role_limited(cfg):
@@ -53,7 +53,7 @@ def test_status_names_the_role_limits(cfg):
     e = _role_limited(cfg)
     line = _sentence(e)
     assert line == "3 of 5 agents: role limits, 5 tickets wait."
-    info = ops.speed_info(None, 3, 5, held=_facts(e)["held"])
+    info = speed.speed_info(None, 3, 5, held=_facts(e)["held"])
     assert info["cause"] == "role_limit"
     assert info["detail"].startswith("Role limits: builder 2/2, uiux 1/1 (roles.<role>.max_parallel); 5 tickets wait")
     assert info["settings"] == ["roles.builder.max_parallel", "roles.uiux.max_parallel", "billing.max_parallel"]
@@ -126,17 +126,17 @@ HELD = [{"code": "role_limit", "project": "", "role": "planner", "used": 1, "lim
 
 
 def test_gate_leads_only_when_its_agents_are_used_up():
-    assert ops.speed_info(GATE, running=3, mx=5, held=HELD)["cause"] == "week_pace"
-    info = ops.speed_info(GATE, running=1, mx=5, held=HELD)
+    assert speed.speed_info(GATE, running=3, mx=5, held=HELD)["cause"] == "week_pace"
+    info = speed.speed_info(GATE, running=1, mx=5, held=HELD)
     assert info["cause"] == "role_limit" and "roles.planner.max_parallel" in info["detail"]
-    assert ops.speed_info(None, running=5, mx=5, held=HELD)["cause"] == "full"
-    assert ops.speed_info(None, running=1, mx=5, held=HELD, paused=True)["cause"] == "paused"
+    assert speed.speed_info(None, running=5, mx=5, held=HELD)["cause"] == "full"
+    assert speed.speed_info(None, running=1, mx=5, held=HELD, paused=True)["cause"] == "paused"
 
 
 def test_main_limit_and_the_others():
     same = {"code": "same_files", "role": "", "used": None, "limit": None, "setting": "limits.max_same_file",
             "text": "x", "count": 9}
-    assert ops.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
+    assert speed.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
     assert limit_reasons.summary([]) is None and limit_reasons.summary(None) is None  # old state.json
 
 
@@ -168,5 +168,5 @@ def test_usage_slowdown_has_the_same_headline_in_queue_and_status(cfg):
     e.tick()
     limit = _snap(e)["now"]["limit"]
     assert limit["text"] == "1 of 5 agents: week usage ahead of pace. Full speed when it catches up."
-    assert limit["text"] == ops.speed_info(speed.gate_info_of(gate, 5, 1), 1, 5)["text"]
+    assert limit["text"] == speed.speed_info(speed.gate_info_of(gate, 5, 1), 1, 5)["text"]
     assert "week 38% used" in limit["detail"]

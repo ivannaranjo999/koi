@@ -6,6 +6,7 @@ import types
 import pytest
 
 from koi import cli, paths, supervisor as sup_mod
+from koi.commands import reports
 from koi.supervisor import Supervisor
 
 
@@ -58,7 +59,7 @@ def _cli(monkeypatch, home, *, alive, ready, self_update=True, text="released v0
     monkeypatch.setattr(store_mod, "Store", lambda p: object())
     monkeypatch.setattr(engine_mod, "Engine", lambda *a, **k: e)
     e.self_updated = ready
-    return cli.cmd_release(types.SimpleNamespace(version=None))
+    return reports.cmd_release(types.SimpleNamespace(version=None))
 
 
 def _requests():

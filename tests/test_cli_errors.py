@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, projects
+from koi import board, cli, config as config_mod, projects
+from koi.commands import daemon
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
     err = usage_error(["edit", "T-001", "--status", "bogus"], capsys)
     assert "invalid status: 'bogus'" in err
     assert "status is one of:" in err
-    for status in cli.STATUSES:
+    for status in board.STATUSES:
         assert f"  {status}" in err
     assert "set aside until `koi resume T-3` puts it back" in err
 
@@ -84,7 +85,7 @@ def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
 def test_no_command_shows_the_status(monkeypatch):
     """`koi` alone is `koi status` (T-210), like `docker` lists what you can do."""
     seen = []
-    monkeypatch.setattr(cli, "cmd_status", lambda a: seen.append(a.all) or 0)
+    monkeypatch.setattr(daemon, "cmd_status", lambda a: seen.append(a.all) or 0)
     assert cli.main([]) == 0
     assert seen == [False]
 

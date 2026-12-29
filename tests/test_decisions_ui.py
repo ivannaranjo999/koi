@@ -3,7 +3,7 @@
 import json
 
 
-from koi import ops
+from koi import ops_status
 from koi.store import Store
 from koi.web.server import load_project
 
@@ -14,19 +14,19 @@ def test_decision_text_is_one_plain_line(tmp_path):
     st = Store(tmp_path / "k.db")
     st.decision("model", "sonnet", "small change", "T-3")
     d = st.decisions("T-3")[0]
-    assert ops.decision_text(d, ticket=False).endswith("model: sonnet - small change")
-    assert "T-3 model: sonnet" in ops.decision_text(d)
+    assert ops_status.decision_text(d, ticket=False).endswith("model: sonnet - small change")
+    assert "T-3 model: sonnet" in ops_status.decision_text(d)
 
 
 def test_decisions_text_empty_and_filled(tmp_path):
     st = Store(tmp_path / "k.db")
-    assert ops.decisions_text(st, "T-1") == "no decisions recorded for T-1 yet"
-    assert ops.decisions_text(st) == "no decisions recorded yet"
+    assert ops_status.decisions_text(st, "T-1") == "no decisions recorded for T-1 yet"
+    assert ops_status.decisions_text(st) == "no decisions recorded yet"
     st.decision("start", "programmer", "ready", "T-1")
     st.decision("pacing", "pause", "limit")
-    assert "start: programmer - ready" in ops.decisions_text(st, "T-1")
-    assert "pacing" not in ops.decisions_text(st, "T-1")
-    assert "pacing: pause" in ops.decisions_text(st)
+    assert "start: programmer - ready" in ops_status.decisions_text(st, "T-1")
+    assert "pacing" not in ops_status.decisions_text(st, "T-1")
+    assert "pacing: pause" in ops_status.decisions_text(st)
 
 
 def test_ticket_detail_lists_its_decisions(web, home):

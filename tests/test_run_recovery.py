@@ -7,7 +7,7 @@ import pytest
 
 from conftest import git, settle, write_result
 from engine_helpers import _planned, happy_agent, make_engine
-from koi import autoideas, gitops, ops, run_recovery
+from koi import autoideas, gitops, gitworkspace, ops, run_recovery
 from koi.engine import Engine
 from koi.runners import RunState, containers
 from test_conflicts import _replace, _scenario, resolving_agent
@@ -129,9 +129,9 @@ def test_a_half_made_checkout_is_never_saved_to_the_branch(cfg, monkeypatch):
         real(host, ws, *a, **k)
         (ws / "feature.py").unlink()
         raise Killed
-    real = gitops.prepare_workspace
+    real = gitworkspace.prepare_workspace
     with monkeypatch.context() as m:
-        m.setattr(gitops, "prepare_workspace", half)
+        m.setattr(gitworkspace, "prepare_workspace", half)
         with pytest.raises(Killed):
             e.start_run(e.board.get(tid), "builder")
     e = make_engine(cfg, agent)

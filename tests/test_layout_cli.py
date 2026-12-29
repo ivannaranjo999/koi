@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from koi import cli
+from koi.commands import daemon
 
 LINE_GUIDE = 400
 COMMANDS = Path(cli.__file__).parent / "commands"
@@ -37,7 +38,7 @@ def test_cli_patches_apply_to_cmd_down(monkeypatch, capsys):
     seen, stops = [], []
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: seen.append(1) or None)
     monkeypatch.setattr(dashboard, "stop", lambda: stops.append(1) or True)
-    assert cli.cmd_down(None) == 0
+    assert daemon.cmd_down(None) == 0
     assert seen and stops == [1]
     assert "koi is not running" in capsys.readouterr().out
 
@@ -53,7 +54,7 @@ def test_cli_patches_apply_to_cmd_status(monkeypatch):
 
     monkeypatch.setattr(cli, "_cfg", boom)
     with pytest.raises(Stop):
-        cli.cmd_status(type("A", (), {"project": None, "config": None})())
+        daemon.cmd_status(type("A", (), {"project": None, "config": None})())
 
 
 def test_cli_is_a_small_hub():

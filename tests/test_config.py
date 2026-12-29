@@ -3,11 +3,11 @@ import pytest
 
 
 def test_cheap_defaults_and_overrides():
-    from koi import config as c
+    from koi import config as c, role_defaults
     assert "programmer" not in c.DEFAULT_ROLES and c.DEFAULT_ROLES["uiux"].max_turns == 30
     assert c.DEFAULT_ROLES["reviewer"].max_turns == 25
     assert c.DEFAULT_ROLES["builder"].max_turns == 60 and c.DEFAULT_ROLES["resolver"].max_turns == 30
-    r = c._default_routing()
+    r = role_defaults._default_routing()
     assert r["uiux"]["large"] == "medium" and set(r["builder"].values()) == {"medium"}
     m = c._build_models({})
     assert m.escalate_after == 2
@@ -61,8 +61,8 @@ def test_unknown_project_tool_fails_the_load(tmp_path):
 
 
 def test_template_has_the_tool_key(tmp_path):
-    from koi import config as c
-    text = c.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker", release_branch="main",
+    from koi import config as c, config_template
+    text = config_template.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker", release_branch="main",
                              work_branch="main", auto_merge="false", verify="null")
     p = tmp_path / "p.yaml"
     p.write_text(text)
@@ -153,8 +153,8 @@ def test_old_lane_section_still_loads(tmp_path):
 
 def test_template_has_commented_sweep():
     import yaml
-    from koi import config as c
-    text = c.TEMPLATE.format(name="x", repo="/r", billing="subscription", runner="local", release_branch="main", work_branch="main", auto_merge="false", verify="null")
+    from koi import config_template
+    text = config_template.TEMPLATE.format(name="x", repo="/r", billing="subscription", runner="local", release_branch="main", work_branch="main", auto_merge="false", verify="null")
     assert "# sweep:" in text
     assert "sweep" not in yaml.safe_load(text)
 

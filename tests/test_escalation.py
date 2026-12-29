@@ -1,6 +1,6 @@
 """Escalation is local, decays, says its cause and does not teach modelstats (T-290)."""
 
-from koi import modelstats, ops, overhead
+from koi import modelstats, ops, ops_status, overhead
 from test_engine import happy_agent, make_engine
 
 
@@ -101,7 +101,7 @@ def test_could_not_start_twice_keeps_model(cfg, cost_bias):
     t = e.board.get(t.id)
     assert int(t.meta.get("attempts") or 0) == 0 and t.meta["infra_failures"] == 2
     assert e.model_for(t, "uiux") == "sonnet" and not t.meta.get("min_tiers")
-    assert "not counted as a failure" in ops.decisions_text(e.store, t.id)
+    assert "not counted as a failure" in ops_status.decisions_text(e.store, t.id)
 
 
 def test_mixed_infra_and_real_failure_does_not_escalate(cfg, cost_bias):
@@ -151,7 +151,7 @@ def test_drop_infra_floors(cfg):
     assert not e.board.get(a.id).meta["min_tiers"]
     assert e.board.get(b.id).meta["min_tiers"] == {"uiux": "large"}
     assert e.board.get(c.id).meta["min_tiers"] == {"uiux": "large"}
-    assert "dropped the large floor of uiux" in ops.decisions_text(e.store, a.id)
+    assert "dropped the large floor of uiux" in ops_status.decisions_text(e.store, a.id)
     e.board.update(c.id, min_tiers={"uiux": "large"})
     rid = e.store.add_run(c.id, "uiux", "sonnet")
     e.store.update_run(rid, status="failed", outcome="infra")

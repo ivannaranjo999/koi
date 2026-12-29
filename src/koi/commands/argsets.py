@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import argparse
 
-from koi import cli, executors, workflow as w
+from koi import executors, workflow as w
+from koi.commands import (
+    daemon, reports, tickets, maintenance, drop_cmd, workflow_cmd, first_tool_cmd, todo_cmd, role_cmd, rule_cmd,
+    config_cmd,
+)
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
 
 
@@ -28,18 +32,18 @@ def _args_init(s, verb_note: str = "") -> None:
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
     _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
-    s.set_defaults(fn=cli.cmd_init)
+    s.set_defaults(fn=daemon.cmd_init)
 
 
 def _args_service(s) -> None:
     s.add_argument("action", choices=["install", "uninstall", "status"])
     s.add_argument("--no-start", action="store_true", help="install: enable for next login, don't start now")
-    s.set_defaults(fn=cli.cmd_service, cmd="service")
+    s.set_defaults(fn=daemon.cmd_service, cmd="service")
 
 
 def _args_status(s) -> None:
     s.add_argument("-a", "--all", action="store_true", help="every open ticket, not only the first ones")
-    s.set_defaults(fn=cli.cmd_status)
+    s.set_defaults(fn=daemon.cmd_status)
 
 
 def _args_logs(s) -> None:
@@ -54,7 +58,7 @@ def _args_logs(s) -> None:
     s.add_argument("--full", action="store_true", help="what the agent thought in full, not one shortened line each")
     s.add_argument("-n", "--limit", type=int, default=15, metavar="N",
                    help="--list, --events: how many (default 15)")
-    s.set_defaults(fn=cli.cmd_logs)
+    s.set_defaults(fn=reports.cmd_logs)
 
 
 def _args_show(s) -> None:
@@ -62,18 +66,18 @@ def _args_show(s) -> None:
     s.add_argument("--full", action="store_true", help="everything: the ticket's text, decisions, runs, handoff and proof")
     s.add_argument("-n", "--decisions", dest="limit", type=int, metavar="N",
                    help="how many decisions (default 5); prints everything, like --full")
-    s.set_defaults(fn=cli.cmd_show)
+    s.set_defaults(fn=tickets.cmd_show)
 
 
 def _args_why(s) -> None:
     s.add_argument("id", nargs="?", help="ticket id, usage or release")
     s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
-    s.set_defaults(fn=cli.cmd_why)
+    s.set_defaults(fn=tickets.cmd_why)
 
 
 def _args_doctor(s) -> None:
     s.add_argument("-a", "--all", action="store_true", help="list the passed checks too, one line each")
-    s.set_defaults(fn=cli.cmd_doctor)
+    s.set_defaults(fn=maintenance.cmd_doctor)
 
 
 def _args_drop(s) -> None:
@@ -81,12 +85,12 @@ def _args_drop(s) -> None:
     s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
     s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
                    help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
-    s.set_defaults(fn=cli.cmd_drop)
+    s.set_defaults(fn=drop_cmd.cmd_drop)
 
 
 def _args_undrop(s) -> None:
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.set_defaults(fn=cli.cmd_undrop)
+    s.set_defaults(fn=drop_cmd.cmd_undrop)
 
 
 def _args_todo(s) -> None:
@@ -98,12 +102,12 @@ def _args_todo(s) -> None:
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
     s.add_argument("--json", action="store_true", help="ls: machine-readable output")
-    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
+    s.set_defaults(fn=_with_verbs(todo_cmd.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
 
 
 def _args_brain(s) -> None:
     s.add_argument("action", choices=["maintain"])
-    s.set_defaults(fn=cli.cmd_brain, cmd="brain")
+    s.set_defaults(fn=reports.cmd_brain, cmd="brain")
 
 
 def _args_jobs(s) -> None:
@@ -111,7 +115,7 @@ def _args_jobs(s) -> None:
     s.add_argument("name", nargs="?", help="routine name (for show and run)")
     s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
     s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
-    s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
+    s.set_defaults(fn=_with_verbs(reports.cmd_jobs, {"ls": "list"}))
 
 
 def _args_workflow(s) -> None:
@@ -133,7 +137,7 @@ def _args_workflow(s) -> None:
     s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
     s.add_argument("--tool", metavar="NAME",
                    help="edit --stage ID: the stage's agent tool (e.g. claude, codex, copilot, gemini); `default` = the project's tool")
-    s.set_defaults(fn=cli.cmd_workflow)
+    s.set_defaults(fn=workflow_cmd.cmd_workflow)
 
 
 def _args_role(s) -> None:
@@ -142,14 +146,14 @@ def _args_role(s) -> None:
     s.add_argument("--from", dest="from_file", metavar="FILE",
                    help="set: read the role's prompt from FILE (- = standard input)")
     s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+    s.set_defaults(fn=_with_verbs(role_cmd.cmd_role, {"ls": "list"}))
 
 
 def _args_rule(s) -> None:
     s.add_argument("action", choices=_verbs(["ls", "add", "edit", "rm"], {"ls": "list", "rm": "remove"}))
     s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
     s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
-    s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
+    s.set_defaults(fn=_with_verbs(rule_cmd.cmd_rule, {"ls": "list", "rm": "remove"}))
 
 
 def _args_ci_check(s) -> None:
@@ -157,7 +161,7 @@ def _args_ci_check(s) -> None:
     s.add_argument("--repo", default=".", help="repository (default: current directory)")
     s.add_argument("--python", action="append", help="python version override, e.g. 3.12 (repeatable)")
     s.add_argument("--cpus", type=int, help=argparse.SUPPRESS)
-    s.set_defaults(fn=cli.cmd_ci_check, cmd="ci-check")
+    s.set_defaults(fn=maintenance.cmd_ci_check, cmd="ci-check")
 
 
 def _args_skills(s) -> None:
@@ -170,7 +174,7 @@ def _args_skills(s) -> None:
     s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="assign/ls: this project's level (same as the global -p NAME); without it: machine-wide")
-    s.set_defaults(fn=_with_verbs(cli.cmd_skills, {"ls": "list", "rm": "remove"}))
+    s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_skills, {"ls": "list", "rm": "remove"}))
 
 
 def _args_image(s) -> None:
@@ -181,20 +185,20 @@ def _args_image(s) -> None:
     s.add_argument("--tools", metavar="LIST",
                    help="agent CLIs to install, comma-separated: claude, codex, copilot, gemini (default: the variable KOI_TOOLS, the "
                         "setting new_project_tool, what the projects need and what the image already has)")
-    s.set_defaults(fn=cli.cmd_image, cmd="image")
+    s.set_defaults(fn=maintenance.cmd_image, cmd="image")
 
 
 def _args_system_tool(s) -> None:
     s.add_argument("names", nargs="?", metavar="NAMES",
                    help=f"{', '.join(executors.project_names())}; several with commas: the first is for new projects, all "
                         "get their login step (default: the saved choice, else asked in a terminal, else the one found here)")
-    s.set_defaults(fn=cli.cmd_tool, cmd="tool")
+    s.set_defaults(fn=first_tool_cmd.cmd_tool, cmd="tool")
 
 
 def _args_uninstall(s) -> None:
     s.add_argument("--purge", action="store_true", help="also delete ~/.koi without asking")
     s.add_argument("--dry-run", action="store_true", help="only list what would be done")
-    s.set_defaults(fn=cli.cmd_uninstall, cmd="uninstall")
+    s.set_defaults(fn=maintenance.cmd_uninstall, cmd="uninstall")
 
 
 _SERVICE_DESC = "Start koi at login with a systemd user service (Linux)."
@@ -226,7 +230,7 @@ def _args_config(s) -> None:
                    help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
     s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="get/set/unset: this project's level (same as -p NAME)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
+    s.set_defaults(fn=_with_verbs(config_cmd.cmd_config, {"ls": "list"}))
 
 
 def _args_models(s) -> None:
@@ -234,4 +238,4 @@ def _args_models(s) -> None:
     s.add_argument("-a", "--all", action="store_true",
                    help="every table (scores, effort, damage, escalations) with all rows")
     s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.set_defaults(fn=cli.cmd_models)
+    s.set_defaults(fn=reports.cmd_models)

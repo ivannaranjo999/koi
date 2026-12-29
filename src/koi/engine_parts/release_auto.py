@@ -7,7 +7,7 @@ import json
 import shutil
 from typing import Any, Callable
 
-from koi import gitops, limit_reasons, routines
+from koi import gitcore, gitops, limit_reasons, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -53,7 +53,7 @@ class AutoReleaseMixin:
     def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str, bool, bool]:
         """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha, idle,
         blocked_long)."""
-        from koi import release as release_mod
+        from koi import release as release_mod, release_decide
 
         g, repo = self.cfg.git, self.cfg.repo
         pending = self.unreleased_tickets()
@@ -66,7 +66,7 @@ class AutoReleaseMixin:
                 if t and t.status == "done" and tid not in have:
                     pending.append(t)
                     have.add(tid)
-        except gitops.GitError:
+        except gitcore.GitError:
             pass
         everything = self.board.tickets()
         by_id = {t.id: t for t in everything}
@@ -79,7 +79,7 @@ class AutoReleaseMixin:
         for t in pending:
             pend = [p for p in t.ships_with if p in by_id and by_id[p].status not in CLOSED]
             parent = t.meta.get("parent")
-            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
+            tickets.append(release_decide.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
         ref = f"refs/heads/{g.work_branch}"
         sha = gitops.git("rev-parse", "--verify", "-q", ref, cwd=repo, check=False)
         lines: list[str] = []
@@ -106,11 +106,11 @@ class AutoReleaseMixin:
 
     def _ask_release_model(self, tickets: list, lines: list[str], prompt: str) -> tuple[bool, str]:
         """Ask the small model (injectable: `self.release_model_fn(prompt, model) -> text`). Any failure: no."""
-        from koi import release as release_mod
+        from koi import release as release_mod, release_decide
 
         try:
             fn = self.release_model_fn or release_mod.ask_model
-            answer = release_mod.parse_answer(fn(prompt, self.cfg.models.model("small")))
+            answer = release_decide.parse_answer(fn(prompt, self.cfg.models.model("small")))
         except Exception as e:  # timeouts, missing CLI, bad JSON: never release on an error
             return False, f"model call failed ({type(e).__name__}); waiting"
         if answer is None:
@@ -121,7 +121,7 @@ class AutoReleaseMixin:
         """(decision, changed): the rules (and the model when unsure); `changed` = the inputs differ from last time."""
         import hashlib
 
-        from koi import release as release_mod
+        from koi import release_decide
 
         g = self.cfg.git
         tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
@@ -131,24 +131,24 @@ class AutoReleaseMixin:
                                          g.release_ask_model, idle, blocked_long, settled, only_tokens], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last and "waits_for" in last:  # without: stored by an older koi
-            d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")),
+            d = release_decide.Decision(last["action"], last["reason"], bool(last.get("blocked")),
                                      tuple(last["waits_for"]))
             return self._apply_max_wait(d), False
-        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
+        d = release_decide.decide(tickets, lines, release_decide.ReleaseRules(g.release_every), open_children, commits,
                                idle, blocked_long, settled, g.release_debounce_minutes, only_tokens)
         data: dict[str, Any] = {"tickets": [f"{t.id} {t.title}" for t in tickets], "lines": lines[:40],
                                 "open_children": open_children, "commits": commits}
         if d.action == "unsure":
             if not lines:
-                d = release_mod.Decision("wait", "no unreleased changelog lines to judge (not asking the model)", True)
+                d = release_decide.Decision("wait", "no unreleased changelog lines to judge (not asking the model)", True)
             elif g.release == "auto" and g.release_ask_model:
-                prompt = release_mod.release_prompt(data["tickets"], lines)
+                prompt = release_decide.release_prompt(data["tickets"], lines)
                 data["prompt"] = prompt
                 yes, why = self._ask_release_model(tickets, lines, prompt)
-                d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}",
+                d = release_decide.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}",
                                          not yes)
             else:
-                d = release_mod.Decision("wait", d.reason + " (not asking the model)", True)
+                d = release_decide.Decision("wait", d.reason + " (not asking the model)", True)
         self.store.set("release_decision_key", key)
         self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
                                                             "blocked": d.blocked, "waits_for": list(d.waits_for)}))
@@ -172,7 +172,7 @@ class AutoReleaseMixin:
         """Track since when finished work waits without a clear signal (`release_blocked_since`: docs-only or
         unsure); after `git.release_max_wait_days` turn the wait into a release. Never applies to a ships_with
         wait. Cleared when not blocked (and after a release)."""
-        from koi import release as release_mod
+        from koi import release_decide
 
         if not d.blocked:
             if self.store.get("release_blocked_since"):
@@ -189,7 +189,7 @@ class AutoReleaseMixin:
             return d
         if days and waited >= dt.timedelta(days=days):
             self.store.event("release_check", f"release: blocked since {since} (max wait {days:g} days)")
-            return release_mod.Decision("release", f"{d.reason}; blocked since {since}, over the {days:g} day max wait: "
+            return release_decide.Decision("release", f"{d.reason}; blocked since {since}, over the {days:g} day max wait: "
                                         "releasing the finished work")
         return d
 
@@ -215,7 +215,7 @@ class AutoReleaseMixin:
             return
         try:
             d, changed = self._decide_release()
-        except (gitops.GitError, OSError) as e:
+        except (gitcore.GitError, OSError) as e:
             self.store.event("release_check_error", str(e)[:300])
             routines.report(self, "auto_release", False, f"release check failed: {e}")
             return
@@ -241,7 +241,7 @@ class AutoReleaseMixin:
             routines.report(self, "auto_release", True, f"released v{version}")
         except ReleaseBusy as e:  # another release (manual, button) is running: wait, do not fail
             routines.report(self, "auto_release", True, f"waiting: {e}")
-        except (ReleaseError, gitops.GitError) as e:
+        except (ReleaseError, gitcore.GitError) as e:
             msg = str(e)
             routines.report(self, "auto_release", False, msg,
                             kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
@@ -307,6 +307,6 @@ class AutoReleaseMixin:
             return f"released v{self.release(version, by=by)}"
         except ReleaseBusy as e:
             return f"release not started: {e}"
-        except (ReleaseError, gitops.GitError) as e:
+        except (ReleaseError, gitcore.GitError) as e:
             self.store.event("release_failed", str(e)[:500])
             return f"release failed: {e}"

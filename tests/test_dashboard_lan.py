@@ -6,6 +6,7 @@ import subprocess
 import pytest
 
 from koi import cli, config as config_mod, dashboard, devices, doctor, lan, settings
+from koi.commands import daemon
 
 ADDRS = ["192.168.1.5", "10.0.0.7"]
 
@@ -91,14 +92,14 @@ def ns(**kw):
 
 
 def test_pair_requires_lan(capsys):
-    assert cli.cmd_dash(ns(dash_cmd="pair")) == 1
+    assert daemon.cmd_dash(ns(dash_cmd="pair")) == 1
     assert "--lan" in capsys.readouterr().err
 
 
 def test_pair_prints_code_and_url(monkeypatch, capsys):
     settings.set_value("global", None, "dashboard_lan", True)
     monkeypatch.setattr(lan, "private_addresses", lambda source=None: ["192.168.1.5"])
-    assert cli.cmd_dash(ns(dash_cmd="pair")) == 0
+    assert daemon.cmd_dash(ns(dash_cmd="pair")) == 0
     out = capsys.readouterr().out
     assert "http://192.168.1.5:7777/pair" in out
     code = out.split("pairing code: ")[1].split()[0]
@@ -108,24 +109,24 @@ def test_pair_prints_code_and_url(monkeypatch, capsys):
 def test_lan_flag_sets_setting_and_prints_code(monkeypatch, capsys):
     monkeypatch.setattr(lan, "private_addresses", lambda source=None: ["192.168.1.5"])
     monkeypatch.setattr(dashboard, "ensure", lambda g=None: "http://localhost:7777")
-    assert cli.cmd_dash(ns(lan=True)) == 0
+    assert daemon.cmd_dash(ns(lan=True)) == 0
     assert config_mod.load_global().dashboard_lan is True
     out = capsys.readouterr().out
     assert "plain HTTP" in out and "pairing code:" in out
-    assert cli.cmd_dash(ns(no_lan=True)) == 0
+    assert daemon.cmd_dash(ns(no_lan=True)) == 0
     assert config_mod.load_global().dashboard_lan is False
 
 
 def test_devices_and_revoke(capsys):
     code = devices.new_pairing_code()
     did, tok = devices.redeem(code, "my phone")
-    assert cli.cmd_dash(ns(dash_cmd="devices")) == 0
+    assert daemon.cmd_dash(ns(dash_cmd="devices")) == 0
     assert "my phone" in capsys.readouterr().out
-    assert cli.cmd_dash(ns(dash_cmd="revoke", id="nope")) == 1
-    assert cli.cmd_dash(ns(dash_cmd="revoke", id=did)) == 0
+    assert daemon.cmd_dash(ns(dash_cmd="revoke", id="nope")) == 1
+    assert daemon.cmd_dash(ns(dash_cmd="revoke", id=did)) == 0
     assert devices.list_devices() == []
-    assert cli.cmd_dash(ns(dash_cmd="revoke", all=True)) == 0
-    assert cli.cmd_dash(ns(dash_cmd="revoke")) == 2
+    assert daemon.cmd_dash(ns(dash_cmd="revoke", all=True)) == 0
+    assert daemon.cmd_dash(ns(dash_cmd="revoke")) == 2
 
 
 def test_doctor_warns_only_when_on():

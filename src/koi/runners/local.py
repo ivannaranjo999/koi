@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from koi import ci_parity, mounts as data_mounts, package_cache
-from koi.config import SECRET_NAMES
+from koi.config_secrets import SECRET_NAMES
 from koi.executors import credentials
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 

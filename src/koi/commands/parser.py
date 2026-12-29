@@ -13,6 +13,7 @@ from pathlib import Path
 from koi import __version__
 from koi.board import STATUSES
 from koi import cli
+from koi.commands import chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.commands.argsets import (  # noqa: F401
     _args_brain,
@@ -51,7 +52,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-input", action="store_true",
                    help="never ask questions, even in a terminal: a missing argument is an error")
     p.add_argument("--version", action="version", version=f"koi {__version__}")
-    p.set_defaults(fn=cli.cmd_status, cmd="status", all=False)  # `koi` alone = `koi status`
+    p.set_defaults(fn=daemon.cmd_status, cmd="status", all=False)  # `koi` alone = `koi status`
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND", parser_class=cli._KoiParser, prog="koi")
     cli._SUBS.clear()
 
@@ -68,15 +69,15 @@ def _build_parser() -> argparse.ArgumentParser:
     s = add("up", "start koi for every project (or only -p NAME), plus the dashboard")
     s.add_argument("-d", "--detach", action="store_true", help="run in the background")
     s.add_argument("--once", action="store_true", help="run a single tick (debugging)")
-    s.set_defaults(fn=cli.cmd_up)
+    s.set_defaults(fn=daemon.cmd_up)
 
-    add("down", "stop koi, its runs, the dashboard and kAI (work is kept)").set_defaults(fn=cli.cmd_down)
+    add("down", "stop koi, its runs, the dashboard and kAI (work is kept)").set_defaults(fn=daemon.cmd_down)
 
     s = add("chat", "talk to kAI, the assistant for using koi",
             epilog="Leave with /exit, or with Ctrl-b then d while it works. The next `koi chat` continues the chat.")
     s.description = ("Open kAI (Claude Code that knows koi) in this terminal. Starts its container koi-kai when needed "
                      "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
-    s.set_defaults(fn=cli.cmd_chat)
+    s.set_defaults(fn=chat_cmd.cmd_chat)
 
     s = add("idea", "give the team an idea; the builder takes it from there",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
@@ -91,7 +92,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--depends", metavar="IDS", help="comma-separated ticket ids it must wait for")
     s.add_argument("--hotfix", action="store_true",
                    help="hotfix lane: branch from the release branch, merge there and release a patch")
-    s.set_defaults(fn=cli.cmd_idea)
+    s.set_defaults(fn=tickets.cmd_idea)
 
     s = add("ls", "list tickets and what each one waits for",
             epilog="Without filters: every open ticket, the ones closest to done first. "
@@ -105,7 +106,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("-q", "--quiet", action="store_true", help="only the ids")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.add_argument("--queue", action="store_true", help="the queue view: running now, next up, and waiting by reason")
-    s.set_defaults(fn=cli.cmd_ls)
+    s.set_defaults(fn=tickets.cmd_ls)
 
     _args_show(add("show", "where a ticket is, why it waits and what to do (--full: everything about it)",
                    epilog="`koi show release` shows what waits for a release and the latest release decisions, "
@@ -127,22 +128,22 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--without", metavar="IDS", help="no longer wait for these tickets, e.g. one that was dropped")
     s.add_argument("--status", metavar="STATUS",
                    help="move it: " + ", ".join(STATUSES))
-    s.set_defaults(fn=cli.cmd_edit)
+    s.set_defaults(fn=tickets.cmd_edit)
 
     s = add("retry", "send a ticket back to work (after Needs you)", epilog=cli.HINT)
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
     s.add_argument("--to", choices=["backlog", "planned", "in_progress", "review", "testing"])
     s.add_argument("--note", help="add a note for the agents")
-    s.set_defaults(fn=cli.cmd_retry)
+    s.set_defaults(fn=tickets.cmd_retry)
 
     s = add("pause", "pause koi (running agents finish), or one ticket (its agent stops)")
     s.add_argument("id", nargs="?")
-    s.set_defaults(fn=cli.cmd_pause)
+    s.set_defaults(fn=tickets.cmd_pause)
 
     s = add("resume", "resume koi, or one ticket")
     s.add_argument("id", nargs="?")
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause and the wait after an AI service outage")
-    s.set_defaults(fn=cli.cmd_resume)
+    s.set_defaults(fn=tickets.cmd_resume)
 
     _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
                    epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
@@ -177,15 +178,15 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_tool(s)
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription", help=argparse.SUPPRESS)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
-    s.set_defaults(fn=_with_verbs(cli.cmd_project, {"ls": "list"}))
+    s.set_defaults(fn=_with_verbs(daemon.cmd_project, {"ls": "list"}))
 
-    from koi import settings as settings_mod
+    from koi import settings_text
 
     s = add(
         "config", "show and change settings (interactive menu without arguments)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in cli.CONFIG_FILES.items()) + "\n"
-               + settings_mod.epilog())
+        epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in config_cmd.CONFIG_FILES.items()) + "\n"
+               + settings_text.epilog())
     s.description = textwrap.fill(
         "Read and change koi's settings. Keys without a dot live in config/koi.yaml (all projects), "
         "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
@@ -244,7 +245,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_mcp, {"ls": "list", "rm": "remove"}))
+    s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_mcp, {"ls": "list", "rm": "remove"}))
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
@@ -277,7 +278,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     s.add_argument("--port", type=int, default=0)
-    s.set_defaults(fn=cli.cmd_dash)
+    s.set_defaults(fn=daemon.cmd_dash)
     ds = s.add_subparsers(dest="dash_cmd", metavar="{pair,devices,revoke}")
     ds.add_parser("pair", help="print a one-time pairing code and the pairing URL")
     ds.add_parser("devices", help="list paired devices")
@@ -288,7 +289,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # ---------------------------------------------------------------- reports
     s = add("usage", "show your Claude subscription usage (free)")
     s.add_argument("--full", action="store_true", help="also the raw /usage text")
-    s.set_defaults(fn=cli.cmd_usage)
+    s.set_defaults(fn=reports.cmd_usage)
 
     s = add("cost", "spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
@@ -296,7 +297,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="multi-agent overhead per ticket and stage, split vs unsplit, parallel overlap (free)")
     s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
     s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.set_defaults(fn=cli.cmd_cost)
+    s.set_defaults(fn=reports.cmd_cost)
 
     s = add("models", "what koi would pick now per role, and the learned scores behind it (free)",
             epilog="The multi-agent overhead report is `koi cost --overhead`.")
@@ -304,7 +305,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("digest", "what happened and what comes next, plain text (free)")
     s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
-    s.set_defaults(fn=cli.cmd_digest)
+    s.set_defaults(fn=reports.cmd_digest)
 
     # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(
@@ -319,7 +320,7 @@ def _build_parser() -> argparse.ArgumentParser:
                      "roll the changelog, commit `Release vX.Y.Z`, "
                      "verify, fast-forward the release branch, tag and push. Never forces.")
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
-    s.set_defaults(fn=cli.cmd_release)
+    s.set_defaults(fn=reports.cmd_release)
 
     _args_doctor(add("doctor", "check the project's setup and say what to fix"))
 
@@ -328,7 +329,7 @@ def _build_parser() -> argparse.ArgumentParser:
                      "tags) with the method install.sh used, rebuild changed images, restart koi "
                      "if it was running. Reads ~/.koi/state/install.json.")
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
-    s.set_defaults(fn=cli.cmd_update)
+    s.set_defaults(fn=maintenance.cmd_update)
 
     s = add("system", "machine-level commands: service, image, tool, brain, ci-check, uninstall")
     sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
@@ -346,7 +347,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # internal: used by the supervisor before it restarts on new code
     add("smoke", description="Read-only: print JSON saying whether every project loads with this "
-                             "code (used before a self-update restart).").set_defaults(fn=cli.cmd_smoke)
+                             "code (used before a self-update restart).").set_defaults(fn=maintenance.cmd_smoke)
 
     cli._SUBS.update({k: v for k, v in sub.choices.items() if k not in cli._SUBS})
     return p

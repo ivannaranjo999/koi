@@ -16,8 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from koi.release_decide import (  # noqa: F401  (re-exported)
-    DOC_PATHS, LOW_VALUE, Decision, ReleaseRules, ReleaseTicket, _entry, decide, parse_answer, release_prompt)
+from koi.release_decide import _entry
 
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 UNRELEASED = re.compile(r"^##[ \t]+unreleased[ \t]*$", re.I | re.M)

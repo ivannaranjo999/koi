@@ -6,7 +6,7 @@ import datetime as dt
 import re
 from functools import lru_cache
 
-from koi import gitops
+from koi import gitcore, gitops
 from koi.engine_parts.common import BUILD_ROLES
 from koi.pipeline_compare import _REVERT
 
@@ -28,10 +28,10 @@ def reverts(cfg) -> list[tuple[str, str]] | None:
     """(ticket id, time) per revert commit on the work or release branch; None when git cannot tell. Cached per tips."""
     g = cfg.git
     try:
-        refs = [gitops.base_ref(cfg.repo, g.remote, b) for b in dict.fromkeys((g.work_branch, g.release_branch)) if b]
+        refs = [gitcore.base_ref(cfg.repo, g.remote, b) for b in dict.fromkeys((g.work_branch, g.release_branch)) if b]
         tips = [gitops.git("rev-parse", "--verify", "-q", r, cwd=cfg.repo) for r in refs if gitops.ref_exists(cfg.repo, r)]
         return list(_revert_log(str(cfg.repo), *tips)) if tips else None
-    except (gitops.GitError, OSError, TypeError):
+    except (gitcore.GitError, OSError, TypeError):
         return None
 
 

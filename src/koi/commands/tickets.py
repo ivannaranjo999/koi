@@ -5,13 +5,14 @@ import sys
 from pathlib import Path
 
 from koi import coauthor, dropped
-from koi import ops
+from koi import ops, ops_status
 from koi import person_stop
 from koi import prompt
 from koi import textfmt
 from koi.board import CLOSED, Board
 from koi.store import Store
 from koi import cli
+from koi.commands import daemon
 from koi import gates
 from koi.commands import drop_cmd
 from koi.views import notes as notes_view
@@ -105,12 +106,12 @@ def cmd_why(args) -> int:
             if args.project:
                 raise
             name = None
-        print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+        print(why.usage(name, bool(cli._pid_alive()), daemon._gate_info(), daemon._speed_facts()))
         return 0
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     if what == "release":
-        print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
+        print(ops_status.decisions_text(store, None, max(1, args.limit), kind="release"))
         return 0
     tid = cli._pick_ticket(args, board, "why")
     if tid is None:
@@ -118,7 +119,7 @@ def cmd_why(args) -> int:
     from koi import overhead
 
     res = overhead.ticket_resolver(store, board.resolve(tid), cfg.limits.max_resolver_runs)
-    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info(), decisions=max(1, args.limit),
+    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), daemon._gate_info(), decisions=max(1, args.limit),
                      resolver=res and res["text"]))
     return 0
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import deploy_config, deploy_process, deploys, gitcore, gitops, paths
+from koi import deploy_config, deploy_process, deploys, gitcore, gitops, gitremote, paths
 from koi.engine import Engine
 from koi.release import ReleaseLock
 
@@ -142,12 +142,12 @@ def test_what_is_already_on_the_remote_is_not_new(cfg, out, tmp_path):
     git("push", "-q", "origin", "main", cwd=other)
     e = engine(cfg, dev={"run": f"echo $KOI_SHA >> {out}", "after": "merge"})
     e.deploy_tick()
-    gitops.fetch_remote(cfg.repo, "origin")
+    gitremote.fetch_remote(cfg.repo, "origin")
     e.deploy_tick()
     assert not out.exists() and "state" not in deploys.load(e.store, "dev")
     sha = commit(other)  # a person's push counts
     git("push", "-q", "origin", "main", cwd=other)
-    gitops.fetch_remote(cfg.repo, "origin")
+    gitremote.fetch_remote(cfg.repo, "origin")
     assert finish(e)["sha"] == sha
 
 

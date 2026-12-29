@@ -8,7 +8,7 @@ import yaml
 
 from koi import config as config_mod
 from koi import executors, first_tool, paths, tool_offer
-from koi.supervisor import submit_request
+from koi.supervisor_parts.state_file import submit_request
 from koi.web import assets
 from koi.web.api_actions import post_action
 from koi.web.api_board import overview

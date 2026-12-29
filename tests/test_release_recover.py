@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from koi import gitops, release_recover
+from koi import gitcore, gitops, release_recover
 from koi.notify import Notifier
 from koi.release import ReleaseLock
 
@@ -215,7 +215,7 @@ def test_a_lost_answer_to_the_push_is_a_release(cfg, tmp_path, monkeypatch):
     def lost(*a, **k):
         out = real(*a, **k)
         if pushing(*a):
-            raise gitops.GitError("connection reset")
+            raise gitcore.GitError("connection reset")
         return out
     monkeypatch.setattr(gitops, "git", lost)
     assert e.release_text() == "released v0.1.0"

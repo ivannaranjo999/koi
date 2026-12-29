@@ -5,7 +5,7 @@ from koi.web.assets import page_source
 import datetime as dt
 import json
 
-from koi import ops
+from koi import speed
 from koi.web import api_board, common
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 from screens import status
@@ -31,9 +31,9 @@ def overview(web):
 
 def test_gate_text_resume_time():
     resume = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)).isoformat()
-    assert "back to full about" in ops.gate_text({**LIMITED, "resume_at": resume})
-    assert "back to full" not in ops.gate_text({**LIMITED, "resume_at": resume}, with_resume=False)
-    assert ops.gate_text(None) == "" and ops.gate_text({"allowed": 3, "max": 3, "message": "x"}) == ""
+    assert "back to full about" in speed.gate_text({**LIMITED, "resume_at": resume})
+    assert "back to full" not in speed.gate_text({**LIMITED, "resume_at": resume}, with_resume=False)
+    assert speed.gate_text(None) == "" and speed.gate_text({"allowed": 3, "max": 3, "message": "x"}) == ""
 
 
 def test_html_has_speed_line_and_setting_commands(web):
@@ -47,47 +47,47 @@ def _g(allowed, **kw):
 
 def test_gate_text_cases():
     n = "session 52% used, 41% of the window passed"
-    assert ops.gate_text(_g(2), running=2) == f"Slowed to 2 of 3 agents: {n}"
-    assert ops.gate_text(_g(1), running=0) == f"Slowed to 1 of 3 agents: {n}"
-    assert ops.gate_text(_g(1), running=2) == f"Slowing down: 2 agents running, no new agent starts until 1 finishes (limit now 1 of 3: {n})"
-    assert ops.gate_text(_g(1), running=3) == f"Slowing down: 3 agents running, no new agent starts until 2 finish (limit now 1 of 3: {n})"
-    assert ops.gate_text(_g(0), running=2) == "Pausing: the 2 running agents finish, then koi waits"
-    assert ops.gate_text(_g(0), running=1) == "Pausing: the 1 running agent finishes, then koi waits"
-    assert ops.gate_text(_g(0), running=0) == "Paused: old"
+    assert speed.gate_text(_g(2), running=2) == f"Slowed to 2 of 3 agents: {n}"
+    assert speed.gate_text(_g(1), running=0) == f"Slowed to 1 of 3 agents: {n}"
+    assert speed.gate_text(_g(1), running=2) == f"Slowing down: 2 agents running, no new agent starts until 1 finishes (limit now 1 of 3: {n})"
+    assert speed.gate_text(_g(1), running=3) == f"Slowing down: 3 agents running, no new agent starts until 2 finish (limit now 1 of 3: {n})"
+    assert speed.gate_text(_g(0), running=2) == "Pausing: the 2 running agents finish, then koi waits"
+    assert speed.gate_text(_g(0), running=1) == "Pausing: the 1 running agent finishes, then koi waits"
+    assert speed.gate_text(_g(0), running=0) == "Paused: old"
 
 
 def test_gate_text_resume_and_old_state():
     resume = "2026-12-16T20:00:00+00:00"
-    assert ops.gate_text(_g(0, resume_at=resume), running=2).startswith("Pausing: the 2 running agents finish, then koi waits until ")
-    assert "back to full about" in ops.gate_text(_g(2, resume_at=resume), running=1)
+    assert speed.gate_text(_g(0, resume_at=resume), running=2).startswith("Pausing: the 2 running agents finish, then koi waits until ")
+    assert "back to full about" in speed.gate_text(_g(2, resume_at=resume), running=1)
     old = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: x"}
-    assert ops.gate_text(old) == "Slowed to 1 of 3 agents: x"
-    assert ops.gate_text(old, running=2) == "Slowed to 1 of 3 agents: x"  # no numbers: old message
-    assert ops.gate_text({**_g(1), "running": 2}).startswith("Slowing down: 2 agents running")
+    assert speed.gate_text(old) == "Slowed to 1 of 3 agents: x"
+    assert speed.gate_text(old, running=2) == "Slowed to 1 of 3 agents: x"  # no numbers: old message
+    assert speed.gate_text({**_g(1), "running": 2}).startswith("Slowing down: 2 agents running")
 
 
 def test_pausing_keeps_until_without_resume_flag():
     resume = "2026-12-16T20:00:00+00:00"
-    t = ops.gate_text(_g(0, resume_at=resume), running=1, with_resume=False, with_setting=False)
+    t = speed.gate_text(_g(0, resume_at=resume), running=1, with_resume=False, with_setting=False)
     assert t.startswith("Pausing: the 1 running agent finishes, then koi waits until ")
     assert "back to full" not in t
-    assert "back to full" not in ops.gate_text(_g(2, resume_at=resume), running=1, with_resume=False)
+    assert "back to full" not in speed.gate_text(_g(2, resume_at=resume), running=1, with_resume=False)
 
 
 def _detail(*a, **k):
-    return ops.speed_info(*a, **k)["detail"]  # T-377: the long wording lives in `detail`; `text` is the short headline
+    return speed.speed_info(*a, **k)["detail"]  # T-377: the long wording lives in `detail`; `text` is the short headline
 
 
 def test_gate_info_of():
     from koi.budget import Gate
     resume = dt.datetime(2026, 12, 16, 20, 0, tzinfo=dt.timezone.utc)
-    gi = ops.gate_info_of(Gate(1, "why", resume, "session_pace", "Slowed to 1 of 3 agents: x", "billing.pace",
+    gi = speed.gate_info_of(Gate(1, "why", resume, "session_pace", "Slowed to 1 of 3 agents: x", "billing.pace",
                                "session 52% used"), 3, 2)
     assert gi == {"kind": "session_pace", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: x",
                   "reason": "why", "numbers": "session 52% used", "resume_at": resume.isoformat(),
                   "setting": "billing.pace", "running": 2, "cause": "session_pace", "windows": [], "also": "", "window": "", "line": None}
-    assert ops.gate_info_of(Gate(5, "ok"), 3, 0)["kind"] == "full"
-    assert ops.gate_text(gi).startswith("Slowing down: 2 agents running")
+    assert speed.gate_info_of(Gate(5, "ok"), 3, 0)["kind"] == "full"
+    assert speed.gate_text(gi).startswith("Slowing down: 2 agents running")
 
 
 def test_status_text_prefers_supervisor_running_total(cfg):
@@ -96,10 +96,10 @@ def test_status_text_prefers_supervisor_running_total(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     store.add_run("T-001", "programmer", "sonnet")  # 1 run in this project, 3 across projects
     text = status(cfg, store, board, running=True, gate_info={**_g(1), "running": 3})
-    assert ops.speed_info({**_g(1), "running": 3})["detail"].count("Slowing down: 3 of 3 agents running, no new agent starts until 2 finish") == 1
+    assert speed.speed_info({**_g(1), "running": 3})["detail"].count("Slowing down: 3 of 3 agents running, no new agent starts until 2 finish") == 1
     old = {k: v for k, v in _g(1).items() if k != "running"}  # old state.json: this project's count
-    assert "1 of 3 agents (limit 1)" in ops.speed_info(old, running=1)["detail"]
-    assert "Slowing down" not in ops.speed_info(old, running=1)["detail"]
+    assert "1 of 3 agents (limit 1)" in speed.speed_info(old, running=1)["detail"]
+    assert "Slowing down" not in speed.speed_info(old, running=1)["detail"]
 
 
 # --- T-299: one sentence on speed, always ---------------------------------------------------------------
@@ -126,21 +126,21 @@ def test_speed_usage_line_and_unknown_usage_and_api_cap():
           "running": 2}  # old state.json: no cause, mapped from kind
     t = _detail(gi)
     assert t.startswith("Usage line: usage 80% reached the 70% line. Pausing: the 2 running agents finish")
-    assert ops.speed_info({**gi, "kind": "usage_unknown"})["cause"] == "unknown_usage"
+    assert speed.speed_info({**gi, "kind": "usage_unknown"})["cause"] == "unknown_usage"
     assert _detail({**gi, "kind": "api_cap", "running": 0}).startswith("API budget: usage 80%")
 
 
 def test_speed_paused_by_you():
-    assert ops.speed_info(None, 0, 2, paused=True)["text"] == "Paused by you."
+    assert speed.speed_info(None, 0, 2, paused=True)["text"] == "Paused by you."
     assert "koi resume" in _detail(None, 0, 2, paused=True)
-    assert ops.speed_info(_pace("week_pace"), paused=True)["cause"] == "paused"  # your pause wins
+    assert speed.speed_info(_pace("week_pace"), paused=True)["cause"] == "paused"  # your pause wins
 
 
 def test_speed_no_work_and_same_file_cap():
     assert _detail(None, 1, 2).startswith("No ready work: 1 of 2 agents")
     t = _detail(None, 1, 2, same_file=2)
     assert t.startswith("Same-file cap: 2 tickets wait") and "limits.max_same_file" in t
-    assert ops.speed_info(None, 1, 2, same_file=1)["settings"][0] == "limits.max_same_file"
+    assert speed.speed_info(None, 1, 2, same_file=1)["settings"][0] == "limits.max_same_file"
 
 
 def test_speed_both_windows_limit():
@@ -149,11 +149,11 @@ def test_speed_both_windows_limit():
 
 
 def test_speed_full_speed_never_empty():
-    assert ops.speed_sentence(None, 2, 2) == "Full speed: 2 of 2 agents."
-    assert ops.speed_sentence({"kind": "full", "allowed": 2, "max": 2, "message": "m", "running": 2}) \
+    assert speed.speed_sentence(None, 2, 2) == "Full speed: 2 of 2 agents."
+    assert speed.speed_sentence({"kind": "full", "allowed": 2, "max": 2, "message": "m", "running": 2}) \
         == "Full speed: 2 of 2 agents."
-    assert ops.speed_sentence(None) == "Full speed."
-    assert ops.speed_info(None, 2, 2)["short"] == "Full speed · 2/2"
+    assert speed.speed_sentence(None) == "Full speed."
+    assert speed.speed_info(None, 2, 2)["short"] == "Full speed · 2/2"
 
 
 def test_overview_speed_old_and_new_state(web):
@@ -200,7 +200,7 @@ def _two_engine_sup(home, total=None, shared=False):
 def test_speed_facts_sum_every_project(home):
     f = _two_engine_sup(home).speed_facts()  # two own-budget projects, max_parallel 2 each, 4 running
     assert f["running"] == 4 and f["max"] == 4
-    assert ops.speed_sentence(None, running=f["running"], mx=f["max"]) == "Full speed: 4 of 4 agents."
+    assert speed.speed_sentence(None, running=f["running"], mx=f["max"]) == "Full speed: 4 of 4 agents."
     assert _two_engine_sup(home, total=3).speed_facts()["max"] == 3  # max_agents_total caps the sum
     assert _two_engine_sup(home, shared=True).ceiling() == 2  # one subscription limits its projects together
 
@@ -230,7 +230,7 @@ def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
 def test_speed_gate_scaled_to_whole_koi():
     # project A's API budget allows 0 of its 2, project B runs 2 of 2: koi runs 2 of 4, it is not pausing
     gi = {"kind": "api_cap", "cause": "api_cap", "allowed": 0, "max": 2, "message": "m", "numbers": "n"}
-    info = ops.speed_info(gi, running=2, mx=4)
+    info = speed.speed_info(gi, running=2, mx=4)
     assert info["allowed"] == 2
     assert "2 of 4 agents (limit 2)" in info["detail"] and "Pausing" not in info["detail"]
     # B running 3 against a whole-koi limit of 3 (gate allows 1 of 2, mx 4): limit 3, no slowing down
@@ -259,7 +259,7 @@ def test_speed_scaling_with_max_agents_total():
     # one project, max_parallel 4, total 2, the gate allows 3: the total is the real ceiling, not limited
     one = {"kind": "session_pace", "cause": "session_pace", "allowed": 2, "max": 2, "message": "m",
            "scope_max": 4, "scope_allowed": 3}
-    assert ops.speed_info(one, running=2, mx=2, uncapped=4)["cause"] == "full"
+    assert speed.speed_info(one, running=2, mx=2, uncapped=4)["cause"] == "full"
     # without uncapped (old speed facts) the old formula still applies
     assert "2 of 4 agents (limit 2)" in _detail(gi, running=2, mx=4)
 

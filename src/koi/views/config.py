@@ -4,8 +4,8 @@ from __future__ import annotations
 import textwrap
 from typing import NamedTuple
 
-from koi import config as config_mod
-from koi import places, settings, textfmt
+from koi import config as config_mod, config_template
+from koi import places, settings, settings_registry, settings_sections, settings_text, textfmt
 from koi.kai import inside
 
 WIDE = 100  # from this width the short view also says where a value is set and what it is
@@ -37,7 +37,7 @@ def _init_keys() -> set[str]:
             if isinstance(v, dict):
                 yield from walk(v, f"{prefix}{k}.")
 
-    return set(walk(yaml.safe_load(config_mod.TEMPLATE.format_map(Blank()))))
+    return set(walk(yaml.safe_load(config_template.TEMPLATE.format_map(Blank()))))
 
 
 def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, object]:
@@ -49,7 +49,7 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
         except Exception:  # noqa: BLE001 - a broken file must not stop the listing
             pass
     out, skipped, written = [], False, _init_keys()
-    for s in settings.all_settings(group):
+    for s in settings_registry.all_settings(group):
         if project is None and s.scope not in ("global", "secret_shared"):
             skipped = True
             continue
@@ -59,13 +59,13 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
             value, default = inside.secret_state(info["set"]), "-"
             changed = bool(info["set"])
         else:
-            value = settings.show(info["value"])
-            default = "(required)" if s.key == "project.repo" else settings.show(info["default"])
+            value = settings_text.show(info["value"])
+            default = "(required)" if s.key == "project.repo" else settings_text.show(info["default"])
             missing = s.key == "project.repo" and not info["value"]
             from_init = origin == "project" and s.key in written and info["value"] == info["default"]
             changed = missing or (origin != "built-in default" and not from_init)
         # one row per deploy environment or remote data source, so each is readable
-        lines = settings.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings.OWNER_ONLY else []
+        lines = settings_sections.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings_sections.OWNER_ONLY else []
         out += [Row(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live",
                     "missing" if missing else origin, s.help, changed) for v in lines or [value]]
     return out, skipped, cfg

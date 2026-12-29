@@ -12,7 +12,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import brain, brainpaths
+from . import brain, brainpaths, brain_rules
 
 SECTION = "## Unlisted files"
 PLACEHOLDER = "(new file, describe me)"
@@ -36,7 +36,7 @@ class Report:
 def _map_notes(brain_dir: Path) -> list[Path]:
     if not brain_dir.is_dir():
         return []
-    return [p for p in sorted(brain_dir.glob("Map*.md")) if p.name == "Map.md" or brain._AREA.match(p.name)]
+    return [p for p in sorted(brain_dir.glob("Map*.md")) if p.name == "Map.md" or brain_rules._AREA.match(p.name)]
 
 
 def _read(p: Path) -> str:
@@ -108,7 +108,7 @@ def check(brain_dir: Path, repo: Path, max_lines: int) -> Report:
         for p in _row_paths(text):
             if not (repo / p).exists():
                 rep.missing_paths.append(f"{note.stem}: {p}")
-    rep.broken_links = brain.broken_links(brain_dir)
+    rep.broken_links = brain_rules.broken_links(brain_dir)
     if brain_dir.is_dir():
         for f in sorted(brain_dir.glob("*.md")):
             n = len(_read(f).splitlines())
@@ -190,7 +190,7 @@ def _add_rows(text: str, rows: list[str]) -> str:
 
 def _write_dated(note: Path, text: str, day: str) -> None:
     front, body = brain._split_frontmatter(text)
-    brain._write_atomic(note, brain._with_updated(front, day) + body if front else text)
+    brain._write_atomic(note, brain_rules._with_updated(front, day) + body if front else text)
 
 
 def _rewrite_rows(text: str, moved: dict[str, str]) -> str:

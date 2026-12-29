@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from koi import ops
+from koi import ops_cost
 from koi import prompt
 from koi import textfmt
 from koi.board import Board
@@ -35,7 +35,7 @@ def cmd_cost(args) -> int:
     if args.overhead:
         from koi import overhead
 
-        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo,
+        rep = overhead.report(store, board, ops_cost.period_start(args.period).isoformat(), repo=cfg.repo,
                               work_branch=cfg.git.work_branch)
         print(_json.dumps(rep, indent=2) if args.json else cost_view.overhead(rep, args.all))
         return 0
@@ -187,7 +187,7 @@ def cmd_models(args) -> int:
                           "suggestions": [s for s in rep["effort"]["suggestions"] if s["key"].split(".")[2] == args.role]}}
     from koi import escalation, overhead
 
-    since = ops.period_start("week").isoformat()
+    since = ops_cost.period_start("week").isoformat()
     runs = [r for r in overhead._runs(store, since) if args.role in (None, r["role"])]
     escalated = escalation.latest(runs)
     if args.json:
@@ -223,7 +223,7 @@ def cmd_release(args) -> int:
     if g.self_update and g.work_branch != g.release_branch and cli._pid_alive():
         tag = text.split()[-1]
         if e.self_updated:
-            from koi.supervisor import submit_request
+            from koi.supervisor_parts.state_file import submit_request
 
             submit_request("self_update", project=cfg.name, tag=tag)
             print(f"koi will restart on {tag} in a few seconds")

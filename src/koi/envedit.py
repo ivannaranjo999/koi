@@ -21,7 +21,7 @@ def env_quote(value: str) -> str:
 
 def env_set(text: str, key: str, value: str) -> str:
     """Set KEY=value: the first KEY line is rewritten (later duplicates dropped), else a line is appended."""
-    from koi.config import parse_dotenv
+    from koi.config_secrets import parse_dotenv
 
     line_value = env_quote(value)
     lines = text.splitlines(keepends=True)
@@ -48,7 +48,7 @@ def env_set(text: str, key: str, value: str) -> str:
 
 def env_unset(text: str, key: str) -> str:
     """Empty every KEY line to a `KEY=` placeholder (ignored by koi); comments and order are kept."""
-    from koi.config import parse_dotenv
+    from koi.config_secrets import parse_dotenv
 
     out = []
     for line in text.splitlines(keepends=True):

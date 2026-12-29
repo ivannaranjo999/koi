@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from koi import doctor, tool_doctor, tool_versions
+from koi import runner_doctor, tool_doctor, tool_versions
 from koi.runners import docker as docker_runner
 from koi.tool_versions import fetch as real_fetch  # conftest replaces it with a fake
 
@@ -57,7 +57,7 @@ def test_fetch_asks_npm(monkeypatch):
 def test_doctor_shows_versions(cfg, monkeypatch, mode, newest, want):
     cfg.runner.tool_versions = mode
     monkeypatch.setattr(tool_doctor, "_image_label", lambda image, key: "claude,codex")
-    monkeypatch.setattr(doctor, "_claude_version",
+    monkeypatch.setattr(runner_doctor, "_claude_version",
                         lambda cmd, timeout=0: "2.1.355 (Claude Code)" if "claude" in cmd else None)
     monkeypatch.setattr(tool_versions, "newest", lambda tool: newest)
     claude, codex = tool_doctor.check_versions(cfg)

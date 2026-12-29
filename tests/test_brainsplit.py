@@ -1,7 +1,7 @@
 """brainsplit: split oversize notes, archive append-only notes, fix section links (no content lost)."""
 from collections import Counter
 
-from koi import brain, brainsplit
+from koi import brain, brain_rules, brainsplit
 
 DAY = "2026-12-20"
 FRONT = "---\ntags: [koi, engine]\nupdated: 2026-12-01\n---\n"
@@ -18,7 +18,7 @@ def _nonblank(texts):
 def _check_all(out, limit=60):
     for nm, t in out.items():
         assert brain.valid_name(nm), nm
-        assert brain.check_note(nm, t, limit) is None, (nm, brain.check_note(nm, t, limit))
+        assert brain_rules.check_note(nm, t, limit) is None, (nm, brain_rules.check_note(nm, t, limit))
 
 
 def _engine(sections=4, per=17, sub=None):
@@ -165,7 +165,7 @@ def test_archive_log(tmp_path):
     after = [ln for ln in _body(log) if ln.startswith("- ")]
     for f in tmp_path.glob("Log 20*.md"):
         t = f.read_text()
-        assert brain.check_note(f.name, t, 60) is None
+        assert brain_rules.check_note(f.name, t, 60) is None
         after += [ln for ln in _body(t) if ln.startswith("- ")]
     assert Counter(after) == Counter(before)
     assert any("part 2" in n for n in written)
@@ -173,7 +173,7 @@ def test_archive_log(tmp_path):
     snap = {f.name: f.read_text() for f in tmp_path.glob("*.md")}
     assert brainsplit.archive(tmp_path, "Log.md", 60, DAY) == []
     assert {f.name: f.read_text() for f in tmp_path.glob("*.md")} == snap
-    assert brain.broken_links(tmp_path) == []
+    assert brain_rules.broken_links(tmp_path) == []
 
 
 def test_archive_decisions_newest_last(tmp_path):
@@ -186,7 +186,7 @@ def test_archive_decisions_newest_last(tmp_path):
     lines = [ln for ln in _body(dec) if ln.strip() and not ln.startswith("Older")]
     for n in written:
         t = (tmp_path / n).read_text()
-        assert brain.check_note(n, t, 60) is None
+        assert brain_rules.check_note(n, t, 60) is None
         lines += [ln for ln in _body(t) if ln.strip() and not ln.startswith(("#", "Older"))]
     assert Counter(lines) == Counter(ln for ln in _decisions().splitlines() if ln.strip())
     snap = {f.name: f.read_text() for f in tmp_path.glob("*.md")}
@@ -227,7 +227,7 @@ def test_fix_section_links(tmp_path):
                   "Map: [[Map - Engine#section 3|three]] -> [[Map - Engine - Section 3|three]]"]
     text = (tmp_path / "Map.md").read_text()
     assert "[[Map - Engine#Nope]]" in text and "[[T-1]]" in text and "[[Map - Engine]]" in text
-    assert brain.broken_links(tmp_path) == []
+    assert brain_rules.broken_links(tmp_path) == []
     assert brainsplit.fix_section_links(tmp_path) == []
 
 

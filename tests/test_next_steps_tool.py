@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import doctor, lifecycle, local_probe, runner_health, tool_versions, wizard
+from koi import agent_images, doctor, local_probe, runner_health, tool_versions, wizard
 from koi.config import Config
 
 SECRET = "s3cr3t-value"
@@ -41,7 +41,7 @@ def docker_with(monkeypatch, tools, image=True):
         return SimpleNamespace(returncode=code, stdout="1.0\n", stderr="")
 
     monkeypatch.setattr(doctor, "_run", run)
-    monkeypatch.setattr(lifecycle, "image_label", lambda *a, **k: ",".join(tools))
+    monkeypatch.setattr(agent_images, "image_label", lambda *a, **k: ",".join(tools))
 
 
 def steps(cfg):

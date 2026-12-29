@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, paths, projects
+from koi import cli, config as config_mod, config_secrets, paths, projects
 from koi import places
 
 
@@ -68,7 +68,7 @@ def test_secret_stdin_never_printed(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys, "stdin", io.StringIO("ghp_topsecret\n"))
     code, out, err = run(capsys, "-p", "demo", "config", "set", "GITHUB_TOKEN", "--stdin")
     assert code == 0 and "ghp_topsecret" not in out + err
-    assert config_mod.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "ghp_topsecret"
+    assert config_secrets.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "ghp_topsecret"
     assert stat.S_IMODE(paths.project_env("demo").stat().st_mode) == 0o600
     assert run(capsys, "-p", "demo", "config", "get", "GITHUB_TOKEN")[1] == "set\n"
     out = run(capsys, "-p", "demo", "config", "list")[1]
@@ -78,7 +78,7 @@ def test_secret_stdin_never_printed(proj, capsys, monkeypatch):
 def test_secret_on_command_line_warns_and_shared_without_p(proj, capsys):
     code, out, err = run(capsys, "config", "set", "ANTHROPIC_API_KEY", "sk-x")
     assert code == 0 and "shell history" in err and "sk-x" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["ANTHROPIC_API_KEY"] == "sk-x"
+    assert config_secrets.read_dotenv(paths.secrets_env())["ANTHROPIC_API_KEY"] == "sk-x"
     assert run(capsys, "config", "get", "ANTHROPIC_API_KEY")[1] == "set\n"
     assert run(capsys, "-p", "demo", "config", "get", "ANTHROPIC_API_KEY")[1] == "not set\n"  # project file
 
@@ -89,7 +89,7 @@ def test_secret_prompt_uses_getpass(proj, capsys, monkeypatch):
     monkeypatch.setattr(builtins, "input", lambda p="": pytest.fail("secret asked with input()"))
     code, out, err = run(capsys, "config", "set", "GEMINI_API_KEY")
     assert code == 0 and "tg-token" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "tg-token"
+    assert config_secrets.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "tg-token"
 
 
 def test_missing_value_without_tty_is_usage_error(proj, capsys):
@@ -170,7 +170,7 @@ def test_edit_secrets_keeps_mode(proj, capsys, tmp_path, monkeypatch):
     _editor(tmp_path, monkeypatch, 'echo "GITHUB_TOKEN=abc" >> "$1"\n')
     assert run(capsys, "-p", "demo", "config", "edit", "project-secrets")[0] == 0
     assert stat.S_IMODE(paths.project_env("demo").stat().st_mode) == 0o600
-    assert config_mod.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "abc"
+    assert config_secrets.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "abc"
 
 
 def test_edit_no_change_and_editor_failure(proj, capsys, tmp_path, monkeypatch):
@@ -184,9 +184,9 @@ def test_edit_no_change_and_editor_failure(proj, capsys, tmp_path, monkeypatch):
 def test_interactive_menu(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     groups = list(__import__("koi.settings", fromlist=["GROUPS"]).GROUPS)
-    from koi import settings
+    from koi import settings_registry
 
-    runner = [s.key for s in settings.all_settings("runner")]
+    runner = [s.key for s in settings_registry.all_settings("runner")]
     answers = iter([str(groups.index("runner") + 1), str(runner.index("runner.memory") + 1), "1", "8g", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))
     code, out, _ = run(capsys, "-p", "demo", "config")
@@ -199,18 +199,18 @@ def test_interactive_menu(proj, capsys, monkeypatch):
 
 
 def test_interactive_secret_hidden(proj, capsys, monkeypatch):
-    from koi import settings
+    from koi import settings, settings_registry, settings_schema
 
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    groups = list(settings.GROUPS)
+    groups = list(settings_schema.GROUPS)
     group = settings.find("GEMINI_API_KEY").group
-    keys = [s.key for s in settings.all_settings(group)]
+    keys = [s.key for s in settings_registry.all_settings(group)]
     answers = iter([str(groups.index(group) + 1), str(keys.index("GEMINI_API_KEY") + 1), "1", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))
     monkeypatch.setattr(getpass, "getpass", lambda p="": "hidden-tok")
     code, out, err = run(capsys, "config")
     assert code == 0 and "hidden-tok" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "hidden-tok"
+    assert config_secrets.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "hidden-tok"
 
 
 def test_show_origin_and_chain(proj, capsys):
@@ -257,8 +257,8 @@ def test_global_errors_and_list_origin(proj, capsys):
 
 
 def test_show_origin_secret_never_prints_value(proj, capsys, monkeypatch):
-    from koi import settings
-    key = next(s.key for s in settings.all_settings() if s.secret and s.scope == "secret_shared")
+    from koi import settings_registry
+    key = next(s.key for s in settings_registry.all_settings() if s.secret and s.scope == "secret_shared")
     monkeypatch.setattr(sys, "stdin", io.StringIO("sekrit-value\n"))
     assert run(capsys, "config", "set", key, "--stdin", "--global")[0] == 0
     code, out, _ = run(capsys, "-p", "demo", "config", "get", key, "--show-origin")

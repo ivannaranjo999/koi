@@ -9,7 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import config as config_mod, paths, projects, settings
+from koi import (
+    config as config_mod, paths, projects, settings, role_defaults, config_secrets, settings_registry,
+    settings_schema, settings_sections,
+)
 from koi.settings import RESET
 from koi.settings_sections import LIVE_GLOBAL
 
@@ -42,30 +45,30 @@ def test_every_dataclass_field_has_a_setting():
     missing = []
     for section, cls in SECTION_CLASSES.items():
         for f in dataclasses.fields(cls):
-            if (cls.__name__, f.name) in settings.NOT_SETTINGS:
+            if (cls.__name__, f.name) in settings_schema.NOT_SETTINGS:
                 continue
-            if f"{section}.{f.name}" not in settings.REGISTRY:
+            if f"{section}.{f.name}" not in settings_registry.REGISTRY:
                 missing.append(f"{section}.{f.name}")
     for f in dataclasses.fields(config_mod.GlobalConfig):
         if f.name in GLOBAL_FILE_ONLY:
             continue
-        if f.name != "kai" and f.name not in settings.REGISTRY:
+        if f.name != "kai" and f.name not in settings_registry.REGISTRY:
             missing.append(f.name)
     for f in dataclasses.fields(config_mod.RoleConfig):
-        if ("RoleConfig", f.name) in settings.NOT_SETTINGS:
+        if ("RoleConfig", f.name) in settings_schema.NOT_SETTINGS:
             continue
-        for role in config_mod.ROLES:
-            if f"roles.{role}.{f.name}" not in settings.REGISTRY:
+        for role in role_defaults.ROLES:
+            if f"roles.{role}.{f.name}" not in settings_registry.REGISTRY:
                 missing.append(f"roles.{role}.{f.name}")
-    for role in config_mod.ROLES:
+    for role in role_defaults.ROLES:
         for c in config_mod.TIERS:
-            if f"models.routing.{role}.{c}" not in settings.REGISTRY:
+            if f"models.routing.{role}.{c}" not in settings_registry.REGISTRY:
                 missing.append(f"models.routing.{role}.{c}")
-            if f"models.effort.{role}.{c}" not in settings.REGISTRY:
+            if f"models.effort.{role}.{c}" not in settings_registry.REGISTRY:
                 missing.append(f"models.effort.{role}.{c}")
-    assert "project.enabled" in settings.REGISTRY
-    for name in config_mod.SECRET_NAMES:
-        assert settings.REGISTRY[name].secret
+    assert "project.enabled" in settings_registry.REGISTRY
+    for name in config_secrets.SECRET_NAMES:
+        assert settings_registry.REGISTRY[name].secret
     assert missing == [], f"add a Setting for: {missing}"
 
 
@@ -74,32 +77,32 @@ def test_defaults_come_from_the_dataclasses():
         inst = cls()
         for f in dataclasses.fields(cls):
             key = f"{section}.{f.name}"
-            if key in settings.REGISTRY and f.name not in ("work_branch", "release_branch"):
-                assert settings.REGISTRY[key].default == getattr(inst, f.name), key
+            if key in settings_registry.REGISTRY and f.name not in ("work_branch", "release_branch"):
+                assert settings_registry.REGISTRY[key].default == getattr(inst, f.name), key
     g = config_mod.GlobalConfig()
     for f in dataclasses.fields(g):
         if f.name in GLOBAL_FILE_ONLY:
             continue
         if f.name == "kai":
-            assert settings.REGISTRY["kai.model"].default == g.kai.model
+            assert settings_registry.REGISTRY["kai.model"].default == g.kai.model
         else:
-            assert settings.REGISTRY[f.name].default == getattr(g, f.name)
-    assert settings.REGISTRY["roles.builder.max_turns"].default == config_mod.DEFAULT_ROLES["builder"].max_turns
-    assert settings.REGISTRY["models.routing.builder.large"].default == config_mod.ModelsConfig().routing["builder"]["large"]
+            assert settings_registry.REGISTRY[f.name].default == getattr(g, f.name)
+    assert settings_registry.REGISTRY["roles.builder.max_turns"].default == config_mod.DEFAULT_ROLES["builder"].max_turns
+    assert settings_registry.REGISTRY["models.routing.builder.large"].default == config_mod.ModelsConfig().routing["builder"]["large"]
     src = Path(settings.__file__).read_text()
     assert "koi-agent:latest" not in src and "24000" not in src  # no duplicated default literals
 
 
 def test_registry_is_well_formed():
-    for s in settings.REGISTRY.values():
-        assert s.scope in settings.SCOPES and s.type in settings.TYPES and s.group in settings.GROUPS, s
+    for s in settings_registry.REGISTRY.values():
+        assert s.scope in settings_schema.SCOPES and s.type in settings_schema.TYPES and s.group in settings_schema.GROUPS, s
         assert s.help
         # project settings apply live, except repo and runner.kind; global settings (but those a job reads) and secrets need a restart
-        assert s.restart == (s.scope != "project" and s.key not in LIVE_GLOBAL or s.key in settings.RESTART_KEYS), s.key
+        assert s.restart == (s.scope != "project" and s.key not in LIVE_GLOBAL or s.key in settings_sections.RESTART_KEYS), s.key
         if s.type == "enum":
             assert s.choices and (s.default in s.choices)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        settings.REGISTRY["max_agents_total"].default = 3
+        settings_registry.REGISTRY["max_agents_total"].default = 3
 
 
 # ------------------------------------------------------------------ parse / validate
@@ -244,7 +247,7 @@ def test_secret_errors_do_not_echo_value(home):
 def test_shared_secret_created_600(home):
     settings.set_value("secret_shared", None, "GEMINI_API_KEY", "123:abc")
     assert stat.S_IMODE(paths.secrets_env().stat().st_mode) == 0o600
-    assert config_mod.read_dotenv(paths.secrets_env()) == {"GEMINI_API_KEY": "123:abc"}
+    assert config_secrets.read_dotenv(paths.secrets_env()) == {"GEMINI_API_KEY": "123:abc"}
 
 
 def test_backups_pruned_to_20(demo):
@@ -337,7 +340,7 @@ def test_resolve_secrets_never_values(demo):
 
 
 def test_sweep_default_true():
-    assert settings.REGISTRY["sweep.enabled"].default is True
+    assert settings_registry.REGISTRY["sweep.enabled"].default is True
 
 
 def test_auto_ideas_setting_loads_and_overrides(demo):

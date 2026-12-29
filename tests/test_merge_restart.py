@@ -30,15 +30,15 @@ def test_a_restart_during_the_tests_keeps_the_solved_conflict(cfg, tmp_path):
 
 
 def test_unmoved_base_push_failure_still_raises(cfg, tmp_path, monkeypatch):
-    from koi import gitops
+    from koi import gitcore, gitmerge
     cfg.commands.verify = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
 
     def boom(*a, **k):
-        raise gitops.GitError("denied")
+        raise gitcore.GitError("denied")
 
-    monkeypatch.setattr(gitops, "publish_merge", boom)
+    monkeypatch.setattr(gitmerge, "publish_merge", boom)
     e.merge(t)
     settle(e)
     e.check_runs()

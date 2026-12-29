@@ -6,7 +6,7 @@ import datetime as dt
 import time
 from pathlib import Path
 
-from koi import gitops, ticket_ids
+from koi import gitcore, gitmerge, gitops, gitremote, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -72,10 +72,10 @@ class MergeCompleteMixin:
         self._landing = t.id
         try:
             with self.showing("merge", [m.id for m in members]):
-                gitops.publish_merge(repo, ws, info, remote, g.work_branch)
-        except gitops.GitError:
+                gitmerge.publish_merge(repo, ws, info, remote, g.work_branch)
+        except gitcore.GitError:
             if remote:
-                gitops.fetch_remote(repo, remote)
+                gitremote.fetch_remote(repo, remote)
             now = self._base_sha()
             if not now or now == ctx["base"]:
                 raise
@@ -117,7 +117,7 @@ class MergeCompleteMixin:
             self.apply_brain(self.board.get(m.id))
             if g.delete_merged_branch:
                 gitops.delete_branch(repo, m.meta["branch"], remote)
-        if (remote and gitops.fast_forward_checkout(repo, remote, g.work_branch)
+        if (remote and gitmerge.fast_forward_checkout(repo, remote, g.work_branch)
                 and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True
         try:

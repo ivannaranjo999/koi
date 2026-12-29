@@ -44,10 +44,10 @@ def test_each_part_imports_on_its_own_without_config(part):
 def test_loaded_env_values_are_tracked_in_config_secrets(tmp_path):
     env = tmp_path / "x.env"
     env.write_text("KOI_T508_DUMMY=dummy\n")
-    config.load_dotenv(env)
+    config_secrets.load_dotenv(env)
     assert config_secrets._from_files == {"KOI_T508_DUMMY": "dummy"}
-    assert "KOI_T508_DUMMY" not in config._from_files  # the import-time dict, not the one the code uses
-    assert config._real_env("KOI_T508_DUMMY") is None
+    assert "KOI_T508_DUMMY" not in config_secrets._from_files  # the import-time dict, not the one the code uses
+    assert config_secrets._real_env("KOI_T508_DUMMY") is None
 
 
 def test_remote_data_reads_the_live_names():

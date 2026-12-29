@@ -6,7 +6,8 @@ import threading
 
 import pytest
 
-from koi import activities, cli, deploys, queue, workflow as w
+from koi import activities, deploys, queue, workflow as w
+from koi.commands import tickets
 from koi.views import status as status_view
 from koi.web import api_board
 
@@ -45,7 +46,7 @@ def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     assert text.splitlines()[0].startswith(f"agents #- 1/{snap['now']['agents_max']}  1 merge")
     assert any(ln.split()[:4] == [b.id, "merge", "no", "AI"] for ln in text.splitlines())
     assert "ID" in text and "ROLE" in text
-    assert cli._queue_notes(snap)[b.id] == "running: merge (no AI)"
+    assert tickets._queue_notes(snap)[b.id] == "running: merge (no AI)"
     assert "> merge tests" in status_view.work(e.store, e.board, [], True)
     assert snap["running"][1]["label"] == "merge tests · no AI" and snap["running"][0]["label"] is None
 
@@ -106,7 +107,7 @@ def test_a_running_deploy_belongs_to_no_ticket(engine):
     deploys.save(e.store, "prod", {"state": "ok"})
     snap = _snap(e)
     assert [(r["id"], r["ticket"], r["role"]) for r in snap["running"]] == [("deploy-dev", None, "deploy")]
-    assert cli._queue_notes(snap) == {} and activities.badges(snap["running"]) == {}
+    assert tickets._queue_notes(snap) == {} and activities.badges(snap["running"]) == {}
     assert "deploy-dev" in queue.render_text(snap)
 
 
@@ -159,7 +160,7 @@ def test_a_snapshot_of_an_older_koi_still_reads():
     old = [{"id": "T-1", "role": "merge", "model": "no AI"}, {"id": "T-2", "role": "tester", "model": "opus"}]
     assert activities.badges(old) == {"T-1": {"kind": "merge", "label": "merging · no AI", "since": None}}
     assert activities.badges(None) == {}
-    assert cli._queue_notes({"running": old}) == {"T-1": "running: merge (no AI)", "T-2": "running: tester (opus)"}
+    assert tickets._queue_notes({"running": old}) == {"T-1": "running: merge (no AI)", "T-2": "running: tester (opus)"}
 
 
 @pytest.mark.parametrize("alive", [True, False])

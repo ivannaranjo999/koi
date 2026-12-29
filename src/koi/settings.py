@@ -34,18 +34,11 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, paths, settings_models, yamledit
-from koi.settings_registry import REGISTRY, _build_registry, _live, all_settings, find  # noqa: F401  (re-exported)
-from koi.settings_schema import (  # noqa: F401  (re-exported)
-    GROUPS, LABELS, NOT_SETTINGS, RESET, SCOPES, SECRET_SCOPES, TYPES, Setting, _default, _Reset, label_for,
-)
-from koi.settings_sections import (  # noqa: F401  (re-exported)
-    _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, OWNER_ONLY, PROJECT_ONLY, RESTART_KEYS,
-)
-from koi.settings_text import _allowed, _default_cell, _where, epilog, markdown, show  # noqa: F401  (re-exported)
-from koi.settings_values import (  # noqa: F401  (re-exported)
-    _FALSE, _TRUE, _check_scope, _expect, _split_list, _what, machine_wide_ok, parse, validate,
-)
+from koi import config as config_mod, config_secrets, envedit, filewrite, paths, settings_models, yamledit
+from koi.settings_registry import find
+from koi.settings_schema import RESET, SECRET_SCOPES, Setting
+from koi.settings_text import markdown
+from koi.settings_values import _check_scope, machine_wide_ok, parse, validate
 
 
 def _path_for(setting: Setting, scope: str) -> list[str]:
@@ -102,7 +95,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
     _check_scope(s, scope)
     text = _read(scope, name)
     if s.secret:
-        present = s.key in config_mod.parse_dotenv(text)
+        present = s.key in config_secrets.parse_dotenv(text)
         return {"key": s.key, "secret": True, "set": present, "is_default": not present, "restart": s.restart}
     try:
         data = yaml.safe_load(text) if text else None
@@ -119,7 +112,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
 def check_text(scope: str, name: str | None, text: str) -> None:
     """Raise ValueError when `text` would not load as this scope's file (checked on a temp copy)."""
     if scope in SECRET_SCOPES:
-        config_mod.parse_dotenv(text)
+        config_secrets.parse_dotenv(text)
         return
     with tempfile.TemporaryDirectory(prefix="koi-config-") as d:
         tmp = Path(d) / ("koi.yaml" if scope in ("global", "global_default") else f"{name}.yaml")
@@ -137,8 +130,8 @@ def check_text(scope: str, name: str | None, text: str) -> None:
 def write_file(scope: str, name: str | None, text: str) -> Path:
     """Back up the current file and replace it atomically (.env files: mode 600)."""
     path = file_for(scope, name)
-    yamledit.backup(path)
-    yamledit.atomic_write(path, text, mode=0o600 if scope in SECRET_SCOPES else None)
+    filewrite.backup(path)
+    filewrite.atomic_write(path, text, mode=0o600 if scope in SECRET_SCOPES else None)
     return path
 
 
@@ -160,7 +153,7 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
     new = old
     for s, value in plan:
         if scope in SECRET_SCOPES:
-            new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
+            new = envedit.env_unset(new, s.key) if value is RESET else envedit.env_set(new, s.key, value)
         elif value is RESET:
             new = yamledit.delete_key(new, _path_for(s, scope))
             if scope == "global_default" or s.key == "commands.verify":
@@ -202,8 +195,8 @@ def resolve(name: str | None, key: str) -> dict:
     and no values at all). A global setting (no project) only has the machine level."""
     s = find(key)
     if s.secret:
-        project_set = bool(name) and s.key in config_mod.parse_dotenv(_read("secret_project", name))
-        machine_set = s.scope == "secret_shared" and s.key in config_mod.parse_dotenv(_read("secret_shared", None))
+        project_set = bool(name) and s.key in config_secrets.parse_dotenv(_read("secret_project", name))
+        machine_set = s.scope == "secret_shared" and s.key in config_secrets.parse_dotenv(_read("secret_shared", None))
         origin = "project" if project_set else "machine-wide" if machine_set else "not set"
         return {"key": s.key, "secret": True, "origin": origin, "set": project_set or machine_set,
                 "set_in_project": project_set, "set_in_machine": machine_set}
@@ -230,7 +223,7 @@ def overrides(key: str) -> list[str]:
     for name in config_mod.projects():
         try:
             if s.secret:
-                hit = s.key in config_mod.parse_dotenv(_read("secret_project", name))
+                hit = s.key in config_secrets.parse_dotenv(_read("secret_project", name))
             else:
                 hit = get("project", name, key)["set"]
         except ValueError:

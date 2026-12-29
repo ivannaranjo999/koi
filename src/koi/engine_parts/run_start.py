@@ -12,7 +12,7 @@ from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts,
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
+from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
 from koi.executors import credentials
 from koi.board import Ticket
@@ -127,7 +127,7 @@ class RunStartMixin:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
             author, tr = self._identity([t])
-            gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
+            gitworkspace.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -180,7 +180,7 @@ class RunStartMixin:
                 except Exception as e:  # noqa: BLE001  never stops a run
                     self.store.event("proof_error", f"could not copy proof: {e}", t.id)
             if has_diff:
-                (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
+                (ctx / "diff.patch").write_text(gitworkspace.diff(workdir / "repo"))
 
             run_skills: list = []
             if tool != "command":  # copy only the assigned skills; agents read them by path from ctx/skills/

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from koi import paths
 from koi import cli
+from koi.commands import config_cmd
 from koi.commands import from_file
 
 
@@ -14,7 +15,7 @@ def _role_file(args) -> tuple[str, Path]:
     """The checked role name and its file in this project's roles directory (a bad name is a usage error)."""
     from koi import prompts
 
-    name = cli._project_name(args)
+    name = config_cmd._project_name(args)
     if not args.name:
         cli._missing("role", "NAME")
     try:
@@ -64,7 +65,7 @@ def cmd_role(args) -> int:
     if args.from_file and args.action != "set":
         cli._SUBS["role"].error("--from goes with set: koi role set NAME --from FILE")
     if args.action == "list":
-        rows = prompts.list_roles(paths.project_roles_dir(cli._project_name(args)))
+        rows = prompts.list_roles(paths.project_roles_dir(config_cmd._project_name(args)))
         width = max(len(n) for n, _ in rows)
         print(f"{'ROLE':<{width}}  SOURCE")
         for name, kind in rows:

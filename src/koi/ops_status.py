@@ -7,7 +7,6 @@ from __future__ import annotations
 import datetime as dt
 
 from koi import times
-from koi.board import Board
 from koi.store import Store
 from koi.ticket_times import merge_timings
 

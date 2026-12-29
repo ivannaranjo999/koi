@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from koi import limit_reasons, ops, pause, reason, times
+from koi import limit_reasons, pause, reason, speed, times
 from koi.speed import speed_info
 
 CASES = [
@@ -49,7 +49,7 @@ def test_usage_line_pause_names_only_the_cause_window():
     assert info["text"] == f"Paused: week usage over 90%. Resuming {times.local('2026-12-29T19:00:00+00:00')}."
     assert "session" not in info["text"] and "6%" not in info["text"]
     assert "session 6%" in info["detail"]  # the numbers stay in the details
-    assert ops.speed_sentence(_gate("week"), running=0, mx=2) == info["text"]
+    assert speed.speed_sentence(_gate("week"), running=0, mx=2) == info["text"]
 
 
 def test_week_pacing_slowdown_has_no_session():

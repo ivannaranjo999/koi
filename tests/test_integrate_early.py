@@ -3,7 +3,7 @@
 from conftest import git, settle
 from test_engine import happy_agent, make_engine
 
-from koi import gitops
+from koi import gitcore, gitmerge
 
 
 def _setup(cfg, tmp_path, remote=True):
@@ -54,8 +54,8 @@ def test_clean_update_merges_work_branch_into_in_flight_branch_and_pushes(cfg, t
     assert e.merge(e.board.get(a.id))
     settle(e)
     new = git("rev-parse", "koi/b", cwd=cfg.repo)
-    assert new != b_head and gitops.is_ancestor(cfg.repo, b_head, new)  # merge, not rebase
-    assert gitops.is_ancestor(cfg.repo, "refs/remotes/origin/main", "koi/b")
+    assert new != b_head and gitcore.is_ancestor(cfg.repo, b_head, new)  # merge, not rebase
+    assert gitcore.is_ancestor(cfg.repo, "refs/remotes/origin/main", "koi/b")
     content = git("show", "koi/b:app.txt", cwd=cfg.repo)
     assert "A changed" in content and "B changed" in content
     assert git("rev-parse", "refs/heads/koi/b", cwd=bare) == new  # pushed, fast-forward
@@ -159,12 +159,12 @@ def test_push_failure_is_logged_not_fatal(cfg, tmp_path):
 def test_update_branch_uptodate_and_fast_forward(cfg, tmp_path):
     _setup(cfg, tmp_path, remote=False)
     head = _branch(cfg, "koi/x", {5: "x"})
-    status, info = gitops.update_branch(cfg.repo, tmp_path / "ws1", "koi/x", "refs/heads/main", "m")
+    status, info = gitmerge.update_branch(cfg.repo, tmp_path / "ws1", "koi/x", "refs/heads/main", "m")
     assert (status, info) == ("uptodate", head)
     git("branch", "koi/empty", "main", cwd=cfg.repo)  # no own commits
     (cfg.repo / "new.txt").write_text("n\n")
     git("add", ".", cwd=cfg.repo)
     git("commit", "-qm", "more", cwd=cfg.repo)
-    status, info = gitops.update_branch(cfg.repo, tmp_path / "ws2", "koi/empty", "refs/heads/main", "m")
+    status, info = gitmerge.update_branch(cfg.repo, tmp_path / "ws2", "koi/empty", "refs/heads/main", "m")
     assert status == "clean" and info == git("rev-parse", "main", cwd=cfg.repo)
     assert git("rev-parse", "koi/empty", cwd=cfg.repo) == info  # fast-forwarded, no merge commit

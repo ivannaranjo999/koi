@@ -11,7 +11,10 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from koi import coauthor, gitops, release_recover, routines, runner_health, releases_log
+from koi import (
+    coauthor, gitops, release_recover, routines, runner_health, releases_log, gitcore, gitremote, gitworkspace,
+    gitmerge,
+)
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
@@ -149,7 +152,7 @@ class ReleaseMixin:
                 self._settle_publishing()
         except ReleaseBusy:
             return False
-        except gitops.GitError as e:
+        except gitcore.GitError as e:
             self._settle_failed_at = clock
             routines.report(self, "auto_release", False, str(e))
             if str(e) != self._settle_error:
@@ -171,8 +174,8 @@ class ReleaseMixin:
             out = release_recover.published(repo, rec)
             if not out:
                 release_recover.withdraw(repo, rec)
-        except gitops.GitError as e:
-            raise gitops.GitError(f"release {tag} was cut off and koi cannot tell yet whether it was published; "
+        except gitcore.GitError as e:
+            raise gitcore.GitError(f"release {tag} was cut off and koi cannot tell yet whether it was published; "
                                   f"releases and their deploys wait: {e}") from e
         if not out:
             release_recover.clear(self.store, repo, rec)
@@ -210,29 +213,29 @@ class ReleaseMixin:
 
         g, repo = self.cfg.git, self.cfg.repo
         work, rel = g.work_branch, g.release_branch
-        remote = g.remote if gitops.has_remote(repo, g.remote) else None
+        remote = g.remote if gitremote.has_remote(repo, g.remote) else None
         for old in [self.cfg.runs_dir / "release", *self.cfg.runs_dir.glob("release-*")]:
             shutil.rmtree(old, ignore_errors=True)  # leftovers: only the lock holder releases
         ws = self.cfg.runs_dir / f"release-{os.getpid()}-{uuid.uuid4().hex[:8]}"
         included = self._unreleased_ids()
         try:
             if remote:
-                gitops.fetch_remote(repo, remote)
-            gitops.ensure_work_branch(repo, remote, work, rel)
-            work_ref = gitops.base_ref(repo, g.remote, work)
+                gitremote.fetch_remote(repo, remote)
+            gitworkspace.ensure_work_branch(repo, remote, work, rel)
+            work_ref = gitcore.base_ref(repo, g.remote, work)
             author, tr = self._identity([self._ticket_or_none(i) for i in included],
                                         lead=coauthor.project_human(repo, g.co_author), release=True)
-            gitops.prepare_workspace(repo, ws, work_ref, None, tr, author)
+            gitworkspace.prepare_workspace(repo, ws, work_ref, None, tr, author)
             rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
             if work != rel:
-                rel_ref = gitops.base_ref(repo, g.remote, rel)
+                rel_ref = gitcore.base_ref(repo, g.remote, rel)
                 if not gitops.ref_exists(repo, rel_ref):
                     raise release_mod.ReleaseError(f"release branch {rel} does not exist")
                 gitops.git("fetch", "-q", str(repo), f"+{rel_ref}:refs/koi/release", cwd=ws)
                 rel_sha = gitops.git("rev-parse", "refs/koi/release", cwd=ws)
                 if gitops.unreleased_commits(ws, "refs/koi/release", "HEAD"):  # hotfix on the release branch
                     label = gitops.last_tag(repo, rel_sha) or rel_sha[:7]
-                    ok, info = gitops.merge_into_workspace(ws, "refs/koi/release",
+                    ok, info = gitmerge.merge_into_workspace(ws, "refs/koi/release",
                                                            f"Merge {rel} ({label}) into {work}")
                     if not ok:
                         raise release_mod.ReleaseError(
@@ -284,11 +287,11 @@ class ReleaseMixin:
             if partial:
                 notes = (notes + "\n\n" if notes else "") + "Partly finished ideas:\n\n" + "\n".join(partial)
             if split:  # ONE merge commit on the release branch: first-parent history = list of releases
-                if not gitops.is_ancestor(ws, rel_sha, "HEAD"):
+                if not gitcore.is_ancestor(ws, rel_sha, "HEAD"):
                     raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
                 gitops.git("checkout", "-q", "--detach", "refs/koi/release", cwd=ws)
                 message = f"Release {tag}\n\n{notes}" if notes else f"Release {tag}"
-                ok, info = gitops.merge_into_workspace(ws, work_tip, message)
+                ok, info = gitmerge.merge_into_workspace(ws, work_tip, message)
                 if not ok:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             job = {"ws": ws, "tag": tag, "notes": notes, "included": included, "remote": remote,
@@ -374,8 +377,8 @@ class ReleaseMixin:
                 gitops.git("push", "-q", "--atomic", remote,
                            *[f"{ref}:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
             else:
-                gitops.advance_local_branch(repo, branches[0], ref)
-        except gitops.GitError:
+                gitmerge.advance_local_branch(repo, branches[0], ref)
+        except gitcore.GitError:
             if release_recover.take_back(self.store, repo, rec):
                 raise
         self._complete_publish(rec)

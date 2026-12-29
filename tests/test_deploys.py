@@ -9,7 +9,7 @@ import time
 import pytest
 
 from koi import deploy_process as process
-from koi import deploys, gitops, paths
+from koi import deploys, gitcore, paths
 from koi.deploy_config import DeployEnv
 from koi.release import ReleaseLock
 from koi.store import Store
@@ -76,7 +76,7 @@ def test_release_target(repo, tmp_path):
     git("tag", "vnext", cwd=repo)
     assert deploys.release_target(repo) == deploys.Target(git("rev-parse", "HEAD", cwd=repo), "v0.10.0")
     (tmp_path / "nowhere").mkdir()
-    with pytest.raises(gitops.GitError):  # never "no tag": the next tick would deploy an old release
+    with pytest.raises(gitcore.GitError):  # never "no tag": the next tick would deploy an old release
         deploys.release_target(tmp_path / "nowhere")
 
 

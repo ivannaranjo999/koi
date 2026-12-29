@@ -24,7 +24,7 @@ def _list(v) -> str:
 
 def decisions_table(rows, ticket: bool = False) -> str:
     """TIME [TICKET] KIND CHOICE REASON; a merge decision's timing is added to its reason."""
-    from koi.ops import merge_timing_text
+    from koi.ops_status import merge_timing_text
 
     out = []
     for d in rows:
@@ -102,7 +102,7 @@ def proof_section(cfg, store, ticket) -> str:
 
 
 def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
-    from koi.ops import shares_with
+    from koi.same_files import shares_with
 
     t = board.get(tid)
     m = t.meta

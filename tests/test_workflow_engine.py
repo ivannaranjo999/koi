@@ -1,7 +1,9 @@
 """The engine runs tickets through cfg.workflow (T-090)."""
 
-from koi.engine import (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, active_statuses, holding_statuses,
-                        integrate_statuses, role_for)
+from koi.engine import active_statuses, role_for
+from koi.engine_parts.common import (
+    ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, holding_statuses, integrate_statuses,
+)
 from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, validate
 
 from conftest import git, write_result

@@ -11,7 +11,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from koi import disksize, finished_branches, gitops, paths, run_folders, streamfile, textfmt, upkeep_lock
+from koi import disksize, finished_branches, gitcore, paths, run_folders, streamfile, textfmt, upkeep_lock
 from koi.runners import containers
 
 JOB = "home_cleanup"
@@ -135,7 +135,7 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
     def step(what: str, fn) -> None:
         try:
             done.extend(fn())
-        except (OSError, sqlite3.Error, ValueError, gitops.GitError) as e:
+        except (OSError, sqlite3.Error, ValueError, gitcore.GitError) as e:
             failed.append(f"{what} failed: {e}")
 
     step("Docker cleanup", lambda: _docker(cfg))

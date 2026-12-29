@@ -77,11 +77,11 @@ register(Job("selfcheck", "Check that the board loads", "every", _selfcheck, eve
 
 
 def _image_rebuild(engine, deadline) -> str:
-    from koi import lifecycle
+    from koi import agent_images
 
     if engine.cfg.runner.kind != "docker":
         return "not using the docker runner; nothing to do"
-    return lifecycle.rebuild_stale_image(engine.cfg.runner.image)
+    return agent_images.rebuild_stale_image(engine.cfg.runner.image)
 
 
 register(Job("image_rebuild", "Rebuild a stale agent image", "idle", _image_rebuild, max_minutes=30))
