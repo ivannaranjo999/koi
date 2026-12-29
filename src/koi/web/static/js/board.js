@@ -25,7 +25,6 @@ async function renderProject(cached){
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
   $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
-  $("#projPause").textContent = p.paused ? "Resume" : "Pause";
   // board
   const board = $("#tab-board");
   // The board re-renders every few seconds: keep each column's and the board's scroll position.

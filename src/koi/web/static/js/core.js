@@ -184,6 +184,8 @@ function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", ti
 // Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
 const STAGE_NAMES = Object.fromEntries(COLS);  // until the project's own names are loaded
 function stageLabel(st){ return STAGE_NAMES[st] || st; }
+// A stored code such as "changes_requested" as words.
+function plainCode(code){ return String(code).replaceAll("_", " "); }
 // The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
 function fillStageSelect(board){
   const sel = $("#stageSel");

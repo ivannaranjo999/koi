@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: distant fish labels get a line to their fish, one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
 
 ## v0.14.20 (2026-12-29)
 - Tickets and what waits for you answer the same verbs: `koi set T-3 priority=1 status=done` (all pairs are checked first), `koi create ticket "..."` (= `koi idea`), `koi delete T-3 [--dry-run]` and back with `koi set T-3 status=backlog`; `koi approve T-3` says yes to a gate, an action, data or a house rule, `koi answer T-3 "..."` answers an agent or sends work back, `koi delete todo T-3 A1` takes a row off the list. They replace `edit`, `drop`, `undrop` and `todo`, which are gone ([docs](docs/cli.md#commands)) (T-609).

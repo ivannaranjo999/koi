@@ -21,6 +21,14 @@ function labelSpot(item, [w, h], area, taken, reach){
   }
   return best;
 }
+const TIE_FROM = 36;  // a label this far from its fish's middle gets a line to it
+// The line from a label (box) to its fish (its middle): {x, y, length, angle}, from the label's edge; null when
+// the label is near enough to speak for itself.
+function labelTie(box, [fx, fy]){
+  const x = Math.max(box.x0, Math.min(box.x1, fx)), y = Math.max(box.y0, Math.min(box.y1, fy));
+  const length = Math.hypot(fx - x, fy - y);
+  return length > TIE_FROM ? {x, y, length, angle:Math.atan2(fy - y, fx - x)} : null;
+}
 // items: {x, y (wanted top centre), full:[w,h], short:[w,h], prev:[x,y]|null,
 // body (the box of its fish, optional)}; blocked: boxes {x0,y0,x1,y1}.
 // All labels are full when each finds room near its fish, else all are short (ticket and role).

@@ -117,6 +117,17 @@ function pondPut(mark, x, y, short, hidden){
   mark.node.classList.toggle("short", short);
   mark.node.style.visibility = hidden ? "hidden" : "";
   mark.node.style.transform = `translate(${at(x)}px,${at(y)}px)`;
+  pondTie(mark, x, y, short, hidden);
+}
+// With several fish a label that stands away from its own is tied to it by a thin line, under all labels.
+function pondTie(mark, x, y, short, hidden){
+  const f = pondKois.get(mark.key), [w, h] = short ? mark.short : mark.full;
+  const tie = !hidden && f && pondMarks.size > 1 && mark.gone === null &&
+    labelTie({x0:x, y0:y, x1:x + w, y1:y + h}, fishMiddle(f));
+  mark.tie.hidden = !tie;
+  if (!tie) return;
+  mark.tie.style.width = tie.length + "px";
+  mark.tie.style.transform = `translate(${tie.x}px,${tie.y}px) rotate(${tie.angle}rad)`;
 }
 function pondDrop(key){
   pondMarks.get(key).node.parentElement.remove();
@@ -184,7 +195,7 @@ function pondShowAgents(rows){
     // Nobody is looking: the label and the fish are just gone, so none is found on its way out later.
     if (!pondShown()){ pondDrop(key); pondKois.delete(key); continue; }
     mark.gone = 0; mark.held = false;
-    mark.node.classList.add("gone"); mark.node.disabled = true;
+    mark.node.classList.add("gone"); mark.node.disabled = true; mark.tie.hidden = true;
     fishLeave(pondKois.get(key), pondWidth);
   }
   rows.slice().sort((a, b)=>a.order.localeCompare(b.order)).forEach((row, i)=>{
@@ -197,8 +208,9 @@ function pondShowAgents(rows){
         onclick:()=>pondMarks.get(row.key).open(),
         onpointerenter:()=>{ over = true; hold(); }, onpointerleave:()=>{ over = false; hold(); },
         onfocus:()=>{ focused = node.matches(":focus-visible"); hold(); }, onblur:()=>{ focused = false; hold(); }});
-      pondTags.insertBefore(el("li", {"data-key":row.key}, node), pondTags.children[i] || null);
-      pondMarks.set(row.key, mark = {key:row.key, node, sig:"", prev:null, at:null, speed:[0,0], held:false, gone:null, full:[0,0], short:[0,0]});
+      const tie = el("i", {class:"pondtie", "aria-hidden":"true", hidden:true});
+      pondTags.insertBefore(el("li", {"data-key":row.key}, tie, node), pondTags.children[i] || null);
+      pondMarks.set(row.key, mark = {key:row.key, node, tie, sig:"", prev:null, at:null, speed:[0,0], held:false, gone:null, full:[0,0], short:[0,0]});
       const old = pondKois.get(row.key);
       if (old) old.leaving = false;
       else pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {fresh:true}));

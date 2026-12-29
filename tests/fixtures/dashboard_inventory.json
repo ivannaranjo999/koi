@@ -43,8 +43,6 @@
     {"name": "pause", "in": "top bar", "call": "POST /api/projects/p/pause"},
     {"name": "resume", "in": "top bar, paused", "call": "POST /api/projects/p/resume force"},
     {"name": "stop all", "in": "top bar", "call": "POST /api/stop"},
-    {"name": "project pause", "in": "project header", "call": "POST /api/projects/p/pause"},
-    {"name": "project resume", "in": "project header, paused", "call": "POST /api/projects/p/resume force"},
     {"name": "project stop", "in": "project header", "call": "POST /api/projects/p/stop"},
     {"name": "send an idea", "in": "idea box", "call": "POST /api/projects/p/ideas kind,priority,text"},
     {"name": "create a project", "in": "new project", "call": "POST /api/projects auto_merge,idea,kind,mode,name,setup"},

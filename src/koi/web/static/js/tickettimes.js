@@ -2,7 +2,7 @@
 // as its share of the longest step. The server words the label; times and durations are formatted here.
 function timeStep(s, longest){
   const share = s.seconds ? Math.max(1, s.seconds/longest*100) : 0;
-  const facts = [s.start ? whenEl(s.start) : s.end ? whenEl(s.end) : null, s.outcome, s.cost===null ? null : money(s.cost)].filter(Boolean);
+  const facts = [s.start ? whenEl(s.start) : s.end ? whenEl(s.end) : null, s.outcome && plainCode(s.outcome), s.cost===null ? null : money(s.cost)].filter(Boolean);
   return el("li",{class:`tstep ${s.kind}${s.running ? " now" : ""}`},
     el("span",{class:"tname"}, s.label),
     el("span",{class:"ttrack","aria-hidden":"true"}, el("i",{style:`width:${share.toFixed(1)}%`})),

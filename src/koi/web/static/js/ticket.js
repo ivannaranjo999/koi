@@ -111,13 +111,13 @@ function ticketActions(t, project, base){
 // Details: the rest of what koi knows about the ticket.
 function ticketDetails(t, project){
   const [front, body] = splitFront(t.text);
-  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
-  const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, plainCode(r.outcome||r.status)), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
+  const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Stage",stageLabel(t.status)],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   return [
     sec("Full text", body ? mdView(body) : el("p",{class:"muted"},"No description yet."), t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null),
     sec("Status",
-      el("div",{class:"tags"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
+      el("div",{class:"tags"}, el("span",{class:"pill "+t.status}, stageLabel(t.status)), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w))),
     sec("Decisions",
@@ -129,7 +129,7 @@ function ticketDetails(t, project){
     sec("Code",
       el("div",{class:"tags"}, t.branch?el("span",{class:"tag"}, t.branch):el("span",{class:"muted small"},"No branch yet."), t.pr?prLink(t.pr,"pull request"):null),
       ...((t.resolutions||[]).length ? [el("h3",{},"Merge conflicts"), el("ul",{}, ...t.resolutions.map(r=>el("li",{}, r.text)))] : [])),
-    sec("Ticket header", dl, front ? el("pre",{}, cleanTicketText(front)) : null)].filter(Boolean);
+    sec("Ticket header", dl, front ? el("details",{}, el("summary",{},"The ticket file's header, as stored"), el("pre",{}, cleanTicketText(front))) : null)].filter(Boolean);
 }
 
 async function openTicket(project, id, {details=false}={}){

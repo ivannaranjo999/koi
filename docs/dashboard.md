@@ -19,14 +19,16 @@ There are three places, named in the top bar: **Pond** (opens first), **Summary*
 `#/home` open the Pond.
 
 The **top bar** is on every place: the places, the project, one short status (click it for the reason), your Claude usage,
-**Pause**, **Stop all** (asks first), **Phone**, **kAI** and light or dark. The koi logo goes to the Pond.
+**Pause**, **Stop** (asks first), **Phone**, **kAI** and light or dark.
+With several projects the words say how far a button reaches: **Pause project** (the one in the picker),
+**Stop all projects**, and **Stop this project** beside the project's name on the Board. The koi logo goes to the Pond.
 
 Each usage bar has two lines: **koi stops here** (your reserve) and **even pace** (where usage should be now, left out
 when koi does not know how much of the window has passed).
 
 On a phone the bar is one slim row that stays on top: the logo, the three places, a status mark with your session and week
 usage (tap for the reason) and **⋯**, which opens the rest: the project, usage with short reset times, **Pause**,
-**Stop all**, **Phone**, **kAI** and light or dark.
+**Stop**, **Phone**, **kAI** and light or dark.
 
 On a phone or a touch screen, links, buttons and fields are at least 44 px high to the finger.
 
@@ -45,6 +47,7 @@ while you were not looking at the Pond are simply gone when you come back.
   opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
+  With several fish, a label that has to stand away from its fish is tied to it by a thin line.
   The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
   (they may overlap for a moment while two fish pass) and turn short, or full again, only after room has been missing or
   free for some seconds. Under the pointer or with the keyboard focus a label holds still.
