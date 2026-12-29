@@ -18,7 +18,7 @@ Fetches of data on another machine (`data.remote`, see [data.md](data.md#seeing-
 
 Once a week koi files the ticket **Weekly architecture review** (`architecture_review`, T-474). One strong-model run, the role `architect`, reads the whole code for what single tickets do not see: the same thing built in two places, patterns that differ without a reason, a rule applied in one path but not in its twin, and growing files. It files **one** cleanup ticket with the findings and a plan, or none.
 
-**It uses tokens** (one run on the large tier a week, plus the cleanup ticket). The usage gate, the ticket and run budgets, `koi get cost` and `koi logs` treat it like any other ticket. Turn it off with `koi set config architecture_review.enabled false` (per project, or machine-wide with `--scope global_default`).
+**It uses tokens** (one run on the large tier a week, plus the cleanup ticket). The usage gate, the ticket and run budgets, `koi get cost` and `koi logs` treat it like any other ticket. Turn it off with `koi set config architecture_review.enabled false` (per project, or machine-wide with `--global`).
 
 - **When:** 7 days after the last review; the first one 7 days after koi (or the update that brought the review) first ran the project. `koi job run architecture_review` files one now. From a dashboard without the repository the request is queued for the running koi.
 - **Skipped**, also by hand, when no code file changed since the last reviewed commit, or while the last review or the cleanup ticket that came from it is open. `koi describe job architecture_review` says which. A skip is not a failure, and the next try is a week later.
