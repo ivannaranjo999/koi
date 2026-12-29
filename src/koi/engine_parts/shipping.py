@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, finished_branches, gitops, push_text, ticket_ids
+from koi import coauthor, conflicts, finished_branches, gitops, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
@@ -91,7 +91,7 @@ class ShippingMixin:
         todo, waiting = self.ship_state(t)
         if waiting:
             self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
-                        t.id, kind="waiting", push=False)
+                        t.id, kind="waiting")
             return
         for m in todo if len(todo) > 1 else [t]:
             self._publish_one(m, [x.id for x in todo if x.id != m.id] if len(todo) > 1 else [])
@@ -117,8 +117,7 @@ class ShippingMixin:
             except gitops.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
-        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge",
-                    short=push_text.ready_to_merge(t.id, t.title, link, partners))
+        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
 
     def _hotfix_lane(self, t: Ticket) -> bool:
         """True when `t` takes the hotfix lane: `hotfix: true` and a separate work branch (with one branch there is

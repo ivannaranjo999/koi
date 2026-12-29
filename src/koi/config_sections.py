@@ -191,11 +191,6 @@ class AutoIdeasConfig:
 
 
 @dataclass
-class TelegramConfig:
-    chat_ids: list[int] = field(default_factory=list)
-
-
-@dataclass
 class JobsConfig:
     enabled: bool = True  # run idle jobs (no AI tokens) when nothing better is going on
     disabled: list[str] = field(default_factory=list)  # job names that never run

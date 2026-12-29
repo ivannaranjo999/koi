@@ -90,18 +90,6 @@ def test_koi_stops_while_a_release_is_tested(testing, cfg):
     assert not git("tag", cwd=cfg.repo)
 
 
-def test_telegram_release_answers_at_once(testing, cfg):
-    e = testing
-    assert e.release_text(by="telegram", wait=False).startswith("release not started: a release is already running")
-    e.result = (1, "boom")
-    e.go.set()
-    settle(e)
-    e.go.clear()
-    assert e.release_text(by="telegram", wait=False) == "testing v0.1.0; you get a message when it is out"
-    e.go.set()
-    settle(e)
-    assert any("release failed: `pytest` failed" in t for t in e.told)
-
 
 def test_kai_panel_says_what_koi_is_busy_with(tmp_path, monkeypatch):
     from koi.web import api_kai
@@ -112,3 +100,7 @@ def test_kai_panel_says_what_koi_is_busy_with(tmp_path, monkeypatch):
     assert api_kai.kai_view() == {"state": "starting", "message": "koi is busy (updating in-flight branches (shop)); kAI starts after that"}
     state["supervisor"]["activity"] = None
     assert api_kai.kai_view()["message"] == "starting kAI"
+
+
+def test_a_release_by_hand_waits_for_none(testing, cfg):
+    assert testing.release_text().startswith("release not started: a release is already running")

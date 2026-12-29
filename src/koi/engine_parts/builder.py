@@ -62,7 +62,7 @@ class BuilderMixin:
             self.board.update(t.id, status="done", resolution="not_a_bug", attempts=0,
                               log="builder: closed as not a bug")
             self._decide("investigate", "not_a_bug", why, t.id)
-            self.notify(f"{t.id} “{t.title}” was closed as not a bug: {why}", t.id, kind="planned", push=False)
+            self.notify(f"{t.id} “{t.title}” was closed as not a bug: {why}", t.id, kind="planned")
             return True
         if not new_files:
             return False
@@ -72,7 +72,7 @@ class BuilderMixin:
         reasons = list(dict.fromkeys(r for r in reasons if r))  # children usually share one reason
         why = " / ".join(reasons) if reasons else "no reason given"
         self._decide("split", "split", why, t.id, {"children": created})
-        self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
+        self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned")
         return True
 
     def _plan_meta(self, t: Ticket, result: dict) -> dict[str, Any]:

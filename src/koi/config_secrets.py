@@ -9,11 +9,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from koi import local_ai, paths
+from koi import local_ai, old_settings, paths
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "COPILOT_GITHUB_TOKEN", "GEMINI_API_KEY",
-                local_ai.KEY_ENV, "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+                local_ai.KEY_ENV, "GITHUB_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
@@ -66,6 +66,7 @@ def load_secrets(name: str) -> dict[str, str]:
     """
     project = load_dotenv(paths.project_env(name), skip=PROJECT_ONLY_SECRETS)
     shared = load_dotenv(paths.secrets_env())
+    old_settings.forget_secret()
     out = {}
     for key in SECRET_NAMES:
         value = _real_env(key) or project.get(key) or shared.get(key)

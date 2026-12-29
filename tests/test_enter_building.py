@@ -6,7 +6,6 @@ from koi import cli, ops
 from koi.board import Ticket
 from koi.cli import main
 from koi.engine_parts.common import building_status, role_for, stage_of
-from koi.telegram import TelegramBot
 from koi.web import api_actions, api_board, common
 from koi.workflow import parse_workflow, preset
 
@@ -157,10 +156,6 @@ def resume_ops(e, tid):
     ops.resume(e.store, e.board, tid, workflow=e.cfg.workflow)
 
 
-def resume_telegram(e, tid):
-    assert TelegramBot(e, [1], None).handle(f"/resume {tid}") == f"{tid} resumed"
-
-
 def resume_dashboard(e, tid):
     assert api_actions.post_action(f"/api/projects/{e.cfg.name}/tickets/{tid}/resume", {})["ok"]
 
@@ -169,7 +164,7 @@ def resume_cli(e, tid):
     assert main(["-p", e.cfg.name, "resume", tid]) == 0
 
 
-@pytest.mark.parametrize("resume", [resume_ops, resume_telegram, resume_dashboard, resume_cli])
+@pytest.mark.parametrize("resume", [resume_ops, resume_dashboard, resume_cli])
 def test_resume_while_the_builder_still_runs_stays_in_building(cfg, monkeypatch, resume):
     monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
     monkeypatch.setattr(common, "load_project", lambda name: cfg)

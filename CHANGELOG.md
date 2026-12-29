@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.14.15 (2026-12-29)
+
+- T-605: koi has no Telegram support any more (no bot commands, no messages to the phone; use the dashboard, terminal or kAI). An old `telegram:` section is ignored and `koi doctor` names the file; delete it, and the bot token line in your `.env` files.
+- Dashboard: Board, Dependencies and Queue have the new, quieter look: serif column titles, space instead of boxes, flat cards and tinted tags that meet contrast day and night, and nothing on them moves. All data stays ([docs](docs/dashboard.md#board)) (T-565).
+
 ## v0.14.14 (2026-12-28)
 - After your OK at an approval gate, koi asks again only when something you can see may have changed: if an agent later changed only tests or docs, or only merged the work branch, the OK stays and the ticket goes on (`koi why T-3` says so). When koi does ask again, the question says what changed since your last OK ([docs](docs/workflow.md#approval-gates)) (T-578).
 - koi now notices when a project's tests on GitHub keep failing: after two failures in a row on the work branch, or one on a release, Needs you shows one item with the failed job and a link, and koi files one bug. It closes the item when the tests pass again. `koi doctor` shows the last result, `koi job show ci_results` the routine. Public repositories need no key; a private one needs `Actions: read` on the project's `GITHUB_TOKEN` ([docs](docs/merging.md#tests-on-github)) (T-591).

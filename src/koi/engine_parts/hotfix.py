@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitops, human_actions, push_text, release_recover
+from koi import gitops, human_actions, release_recover
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -117,8 +117,7 @@ class HotfixMixin:
                           log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})")
         if (why := self._blocking_why(t.id)):
             self._needs_human(self.board.get(t.id), why, return_to="done")
-        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release",
-                    short=push_text.hotfix_released(t.id, tag))
+        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release")
         self.apply_brain(self.board.get(t.id))
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
@@ -157,4 +156,4 @@ class HotfixMixin:
         except Exception as e:  # noqa: BLE001 - the notification below still reaches the owner
             self.store.event("human_action_error", f"could not record merge-back action: {e}", t.id)
         self.notify(f"{t.id}: hotfix {tag} is released, but {why}. Merge {rel} into {work} by hand.", t.id,
-                    kind="human_action", short=push_text.merge_back(t.id, tag, rel, work))
+                    kind="human_action")

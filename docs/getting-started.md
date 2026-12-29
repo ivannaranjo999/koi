@@ -23,7 +23,7 @@ koi idea "what you want built"
 koi up -d                        # the dashboard: http://localhost:7777
 ```
 
-**kAI needs Claude.** The setup chat (of `koi init` or a new project in the dashboard) and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, the dashboard and Telegram do not need it.
+**kAI needs Claude.** The setup chat (of `koi init` or a new project in the dashboard) and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, and the dashboard do not need it.
 
 ## The agent image
 

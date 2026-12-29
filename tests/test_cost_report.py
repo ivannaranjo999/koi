@@ -75,15 +75,6 @@ def test_cost_text_prints_both_tables(env):
     assert "$0.10" not in runs_part and "$0.05" not in runs_part  # 6th and 7th most expensive
 
 
-def test_phone_cost_is_short_ascii(env):
-    cfg, store, board = env
-    seed(store)
-    text = cost_view.phone(cost_view.data(cfg, store, board, "month"))
-    assert text.isascii() and "Top tickets:" in text
-    assert text.index("T-002") < text.index("T-005")
-    assert len([ln for ln in text.split("Top tickets:")[1].splitlines() if ln.startswith("T-")]) == 5
-
-
 def test_old_rows_without_turns_or_cache_show_dash(cfg):
     cfg.db_path.parent.mkdir(parents=True, exist_ok=True)
     old = sqlite3.connect(cfg.db_path)

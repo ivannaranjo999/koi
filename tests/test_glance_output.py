@@ -28,7 +28,7 @@ WIDE_TITLE = "ダッシュボードの待ち行列を電話の画面でも読み
 CHECKS = [  # doctor's own checks ask Docker and the accounts
     doctor.Check("repo", True, "/srv/shop"),
     doctor.Check("docker", False, "not reachable", "install/start Docker and make sure your user can run `docker info`"),
-    doctor.Check("telegram", False, "half configured", "set TELEGRAM_BOT_TOKEN", required=False)]
+    doctor.Check("dashboard", False, "half configured", "set dashboard_port", required=False)]
 
 
 def _words(text: str) -> str:

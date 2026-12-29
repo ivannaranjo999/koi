@@ -125,9 +125,10 @@ def test_a_board_scrolled_sideways_does_not_jump(web, show):  # noqa: F811
         board.create(status, status=status)
     page = show(720, 700)
     page.evaluate("document.querySelector('#tab-board').scrollLeft = 10000")
-    left = "document.querySelector('#tab-board .col[data-st=ready_to_merge]').getBoundingClientRect().left"
+    stage = in_view(page)  # which one depends on the width of the columns
+    left = f"document.querySelector('#tab-board .col[data-st={stage}]').getBoundingClientRect().left"
     before = page.evaluate(left)
-    assert in_view(page) == "ready_to_merge"
     board.create("Card", status="approve")
     redraw(page)
-    assert "approve" in columns(page) and abs(page.evaluate(left) - before) <= 1
+    now = columns(page)
+    assert now.index("approve") < now.index(stage) and abs(page.evaluate(left) - before) <= 1

@@ -3,7 +3,7 @@
 Shape: `<what>. <when it ends>.`, e.g. `Paused: week usage over 90%. Resuming Tue 19:00.` or
 `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.` One reason only, never a number that is not
 the cause, never nested parentheses. The details (percentages, both windows, settings) stay in `koi usage`, the
-dashboard speed panel and its tooltip. `koi status`, the dashboard, the queue and Telegram all show this string.
+dashboard speed panel and its tooltip. `koi status`, the dashboard and the queue all show this string.
 """
 from __future__ import annotations
 

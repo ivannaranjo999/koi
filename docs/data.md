@@ -123,7 +123,7 @@ koi job show data-stats          # the same with the history
 koi job run data-stats           # queue a fetch now; the running koi does it
 ```
 
-A failed fetch is a row in Needs you (`koi todo`, `koi status`, Telegram's `/status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
+A failed fetch is a row in Needs you (`koi todo`, `koi status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
 
 ```sh
 koi todo show DATA F-stats       # what failed, which copy agents use, the end of the log (koi's secrets hidden)

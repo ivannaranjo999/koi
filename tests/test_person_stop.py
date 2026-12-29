@@ -12,11 +12,11 @@ from koi.background import BackgroundPool
 from koi.board import HUMAN_STATUS, Ticket
 from koi.cli import main
 from koi.runners import RunState
-from koi.telegram import TelegramBot
 
 from conftest import git, settle
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
 from workflows import planner_roles
+from screens import show
 
 CLOSED = "stopped: the ticket was closed"
 
@@ -65,7 +65,7 @@ def test_close_stops_only_this_tickets_run(cfg):
     assert len(e.runner.started) == 2
     said = [n for n in notices(e) if a.id in n]
     assert any(CLOSED in n for n in said) and not any("restart" in n for n in said)
-    assert CLOSED in ops.show_text(cfg, e.board, e.store, a.id) and CLOSED in t.body
+    assert CLOSED in show(cfg, e.board, e.store, a.id) and CLOSED in t.body
 
 
 def test_pause_then_resume_goes_on_from_the_saved_branch(cfg):
@@ -245,8 +245,8 @@ def test_answers_say_that_the_agent_is_stopped(cfg, capsys, monkeypatch):
     assert "koi will stop its running agent" in capsys.readouterr().out
     main(["-p", cfg.name, "pause"])
     assert "running ones finish" in capsys.readouterr().out
-    bot = TelegramBot(e, [1], None)
-    assert "koi will stop its running agent" in bot.handle(f"/pause {b.id}")
+    main(["-p", cfg.name, "pause", b.id])
+    assert "koi will stop its running agent" in capsys.readouterr().out
 
 
 def test_project_pause_lets_agents_finish(cfg):

@@ -84,7 +84,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 
 ## Board
 
-**Board** shows what koi is doing and why, in three tabs:
+**Board** shows what koi is doing and why, in three tabs. Columns have no boxes around them: a serif title with its count, and space between them. Cards are flat, and finished tickets step back to their titles and facts. Every tag keeps its word, colour and tooltip, shown as a soft tint. A ticket with an agent on it has a red dot before its number. Nothing on Board, Dependencies or Queue moves.
 
 - **Board**: one column per stage, sorted by priority. *Your OK* (any [approval gate](workflow.md#approval-gates)), *Split*,
   *Needs you* and *Paused* show only with a ticket in them; the other columns always show. A green badge is a running agent, a blue one
@@ -135,7 +135,7 @@ Badges with `!` at the top say that the agent may be stuck. koi finds this witho
 | `No file changed for 21 min` | a role that writes code edited nothing for `limits.warn_no_change_min` minutes (default 20), unless it commits or writes its handoff |
 
 Set either limit to 0 to turn its warning off. Edits made by a script the agent runs may not be recognized. The owner gets one
-message per run and kind of warning, on Telegram too, and `koi status` shows a [short word](glance.md#words) after the running
+message per run and kind of warning, and `koi status` shows a [short word](glance.md#words) after the running
 ticket. A badge goes away when its reason ends. Stop the agent with `koi pause T-3`; `limits.run_timeout_min` still ends a run that hangs.
 
 Above the sentences stands what the run did so far, also without AI:
@@ -204,7 +204,7 @@ Or use the **Phone** button in the top bar of the computer: it has the LAN switc
 
 ### When the phone is asked to pair again
 
-Some browsers drop the login although the phone is still paired. You do not need a new pairing: on the pairing page, under **Paired before? Sign in again**, press **Show me a code** (the phone's name is asked when the browser forgot that too). A 6-digit code appears on the computer (the **Phone** button, `koi status`) and in Telegram if koi uses it. Type it on the phone within 5 minutes.
+Some browsers drop the login although the phone is still paired. You do not need a new pairing: on the pairing page, under **Paired before? Sign in again**, press **Show me a code** (the phone's name is asked when the browser forgot that too). A 6-digit code appears on the computer (the **Phone** button, `koi status`). Type it on the phone within 5 minutes.
 
 The code works only on the phone that asked, once, and dies after 5 wrong tries. The phone stays the same device with the same expiry, and its old login ends. A revoked or expired phone gets no code, and the page does not say so: pair it as a new phone. If a code appears and nobody asked for one, ignore it.
 

@@ -7,7 +7,6 @@ import stat
 import pytest
 
 from koi import devices, paths, relogin
-from koi.notify import Notifier
 from koi.web import phone_login, server
 from tests.test_web_lan import HOST, req, srv  # noqa: F401
 
@@ -156,35 +155,6 @@ def test_home_screen_files_need_no_login(srv):  # noqa: F811
 
 
 # ---------------------------------------------------------------- where the code is shown
-def test_telegram_gets_each_code_once_per_chat_and_the_event_log_never(monkeypatch):
-    sent, events = [], []
-
-    class Log:
-        def event(self, *a):
-            events.append(a)
-
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
-    monkeypatch.setattr(Notifier, "_send", lambda self, chat, text: sent.append((chat, text)))
-    bots = [Notifier(Log(), [1, 2]), Notifier(Log(), [2, 3])]
-    teller = relogin.Teller()
-    teller.tick(bots)
-    assert sent == []
-    did, _ = paired()
-    relogin.start(did)
-    teller.tick(bots)
-    teller.tick(bots)
-    code = relogin.pending()[0]["code"]
-    assert [c for c, _ in sent] == [1, 2, 3] and all(f"{code[:3]} {code[3:]}" in t for _, t in sent)
-    assert events == []
-    relogin.start(did)
-    teller.tick(bots)
-    assert len(sent) == 6
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
-    relogin.start(did)
-    teller.tick(bots)
-    assert len(sent) == 6
-
-
 def test_koi_status_shows_the_code():
     from koi.views import status
 

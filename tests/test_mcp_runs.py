@@ -137,7 +137,7 @@ def test_secret_env_is_model_auth_plus_listed_names(cfg):
     e, t = _run_builder(cfg)
     s = _specs(e)["builder"]
     assert s.secret_env == ["CLAUDE_CODE_OAUTH_TOKEN", "DOCS_KEY", "WEB_TOKEN"]
-    assert not {"GITHUB_TOKEN", "GH_TOKEN", "TELEGRAM_BOT_TOKEN"} & set(s.secret_env)
+    assert not {"GITHUB_TOKEN", "GH_TOKEN"} & set(s.secret_env)
     assert _specs(e)["reviewer"].secret_env == ["CLAUDE_CODE_OAUTH_TOKEN"]
 
 

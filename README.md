@@ -52,7 +52,7 @@ open http://localhost:7777
 
 `koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI). kAI itself runs only on Claude: without a Claude login, `koi init` asks a few short questions instead, and the team works without it.
 
-From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
+From then on, the only thing koi needs from you is ideas: in the dashboard or with `koi idea "…"`. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 
 ## How it works
 
@@ -70,13 +70,13 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, hotfix lane, CI parity
 - [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
-- [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram
-- [At a glance: more](docs/glance-more.md): the same look for doctor, jobs, dashboard and Telegram
+- [At a glance](docs/glance.md): the approved short, visual look for the terminal and dashboard
+- [At a glance: more](docs/glance-more.md): the same look for doctor, jobs and dashboard
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
-- [Commands and Telegram](docs/cli.md)
+- [Commands](docs/cli.md)
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Where koi keeps things](docs/storage.md)

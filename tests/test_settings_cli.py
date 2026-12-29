@@ -87,9 +87,9 @@ def test_secret_prompt_uses_getpass(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr(getpass, "getpass", lambda p="": "tg-token")
     monkeypatch.setattr(builtins, "input", lambda p="": pytest.fail("secret asked with input()"))
-    code, out, err = run(capsys, "config", "set", "TELEGRAM_BOT_TOKEN")
+    code, out, err = run(capsys, "config", "set", "GEMINI_API_KEY")
     assert code == 0 and "tg-token" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["TELEGRAM_BOT_TOKEN"] == "tg-token"
+    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "tg-token"
 
 
 def test_missing_value_without_tty_is_usage_error(proj, capsys):
@@ -203,13 +203,14 @@ def test_interactive_secret_hidden(proj, capsys, monkeypatch):
 
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     groups = list(settings.GROUPS)
-    notif = [s.key for s in settings.all_settings("notifications")]
-    answers = iter([str(groups.index("notifications") + 1), str(notif.index("TELEGRAM_BOT_TOKEN") + 1), "1", "n"])
+    group = settings.find("GEMINI_API_KEY").group
+    keys = [s.key for s in settings.all_settings(group)]
+    answers = iter([str(groups.index(group) + 1), str(keys.index("GEMINI_API_KEY") + 1), "1", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))
     monkeypatch.setattr(getpass, "getpass", lambda p="": "hidden-tok")
     code, out, err = run(capsys, "config")
     assert code == 0 and "hidden-tok" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["TELEGRAM_BOT_TOKEN"] == "hidden-tok"
+    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "hidden-tok"
 
 
 def test_show_origin_and_chain(proj, capsys):

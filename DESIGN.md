@@ -9,7 +9,7 @@
 
 ## 1. Vision
 
-You write a goal ("add dark mode", "fix the login bug"). koi turns it into tickets, assigns them to agents (builder, UI/UX, reviewer), runs them in containers, and reports progress on Telegram. A human approves what matters, such as merges, deploys and anything risky. Everything else runs on its own, including overnight and while you're away.
+You write a goal ("add dark mode", "fix the login bug"). koi turns it into tickets, assigns them to agents (builder, UI/UX, reviewer), runs them in containers, and reports progress on the dashboard. A human approves what matters, such as merges, deploys and anything risky. Everything else runs on its own, including overnight and while you're away.
 
 The first project koi works on is **koi itself**.
 
@@ -53,7 +53,7 @@ The first project koi works on is **koi itself**.
 
 ```
             ┌─────────────────────┐        ┌──────────────┐
-  Human ───►│  Telegram bot       │◄──────►│              │
+  Human ───►│  Dashboard, CLI     │◄──────►│              │
   (phone)   └─────────────────────┘        │              │
                                            │ COORDINATOR  │
   Human ───► Board (markdown tickets) ◄───►│  (Python)    │──► SQLite (runs, costs, events)
@@ -86,7 +86,7 @@ The first project koi works on is **koi itself**.
 | **Budget Manager** | Tracks spend and usage limits; decides how many agents may run | No |
 | **Runner** | Starts, watches, stops agent containers (Docker or Kubernetes) | No |
 | **Agent container** | Runs one role on one ticket, then exits | Yes |
-| **Notifier** | Telegram messages and commands | No (summaries come from the Brain) |
+| **Notifier** | Event log and console lines | No (summaries come from the Brain) |
 | **Store** | SQLite: runs, costs, events, pause state | — |
 | **Dashboard** (v2) | Local web page: live agents, logs, costs, resources, on/off | — |
 
@@ -148,7 +148,7 @@ Implement DockerRunner that satisfies the Runner interface from T-001.
 - 2026-12-08 10:40 builder: planned, built and checked → handoffs/T-002/01-builder.md
 ```
 
-Humans may edit anything except the fields the coordinator owns (`status`, `attempts`, `branch`, `pr`, `updated`, `## Log`). To move a ticket by hand, use a Telegram command or set `status:` in the file. The coordinator checks every change.
+Humans may edit anything except the fields the coordinator owns (`status`, `attempts`, `branch`, `pr`, `updated`, `## Log`). To move a ticket by hand, use a `koi` command or set `status:` in the file. The coordinator checks every change.
 
 ### State machine
 
@@ -169,7 +169,7 @@ Humans may edit anything except the fields the coordinator owns (`status`, `atte
 | `in_progress` | builder / uiux | Branch pushed and handoff written → `review`, or the next coding role of a build sequence (`build_roles` in the builder's result, e.g. builder then uiux; ticket meta `then_roles`) continues on the same branch |
 | `review` | reviewer | Approved → `ready_to_merge`; changes requested → `in_progress` |
 | `ready_to_merge` | Coordinator, or **Human** with `git.auto_merge` off | Checks of the merged code pass and it lands, or the human merges the PR → `done` |
-| `needs_human` | **Human** | Human answers on Telegram or edits the ticket |
+| `needs_human` | **Human** | Human answers in the dashboard or edits the ticket |
 | `paused` | Coordinator | Budget or usage available again → previous status |
 | `done` | — | — |
 
@@ -184,7 +184,6 @@ It runs as one long-lived process. It is **event-driven, never polling an AI**:
 - **File watcher** on the board: tickets created or edited.
 - **Runner events**: run finished, failed or timed out.
 - **Timer** (every 30 s): check for timeouts, budget resets and scheduled resumes.
-- **Telegram commands**.
 
 Each event runs one step:
 
@@ -225,7 +224,7 @@ Every decision the engine takes writes one row to the `decisions` table of `stat
 |---|---|---|
 | A run failed or timed out | Haiku | `retry` / `replan` / `needs_human`, plus one sentence why |
 | A ticket has `role: auto` or `model: auto` | Haiku | Role and model choice |
-| Daily summary (or `/summary`) | Haiku | A short Telegram message |
+| Daily summary (`koi digest`) | none | Short lines |
 | A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **builder**, which plans and builds it, or splits it into tickets only when the parts are independent or one ticket would exceed ~15 turns; each new ticket carries a `split_reason` that is stored in its front matter and in the `split` decision |
 
 The Brain gets small, fixed prompts with only the facts it needs (ticket front matter, last handoff, error tail). It never reads the whole repo.
@@ -325,11 +324,11 @@ billing:
     per_ticket_usd: 5
     per_day_usd: 30
     per_month_usd: 400
-  warn_at: 0.8          # Telegram warning at 80 % of any cap
+  warn_at: 0.8          # warning at 80 % of any cap
 ```
 
 - Cost comes from each run's result (`total_cost_usd`), stored per ticket, role, model and day.
-- When a cap would be crossed, no new runs start. Running ones finish (each is already limited by max turns). Affected tickets go to `paused` with the reason "budget", and Telegram tells you.
+- When a cap would be crossed, no new runs start. Running ones finish (each is already limited by max turns). Affected tickets go to `paused` with the reason "budget", and koi says so.
 - Day and month caps reset on schedule. Paused tickets resume on their own.
 
 ### Subscription mode (solo developers)
@@ -361,10 +360,10 @@ The Budget Manager runs this **before starting each run** and at least every 5 m
 #### Behaviour
 
 - **Throttle:** `allowed_parallel` shrinks as `session %` or `week %` approaches `1 - reserve_for_me`. Example with `reserve_for_me: 0.3`: full speed below 50 %, 1 agent between 50 % and 70 %, none above 70 %. The thresholds can be set in config.
-- **Pause:** when no agent is allowed (or a run ends with a usage-limit error), active runs stop cleanly. Branches are already pushed at each commit. Tickets go to `paused` with the **reset time read from `/usage`**, and Telegram says something like "Session limit at 70 %, resuming at 15:10."
+- **Pause:** when no agent is allowed (or a run ends with a usage-limit error), active runs stop cleanly. Branches are already pushed at each commit. Tickets go to `paused` with the **reset time read from `/usage`**, and koi says something like "Session limit at 70 %, resuming at 15:10."
 - **Resume:** at the reset time, the coordinator runs `/usage` again (free). If there's room, paused tickets go back into the queue. The interrupted stage restarts from its handoff plus the branch state, optionally continuing the same Claude session with `--resume <session_id>`.
 - **Reboot or crash of the host:** `run.sh` always writes `out/exit_code`. A run that is gone with neither that file nor a `result.json` was killed from outside, so it is marked `interrupted` (`host_restart`), its work is saved, and the stage restarts without counting an attempt. Three such runs in a row count as a failure.
-- **Weekly limit:** this is treated like the session limit, but it can mean pausing for days. Telegram says so clearly, and offers `/resume --force` for users who accept eating into their own share.
+- **Weekly limit:** this is treated like the session limit, but it can mean pausing for days. koi says so clearly, and offers `koi resume --force` for users who accept eating into their own share.
 
 #### Two billing shapes for subscriptions
 
@@ -402,7 +401,7 @@ These are built into the design, not left as advice:
 6. Fail fast on repeated failure (same error twice → human).
 7. Role prompts are stable for caching. Variable data goes in the user prompt, never the system prompt.
 8. Agents never talk to each other directly. They communicate only through tickets and handoffs.
-9. **Cost per ticket is always visible** (Telegram `/cost`, dashboard). This is how we check that koi really is efficient.
+9. **Cost per ticket is always visible** (`koi cost`, dashboard). This is how we check that koi really is efficient.
 
 ---
 
@@ -438,33 +437,6 @@ Both runners use the **same agent image** (`koi-agent`: Debian slim + git + Node
 
 ---
 
-## 10. Telegram
-
-The bot talks **only to chat IDs in `telegram.allowed_chat_ids`**. Messages from anyone else are ignored and logged.
-
-**Notifications** (each type can be switched on or off):
-- Ticket needs you (`needs_human`, `ready_to_merge`), with the reason and the PR link
-- Budget warning or cap reached; usage limit hit and resume time
-- Daily summary: done, in progress, blocked, cost
-- Run failures (optional, can be noisy)
-
-**Commands:**
-
-| Command | Does |
-|---|---|
-| `/status` | Active runs, queue, paused, waiting for you |
-| `/goal <text>` | Create a goal → backlog ticket for the builder |
-| `/ticket T-012` | Show ticket and latest handoff |
-| `/approve T-012` · `/reject T-012 <why>` | Answer a `needs_human` question |
-| `/pause` · `/resume` | All of koi (or `/pause T-012`) |
-| `/cost [today\|month\|T-012]` | Spend and usage |
-| `/stop` | Stop all runs now (kill switch) |
-| `/summary` | Summary on demand |
-
-Merging stays on GitHub. Telegram links to the PR but does not merge.
-
----
-
 ## 11. Trust and safety
 
 | Risk | Protection |
@@ -474,7 +446,6 @@ Merging stays on GitHub. Telegram links to the PR but does not merge.
 | Prompt injection through ticket, issue or web text | Role prompts state that ticket text is data. Tool allowlists per role are enforced by the CLI, not by the prompt. Risky actions are not available to agents at all. |
 | Risky actions (deploy, delete, spend, contact people) | Not in any role's allowed tools. If a plan needs one, the agent sets `needs_human`. |
 | Runaway cost or loops | Max turns, timeouts, per-ticket, day and month caps, same-failure rule, `/stop` kill switch. |
-| Strangers controlling the bot | Telegram allowlist by chat ID. |
 | koi editing its own safety rules | Changes to `roles/`, `koi.yaml` defaults, or code under `coordinator/budget` and `coordinator/safety` are **always** `needs_human`, even after the human merges. |
 
 The ability to give more autonomy (for example auto-merge for docs-only changes) comes later. It will be opt-in, per path, and off by default.
@@ -513,13 +484,9 @@ roles:
   uiux:       { model: sonnet, max_parallel: 1 }
   reviewer:   { model: sonnet }
 
-telegram:
-  allowed_chat_ids: [123456789]
-  notify: [needs_human, ready_to_merge, budget, usage_limit, daily_summary]
-  daily_summary_at: "21:00"
 ```
 
-Secrets (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `TELEGRAM_BOT_TOKEN`) go in `.env` files (`~/.koi/config/secrets.env`, shared, and `~/.koi/config/projects/<project>.env`, which overrides it; the real environment overrides both), never in `koi.yaml`.
+Secrets (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`) go in `.env` files (`~/.koi/config/secrets.env`, shared, and `~/.koi/config/projects/<project>.env`, which overrides it; the real environment overrides both), never in `koi.yaml`.
 
 ---
 
@@ -539,7 +506,6 @@ koi/
     docker.py
     kubernetes.py
   notifier/
-    telegram.py
   agent-image/
     Dockerfile
     entrypoint.sh      # builds the claude -p call from env, writes /out
@@ -555,7 +521,7 @@ koi/
   README.md
 ```
 
-Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `docker` SDK, `kubernetes` client, `python-telegram-bot`, SQLite. Agents run the **Claude Code CLI** in headless mode inside the container. The CLI already gives tool allowlists, sessions, `--resume` and cost in its output, so koi doesn't re-implement an agent loop.
+Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `docker` SDK, `kubernetes` client, SQLite. Agents run the **Claude Code CLI** in headless mode inside the container. The CLI already gives tool allowlists, sessions, `--resume` and cost in its output, so koi doesn't re-implement an agent loop.
 
 ---
 
@@ -572,7 +538,6 @@ Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `do
 - Scheduler with parallel runs, dependencies, priorities and per-role limits
 - Loop and failure rules; Brain triage
 - API budget caps; subscription pause and auto-resume
-- Telegram bot (notifications and commands)
 - **Done when:** koi works through a goal of about 5 tickets overnight, survives a usage-limit pause, and you follow it all from your phone.
 
 ### v2: "you can see it and scale it"
@@ -623,7 +588,7 @@ Where the first implementation chose differently from the sections above, and wh
 
 | Topic | Plan | v0 does | Why |
 |---|---|---|---|
-| Dependencies | docker SDK, kubernetes client, watchfiles, python-telegram-bot, pydantic | **Only PyYAML.** Docker through the `docker` CLI, Telegram through the Bot HTTP API (`urllib`), config as dataclasses | Easier install, fewer things to break |
+| Dependencies | docker SDK, kubernetes client, watchfiles, pydantic | **Only PyYAML.** Docker through the `docker` CLI, config as dataclasses | Easier install, fewer things to break |
 | Board watching | File watcher | The engine re-reads the board every tick (5 s) | Tickets are tiny. Simpler, and no tokens either way. |
 | Git and secrets | Agents push their branch | **The coordinator does all git work on the host.** It prepares each run's checkout from the host repo, collects the branch afterwards, and pushes only after tests pass | Agent containers never hold a GitHub credential. Pushing uses your normal git login; `GITHUB_TOKEN` is needed only to open PRs (otherwise koi sends a compare link). |
 | Runners | Docker, Kubernetes | Docker plus a **LocalRunner** (`runner.kind: local`) that runs `claude` on the host with your normal login | You can try koi in 5 minutes without Docker or a token. It's less isolated, and the docs say so. Kubernetes is still on the roadmap. |
@@ -648,7 +613,7 @@ The goal is that the human only brings ideas.
 | Who decides | The builder is the product owner. Agent questions (`needs_human`) and tickets stuck after `max_attempts` failures or `max_bounces` rejections go back to the builder with a coordinator handoff explaining why (up to `max_replans`). A human is asked only when the builder can't continue, or for `human_only` questions: money, security, legal, privacy, irreversible or public actions. |
 | Merging | `git.auto_merge`: the merge happens in a scratch checkout of the **latest** base (`--no-ff`, message starts with the ticket id). `commands.verify` runs on the merged tree in the agent image (no credentials). The base is `git.work_branch` (default `koi/dev` for new projects; without it work == `release_branch`). A missing work branch is created from `git.release_branch` on the first tick and before each merge, and pushed if there is a remote; an existing one is never reset. Releases to the release branch are a separate step (see Releases). Then a normal (never forced) push of the work branch, branch deletion, and a fast-forward of the host checkout if it is clean and on the base. A failing check is a "bounce" back to the builder, with the details in a handoff. A merge conflict is not a bounce (it is not the builder's fault): conflicts only in `CHANGELOG.md` or `merge=union` files are resolved by the coordinator (`git merge-file --union`); others escalate cheaply (T-069, `limits.conflict_resolver`): `gitops.merge_keep_conflict` leaves the scratch checkout mid-merge; `conflicts.apply_rules` (no AI) handles union files, `git.conflict_rules` and lockfiles (base side + regenerate via `runner.run_command`, skipped when the tool is missing); what remains goes to a `resolver` run started directly by `Engine._start_resolver` (honours pause, the budget gate and `roles.resolver.max_parallel`, else the merge is retried at the next sync) whose `repo/` IS the moved merge checkout and whose `ctx/` holds only `conflicts.md`, `tickets.md`, `prompt.md`, `system.md` (no `_common.md`). `_finish_resolver` checks one merge commit of (base, branch) without markers, then `_merge_from` continues with the remaining group members, `commands.verify` and the push. A failed try or failed verify pushes nothing and retries one tier up (`RESOLVER_TRIES` = 2, state key `resolver:<ticket>`); then the builder rebases and the conflict counts in `conflicts`, which escalates to `needs_human` at `limits.max_conflict_retries` (default 3). `_check_conflicts` skips review/testing tickets when auto_merge and the resolver are on (merge() handles them); otherwise `_conflict(t, why, base_sha)` keeps `conflict_base:<id>` and does not count a conflict whose base sha changed since the last one (`conflict_races:<id>`, cap 3x the limit -> `needs_human`) (T-186). Changes outside the hunks (`conflicts.extra_changes`) set `resolution_extra` and add a `Resolution diff` handoff; merges are final, so this never blocks. Each resolution is a `conflict` event. `koi init`/`koi project new` add `CHANGELOG.md merge=union` to `.gitattributes`. |
 | Integrate early | `git.integrate_early` (default true): at the end of `Engine.merge`, `Engine.integrate_early` calls `gitops.update_branch` for every other ticket with a branch in in_progress/review/testing/ready_to_merge/needs_human/paused: in a scratch workspace it merges the work branch INTO the ticket branch (merge, not rebase, so pushed history stays valid; a branch with no own commits is fast-forwarded), resolves union files, then moves the host branch forward only (`advance_local_branch`) and pushes it without `+` or lease when it is already on the remote. A real conflict changes nothing and sets `conflict_with_base` (cleared on the next clean update or merge). Tickets with an active run are skipped and kept in the `integrate_pending` state key; `check_runs` retries them right after their run finishes. Status never changes: review/test results stay valid because `commands.verify` runs on the merged code at merge time. Every failure is only an `integrate_*` event; the triggering merge has already succeeded. |
-| Releases | `Engine.release` (CLI `koi release`, Telegram `/release`, or `auto_release` in the tick after scheduling) works in a scratch checkout of the work branch: merge release-branch-only commits (hotfixes) back as `Merge <release> (<last tag or sha>) into <work>`, abort on a real conflict; version from `CHANGELOG.md` `## Unreleased` (BREAKING major, add/new/feat/support/introduce minor, else patch; first `0.1.0`; `--version` must be greater); `koi/release.py` (pure) bumps `pyproject.toml`/`package.json`(+lock via npm)/`Cargo.toml` and rolls the changelog; commit `Release prep vX.Y.Z` on the work branch; check the release branch is an ancestor; one `--no-ff` merge commit `Release vX.Y.Z` (body = changelog notes) of the work tip onto the release tip, so `--first-parent` lists releases and both branches end identical; `commands.verify` on that merge commit; annotated tag on it; one `git push --atomic` of release branch, work branch and tag without `+` or lease, so the remote only accepts fast-forwards (local-only repos: forward-only `update-ref`/`merge --ff-only`). Nothing is published before every step passed; a refused push deletes the local tag. Auto: `git.release: auto`, no active runs, tickets in the `unreleased_tickets` state key (appended when koi merges or sees a merge on the remote, cleared on release), and a release rule fired (idle, hotfix, a finished feature, or `release_every`; feature and `release_every` after `release_debounce_minutes` without a merge; only an incomplete `ships_with` group blocks). Failures set `release_failed_at` (retry after `remote_sync_minutes`) and notify once per distinct message, so there is no retry storm. |
+| Releases | `Engine.release` (CLI `koi release`, or `auto_release` in the tick after scheduling) works in a scratch checkout of the work branch: merge release-branch-only commits (hotfixes) back as `Merge <release> (<last tag or sha>) into <work>`, abort on a real conflict; version from `CHANGELOG.md` `## Unreleased` (BREAKING major, add/new/feat/support/introduce minor, else patch; first `0.1.0`; `--version` must be greater); `koi/release.py` (pure) bumps `pyproject.toml`/`package.json`(+lock via npm)/`Cargo.toml` and rolls the changelog; commit `Release prep vX.Y.Z` on the work branch; check the release branch is an ancestor; one `--no-ff` merge commit `Release vX.Y.Z` (body = changelog notes) of the work tip onto the release tip, so `--first-parent` lists releases and both branches end identical; `commands.verify` on that merge commit; annotated tag on it; one `git push --atomic` of release branch, work branch and tag without `+` or lease, so the remote only accepts fast-forwards (local-only repos: forward-only `update-ref`/`merge --ff-only`). Nothing is published before every step passed; a refused push deletes the local tag. Auto: `git.release: auto`, no active runs, tickets in the `unreleased_tickets` state key (appended when koi merges or sees a merge on the remote, cleared on release), and a release rule fired (idle, hotfix, a finished feature, or `release_every`; feature and `release_every` after `release_debounce_minutes` without a merge; only an incomplete `ships_with` group blocks). Failures set `release_failed_at` (retry after `remote_sync_minutes`) and notify once per distinct message, so there is no retry storm. |
 | Self-update | `git.self_update` (koi's own repo only): after a merge has fast-forwarded the checkout koi runs from, the supervisor checks that the new code imports, runs `python -m koi smoke` with it (read-only: no DB, no migration, no mkdir; JSON status of every project's config and board; exit 1 when `koi.yaml` does not load) and requires every project it has loaded to report `ok` (otherwise: no restart, one `error` notice per checkout HEAD, old code keeps running; 60 s timeout), then exits its loop and `exec`s itself. Agent containers keep running and the new process adopts them from SQLite. When install.sh installed koi (`~/.koi/state/install.json`), the supervisor first runs `koi update` logic (`koi/lifecycle.py`: latest semver tag or `main`, the recorded uv/pipx/venv method, image rebuild only on a `koi.code` label change) instead of relying on the checkout. With `work_branch != release_branch` only a successful `release()` triggers it (merges land on the work branch), and only when koi's checkout is on the release branch at the release commit. |
 | Install lifecycle | `koi update` / `koi system uninstall` (`koi/lifecycle.py`): pure planning (source selection, install argv, ordered uninstall `Step`s) plus executors with an injectable `run`, so tests need no Docker, network or pip. Uninstall deletes only paths inside `~/.koi` or the recorded `koi` path and keeps `~/.koi` unless asked. |
 | Models | `models.small/medium/large` (default haiku/sonnet/opus). The builder writes `complexity` and `risk` (`normal|sensitive`) per ticket. A sensitive ticket gets at least the medium tier for every role (so its reviewer is never on the cheapest model); after a replan caused by a model-quality failure the failing role keeps its tier as a floor (`min_tiers[role]`, T-290; the old `min_tier` is still read), which steps one tier down after each success; other failures reset to normal routing. Only model-quality outcomes count for escalation and floors (T-335): infra outcomes (`infra`, `start_failed`, `host_restart`, `stopped`, `limit`, `no_credential`, start exceptions) go through `Engine._infra_fail` (no attempt, no judging, 3 in a row to a human) and `Engine.drop_infra_floors` removes floors that came only from them (no finished or non-infra failed run of that role) once per process; `koi retry` resets `infra_failures`. `models.routing[role][complexity]` gives a tier. `models.quality_bias` (T-388, `src/koi/quality_bias.py`; default `quality`) puts builder and reviewer on the large tier for medium and large tickets, and learning never goes below it there, except for the explored share (T-581); explicit routing wins. The table below the bias gives the builder the medium tier for every size, so `cost` and `balanced` really build medium tickets there. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. Learning (T-075, `models.learning`, `src/koi/modelstats.py`): the engine judges runs (`runs.quality` 1/0/NULL: bounce, replan, failure, merge-time failure → 0; merged without trouble → 1; interrupted runs are never judged) and `Engine.choose_model` picks the cheapest tier whose recency-weighted success rate is within `max_worse` of the best (≥ `min_samples` each), with a small `explore_rate` of trying one tier down. Sensitive tickets never go below the default; escalation and the kept floor lift the tier, mark the run `runs.escalated` and keep it out of the stats (as are out-of-turns runs); the reason is stored in `runs.model_reason`. T-358: the last allowed attempt always runs one tier up (`_tier_index`); a stall (out of turns, no progress) raises the role's floor one tier for the next run (`_stall_escalation`, ticket meta `floor_why[role]` says why), and a re-plan with "without progress" keeps it. T-580 (`src/koi/fix_rounds.py`): a review whose `finding_kinds` are all small leaves `fix_round` (`run`, `kinds`) on the ticket, and `_model_plan` gives the next build run the medium tier instead of the large one, once per plan; such runs (`small fix:`) stay out of the learned scores and of `escalation.origin`. T-581: the first build of a lifted medium ticket of normal risk explores the medium tier with chance `explore_rate` (`_first_normal_build`, `choose(explore_lifted=)`), until that tier has `min_samples` judged runs; a retry goes to the strongest tier, without a cheap fix round, and the default never switches by itself. |

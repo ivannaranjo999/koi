@@ -1,4 +1,4 @@
-"""The texts about tickets: status icons, decisions, conflict resolutions, Telegram's `/status` and `/show`.
+"""The texts about tickets: status icons, decisions, conflict resolutions.
 
 Every function returns plain text and never prints. `ops.py` re-exports every name; callers use `ops`."""
 
@@ -8,13 +8,12 @@ import datetime as dt
 
 from koi import times
 from koi.board import Board
-from koi.same_files import shares_lines
 from koi.store import Store
 from koi.ticket_times import merge_timings
 
 
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
-    """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
+    """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI and web."""
     try:
         ts = dt.datetime.fromisoformat(d["ts"]).astimezone().strftime("%m-%d %H:%M")
     except (KeyError, ValueError, TypeError):
@@ -65,41 +64,6 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
             out.append(f"  unreleased lines: {len(data.get('lines') or [])}; open children: {data.get('open_children') or {}}")
             out.append("  (the model was not asked)")
     return "\n".join(out)
-
-
-def status_text(*args, **kwargs) -> str:
-    """Telegram's `/status`: `views.chat.status_text` (imported here: it uses the views, which use ops)."""
-    from koi.views import chat
-
-    return chat.status_text(*args, **kwargs)
-
-
-def show_text(cfg, board: Board, store: Store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
-    t = board.get(tid)
-    lines = [f"requested by: {t.requested_by}"] if t.requested_by else []  # absent on old tickets: no line
-    lines.append(t.text())
-    lines += shares_lines(cfg.repo, board.tickets(), t, cfg.workflow)
-    hs = board.handoffs(t.id)
-    if hs:
-        lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
-    decs = store.decisions(t.id, decisions)
-    if decs:
-        lines.append(f"--- decisions, newest first (more: koi show {t.id} -n 20) ---")
-        for d in decs:
-            lines.append(f"  {decision_text(d, ticket=False)}")
-            if mt := merge_timing_text(d):
-                lines.append("      " + mt)
-        if resolver:
-            lines.append(f"  {resolver}")
-    runs = store.runs(t.id, 10)
-    if runs:
-        lines.append("--- runs ---")
-        for r in runs:
-            lines.append(f"  run {r['id']} {r['role']:<10} {r['status']:<11} {r['outcome'] or '':<14} "
-                         f"${r['cost_usd'] or 0:.2f} turns={r['num_turns']} {r['workdir']}")
-            if r["model_reason"]:
-                lines.append(f"      model {r['model']}: {r['model_reason']}")
-    return "\n".join(lines)
 
 
 def resolution_text(r: dict) -> str:

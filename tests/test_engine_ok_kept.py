@@ -40,8 +40,8 @@ def approved(cfg):
 
         e = make_engine(cfg, agent)
         e.asked = []
-        e.notify = lambda msg, tid=None, kind="notice", push=True, short="": (
-            e.asked.append((msg, short)) if "waits for your OK" in msg else None)
+        e.notify = lambda msg, tid=None, kind="notice": (
+            e.asked.append((msg,)) if "waits for your OK" in msg else None)
         t = e.board.create("Card", status="planned", role="uiux" if when == "design" else "programmer")
         run_until_quiet(e, 8)
         assert e.board.get(t.id).meta["gate"]["head"] and len(e.asked) == 1

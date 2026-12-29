@@ -133,7 +133,7 @@ $("again").addEventListener("submit", (e) => {
       if (!r.ok) return trouble(r, "again-msg", "");
       request = (await r.json()).request;
       stage();
-      say("again-msg", "If this phone is paired, its code is now on the computer (the Phone button, or koi status) and in Telegram if you use it. No code? Start over, or pair it as a new phone.");
+      say("again-msg", "If this phone is paired, its code is now on the computer (the Phone button, or koi status). No code? Start over, or pair it as a new phone.");
       $("again-code").focus();
       return;
     }

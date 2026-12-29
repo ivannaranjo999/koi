@@ -118,7 +118,7 @@ git:
   release_branch: main
 ```
 
-On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release with `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
+On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release with `koi release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
 ## Skills
 
@@ -178,7 +178,7 @@ steers the agents that get the skill. koi runs nothing of it, but an agent may l
 
 ## Commit credit
 
-Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard or Telegram, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email). `koi show T-N --full` prints a `requested by: Name <email>` line when the ticket has one, and the dashboard ticket drawer shows the name with the email as a tooltip (the name is shown as plain text).
+Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email). `koi show T-N --full` prints a `requested by: Name <email>` line when the ticket has one, and the dashboard ticket drawer shows the name with the email as a tooltip (the name is shown as plain text).
 
 `git.commit_identity` (`human-author` default, `koi-author`, `off`) decides who authors commits: `human-author` makes the requester the author (or `git.co_author`, or the repo's git user, when a ticket has none) with `Co-authored-by: koi <koi@localhost>`; `koi-author` keeps koi as author and credits the requester as co-author (the pre-0.3.3 behaviour); `off` adds no credit. It applies to agent commits (the container gets `GIT_AUTHOR_*` = the human, `GIT_COMMITTER_*` stay koi), merge commits, hotfix merges and merge-back. The `Release vX` commit is authored by the project human (the repo's git identity, i.e. whoever runs `koi release`) with koi and every requester of the released tickets as co-authors, once each. Without any git identity koi stays the author, nothing is invented. Old tickets without `requested_by` use the repo's git identity; history is never rewritten. The only emails that appear are from git config, settings, or `koi@localhost`. Helpers live in `coauthor.py`.
 

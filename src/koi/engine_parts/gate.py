@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import times
-from koi import executors, ops, outage, pause_check, push_text, quiet_events, runner_health, tool_hold
+from koi import executors, ops, outage, pause_check, quiet_events, runner_health, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -33,8 +33,7 @@ class GateMixin:
         hint = runner_health.hint_for(problem)
         if runner_health.close_gate(problem, now):
             self.notify(f"Docker cannot start containers: {problem.reason}. Likely fix: {hint}. koi stopped "
-                        "starting runs and retries by itself.", tid, kind="infra",
-                        short=push_text.no_docker(problem.reason, hint))
+                        "starting runs and retries by itself.", tid, kind="infra")
             self.store.event("runner_gate", f"closed: {problem.kind}: {problem.reason}", tid)
             self._decide("start", "wait", f"Docker cannot start containers: {problem.reason}", tid)
             try:
@@ -57,8 +56,7 @@ class GateMixin:
             ok, detail = runner_health.probe(self.cfg.runner.image, timeout=30)
             if ok:
                 if runner_health.open_gate():
-                    self.notify("Docker works again: koi resumes runs.", kind="resume",
-                                short=push_text.running(why="docker works again"))
+                    self.notify("Docker works again: koi resumes runs.", kind="resume")
                     self.store.event("runner_gate", "opened: probe succeeded")
                     n = len(runner_health.cleanup_failed())
                     self.store.event("runner_gate", f"removed {n} failed container(s)")
@@ -84,7 +82,7 @@ class GateMixin:
         wait = f"{outage.text(tool)} ({why}). Its runs start again at {times.token(until)}"
         if first:
             self.notify(f"{wait[0].upper()}{wait[1:]}; koi retries by itself and no attempt is counted.", tid,
-                        kind="ai_outage", short=push_text.ai_outage(tool, until))
+                        kind="ai_outage")
         self.store.event("outage_gate", wait, tid)
         self._decide("start", "wait", wait, tid)
         return True
@@ -132,11 +130,10 @@ class GateMixin:
             self._usage_warned = True
             self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
                         "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
-                        kind="budget", short=push_text.usage_unknown())
+                        kind="budget")
         elif not unknown and self._usage_warned:
             self._usage_warned = False
-            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget",
-                        short=push_text.usage_readable())
+            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if quiet_events.event(self.store, "budget", f"{gate.allowed}: {quiet_events.without_numbers(gate.reason)}",
                               gate.reason):
             text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
@@ -147,7 +144,7 @@ class GateMixin:
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"
             if not self.store.get(key):
                 self.store.set(key, "1")
-                self.notify(f"Budget warning: {warning}", kind="budget", short=push_text.spend(warning))
+                self.notify(f"Budget warning: {warning}", kind="budget")
 
     def _note_timing(self) -> None:
         """Log one event when a used window has no reset time (pacing falls to 1 agent) or its timing
@@ -168,8 +165,7 @@ class GateMixin:
         The limit of a tool other than claude says nothing about Claude: it holds only that tool's runs."""
         if tool and self._tool_unmetered(tool):
             until = tool_hold.hold(self.store, tool)
-            self.notify(f"{tool}: usage limit reached. Its runs start again at {times.token(until)}.", kind="pause",
-                        short=push_text.tool_paused(tool, until))
+            self.notify(f"{tool}: usage limit reached. Its runs start again at {times.token(until)}.", kind="pause")
             return
         if hasattr(self.budget, "note_live"):
             self.budget.note_live(stats.limit)
@@ -188,21 +184,19 @@ class GateMixin:
         except ValueError:
             prev = None
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
-        info = self._set_pause(resume_at, gate, tool, hit)
+        self._set_pause(resume_at, gate, tool, hit)
         when = times.token(resume_at)
-        self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause",
-                    short=push_text.paused(info, pause_check.used(gate), resume_at))
+        self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause")
         if fresh:
             self._decide("pacing", "pause", f"{reason}; resuming at {when}")
         if fresh:
             self.send_digest()
 
-    def _set_pause(self, resume_at: dt.datetime, gate=None, tool: str | None = None, hit: bool = False) -> dict:
+    def _set_pause(self, resume_at: dt.datetime, gate=None, tool: str | None = None, hit: bool = False) -> None:
         """Store a usage pause and why (T-365: for every surface), without a word to anyone."""
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
         info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
         self.store.set("pause_info", json.dumps(info))
-        return info
 
     def _pause_goes_on(self) -> bool:
         """At the end of a usage pause: is there still no room? The end was an estimate and usage may have moved since,
@@ -236,7 +230,7 @@ class GateMixin:
         if until:
             self.store.set("paused_until", None)
             self.store.set("pause_info", None)
-            self.notify("Resuming after the pause.", kind="resume", short=push_text.running())
+            self.notify("Resuming after the pause.", kind="resume")
         return False
 
     # ---------------------------------------------------------- workflow

@@ -164,7 +164,7 @@ def test_the_tag_of_a_part_has_the_colour_of_its_group(page):
     page.evaluate("g => colourGroups(document.body, g)", GROUPS)
     tag, bar, other = page.evaluate("""() => { const t = partOfTag({parent:"T-1"}); document.body.append(t);
         const other = partOfTag({parent:"T-4"}); document.body.append(other);
-        return [getComputedStyle(t).borderTopColor, getComputedStyle(document.querySelector(".gbar i")).backgroundColor,
-                getComputedStyle(other).borderTopColor]; }""")
+        const edge = e => getComputedStyle(e).boxShadow.match(/rgb[^)]*[)]/)[0];  // the coloured left edge
+        return [edge(t), getComputedStyle(document.querySelector(".gbar i")).backgroundColor, edge(other)]; }""")
     assert tag == bar != other and page.locator(".partof").first.text_content() == "part of T-1"
     assert page.evaluate("partOfTag({parent:null})") is None

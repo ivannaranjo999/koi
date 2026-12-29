@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from koi import mcp as mcp_mod
-from koi import mcp_health, mcp_probe, push_text
+from koi import mcp_health, mcp_probe
 from koi.board import Ticket
 from koi.mcp_health_cli import HINTS
 
@@ -90,9 +90,8 @@ class McpGateMixin:
                 if kind == "down":
                     hint = HINTS.get(e.get("error_kind") or "", "see `koi mcp status`")
                     self.notify(f"MCP server {name} is down ({e.get('error_kind')}): stages "
-                                f"{', '.join(used[name])} wait. Fix: {hint}", kind="error",
-                                short=push_text.mcp_down(name, str(e.get("error_kind") or ""), hint))
+                                f"{', '.join(used[name])} wait. Fix: {hint}", kind="error")
                 else:
-                    self.notify(f"MCP server {name} works again", short=push_text.mcp_up(name))
+                    self.notify(f"MCP server {name} works again")
         except Exception as e:  # noqa: BLE001
             self.store.event("mcp_health", f"tick error: {type(e).__name__}: {e}")
