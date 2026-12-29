@@ -6,9 +6,10 @@ import subprocess
 
 import pytest
 
+from webpage import page_source
 from koi.web import assets
 
-HTML = assets.page_source()
+HTML = page_source()
 CSS = (assets.CSS_DIR / "phonebar.css").read_text()
 JS = (assets.JS_DIR / "barsheet.js").read_text()
 

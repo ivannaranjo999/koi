@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
-import time
 
 from koi import finished_branches, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
 from koi.board import BrokenTicketError, Ticket

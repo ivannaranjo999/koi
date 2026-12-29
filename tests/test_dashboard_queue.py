@@ -1,7 +1,7 @@
 """Queue tab and the Summary's Now and Next (T-332): static checks of the page, JS and CSS."""
 
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import re
 from pathlib import Path
 

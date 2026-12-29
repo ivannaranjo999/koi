@@ -4,7 +4,7 @@ from pathlib import Path
 
 from koi import glance, merge_queue, speed
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 
 HTML = page_source()
 JS = assets.js_bundle().decode()

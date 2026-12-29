@@ -1,5 +1,5 @@
 """Settings in their files: read, check, change and resolve them, for `koi config` and the dashboard. Importable
-(no CLI or web code). The one module callers import: it re-exports the rest of the settings code.
+(no CLI or web code). The rest of the settings code:
 
     settings_schema.py    what a `Setting` is: scopes, types, groups, labels, RESET
     settings_sections.py  the tables of settings, the single source of truth (add a setting here)

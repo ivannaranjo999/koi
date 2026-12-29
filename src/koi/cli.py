@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-import time  # noqa: F401  (tests patch cli.time.sleep)
 from pathlib import Path
 
 from koi import config as config_mod, paths, prompt
@@ -13,11 +12,8 @@ from koi.board import Board
 from koi.broken_tickets import BrokenTicketError
 from koi.dropped import StillDropped
 from koi.commands import init_cmd
-
 from koi.commands.cli_help import commands_hint
-from koi.commands.parser import (  # noqa: E402,F401
-    _hint_for, _build_parser,
-)
+from koi.commands.parser import _build_parser, _hint_for
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
 HINT = "Run without arguments in a terminal to be asked for them (see --no-input)."

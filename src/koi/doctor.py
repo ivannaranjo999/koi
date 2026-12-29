@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import shutil  # noqa: F401 - tests patch doctor.shutil
 import stat
-import sys  # noqa: F401 - tests patch doctor.sys
 import json
 import subprocess
 from dataclasses import dataclass
@@ -15,8 +13,8 @@ from koi import old_settings
 from koi import budget, codesize, gitops, paths, usage
 from koi import config as config_mod
 from koi.config import Config
-from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
-from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_layout,  # noqa: F401 - re-exported
+from koi.mcp_doctor import check_mcp
+from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_layout,
                                 check_routines, check_routing, check_tickets)
 from koi.runner_doctor import check_ci, check_runner
 from koi.skills_doctor import check_skill_use, check_skills

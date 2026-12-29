@@ -1,5 +1,5 @@
 """`requested_by` shown by `koi show` and in the dashboard ticket drawer (T-142)."""
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 import re
 

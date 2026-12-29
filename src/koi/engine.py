@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import datetime as dt
 import threading
-from pathlib import Path
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
+from pathlib import Path
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool

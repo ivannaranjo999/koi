@@ -1,8 +1,8 @@
 """Git plumbing. The coordinator does all git work that touches the host repo or the remote,
 so agent containers never need GitHub credentials.
 
-Callers import this module only. It owns the history questions (tags, merged tickets, unreleased commits) and
-`delete_branch`, and re-exports the rest: `gitcore` (run git, refs), `gitworkspace` (the scratch repo of a run),
+This module owns the history questions (tags, merged tickets, unreleased commits) and `delete_branch`. The rest is in
+`gitcore` (run git, refs), `gitworkspace` (the scratch repo of a run),
 `gitremote` (fetch, push, pull requests) and `gitmerge` (merges)."""
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
-"""`koi mcp import`: copy servers from personal MCP configs (split from mcp_cli.py). Shared helpers are called as `mcp_cli._x`."""
+"""`koi mcp import`: copy servers from personal MCP configs (split from mcp_cli.py). Helpers of `mcp_cli` are called as `mcp_cli._x`."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from koi import envedit, filewrite, prompt, settings
+from koi import cli_scope, envedit, filewrite, prompt, settings
 
 
 def _import_repo(pname: str | None) -> Path:
@@ -17,14 +17,13 @@ def _import_repo(pname: str | None) -> Path:
 
 def _pick(args, cands: list[dict]) -> list[dict]:
     """The candidates the user chose: by NAME arguments, or by number at a prompt. Never "all"."""
-    from koi import mcp_cli
 
     if args.names:
         chosen, seen = [], set()
         for n in args.names:
             hit = next((c for c in cands if c["name"] == n), None)
             if hit is None:
-                raise mcp_cli._fail(f"no candidate named {n!r} (run `koi mcp import` to see them)")
+                raise cli_scope.fail(f"no candidate named {n!r} (run `koi mcp import` to see them)")
             if n not in seen:
                 seen.add(n)
                 chosen.append(hit)
@@ -48,7 +47,7 @@ def _pick(args, cands: list[dict]) -> list[dict]:
 def cmd_import(args) -> int:
     from koi import mcp_cli, mcp_import
 
-    scope, pname = mcp_cli._scope(args)
+    scope, pname = cli_scope.scope(args)
     found, notes = mcp_import.discover(_import_repo(pname), Path.home(), getattr(args, "from_file", None))
     for n in notes:
         print(f"note: {n}", file=sys.stderr)
@@ -114,7 +113,7 @@ def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]
         for k, v in new.items():
             text = envedit.env_set(text, k, v)
     except ValueError as e:
-        raise mcp_cli._fail(str(e))
+        raise cli_scope.fail(str(e))
     filewrite.backup(where)
     filewrite.atomic_write(where, text, mode=0o600)
     print(f"saved {len(new)} secret value(s) to {where} (mode 600; values are never shown)")

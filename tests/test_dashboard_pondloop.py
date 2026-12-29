@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 
+from webpage import page_source
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -98,7 +99,7 @@ def test_labels_never_cover_each_other_or_the_text():
 
 
 def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
-    page = assets.page_source()
+    page = page_source()
     assert '<canvas id="pondWater" aria-hidden="true">' in page and '<canvas id="pondShoal" aria-hidden="true">' in page
     assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS

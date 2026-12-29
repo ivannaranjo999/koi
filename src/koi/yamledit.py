@@ -7,7 +7,7 @@ Shapes it cannot edit safely (flow mappings, multi-line scalars, anchors, tags, 
 `UnsupportedYaml`. After every edit the result is parsed again and must equal the expected data, so a
 file is never corrupted.
 
-`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`; both are re-exported here.
+`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`.
 """
 
 from __future__ import annotations

@@ -52,8 +52,3 @@ def js_bundle() -> bytes:
         out.append(f"// --- {part} ---\n".encode())
         out.append((JS_DIR / part).read_bytes())
     return b"".join(out)
-
-
-def page_source() -> str:
-    """index.html text plus the JS bundle: what tests grep when they assert on dashboard script text."""
-    return (STATIC / "index.html").read_text() + "\n" + js_bundle().decode()

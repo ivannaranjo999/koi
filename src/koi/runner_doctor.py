@@ -1,6 +1,6 @@
 """`koi doctor` checks for where runs happen: the runner (Docker, agent image), the parity runner and the CI commands.
 
-`koi.doctor` re-exports them; it is imported inside functions because it imports this module."""
+`koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 

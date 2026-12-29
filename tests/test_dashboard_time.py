@@ -1,7 +1,7 @@
 """One time format on the dashboard (T-113): browser locale via Intl, relative times on feeds."""
 
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import datetime as dt
 import json
 import os

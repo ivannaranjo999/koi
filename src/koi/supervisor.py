@@ -23,10 +23,8 @@ import datetime as dt
 import json
 import os
 import signal
-import subprocess  # noqa: F401  (tests patch it as `supervisor.subprocess`)
 import sys
 import threading
-import time  # noqa: F401  (tests patch it as `supervisor.time`)
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod

@@ -31,11 +31,14 @@ CASES = [
 ]
 
 
+MAX_LEN = 80  # a headline never needs more
+
+
 @pytest.mark.parametrize("cause,kw,want", CASES)
 def test_sentences_short_and_flat(cause, kw, want):
     got = reason.short(cause, **kw)
     assert got == want
-    assert len(got) <= reason.MAX_LEN and "(" not in got
+    assert len(got) <= MAX_LEN and "(" not in got
 
 
 def _gate(window, line=90, allowed=0, kind="stop_line", resume="2026-12-29T19:00:00+00:00"):
@@ -72,7 +75,7 @@ def test_every_limit_has_a_short_headline(code):
                                    "setting": "x.y", "text": "long text (x.y)"}])
     got = reason.limit(main, 10, 12)
     assert got.startswith("10 of 12 agents: ") and got.endswith(".")
-    assert len(got) <= reason.MAX_LEN and "(" not in got
+    assert len(got) <= MAX_LEN and "(" not in got
 
 
 def test_limit_wording():

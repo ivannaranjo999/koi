@@ -1,7 +1,7 @@
 """Releases: pick the next version, bump version files, roll the changelog. No git.
 
 The git side (merge-back of hotfixes, fast-forward, tag, push) lives in `Engine.release`; when to release is
-decided in `release_decide.py`, re-exported here. `ask_model` is the one model call.
+decided in `release_decide.py`. `ask_model` is the one model call.
 """
 
 from __future__ import annotations

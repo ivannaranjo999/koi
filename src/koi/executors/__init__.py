@@ -89,7 +89,7 @@ def register(executor: Executor) -> None:
 
 
 def _load_builtin() -> None:
-    from koi.executors import claude, codex, command, copilot, gemini, local_ai  # noqa: F401  (register themselves)
+    from koi.executors import claude, codex, command, copilot, gemini, local_ai
 
 
 def names() -> list[str]:

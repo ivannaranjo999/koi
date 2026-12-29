@@ -6,10 +6,11 @@ import subprocess
 
 import pytest
 
+from webpage import page_source
 from koi.web import assets
 
 JS = assets.js_bundle().decode()
-SRC = assets.page_source() + assets.css_bundle().decode()
+SRC = page_source() + assets.css_bundle().decode()
 ROUTING = JS[JS.index("const PLACES = {"):JS.index("function go(place, tab)")]
 
 # A page just big enough for applyRoute: every element is a stub, and history.replaceState is recorded.
@@ -86,7 +87,7 @@ def test_nothing_of_the_removed_pages_is_left():
 
 def test_unused_code_stays_out():
     """Every top-level name of the script is used somewhere, and every class or id in the stylesheet exists in the page."""
-    page = assets.page_source() + (assets.STATIC / "pair.html").read_text()
+    page = page_source() + (assets.STATIC / "pair.html").read_text()
     names = re.findall(r"^(?:async )?(?:function|const|let) ([\w$]+)", JS, re.M)
     assert [n for n in names if len(re.findall(rf"(?<![\w$]){re.escape(n)}(?![\w$])", page)) < 2] == []
     css = re.sub(r"/\*.*?\*/", "", assets.css_bundle().decode(), flags=re.S)

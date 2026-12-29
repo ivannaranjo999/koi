@@ -23,7 +23,7 @@ def unused_imports(source: str) -> list[str]:
             for a in node.names:
                 imported[a.asname or a.name.split(".")[0]] = node.lineno
         todo += ast.iter_child_nodes(node)
-    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     return [f"{line}: {name}" for name, line in sorted(imported.items(), key=lambda i: i[1]) if name not in used]
 
 

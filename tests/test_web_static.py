@@ -1,7 +1,7 @@
 """Static checks of the dashboard page (no browser): tab panes really hide."""
 
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import re
 
 from koi.web import server

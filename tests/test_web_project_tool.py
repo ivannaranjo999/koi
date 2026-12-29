@@ -6,6 +6,7 @@ import threading
 import pytest
 import yaml
 
+from webpage import page_source
 from koi import config as config_mod
 from koi import executors, first_tool, paths, tool_offer
 from koi.supervisor_parts.state_file import submit_request
@@ -161,7 +162,7 @@ def test_scan_never_blocks_a_tick_and_runs_every_few_minutes(home, monkeypatch):
 
 
 def test_the_form_has_the_picker():
-    page = assets.page_source()
+    page = page_source()
     assert 'id="newTool"' in page
     assert 'toolChoice("newTool")' in page
     assert assets.JS_PARTS.index("toolpick.js") < assets.JS_PARTS.index("main.js")

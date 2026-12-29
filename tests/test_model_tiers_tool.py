@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 import yaml
 
-from koi import config as config_mod, config_models, modelstats, projects, role_defaults, settings, settings_registry
+from koi import config as config_mod, modelstats, projects, settings, settings_registry
 from koi.config import ModelsConfig, _build_models
 from koi.executors.codex import CodexExecutor
 from koi.runners import RunSpec, write_script
@@ -74,12 +74,6 @@ def test_codex_names_in_the_old_keys_still_work():
 def test_bad_tools_are_clear_errors(raw, words):
     with pytest.raises(ValueError, match=words):
         _build_models({"tools": raw})
-
-
-def test_old_imports_still_work():
-    for name in ("TIERS", "LearningConfig", "ModelsConfig", "_build_models"):
-        assert getattr(config_mod, name) is getattr(config_models, name)
-    assert role_defaults._default_routing()
 
 
 def test_settings_for_each_tool(repo, tmp_path, monkeypatch):

@@ -1,7 +1,6 @@
 """The project brain when a ticket ends: apply or settle its staged notes and record what happened as events.
 
-The note rules are in `brain.py`. Nothing here raises: a brain problem must never block a merge.
-`ops.py` re-exports every name; callers use `ops`."""
+The note rules are in `brain.py`. Nothing here raises: a brain problem must never block a merge."""
 
 from __future__ import annotations
 

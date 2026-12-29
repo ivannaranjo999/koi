@@ -1,6 +1,6 @@
 """`koi doctor` checks for skills: whether each one assigned to a role would load in a run, and whether runs open it.
 
-`koi.doctor` re-exports it; it is imported inside functions because it imports this module."""
+`koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 

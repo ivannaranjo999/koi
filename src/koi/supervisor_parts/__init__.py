@@ -5,5 +5,5 @@
 - restart.py: RestartMixin (smoke test of koi's own new code, then the restart).
 - fairness.py: FairnessMixin and StartOrder (the projects take free slots in turn, by their last start).
 
-Mixins never import koi.supervisor (cycle); the hub re-exports every name that moved here.
+Mixins never import koi.supervisor (cycle).
 """

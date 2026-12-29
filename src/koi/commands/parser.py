@@ -1,4 +1,4 @@
-"""The koi argument parser (`koi.cli._build_parser` re-exports it).
+"""The koi argument parser.
 
 The command line is laid out like docker's: a short list of common commands on top, then noun groups
 that use the same verbs everywhere (ls, show, add, edit, rm, ...), then reports and system commands.
@@ -15,7 +15,7 @@ from koi.board import STATUSES
 from koi import cli
 from koi.commands import chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
-from koi.commands.argsets import (  # noqa: F401
+from koi.commands.argsets import (
     _args_brain,
     _args_ci_check, _args_config,
     _args_doctor,

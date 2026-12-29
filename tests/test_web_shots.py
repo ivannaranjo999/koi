@@ -1,6 +1,6 @@
 """Run drawer screenshots (T-184): list and serve `out/shots/` images of a run."""
 
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 import urllib.request
 

@@ -1,7 +1,7 @@
 """T-221: why koi runs fewer agents: the speed sentence of /api/overview and the `koi status` line."""
 
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import datetime as dt
 import json
 

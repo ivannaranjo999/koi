@@ -6,6 +6,7 @@ import shlex
 
 import pytest
 
+from webpage import page_source
 from koi import cli, config, digest, gates, needs, ops
 from koi.board import Board
 from koi.store import Store
@@ -167,5 +168,5 @@ def test_a_failed_tool_update_can_be_dismissed_in_the_dashboard(cfg7, monkeypatc
 
 def test_the_dashboard_script_draws_holds_as_text_only():
     from koi.web import assets
-    assert "holds.js" in assets.JS_PARTS and 'id="holdsList"' in assets.page_source()
+    assert "holds.js" in assets.JS_PARTS and 'id="holdsList"' in page_source()
     assert "innerHTML" not in (assets.JS_DIR / "holds.js").read_text()

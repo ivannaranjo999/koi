@@ -132,11 +132,7 @@ def _parse(s) -> dt.datetime | None:
 
 
 def load_state(engine, name: str) -> dict:
-    try:
-        d = json.loads(engine.store.get(_key(name)) or "{}")
-    except (json.JSONDecodeError, TypeError):
-        d = {}
-    return d if isinstance(d, dict) else {}
+    return jobs.saved_dict(engine.store, _key(name))
 
 
 BAD_OUTCOMES = ("unverified", "skipped", "failed")

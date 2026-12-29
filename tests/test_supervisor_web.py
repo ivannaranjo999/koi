@@ -17,7 +17,7 @@ from koi.engine import Engine
 from koi.store import Store
 from koi.supervisor import Supervisor
 from koi.supervisor_parts.state_file import submit_request
-from koi.web.assets import page_source
+from webpage import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent

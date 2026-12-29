@@ -1,7 +1,6 @@
 """Operator commands shared by the CLI and the dashboard.
 
-The actions live here; the texts and the brain steps are in `ops_status.py`, `ops_cost.py` and `ops_brain.py`,
-re-exported so callers keep using `ops`.
+The actions live here; the texts and the brain steps are in `ops_status.py`, `ops_cost.py` and `ops_brain.py`.
 
 Every function returns plain text and never prints. Unknown ticket ids raise KeyError
 (from `Board.get`); callers turn that into a message.

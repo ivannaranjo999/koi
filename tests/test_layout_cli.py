@@ -1,8 +1,6 @@
-"""Layout of the CLI: handlers live in koi/commands, koi.cli re-exports them."""
+"""Layout of the CLI: handlers live in koi/commands."""
 from __future__ import annotations
 
-import importlib
-import re
 from pathlib import Path
 
 import pytest
@@ -20,15 +18,6 @@ def test_module_exists_and_is_small(mod):
     f = COMMANDS / f"{mod}.py"
     assert f.is_file()
     assert len(f.read_text().splitlines()) <= LINE_GUIDE
-
-
-@pytest.mark.parametrize("mod", MODULES)
-def test_every_moved_handler_is_reexported(mod):
-    m = importlib.import_module(f"koi.commands.{mod}")
-    names = re.findall(r"^def (\w+)", (COMMANDS / f"{mod}.py").read_text(), re.M)
-    assert names
-    for n in names:
-        assert getattr(cli, n) is getattr(m, n), n
 
 
 def test_cli_patches_apply_to_cmd_down(monkeypatch, capsys):
@@ -59,10 +48,3 @@ def test_cli_patches_apply_to_cmd_status(monkeypatch):
 
 def test_cli_is_a_small_hub():
     assert len(Path(cli.__file__).read_text().splitlines()) <= LINE_GUIDE
-
-
-def test_parser_names_are_reexported():
-    from koi.commands import parser
-
-    assert cli._build_parser is parser._build_parser
-    assert cli._hint_for is parser._hint_for

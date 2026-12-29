@@ -1,8 +1,7 @@
 """`koi doctor` checks for the AI tools a project uses: binary, login and run cap. Never prints secrets.
 
 `check_claude_cli` and `check_credentials` are Claude's own and return nothing when the project does not use Claude;
-`check_tools` covers every other tool. `koi.doctor` re-exports them; it is imported inside functions because it imports
-this module."""
+`check_tools` covers every other tool. `koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
 """Only the koi process that runs a project removes the merge checkouts an earlier one left."""
 
+import time
 from test_supervisor_web import home, make_repo, supervisor  # noqa: F401 - `home` is a fixture
 
 from koi import config as config_mod
@@ -24,8 +25,8 @@ def test_a_restart_waits_for_the_merge_tests_but_not_forever(home, tmp_path, mon
     e = sup.engines["alpha"]
     e._merges["T-009"] = {"kind": "merge"}
     assert sup._restart_waits() and not e._merge_slot_free()
-    now = supervisor_mod.time.monotonic()
-    monkeypatch.setattr(supervisor_mod.time, "monotonic", lambda: now + restart.RESTART_WAIT_MIN * 60 + 1)
+    now = time.monotonic()
+    monkeypatch.setattr(time, "monotonic", lambda: now + restart.RESTART_WAIT_MIN * 60 + 1)
     assert not sup._restart_waits() and not e.restart_pending
     e._merges.clear()
     assert not sup._restart_waits()

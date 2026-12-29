@@ -6,7 +6,7 @@
   /* colour: night water. Deep teal pond and sheet, pale ink; koi red only for the current place, the stop line, danger and what needs you */
   --bg:#12292f; --bg2:#152c32; --card:#152c32; --card-end:#152c32; --card2:#1d383f; --line:#2f4c53; --line-soft:rgba(163,186,182,.18);
   --text:#e8f1ee; --muted:#a3bab6; --koi:#ff8263; --koi2:#e8f1ee; --koi-ink:#ff8263; --on-koi:#12292f;
-  --navy:#e8f1ee; --cream:#f1f6f4; --gold:#e5c07b; --done-text:#a3bab6;
+  --navy:#e8f1ee; --cream:#f1f6f4; --done-text:#a3bab6;
   --ok:#86cfae; --warn:#e5c07b; --bad:#ff8f74; --info:#96c3ea; --idle:#c6b5ee; --run:#7fd0d6;
   --ok-line:#4c8a72; --warn-line:#8a7447; --bad-line:#a85c4c;
   --ok-bg:rgba(134,207,174,.12); --warn-bg:rgba(229,192,123,.12);
@@ -38,7 +38,7 @@
   color-scheme:light;
   --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
   --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
-  --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+  --navy:#11271f; --cream:#f1f6f4; --done-text:#456058;
   --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
   --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b;
   --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1);
@@ -57,7 +57,7 @@
     color-scheme:light;
     --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
     --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
-    --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+    --navy:#11271f; --cream:#f1f6f4; --done-text:#456058;
     --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
     --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b;
     --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1);

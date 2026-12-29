@@ -1,6 +1,6 @@
 """The web API never needs the project's repo (T-122): the Docker dashboard mounts only ~/.koi."""
 
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 import shutil
 from types import SimpleNamespace

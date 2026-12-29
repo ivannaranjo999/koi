@@ -1,5 +1,6 @@
 """The dashboard follows koi, not Docker (T-249): no restart at boot, koi down stops it, old containers migrate."""
 
+import time
 import subprocess
 
 from koi import cli, config as config_mod, dashboard
@@ -93,7 +94,7 @@ def _fake_down(monkeypatch, pids, docker=None):
     seq = list(pids)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: seq.pop(0) if len(seq) > 1 else seq[0])
     monkeypatch.setattr(cli.os, "kill", lambda pid, sig: None)
-    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     stops = []
     if docker is None:
         monkeypatch.setattr(dashboard, "stop", lambda: stops.append(1) or True)

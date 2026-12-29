@@ -1,6 +1,6 @@
 """`koi doctor` checks for a project's own data: layout, tickets, routing, dashboard, brain notes, routines.
 
-`koi.doctor` re-exports them; it is imported inside functions because it imports this module."""
+`koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 

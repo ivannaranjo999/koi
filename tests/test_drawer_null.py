@@ -1,5 +1,5 @@
 import json
-from koi.web.assets import page_source
+from webpage import page_source
 import re
 import shutil
 import subprocess

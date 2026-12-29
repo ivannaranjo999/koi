@@ -7,7 +7,7 @@ import re
 from koi import config as config_mod, paths
 from koi.board import Board
 from koi.web import api_home, assets
-from koi.web.assets import page_source
+from webpage import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 HTML = page_source()

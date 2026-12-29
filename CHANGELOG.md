@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-543: internal cleanup without a change in behaviour: every name is imported from the module that defines it (about 330 pass-through imports are gone, and a test keeps new ones out), and copies, unused code and ticket numbers in comments are removed.
+
 ## v0.14.15 (2026-12-29)
 
 - T-605: koi has no Telegram support any more (no bot commands, no messages to the phone; use the dashboard, terminal or kAI). An old `telegram:` section is ignored and `koi doctor` names the file; delete it, and the bot token line in your `.env` files.

@@ -7,7 +7,6 @@ dashboard speed panel and its tooltip. `koi status`, the dashboard and the queue
 """
 from __future__ import annotations
 
-MAX_LEN = 80  # a headline never needs more
 PACE = ("week_pace", "session_pace")
 
 
