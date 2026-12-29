@@ -96,7 +96,7 @@ def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, ca
 
 
 @pytest.mark.parametrize("argv", [
-    ["workflow", "set"], ["workflow", "preset", "default", "--from", "x"], ["get", "workflow", "--from", "x"],
+    ["workflow", "set"], ["workflow", "edit", "--from", "x"], ["get", "workflow", "--from", "x"],
     ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "reset"],
     ["role", "reset", "reviewer", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):

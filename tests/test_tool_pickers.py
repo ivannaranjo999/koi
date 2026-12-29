@@ -96,7 +96,7 @@ def test_stage_tool_set_show_and_reset(proj, capsys):
     assert _wf("edit", "--stage", "in_progress", "--tool", "codex") == 0
     assert config_mod.load("demo").workflow.get("in_progress").tool == "codex"
     capsys.readouterr()
-    assert _wf("show") == 0
+    assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     out = capsys.readouterr().out
     assert "TOOL" in out and "codex" in out
     assert _wf("edit", "--stage", "in_progress", "--tool", "default") == 0
@@ -119,7 +119,7 @@ def test_stage_and_tool_go_together(proj, capsys):
     with pytest.raises(SystemExit):
         _wf("edit", "--stage", "in_progress")
     with pytest.raises(SystemExit):
-        _wf("show", "--tool", "codex")
+        _wf("set", "--tool", "codex")
 
 
 def test_project_tool_setting_cli_round_trip(proj):

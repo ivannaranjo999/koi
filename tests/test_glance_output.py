@@ -119,7 +119,7 @@ def test_the_output_stays_short(sample, capsys, monkeypatch):
                 out = capsys.readouterr().out
                 assert out.strip(), (mode, argv)
                 found += [f"{mode}, koi {' '.join(argv)}: {p}" for p in problems(
-                    out, width, reasons, titles, ascii_only=mode == "pipe", settings=argv[0] not in NO_SETTINGS)]
+                    out, width, reasons, titles, ascii_only=mode == "pipe", settings=argv[0] not in NO_SETTINGS or argv == ["get", "config"])]
     assert not found, "\n".join(found)
 
 
