@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard on phones and tablets: links, buttons, fields and the kAI width handle that were too small for a finger are now at least 44 px; unused style values are gone (T-567).
+
 - Pond: the label of a koi flows along under its fish instead of jumping; it swims in and out with its fish and holds still under the pointer or the keyboard focus (T-616).
 
 - Pond: a finished koi swims straight out also after the pond changed size, instead of circling near the edge; agents that ended while you were not looking at the pond are simply gone (T-617).

@@ -44,3 +44,4 @@ body[data-place=pond] .foot{display:none}
   .pondfront>.pondtext{font-size:36px;margin-bottom:10px;padding-inline:8px}
   .pondfront .idealine textarea{flex-basis:200px}
 }
+.pondtext a{padding-block:4px}  /* an inline link: a 44px target without moving the lines */
