@@ -130,8 +130,7 @@ def get_release(args) -> int:
     store, board = cli._stores(cfg)
     limit = max(1, args.limit)
     if args.output:
-        decisions = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]
-        output.show(args.output, {**release_info(cfg, store, board), "decisions": decisions})
+        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops.kind_decisions(store, "release", limit)})
         return 0
     print(release_waiting(cfg, store, board) + "\n")
     print(release_text(store, limit))

@@ -147,7 +147,7 @@ def test_a_dropped_ticket_asks_for_nothing():
     assert needs.open_actions(t) == [] and needs.hold(t) is None
 
 
-def test_json_only_lists(cfg7):
+def test_json_flag_is_gone(cfg7):
     with pytest.raises(SystemExit) as e:
         koi("todo", "done", "T-1", "A1", "--json")
     assert e.value.code == 2

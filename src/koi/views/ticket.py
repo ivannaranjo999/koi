@@ -185,7 +185,9 @@ def release_waiting(cfg, store, board) -> str:
 
 def release_text(store, limit: int) -> str:
     """`koi get release`: each release decision (time, choice, reason) with its exact input below it."""
-    rows = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]
+    from koi.ops import kind_decisions
+
+    rows = kind_decisions(store, "release", limit)
     if not rows:
         return "No release decisions recorded yet."
     out = []
