@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Dashboard: the ticket view, run view, picture viewer, speed panel, Phone dialog, ⋯ sheet, toast, kAI panel and pairing page have the new look, the ticket view shows stage steps under its title, and nothing outside the Pond animates.
+## v0.14.16 (2026-12-29)
+
 - Pond: a koi that swims in keeps its shape; it was pressed to one point at the edge of its water until its tail had arrived (T-615).
 
 ## v0.14.15 (2026-12-29)
