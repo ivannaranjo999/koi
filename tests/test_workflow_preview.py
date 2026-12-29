@@ -1,4 +1,4 @@
-"""`koi workflow set|preset --dry-run`: the steps before and after, every check, nothing saved (T-551)."""
+"""`koi set workflow --dry-run`: the steps before and after, every check, nothing saved (T-551)."""
 import io
 import sys
 
@@ -19,7 +19,7 @@ def proj(repo, monkeypatch):
 
 
 def _wf(*argv):
-    return cli.main(["-p", "demo", "--no-input", "workflow", *argv])
+    return cli.main(["-p", "demo", "--no-input", argv[0], "workflow", *argv[1:]])
 
 
 def _set(monkeypatch, stages, *argv):
@@ -39,7 +39,7 @@ def _stages(capsys):
 
 def test_preset_preview_shows_both_and_saves_nothing(proj, capsys):
     before = _bytes()
-    assert _wf("preset", "design", "--dry-run") == 0
+    assert _wf("set", "design", "--dry-run") == 0
     out = capsys.readouterr().out
     old, new = out.split("after (design):")
     assert old.startswith("before (default):") and "Your OK" not in old and "Your OK" in new
@@ -70,7 +70,7 @@ def test_keys_without_a_column_are_named(proj, monkeypatch, capsys):
 
 def test_the_same_steps_are_shown_once(proj, capsys):
     before = _bytes()
-    assert _wf("preset", "default", "--dry-run") == 0
+    assert _wf("set", "default", "--dry-run") == 0
     out = capsys.readouterr().out
     assert "the steps stay the same" in out and out.count("STAGE ") == 1 and _bytes() == before
 
@@ -96,11 +96,10 @@ def test_preview_of_a_removed_stage_with_tickets(proj, monkeypatch, capsys):
     assert board.get(t.id).status == "review" and _bytes() == before
 
 
-@pytest.mark.parametrize("action", ["edit"])
-def test_dry_run_only_goes_with_set_and_preset(proj, capsys, action):
+def test_edit_has_no_dry_run(proj, capsys):
     with pytest.raises(SystemExit) as e:
-        _wf(action, "--dry-run")
-    assert e.value.code == 2 and "--dry-run goes with set and preset" in capsys.readouterr().err
+        _wf("edit", "--dry-run")
+    assert e.value.code == 2 and "unrecognized arguments: --dry-run" in capsys.readouterr().err
 
 
 def test_records_of_roles_that_are_gone_still_show(proj, capsys):

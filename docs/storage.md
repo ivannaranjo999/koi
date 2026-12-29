@@ -17,7 +17,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
                                  (a heartbeat refreshes `updated` every 15 s during long steps; the dashboard shows `busy: <activity>` when it is older than 60 s but the pid is alive)
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
-  state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
+  state/config-backups/          copies of config files before koi changed them (newest 20 per file)
   state/backups/                 daily archives of settings, boards and brains, mode 700 ([below](#backups))
   state/kai.json                 progress of the last kAI start asked for in the dashboard ([kAI](kai.md))
   state/kai-empty                empty file mounted over secret files in kAI's container ([kAI](kai.md))

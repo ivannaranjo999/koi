@@ -4,14 +4,16 @@ Agent roles (override and custom), the project brain, skills and how commits are
 
 ## Agent roles: override and custom
 
-Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`uiux`, `reviewer`, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `default` workflow; your own stage list can name any of them, or [roles you write](workflow.md#your-own-stages-and-roles)). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
+Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`uiux`, `reviewer`, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `default` workflow; your own stage list can name any of them, or [roles you write](workflow.md#your-own-stages-and-roles)). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi set role` or `koi edit role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi get roles`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
 - `koi get role NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
 - `koi set role NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
 - `koi edit role NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi describe role NAME` shows that gap.
 - `koi describe role NAME`: where the text comes from, the stages that use it, and how the project's file differs from the built-in.
-- `koi set role NAME --default`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
+- `koi set role NAME --default`: deletes the project's file so the built-in is used again.
+- `koi delete role NAME`: deletes a custom role with its text; koi asks first (`-y`: it does not).
+- `koi set role NAME skills=A,B`: the [skills](#skills) its runs get.
 
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
@@ -128,7 +130,7 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {builder: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error.
-- `koi skill` manages them from the terminal; `koi chat` does the same when you ask [kAI](kai.md#skills). `rm NAME` is refused while a role or stage still uses the skill. `assign ROLE NAME... [-p NAME]` sets the whole list of a role, machine-wide or for one project; `--clear` removes it.
+- `koi skill` and `koi set role` manage them from the terminal; `koi chat` does the same when you ask [kAI](kai.md#skills). `koi skill rm NAME` is refused while a role or stage still uses the skill. `koi set role ROLE skills=A,B [-p NAME]` sets the whole list of a role, machine-wide or for one project, and says where it saved it; `skills=` removes it.
 - `koi doctor` has a `skills <role>` line per role: which skills it gets and whether each loads. A skill is broken when its folder is invalid, `SKILL.md` is unreadable, or a relative markdown link in `SKILL.md` points to a missing file or outside its folder. Broken skills are warnings, not failures.
 
 ## Design guide
@@ -143,7 +145,7 @@ A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no A
 - its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
 - it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
 
-To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi set config skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
+To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi set config skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `koi skill rm` and `koi set role` with the built-in one only say how to switch it off or replace it.
 
 ### Who gets a skill, and is it used: `koi get skills`
 

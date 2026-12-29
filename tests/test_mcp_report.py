@@ -57,7 +57,7 @@ def test_unused_hints(tmp_path):
     hints = mcp_report.unused(st)
     assert [(h["stage"], h["server"], h["used"], h["runs"], h["tokens_per_run"]) for h in hints] == \
         [("build", "docs", 0, 20, 1000)]
-    assert "koi mcp assign build" in hints[0]["text"]
+    assert "koi set workflow --stage build" in hints[0]["text"]
 
 
 def test_unused_skips_removed_server(tmp_path):

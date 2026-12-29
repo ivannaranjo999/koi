@@ -27,6 +27,13 @@ def run(*argv):
         return e.code
 
 
+def assign(stage, servers, *argv):
+    try:
+        return cli.main(["set", "workflow", "--stage", stage, f"mcp={servers}", "-p", "demo", *argv])
+    except SystemExit as e:
+        return e.code
+
+
 def shown(*argv):
     return cli.main(["get", "mcp", *argv])
 
@@ -83,8 +90,6 @@ def test_non_tty_missing_args(proj, capsys):
     assert "missing NAME" in capsys.readouterr().err
     assert run("add", "x") == 1
     assert "--command" in capsys.readouterr().err
-    assert run("assign", "-p", "demo") == 1
-    assert "missing STAGE" in capsys.readouterr().err
 
 
 def test_secret_from_env_machine_and_project(proj, monkeypatch, capsys):
@@ -120,23 +125,23 @@ def test_secret_from_env_unset_var(proj, capsys):
 def test_assign_validates_and_replaces(proj, capsys):
     run("add", "a", "--command", "x")
     run("add", "b", "--command", "y", "-p", "demo")
-    assert run("assign", "nope", "a", "-p", "demo") == 1
-    assert run("assign", "in_progress", "zzz", "-p", "demo") == 1
-    assert run("assign", "in_progress", "a", "b", "-p", "demo") == 0
+    assert assign("nope", "a") == 1
+    assert assign("in_progress", "zzz") == 1
+    assert assign("in_progress", "a,b") == 0
     wf = yaml.safe_load(paths.project_config("demo").read_text())["workflow"]
     st = {s["id"]: s for s in wf}
     assert st["in_progress"]["mcp"] == ["a", "b"]
     cfg = config_mod.load("demo")
     assert cfg.workflow.get("in_progress").mcp == ["a", "b"]
-    assert run("assign", "in_progress", "b", "-p", "demo") == 0
+    assert assign("in_progress", "b") == 0
     assert config_mod.load("demo").workflow.get("in_progress").mcp == ["b"]
-    assert run("assign", "in_progress", "-p", "demo") == 0
+    assert assign("in_progress", "") == 0
     assert config_mod.load("demo").workflow.get("in_progress").mcp == []
 
 
 def test_remove_refused_while_assigned(proj, capsys):
     run("add", "a", "--command", "x", "-p", "demo")
-    run("assign", "in_progress", "a", "-p", "demo")
+    assign("in_progress", "a")
     assert run("remove", "a", "-p", "demo") == 1
     assert "in_progress" in capsys.readouterr().err
     assert "a" in project()
@@ -145,12 +150,12 @@ def test_remove_refused_while_assigned(proj, capsys):
 def test_approval_gate(proj, monkeypatch, capsys):
     run("add", "dangerous", "--command", "x", "--writes-outside-repo")
     # non-TTY without --approve: refused, nothing changed
-    assert run("assign", "in_progress", "dangerous", "-p", "demo") == 1
+    assert assign("in_progress", "dangerous") == 1
     err = capsys.readouterr().err
     assert "writes_outside_repo" in err and "--approve" in err
     assert "workflow" not in yaml.safe_load(paths.project_config("demo").read_text())
     # --approve records the stage
-    assert run("assign", "in_progress", "dangerous", "-p", "demo", "--approve") == 0
+    assert assign("in_progress", "dangerous", "--approve") == 0
     cfg = config_mod.load("demo")
     assert cfg.mcp.parsed()["dangerous"].approved_stages == ["in_progress"]
     assert cfg.workflow.get("in_progress").mcp == ["dangerous"]
@@ -158,8 +163,8 @@ def test_approval_gate(proj, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     answers = iter(["n", "y"])
     monkeypatch.setattr("builtins.input", lambda *_: next(answers))
-    assert run("assign", "review", "dangerous", "-p", "demo") == 1
-    assert run("assign", "review", "dangerous", "-p", "demo") == 0
+    assert assign("review", "dangerous") == 1
+    assert assign("review", "dangerous") == 0
     assert config_mod.load("demo").mcp.parsed()["dangerous"].approved_stages == ["in_progress", "review"]
 
 
@@ -177,7 +182,7 @@ def test_machine_wide_edit_enable_disable_remove(proj):
 
 def test_remove_machine_wide_refused_when_project_stage_uses_it(proj, capsys):
     run("add", "m", "--command", "x")
-    assert run("assign", "in_progress", "m", "-p", "demo") == 0
+    assert assign("in_progress", "m") == 0
     assert run("remove", "m") == 1
     assert "in_progress" in capsys.readouterr().err
     assert "m" in machine()
@@ -192,7 +197,7 @@ def test_assign_failed_check_records_no_approval(proj, monkeypatch):
 
     monkeypatch.setattr(settings, "check_text", boom)
     before = paths.project_config("demo").read_text()
-    assert run("assign", "in_progress", "dangerous", "-p", "demo", "--approve") == 1
+    assert assign("in_progress", "dangerous", "--approve") == 1
     assert paths.project_config("demo").read_text() == before
 
 
@@ -201,12 +206,12 @@ def test_assign_comments_outside_workflow_survive(proj):
     run("add", "fs", "--command", "x")
     run("add", "web", "--url", "https://x.example/mcp")
     p = paths.project_config("demo")
-    assert run("assign", "in_progress", "fs", "-p", "demo") == 0
+    assert assign("in_progress", "fs") == 0
     lines = p.read_text().splitlines(keepends=True)
     i = next(n for n, line in enumerate(lines) if line.startswith("workflow:"))
     lines.insert(i + 1, "  # inside workflow\n")
     p.write_text("# outside workflow\n" + "".join(lines))
-    assert run("assign", "in_progress", "fs", "web", "-p", "demo") == 0
+    assert assign("in_progress", "fs,web") == 0
     text = p.read_text()
     assert "# outside workflow" in text
     assert "# inside workflow" not in text
@@ -223,3 +228,23 @@ def test_enable_disable_machine_wide_server_for_one_project(proj):
     assert run("enable", "fs", "-p", "demo") == 0
     assert project()["fs"] == {"enabled": True}
     config_mod.load("demo")  # the merged config still validates
+
+
+def test_tool_and_servers_of_a_stage_in_one_command(proj, capsys):
+    run("add", "a", "--command", "x")
+    assert cli.main(["set", "workflow", "--stage", "review", "tool=codex", "mcp=a", "-p", "demo"]) == 0
+    st = config_mod.load("demo").workflow.get("review")
+    assert (st.tool, st.mcp) == ("codex", ["a"])
+    before = paths.project_config("demo").read_text()
+    assert assign("review", "a") == 0 and "unchanged" in capsys.readouterr().out
+    assert assign("review", "nope", "tool=claude") == 1  # one wrong pair: nothing changes
+    assert paths.project_config("demo").read_text() == before
+
+
+def test_dry_run_names_the_approval_and_saves_nothing(proj, capsys):
+    run("add", "dangerous", "--command", "x", "--writes-outside-repo")
+    before = paths.project_config("demo").read_text()
+    assert assign("review", "dangerous", "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "needs a person's yes for stage review" in out and "nothing was saved" in out and "approved dangerous" not in out
+    assert paths.project_config("demo").read_text() == before

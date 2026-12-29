@@ -105,7 +105,7 @@ def validate(setting: Setting, value: Any) -> Any:
     if value is None:
         if s.nullable:
             return None
-        raise ValueError(f"{s.key}: a value is required" + ("" if s.secret else "; use `koi config unset` "
+        raise ValueError(f"{s.key}: a value is required" + ("" if s.secret else f"; use `koi set config {s.key} --default` "
                                                                                  "to go back to the default"))
     if s.secret:
         if not isinstance(value, str) or not value:

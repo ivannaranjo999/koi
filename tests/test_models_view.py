@@ -66,7 +66,7 @@ def seed_builds(cfg, low=6, top=6, low_cost=1.0, top_cost=3.0):
 
 def test_build_comparison_in_both_views(proj, capsys, monkeypatch):
     seed_builds(proj)
-    command = "koi config set models.routing.builder.medium medium"
+    command = "koi set config models.routing.builder.medium medium"
     for width in (80, 120):
         monkeypatch.setattr(textfmt, "width", lambda: width)
         for args in (["get", "models"], ["get", "models", "-a"]):

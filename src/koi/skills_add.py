@@ -78,7 +78,7 @@ def _install(src: Path, source: dict | None = None) -> int:
         shutil.rmtree(dest)
     tmp.rename(dest)
     print(f"added user skill {name} ({len(sk.files(dest))} files) to {dest}")
-    print(f"give it to a role: koi skill assign ROLE {name} [-p NAME]")
+    print(f"give it to a role: koi set role ROLE skills={name} [-p NAME]")
     return 0
 
 

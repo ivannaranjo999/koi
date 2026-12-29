@@ -23,7 +23,7 @@ def board(repo, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     assert cli.main(["init", str(repo), "--name", "p", "--runner", "local", "--yes"]) == 0
-    assert cli.main(["-p", "p", "workflow", "preset", "design"]) == 0
+    assert cli.main(["-p", "p", "set", "workflow", "design"]) == 0
     return Board.for_config(config.load("p"))
 
 

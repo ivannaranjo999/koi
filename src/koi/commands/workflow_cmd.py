@@ -144,7 +144,7 @@ def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow, base: str | No
     settings.check_text("project", name, text)
     wf_old, removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
     print(_workflow_change_text(wf_old, wf_new) + "\n")
-    if args.dry_run:
+    if getattr(args, "dry_run", False):  # only `set` has it
         for t in moving:
             print(f"would move {t.id} to {args.move_to}")
         print("dry run: nothing was saved")

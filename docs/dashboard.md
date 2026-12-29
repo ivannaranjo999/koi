@@ -184,12 +184,12 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 
 | You want | Command |
 |---|---|
-| Change a setting or secret | `koi get config`, `koi set config`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi set config KEY --stdin` |
-| Skills per role | `koi get skills`, `koi skill assign ROLE NAME…` (`--clear`) |
+| Change a setting or secret | `koi get config`, `koi set config KEY VALUE`, `koi set config KEY --default`, `koi edit config` (`--project NAME` or `--global`); secrets with `koi set config KEY --stdin` |
+| Skills per role | `koi get skills`, `koi set role ROLE skills=A,B` (`skills=` removes the list) |
 | Data agents may use | `koi set config runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
-| The workflow | `koi get workflow`, `koi set workflow --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
-| Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `edit`, `reset` |
-| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test` |
+| The workflow | `koi get workflow`, `koi set workflow NAME`, `koi set workflow --from FILE`, `koi edit workflow` (`--move-to STAGE`) |
+| Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `koi edit role`, `koi delete role` |
+| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `test`, `koi set workflow --stage ID mcp=A,B` |
 | How models do | `koi get models` (`-a` for every table) |
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |

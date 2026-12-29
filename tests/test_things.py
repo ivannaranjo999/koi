@@ -90,6 +90,20 @@ def test_project_after_the_verb_is_used(proj, capsys, tmp_path, monkeypatch):
     assert koi(capsys, "get", "t", "-p", "demo", "-o", "id") == "T-2\nT-3\nT-1\n"
 
 
+@pytest.mark.parametrize("argv", [["-p", "shop", "priority=1", "kind=bug"], ["priority=1", "--project", "shop", "kind=bug"],
+                                  ["priority=1", "--proj", "shop", "kind=bug"], ["priority=1", "-pshop", "kind=bug"]])
+def test_options_may_stand_between_the_arguments(argv):
+    args = cli.parse(["set", "T-3", *argv])
+    assert (args.id, args.pairs, args.project) == ("T-3", ["priority=1", "kind=bug"], "shop")
+
+
+def test_what_follows_two_dashes_is_no_option():
+    args = cli.parse(["set", "rule", "a", "-p", "shop", "--", "-x", "stays"])
+    assert (args.name, args.text, args.project) == ("a", ["-x", "stays"], "shop")
+    args = cli.parse(["set", "config", "limits.x", "-1", "--global"])
+    assert (args.key, args.value, args.glob) == ("limits.x", "-1", True)
+
+
 @pytest.mark.parametrize("argv", [["idea", "get", "tickets"], ["-p", "get", "status"], ["status"], [], ["get"], ["get", "-h"], ["get", "--", "t"]])
 def test_other_commands_stay_as_typed(argv):
     from koi.things.parse import rewrite
@@ -118,7 +132,9 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
 
 
 @pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"],
-                                  ["edit", "T-3"], ["drop", "T-3"], ["undrop", "T-3"], ["todo"], ["todo", "done", "T-3", "A1"]])
+                                  ["drop", "T-3"], ["undrop", "T-3"], ["todo"], ["todo", "done", "T-3", "A1"], ["config"], ["config", "set", "git.push", "false"],
+                                  ["workflow", "preset", "design"], ["role", "reset", "uiux"], ["rule", "add", "a", "b"], ["mcp", "assign", "review", "a"],
+                                  ["skill", "assign", "uiux", "a"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
@@ -251,7 +267,7 @@ def test_a_new_thing_needs_one_entry(proj, capsys, monkeypatch):
                               args=lambda s: s.add_argument("name"))})
     seen = []
     monkeypatch.setitem(sys.modules, "fake_fish", type("M", (), {"show": staticmethod(lambda a: seen.append((a.cmd, a.thing)) or 0)}))
-    assert "edit" not in table.verbs()
+    assert "fish" not in koi(capsys, "get")
     monkeypatch.setattr(work, "THINGS", (*work.THINGS, fish))
     assert "The fish in the pond" in koi(capsys, "get")
     koi(capsys, "get", "f")

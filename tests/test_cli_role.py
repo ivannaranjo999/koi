@@ -1,4 +1,4 @@
-"""`koi get roles`, `koi describe role` and `koi role edit|reset` (T-088): per project, no real editor, traversal rejected."""
+"""`koi get roles`, `koi describe role` and `koi edit|set|delete role` (T-088): per project, no real editor, traversal rejected."""
 import subprocess
 
 import pytest
@@ -32,7 +32,7 @@ def editor(monkeypatch):
 
 
 def run(*argv) -> int:
-    return cli.main(["-p", "demo", "--no-input", "role", *argv])
+    return cli.main(["-p", "demo", "--no-input", argv[0], "role", *argv[1:]])
 
 
 def koi(*argv) -> int:
@@ -100,25 +100,52 @@ def test_path_like_names_are_rejected_before_any_file_is_touched(proj, editor, b
 def test_reset_deletes_override_and_builtin_is_used_again(proj, capsys):
     rdir().mkdir(parents=True)
     (rdir() / "uiux.md").write_text("mine\n")
-    assert run("reset", "uiux") == 0
+    assert run("set", "uiux", "--default") == 0
     assert not (rdir() / "uiux.md").exists()
     assert "built-in is used again" in capsys.readouterr().out
-    assert run("reset", "uiux") == 0  # nothing to reset
+    assert run("set", "uiux", "--default") == 0  # nothing to reset
     assert "uses the built-in prompt" in capsys.readouterr().out
 
 
-def test_reset_custom_role_needs_yes(proj, capsys):
+def test_a_custom_role_is_deleted_not_reset(proj, capsys):
     rdir().mkdir(parents=True)
     (rdir() / "mine.md").write_text("x\n")
-    assert run("reset", "mine") == 1
+    assert run("set", "mine", "--default") == 1
+    assert "koi delete role mine" in capsys.readouterr().err
+    assert run("delete", "mine") == 1
     assert (rdir() / "mine.md").exists()
-    assert "add --yes" in capsys.readouterr().err
-    assert cli.main(["-p", "demo", "--no-input", "role", "reset", "mine", "--yes"]) == 0
+    assert "add -y" in capsys.readouterr().err
+    assert run("delete", "mine", "-y") == 0
     assert not (rdir() / "mine.md").exists()
+    assert run("delete", "mine", "-y") == 1 and "no role 'mine'" in capsys.readouterr().err
+
+
+def test_delete_asks_in_a_terminal(proj, monkeypatch, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "mine.md").write_text("x\n")
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    answers = iter(["n", "y"])
+    monkeypatch.setattr("builtins.input", lambda *_: next(answers))
+    assert cli.main(["-p", "demo", "delete", "role", "mine"]) == 1 and (rdir() / "mine.md").exists()
+    assert cli.main(["-p", "demo", "delete", "role", "mine"]) == 0 and not (rdir() / "mine.md").exists()
+
+
+def test_delete_refuses_a_built_in_role_and_keeps_its_override(proj, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "uiux.md").write_text("mine\n")
+    assert run("delete", "uiux", "-y") == 1
+    assert "koi set role uiux --default" in capsys.readouterr().err and (rdir() / "uiux.md").exists()
+
+
+@pytest.mark.parametrize("argv", [[], ["--default", "--from", "x"], ["skills=a", "--default"], ["tools=a"], ["skills"]])
+def test_set_takes_one_change(proj, capsys, argv):
+    with pytest.raises(SystemExit) as e:
+        run("set", "builder", *argv)
+    assert e.value.code == 2
 
 
 def test_reset_unknown_role_is_an_error(proj, capsys):
-    assert run("reset", "ghost") == 1
+    assert run("set", "ghost", "--default") == 1
     assert "no role 'ghost'" in capsys.readouterr().err
 
 
