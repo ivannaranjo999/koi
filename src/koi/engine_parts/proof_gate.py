@@ -27,7 +27,7 @@ class ProofGate:
             if reason:  # kept until the gate passes, so a later role of the same round does not erase it
                 self.board.update(t.id, no_proof_reason=reason)
             dest = self._proofs(t.id)
-            got = proof.collect(out_dir, dest, run_id, role)
+            got = proof.collect(out_dir, dest, run_id, role, result.get("show_first"))
             if got.skipped:
                 self.store.event("proof_skipped", f"{role} run {run_id}: " + "; ".join(got.skipped)[:1000], t.id)
             if got.files:
@@ -82,7 +82,10 @@ class ProofGate:
         dest = self._proofs(tid)
         lines, excerpt = [f"## Proof attached ({new} file(s); copies in ctx/proof/)"], ""
         try:
-            files = [f for r in proof.index(dest) for f in r["files"]][:new]
+            runs = proof.index(dest)
+            files = [f for r in runs for f in r["files"]][:new]
+            if runs and runs[0]["left_out"]:
+                lines.append(f"koi kept {runs[0]['left_out']} of the latest run.")
             lines += [f"- {f.get('name')} ({f.get('kind')}, {f.get('bytes')} bytes)" for f in files]
             text = next((f for f in files if f.get("kind") == "text"), None)
             if text:

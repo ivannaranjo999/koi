@@ -47,7 +47,7 @@ def test_limits(tmp_path):
     (out / "proof" / "big.png").write_bytes(b"0" * (proof.MAX_IMAGE + 1))
     c = proof.collect(out, dest, 1, "uiux")
     assert len(c.files) == proof.MAX_FILES
-    assert len(c.skipped) == 4
+    assert c.skipped == [f"proof/big.png: image over {proof.MAX_IMAGE} bytes", "kept 0 of 1 pictures, 12 of 15 text files"]
     out2, dest2 = mk(tmp_path / "b")
     (out2 / "proof" / "long.txt").write_text("line\n" * 30_000)
     c = proof.collect(out2, dest2, 1, "programmer")

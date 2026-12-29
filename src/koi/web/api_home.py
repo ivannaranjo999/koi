@@ -12,11 +12,8 @@ MAX_DONE = 12
 
 
 def _first_picture(project: str, tid: str) -> str | None:
-    for run in proof.index(paths.proofs_dir(project) / tid):
-        for f in run["files"]:
-            if f.get("kind") == "image":
-                return f"/api/projects/{quote(project)}/tickets/{quote(tid)}/proof/{quote(str(f['stored']))}"
-    return None
+    files, _ = proof.latest_pictures(paths.proofs_dir(project) / tid)
+    return f"/api/projects/{quote(project)}/tickets/{quote(tid)}/proof/{quote(str(files[0]['stored']))}" if files else None
 
 
 def done_today(project: str, tickets) -> list[dict]:

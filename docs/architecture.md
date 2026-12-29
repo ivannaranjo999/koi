@@ -67,6 +67,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
 | `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi get tickets` and `koi get tickets -o json` (pure) |
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
+| `proof.py`, `proof_pick.py` | the proof files of a ticket and the words for what was left out (`left_out`); which files are kept when a run left more than 12 |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
 | `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi get models` (reads only, changes no setting) |

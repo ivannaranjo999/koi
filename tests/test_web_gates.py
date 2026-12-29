@@ -61,7 +61,7 @@ def test_lists_gates_with_screenshots_and_failed_deploys(seeded):
     first, second = d["gates"]
     assert (first["ticket"], first["id"], first["checklist"]) == (seeded.shots, "G1", [EVIL])
     assert first["since"] == "2026-12-22T10:00:00+00:00"
-    assert [x["name"] for x in first["shots"]] == ["desktop.png"]
+    assert [x["name"] for x in first["shots"]] == ["desktop.png"] and first["shots_left_out"] == ""
     with urllib.request.urlopen(seeded.url + first["shots"][0]["url"]) as r:  # no repository is needed for this
         assert r.read() == PNG
     assert second["ticket"] == seeded.bare and second["shots"] == []
@@ -131,3 +131,14 @@ def test_an_unreadable_project_does_not_hide_the_others(seeded, monkeypatch):
 def test_script_is_bundled_and_never_uses_inner_html():
     assert "gates.js" in assets.JS_PARTS
     assert "innerHTML" not in (assets.JS_DIR / "gates.js").read_text().replace("never innerHTML", "")
+
+
+def test_a_gate_says_when_pictures_are_left_out(seeded, tmp_path):
+    out = tmp_path / "many" / "shots"
+    out.mkdir(parents=True)
+    for i in range(14):
+        (out / f"phone-{i}.png").write_bytes(PNG + bytes([i]))
+    proof.collect(tmp_path / "many", paths.proofs_dir("webby") / seeded.shots, 2, "uiux")
+    row = next(g for g in view(seeded)["gates"] if g["ticket"] == seeded.shots)
+    assert len(row["shots"]) == 12 and row["shots_left_out"] == "12 of 14 pictures"
+    assert b"g.shots_left_out" in assets.js_bundle()

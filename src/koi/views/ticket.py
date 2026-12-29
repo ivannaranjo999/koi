@@ -83,7 +83,8 @@ def proof_section(cfg, store, ticket) -> str:
     dest = paths.proofs_dir(cfg.name) / ticket.id
     out = []
     for run in proof.index(dest)[:PROOF_RUNS]:
-        out.append(f"run {run.get('run')} {run.get('role')} {when(run.get('at'))}")
+        out.append(f"run {run.get('run')} {run.get('role')} {when(run.get('at'))}"
+                   + (f"  ({run['left_out']})" if run["left_out"] else ""))
         for f in run["files"]:
             name = str(f.get("stored"))
             if f.get("kind") == "image":

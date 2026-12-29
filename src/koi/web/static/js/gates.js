@@ -18,8 +18,9 @@ function redrawKeeping(box, rows){
 
 function gateShots(g){
   if (!g.shots.length) return el("p",{class:"muted small"}, "No screenshots for this ticket.");
-  return el("div",{class:"shots gateshots"}, ...g.shots.map(s=>el("a",{href:s.url,target:"_blank",rel:"noopener",title:s.name},
+  const shots = el("div",{class:"shots gateshots"}, ...g.shots.map(s=>el("a",{href:s.url,target:"_blank",rel:"noopener",title:s.name},
     el("img",{src:s.url,alt:s.name,loading:"lazy"}))));
+  return g.shots_left_out ? el("div",{}, el("p",{class:"muted small"}, g.shots_left_out), shots) : shots;
 }
 
 // One gate. onDone(message) runs after koi stored the decision; inTicket leaves out the ticket link.
