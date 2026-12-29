@@ -79,12 +79,16 @@ def describe_role(args) -> int:
     return 0
 
 
+def _no_override(role: str) -> str:
+    return f"{role} uses the built-in prompt (no override)"
+
+
 def _difference(role: str, path: Path, builtin: str | None) -> str:
     """The built-in (or nothing, for a custom role) against the project's file."""
     import difflib
 
     if not path.exists():
-        return f"{role} uses the built-in prompt (no override)"
+        return _no_override(role)
     before = (builtin or "").splitlines(keepends=True)
     after = path.read_text().splitlines(keepends=True)
     text = "".join(difflib.unified_diff(before, after, fromfile=f"built-in/{role}.md", tofile=str(path)))
@@ -134,10 +138,9 @@ def cmd_role(args) -> int:
                   file=sys.stderr)
         return 0
     if not path.exists():
-        if builtin is None:
-            print(f"koi: no role {role!r} in this project (see `koi get roles`)", file=sys.stderr)
+        if _in_use(role, path, builtin) is None:
             return 1
-        print(f"{role} uses the built-in prompt (no override)")
+        print(_no_override(role))
         return 0
     if builtin is None and not args.yes:
         print(f"koi: {role} is a custom role with no built-in: resetting deletes it; add --yes to do it", file=sys.stderr)
