@@ -1,4 +1,4 @@
-"""What waits for a person: the one list behind `koi todo`, `koi status`, the digest, Telegram and the dashboard (T-499).
+"""What waits for a person: the one list behind `koi todo`, `koi status`, the digest and the dashboard (T-499).
 
 `items` gives every open item of a project with a short text and the exact command that deals with it. A new kind of
 item is added here, never in one of the places that show the list, so their lists and counts cannot disagree.
@@ -37,7 +37,6 @@ class Need:
     title: str = ""
     waits: bool = False  # the ticket goes no further without the person
     since: str = ""  # as stored: host local time, or ISO UTC for a gate
-    chat: str = ""  # the same as a Telegram command, when there is one
     obj: Any = field(default=None, compare=False, repr=False)  # the ticket
     raw: dict = field(default_factory=dict, compare=False, repr=False)  # the gate or action
     impact: Impact = field(default=Impact(), compare=False)  # what it blocks; set by `ticket_items` and `items`
@@ -133,10 +132,10 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     return retry
 
 
-def chat_command(tid: str, command: str) -> str:
-    """The Telegram form of a `hold_command`, "" when there is none."""
-    return {f"koi retry {tid}": f"/retry {tid}", done_command(tid): f"/done {tid}",
-            f'koi retry {tid} --note "your answer"': f"/retry {tid} your answer"}.get(command, "")
+def button_does_it(n: Need) -> bool:
+    """A hold the dashboard's Retry, Answer or Done deals with: the command of `hold_command` adds nothing."""
+    retry = f"koi retry {n.ticket}"
+    return n.command in (retry, f'{retry} --note "your answer"', done_command(n.ticket))
 
 
 def hold(t, cfg=None, store=None) -> Need | None:
@@ -148,8 +147,7 @@ def hold(t, cfg=None, store=None) -> Need | None:
         return None
     reason = reason or NO_REASON
     command = hold_command(t, reason, cfg, store)
-    chat = chat_command(t.id, command)
-    return Need("hold", t.id, "", _line(reason), command, t.title, True, since, chat, t, {"reason": reason})
+    return Need("hold", t.id, "", _line(reason), command, t.title, True, since, t, {"reason": reason})
 
 
 # ---------------------------------------------------------------- the other kinds

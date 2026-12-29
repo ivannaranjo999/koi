@@ -7,7 +7,7 @@ the enabled, assigned (and, for `writes_outside_repo`, approved) servers into Cl
 
 Secret VALUES never appear here: `secret_env` / `secret_headers` hold variable NAMES, the generated document
 references them as `${NAME}` (Claude Code expands them from the agent's environment) and `secret_names`
-tells the caller which variables to pass into the run. koi's own credentials (git push, Anthropic, Telegram)
+tells the caller which variables to pass into the run. koi's own credentials (git push, Anthropic)
 cannot be named.
 """
 from __future__ import annotations
@@ -21,8 +21,7 @@ NAME_RE = re.compile(r"^[a-z0-9_-]+$")
 VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 TOOL_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 # koi's own credentials: never handed to an MCP server (T-190: no git push credentials)
-FORBIDDEN_SECRETS = {"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN",
-                     "TELEGRAM_BOT_TOKEN"}
+FORBIDDEN_SECRETS = {"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}
 _KEYS = {"transport", "command", "args", "url", "env", "secret_env", "headers", "secret_headers", "description",
          "enabled", "writes_outside_repo", "approved_stages"}
 

@@ -1,6 +1,6 @@
-# Commands and Telegram
+# Commands
 
-The `koi` command reference, interactive mode and Telegram.
+The `koi` command reference and interactive mode.
 
 ## Commands
 
@@ -47,7 +47,7 @@ One table per kind. What holds other work comes first, then what holds only its 
 - `T-166, parent T-145`: open tickets that cannot finish before this one, directly or through another ticket (`depends_on`, `ships_with`), and split ideas that stay open;
 - `the next release`: koi's last release check waits for this ticket or for one behind it. Never said with `git.release: manual`, where you decide;
 - `this ticket`: only the ticket itself waits;
-- `nothing`: no work waits for it. `-v` and Telegram's `/status` say why, for example *koi goes on with the default*.
+- `nothing`: no work waits for it. `-v` says why, for example *koi goes on with the default*.
 
 The kinds:
 
@@ -61,7 +61,7 @@ The command for a held ticket depends on the reason. It is `koi retry T-3 --note
 
 `-v` prints each item in full, with one line on what to do. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how}`; `kind` is `gate`, `hold`, `dropped`, `action`, `deploy`, `tools`, `data`, `fetch`, `tests` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
-`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches, tool updates and tests on GitHub stand there as problems and block nothing. Telegram's `/status` lists the first five and the digest the first three, then how many more there are.
+`koi status`, `koi digest` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches, tool updates and tests on GitHub stand there as problems and block nothing. The digest lists the first three, then how many more there are.
 
 #### Approval gates
 
@@ -77,7 +77,7 @@ A ticket without an open gate, a gate already decided or an older gate id change
 When you close a ticket (`koi edit T-3 --status done`), pause it (`koi pause T-3`) or move it to
 another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
 tick or two: its agent (any AI tool, any runner), its command stage and its merge tests. The same
-holds for the dashboard, Telegram and kAI. The answer says so when something was running.
+holds for the dashboard and kAI. The answer says so when something was running.
 
 - The work so far is committed to the ticket's branch, its cost is recorded, and no failed attempt counts.
 - The run's outcome, the ticket's log and the notification say why: `stopped: the ticket was closed`.
@@ -123,7 +123,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi usage [--full]` | Your subscription windows as bars: used, even pace (the mark `\|` in the bar and the column `TARGET`: the share of the window passed × your stop line), pace (used minus even pace), `ok` / `slow` / `stop`, and the reset time; a wide terminal also shows how many agents each window allows. `--full` adds Claude's own `/usage` text |
 | `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, the opus runs by cause (escalation, default, learned, fixed, other), merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. It also lists the damage per ticket and per model: reverts, later bugs, lines outside the plan, deleted tests, times sent back ([what counts](roles.md#damage-what-a-change-broke-besides-its-job)). `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines). |
 | `koi models [--role R] [-a] [--json]` | The picks in short: model per role and size (`opus, not sonnet` when it differs from the configured model), thinking effort, why as a short word, success rate and judged runs (from 100 columns also a bar and the average cost), then suggested effort changes with their commands. `-a` shows every table with all rows: the picks with their full reason, then what `models.quality_bias` is expected to cost per week compared with `cost` (model before and after, cost per run and runs per week from the last 30 days; `~` = from runs of other sizes), then the learned scores (judged and total runs, success rate, damage in the good runs, average cost and tokens) and the damage per model; then success, sent-back runs, cost and tokens per thinking effort level with suggested changes; then, per agent tool, medium builds by the model that started them, the medium against the strongest tier, with the cost of the whole ticket (repeat runs, reviews, reverts and the bugs it caused later; only free choices on normal risk, since koi first tried the medium tier on such a build, else the last 30 days). Its result is one sentence, also in the short view once both models have `models.learning.min_samples` merged tickets; when the medium tier is cheaper it names the command to use it, koi never switches by itself. In `--json` it is `builds` (left out with `--role` other than `builder`); last, for the last 7 days, the newest escalated run per role with its reason and the opus runs by cause. The overhead report is `koi cost --overhead`. | |
-| `koi digest [--mark]` | Digest in [short lines](glance-more.md#telegram): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
+| `koi digest [--mark]` | Digest in [short lines](glance-more.md): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also records it when it pauses for usage and daily after 08:00 local time. |
 
 #### Compare pipelines
 
@@ -190,28 +190,3 @@ Run a command in a terminal **without** its required arguments and koi asks for 
 
 With all arguments given nothing is asked and the output is unchanged. When stdin is not a terminal (scripts, pipes, CI) or you pass the global `--no-input` flag (`koi --no-input retry`), koi never asks and a missing argument is the usual usage error (exit 2). Ctrl+C or Ctrl+D cancels with exit 130.
 
-## Telegram
-
-Get notifications and control koi from your phone.
-
-1. Create a bot with @BotFather (`/newbot`) and copy its token.
-2. Put `TELEGRAM_BOT_TOKEN=<token>` in `~/.koi/config/secrets.env`.
-3. Send your bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` and read `message.chat.id`.
-4. Put that id in `~/.koi/config/projects/<project>.yaml` under `telegram.chat_ids: [123456789]` and restart koi.
-
-Only chats in `chat_ids` are answered; others are ignored. koi checks for commands every tick (~5 s). Messages older than 10 minutes are skipped. Only one process may poll a bot: a webhook set on it makes `getUpdates` fail with HTTP 409.
-
-Messages koi sends by itself are one short line, the fact first, then the number: `✓ T-049 merged · $1.20`, `‖ paused · session 90% · until 22:40`. A second line says what to do. A question is always sent whole, with how to answer. When this koi has several projects, the line ends with the project (`✓ T-049 merged · shop`). `koi logs --events` keeps the whole sentence of every message; rare errors are still sent as that sentence. All kinds: [At a glance](glance-more.md#telegram).
-
-| Command | What it does |
-|---|---|
-| `/status` | State, agents, usage, what runs, what waits (a count per reason), what needs you ([short lines](glance-more.md#status-and-usage)) |
-| `/goal <text>` | Add an idea |
-| `/show T-3` | One ticket with its latest handoff |
-| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close. `/done` refuses while the ticket has an open [approval gate](#approval-gates) |
-| `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket ([pausing a ticket stops its agent](#closing-or-pausing-a-ticket)) |
-| `/cost [today\|week\|month]` · `/usage` | Spend; usage, one line per window |
-| `/digest` | The digest now (does not reset its period) |
-| `/release [X.Y.Z]` | Release now (same as `koi release`) |
-| `/stop` | Stop running agents and pause koi |
-| `/help` | Command list |

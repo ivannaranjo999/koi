@@ -111,7 +111,7 @@ class ArchitectureMixin:
             why = str(result.get("summary") or "").strip() or "nothing worth a cleanup ticket"
             self.board.update(t.id, status="done", attempts=0, log=f"architect: nothing to clean up: {why}")
         self._decide("review", "cleanup" if found else "clean", why, t.id, {"run": run_id})
-        self.notify(f"{t.id} “{t.title}”: {why}", t.id, kind="planned", push=False)
+        self.notify(f"{t.id} “{t.title}”: {why}", t.id, kind="planned")
         sha = gitops.git("rev-parse", "--verify", "-q", RUN_BASE, cwd=workdir / "repo", check=False).strip()
         if sha:
             self.store.set(arch_review.SHA_KEY, sha)

@@ -24,7 +24,7 @@ from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_f
 from koi.config_sections import (  # noqa: F401  (re-exported)
     PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig, CommandsConfig,
     GitConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
-    RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
+    RunnerConfig, SkillsConfig, SweepConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.run_folders import RunsConfig
@@ -41,7 +41,6 @@ class Config:
     limits: LimitsConfig = field(default_factory=LimitsConfig)
     git: GitConfig = field(default_factory=GitConfig)
     commands: CommandsConfig = field(default_factory=CommandsConfig)
-    telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
@@ -254,7 +253,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         limits=_build(LimitsConfig, raw.get("limits")),
         git=_build(GitConfig, raw.get("git")),
         commands=_build_commands(raw.get("commands")),
-        telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         knowledge=_build(KnowledgeConfig, raw.get("knowledge")),

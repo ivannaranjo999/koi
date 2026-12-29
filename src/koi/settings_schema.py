@@ -12,7 +12,7 @@ from koi import effort as effort_mod, knowledge, local_ai
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
-TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map", "list")
+TYPES = ("int", "float", "bool", "str", "enum", "list_str", "path", "map", "list")
 GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
@@ -20,7 +20,6 @@ GROUPS = {
     "data": "how to fetch data from other machines",
     "git": "branches, push, pull requests, merging, releases",
     "models": "which model each tier and role uses, per tool",
-    "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "knowledge": "notes from outside the repo that agents read first (e.g. an Obsidian vault)",
@@ -104,8 +103,8 @@ LABELS = {
     "OPENAI_API_KEY": "OpenAI API key for codex", "COPILOT_GITHUB_TOKEN": "GitHub token for copilot",
     "GEMINI_API_KEY": "Gemini API key for gemini",
     "local.base_url": "Server address", "local.wire_api": "Server API", local_ai.KEY_ENV: "Local AI server key",
-    "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
-    "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled", knowledge.KEY: "Knowledge sources",
+    "GITHUB_TOKEN": "GitHub token",
+    "brain.enabled": "Project brain enabled", knowledge.KEY: "Knowledge sources",
 }
 
 

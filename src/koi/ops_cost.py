@@ -1,4 +1,4 @@
-"""Cost helpers: the period bounds, the conflict totals and Telegram's `/usage` text.
+"""Cost helpers: the period bounds, and the conflict totals.
 
 `koi cost` is built by `views/cost.py`.
 
@@ -33,10 +33,3 @@ def conflict_totals(store: Store, since_iso: str | None = None) -> dict[str, dic
         tot[r["kind"]]["count"] += 1
         tot[r["kind"]]["cost"] += r["cost"]
     return tot
-
-
-def usage_text(*args, **kwargs) -> str:
-    """Telegram's `/usage`: `views.chat.usage_text`."""
-    from koi.views import chat
-
-    return chat.usage_text(*args, **kwargs)

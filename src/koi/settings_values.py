@@ -66,8 +66,6 @@ def parse(setting: Setting, text: Any) -> Any:
             if low in _FALSE:
                 return False
             raise ValueError
-        if s.type == "list_int":
-            return [int(x) for x in _split_list(text)]
         if s.type == "list_str":
             return [str(x) for x in _split_list(text)]
         if s.type == "map":
@@ -90,7 +88,7 @@ def _expect(s: Setting) -> str:
         return knowledge.EXPECTED
     return {
         "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
-        "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
+        "list_str": "a list, e.g. a,b or [a, b]",
         "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
         "list": "a YAML list, e.g. [/data/a.db, {path: /data/b, mode: ro}]",
         "map": "a mapping (name: {...}); use `koi config edit` for long ones",
@@ -169,11 +167,10 @@ def validate(setting: Setting, value: Any) -> Any:
             raise bad
         (knowledge if s.key == knowledge.KEY else mounts_mod).validate(value, s.key)
         return value
-    if s.type in ("list_int", "list_str"):
-        item = int if s.type == "list_int" else str
-        if not isinstance(value, list) or any(isinstance(v, bool) or not isinstance(v, item) for v in value):
+    if s.type == "list_str":
+        if not isinstance(value, list) or any(not isinstance(v, str) for v in value):
             raise bad
-        if item is str and any(not v.strip() or "\n" in v for v in value):
+        if any(not v.strip() or "\n" in v for v in value):
             raise bad
         return list(value)
     raise bad

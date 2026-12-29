@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, fix_rounds, needs, ops, push_text
+from koi import arch_review, fix_rounds, needs, ops
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -47,7 +47,7 @@ class VerdictsMixin:
         _, waiting = self.ship_state(self.board.get(t.id))
         if waiting:  # merged (or published) together when the last partner passes
             self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
-                        t.id, kind="waiting", push=False)
+                        t.id, kind="waiting")
             return
         if self.cfg.git.auto_merge:
             self.merge(self.board.get(t.id))
@@ -227,17 +227,7 @@ class VerdictsMixin:
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
-    def _held_text(self, t: Ticket, why: str, command: str) -> str:
-        """The short push of a held ticket: its question, its failed attempts, or the reason."""
-        todo = needs.chat_command(t.id, command) or command
-        if question := needs.question_text(why):
-            return push_text.asks(t.id, question, todo)
-        attempts = int(t.meta.get("attempts") or 0)
-        if needs.gave_up(t, why, self.cfg.limits.max_attempts):
-            return push_text.failed(t.id, attempts, str(t.meta.get("last_failure") or ""), todo)
-        return push_text.held(t.id, why, todo)
-
-    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True,
+    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None,
                      how: str | None = None) -> None:
         """`how`: what the notification says to do, when the command of `koi todo` (`needs.hold_command`) is not enough."""
         if return_to in (None, t.status):
@@ -246,5 +236,5 @@ class VerdictsMixin:
         command = needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
         how = how or command
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi show {t.id}", t.id,
-                    kind="needs_human", push=push, short=self._held_text(t, why, command))
+                    kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

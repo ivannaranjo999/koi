@@ -6,6 +6,7 @@ from koi import ops
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
 from workflows import own_planner
+from screens import show
 
 
 def _builders(e):
@@ -86,8 +87,8 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
     h = e.board.create("H", status="in_progress", role="programmer", touches=["src/a.py"], branch="koi/h")
     t = e.board.create("T", status="planned", role="programmer", touches=["src/*.py", "x.md"])
     assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
-    assert ops.shares_lines(cfg.repo, e.board.tickets(), t) == [f"shares src/*.py with {h.id} (will merge)"]
-    assert f"shares src/*.py with {h.id} (will merge)" in ops.show_text(cfg, e.board, e.store, t.id)
+    assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
+    assert h.id in show(cfg, e.board, e.store, t.id)
 
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from koi import doctor, paths, usage
+from koi import config, doctor, paths, usage
 from koi.cli import main
 
 
@@ -17,7 +17,7 @@ def cfg(repo, tmp_path, monkeypatch):
 
     d = tmp_path / "proj"
     d.mkdir()
-    for k in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN"):
+    for k in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     return Config(name="p", repo=repo, dir=d)
 
@@ -179,18 +179,9 @@ def test_usage_ok_with_fixtures(cfg, monkeypatch):
     assert c.name == "subscription usage" and c.ok and "session 72%" in c.detail
 
 
-def test_telegram(cfg, monkeypatch):
-    assert doctor.check_telegram(cfg)[0].ok  # optional: never set up is fine
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tok")
-    c = doctor.check_telegram(cfg)[0]
-    assert not c.ok and not c.required and "chat_ids" in c.fix
-    cfg.telegram.chat_ids = [1]
-    assert doctor.check_telegram(cfg)[0].ok
-
-
 def test_exit_code_and_no_secrets(cfg, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "SECRET-OAUTH")
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "SECRET-TG")
+    monkeypatch.setenv("GITHUB_TOKEN", "SECRET-GH")
     cfg.runner.kind = "local"
     monkeypatch.setattr(doctor.shutil, "which", lambda n: "/bin/claude")
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "subscription\nCurrent session: 30% used")
@@ -351,12 +342,12 @@ def test_table_puts_problems_first_with_whole_fixes(monkeypatch, columns):
     monkeypatch.setattr(textfmt, "width", lambda: columns)
     fine = doctor.table(_checks())
     assert fine == "+ ok    2 ok: repo, remote (koi doctor -a lists them)"
-    warn = doctor.Check("telegram", False, "half configured", "set TELEGRAM_BOT_TOKEN", required=False)
+    warn = doctor.Check("dashboard", False, "half configured", "set dashboard_port", required=False)
     only = doctor.table(_checks(warn)).splitlines()
-    assert only[0].split()[:3] == ["!", "warn", "telegram"] and only[1].strip() == "fix: set TELEGRAM_BOT_TOKEN"
+    assert only[0].split()[:3] == ["!", "warn", "dashboard"] and only[1].strip() == "fix: set dashboard_port"
     failed = doctor.table(_checks(warn, doctor.Check("docker", False, "not reachable", _LONG))).splitlines()
     assert failed[0].split()[:3] == ["x", "fail", "docker"] and failed[1].strip() == f"fix: {_LONG}"
-    assert [ln.split()[2] for ln in failed if ln[:1] in "x!"] == ["docker", "telegram"]
+    assert [ln.split()[2] for ln in failed if ln[:1] in "x!"] == ["docker", "dashboard"]
     assert failed[-1].startswith("+ ok    2 ok")
     everything = doctor.table(_checks(warn), show_all=True)
     assert "+ ok    repo" in everything and "+ ok    remote" in everything and "lists them" not in everything
@@ -375,3 +366,4 @@ def test_cli_doctor_all(cfg, monkeypatch, capsys):
     for flag in ("-a", "--all"):
         assert main(["doctor", flag]) == 0
         assert "+ ok    repo" in capsys.readouterr().out
+

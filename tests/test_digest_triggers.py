@@ -1,7 +1,6 @@
 import datetime as dt
 
 from koi.board import Board
-from koi.telegram import TelegramBot
 
 from test_engine import make_engine
 
@@ -56,11 +55,3 @@ def test_daily_digest_rules(cfg):
     assert kinds(sent) == ["digest"]  # < 20 h
     e.maybe_daily_digest(at(9) + dt.timedelta(hours=24))
     assert kinds(sent) == ["digest", "digest"]
-
-
-def test_telegram_digest_command_does_not_mark(cfg):
-    e, _ = make(cfg)
-    bot = TelegramBot(e, [1], None)
-    out = bot.handle("/digest")
-    assert out.startswith("koi ") and e.store.get("digest_last") is None
-    assert "/digest" in bot.handle("/help")

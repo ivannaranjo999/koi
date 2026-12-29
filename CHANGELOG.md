@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- T-605: koi has no Telegram support any more (no bot commands, no messages to the phone; use the dashboard, terminal or kAI). An old `telegram:` section is ignored and `koi doctor` names the file; delete it, and the bot token line in your `.env` files.
 - Dashboard: Board, Dependencies and Queue have the new, quieter look: serif column titles, space instead of boxes, flat cards and tinted tags that meet contrast day and night, and nothing on them moves. All data stays ([docs](docs/dashboard.md#board)) (T-565).
 
 ## v0.14.14 (2026-12-28)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from koi import autoideas, ci, ci_host, ci_results, push_text, routines
+from koi import autoideas, ci, ci_host, ci_results, routines
 from koi.background import BackgroundPool
 from koi.ci_results import iso
 
@@ -121,5 +121,4 @@ class CiWatchMixin:
             text = ci_results.sentence(state)
             self.store.event(ci_results.NAME, text)
             self.notify(f"{self.cfg.name}: {text}. {ci_results.link(state)}".rstrip(), series.get("ticket"),
-                        kind="human_action",
-                        short=push_text.host_tests_fail(state["host"], ci_results.places(state), ci_results.link(state)))
+                        kind="human_action")

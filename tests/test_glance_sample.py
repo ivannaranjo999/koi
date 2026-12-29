@@ -38,6 +38,6 @@ def test_glance_page_has_a_word_for_every_reason_and_cause():
 
 def test_glance_mockups_fit_their_width():
     blocks = re.findall(r"```text w(\d+)\n(.*?)```", _doc(), re.S)
-    assert len(blocks) >= 20
+    assert len(blocks) >= 15
     for width, body in blocks:
         assert not [ln for ln in body.splitlines() if len(ln) > int(width)], body

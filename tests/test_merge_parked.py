@@ -4,6 +4,7 @@ from conftest import git, settle
 from test_conflicts import _commit, _replace, _roles, _scenario, resolving_agent
 
 from koi import ops
+from screens import status
 
 
 def _clean_ticket(e, cfg, title="Clean", **meta):
@@ -35,7 +36,7 @@ def test_clean_ticket_merges_while_the_conflicted_one_waits(cfg, tmp_path):
     settle(e)
     assert e.board.get(later.id).status == "done"
     assert f"merged while {t.id} waits" in e.board.get(later.id).path.read_text()
-    assert "paused by you" in ops.status_text(cfg, e.store, e.board, True)
+    assert "paused by you" in status(cfg, e.store, e.board, True)
 
 
 def test_parked_ticket_retries_when_the_resolver_can_start(cfg, tmp_path):
