@@ -1,4 +1,4 @@
-"""DeployMixin: run the deploys and health checks of `commands.deploy` on the host (T-461).
+"""DeployMixin: run the deploys and health checks of `commands.deploy` on the host.
 
 It watches refs instead of hooking into the merge code, because commits land in many ways (merge, group, hotfix, a
 person's push). It needs no AI, so like merges it goes on while koi is paused or waits for tokens.
@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 
 from koi import deploy_process as process
-from koi import deploys, gitops, paths, release_recover
+from koi import deploys, gitcore, gitremote, gitworkspace, paths, release_recover
 from koi.deploy_config import DeployEnv
 
 HEALTH_GRACE_S = 15  # for the last health attempt
@@ -62,7 +62,7 @@ class DeployMixin:
             return None
         try:
             target = deploys.release_target(self.cfg.repo)
-        except gitops.GitError:
+        except gitcore.GitError:
             return None
         return None if lock.busy() or release_recover.load(self.store) else target
 
@@ -72,11 +72,11 @@ class DeployMixin:
         if target is None:
             return  # next tick
         g = self.cfg.git
-        if env.after != "manual" and gitops.has_remote(self.cfg.repo, g.remote):
+        if env.after != "manual" and gitremote.has_remote(self.cfg.repo, g.remote):
             try:  # commits and tags that are already on the remote are not news either
-                gitops.fetch_remote(self.cfg.repo, g.remote)
+                gitremote.fetch_remote(self.cfg.repo, g.remote)
                 target = self._deploy_target(env)
-            except gitops.GitError:
+            except gitcore.GitError:
                 pass  # offline: what is known here has to do
             if target is None:
                 return
@@ -120,7 +120,7 @@ class DeployMixin:
             deploys.save(self.store, env.name, state)
             for old in self.cfg.runs_dir.glob("deploy-*"):  # leftovers: only one deploy runs at a time
                 shutil.rmtree(old, ignore_errors=True)
-            gitops.prepare_workspace(self.cfg.repo, ws, target.sha, None)
+            gitworkspace.prepare_workspace(self.cfg.repo, ws, target.sha, None)
             state["step_started"] = deploys.now().isoformat()  # the time limit is for the command, not the checkout
             deploys.save(self.store, env.name, state)
             process.start(folder, "deploy", env.run, ws, process.command_env(env.name, target.sha, target.tag))

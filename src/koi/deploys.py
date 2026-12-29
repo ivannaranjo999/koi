@@ -1,4 +1,4 @@
-"""What koi knows about each deploy environment, and when one is due (T-461). No Engine, no processes, no AI.
+"""What koi knows about each deploy environment, and when one is due. No Engine, no processes, no AI.
 
 Store keys (JSON): `deploy:<env>` = its state, `deploy_request:<env>` = the last request of a person,
 `deploy_envs` = the environments seen at the last tick. Only the running koi writes the first and the last; other

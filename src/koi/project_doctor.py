@@ -1,6 +1,6 @@
 """`koi doctor` checks for a project's own data: layout, tickets, routing, dashboard, brain notes, routines.
 
-`koi.doctor` re-exports them; it is imported inside functions because it imports this module."""
+`koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def check_routing(cfg: Config) -> list[Check]:
     from koi.doctor import Check
     import yaml
     from koi import quality_bias
-    from koi.config import _default_routing
+    from koi.role_defaults import _default_routing
     try:
         raw = (yaml.safe_load(cfg.config_path.read_text()) or {}).get("models") or {}
     except (OSError, yaml.YAMLError):
@@ -69,13 +69,13 @@ def check_dashboard_lan(cfg: Config) -> list[Check]:
 
 def check_brain_pending(cfg: Config) -> list[Check]:
     from koi.doctor import Check
-    from koi import ops
+    from koi import ops_brain
     from koi.board import Board
     if not cfg.board_dir.exists():
         return []
     if not cfg.brain.enabled:
         return [Check("brain pending notes", True, "brain is off", required=False)]
-    ids = [t.id for t in ops.settled_pending(cfg, Board.for_config(cfg))]
+    ids = [t.id for t in ops_brain.settled_pending(cfg, Board.for_config(cfg))]
     if not ids:
         return [Check("brain pending notes", True, "none left over", required=False)]
     return [Check("brain pending notes", False, "notes of finished tickets not applied: " + ", ".join(ids),

@@ -1,4 +1,4 @@
-"""Times inside sentences (T-439): a UTC token the browser can show in the viewer's timezone.
+"""Times inside sentences: a UTC token the browser can show in the viewer's timezone.
 
 A token is an ISO timestamp with minute precision and an explicit offset, `2026-12-22T20:23+00:00`.
 It has no seconds on purpose, so ordinary ISO strings in logs, tickets and messages are never touched.

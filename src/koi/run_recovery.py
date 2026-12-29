@@ -1,4 +1,4 @@
-"""Goes on with a run on which koi was killed while it started or finished it (T-517). No AI, no engine import.
+"""Goes on with a run on which koi was killed while it started or finished it. No AI, no engine import.
 
 Starting: the run row exists before the agent does, and its `handle` is saved last. A running row without a handle was
 cut in between: `end_cut_start` ends it and the stage starts again.

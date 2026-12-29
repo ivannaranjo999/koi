@@ -1,4 +1,4 @@
-"""A usage limit hit by a run of a tool that is not claude holds that tool only (T-432): `store["tool_hold:<tool>"]` is
+"""A usage limit hit by a run of a tool that is not claude holds that tool only: `store["tool_hold:<tool>"]` is
 the time its runs may start again. `budget.tool_gate` reads it; the project and its Claude runs go on."""
 
 from __future__ import annotations

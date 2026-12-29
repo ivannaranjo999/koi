@@ -1,14 +1,14 @@
-"""The usage part of `koi describe mcp` (T-373): calls, errors and estimated tokens per server and tool."""
+"""The usage part of `koi describe mcp`: calls, errors and estimated tokens per server and tool."""
 
 from __future__ import annotations
 
-from koi import mcp_report, ops, textfmt as tf
+from koi import mcp_report, ops_cost, textfmt as tf
 from koi.store import Store
 
 
 def report(cfg, period: str, name: str | None = None) -> dict:
     """{since, period, servers, tools, totals, unused} of all servers or one."""
-    since = ops.period_start(period).isoformat()
+    since = ops_cost.period_start(period).isoformat()
     store = Store(cfg.db_path)
     rep = mcp_report.report(store, since, server=name)
     try:

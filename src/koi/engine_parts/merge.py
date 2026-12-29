@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitops, jobs, sweep, ticket_ids
+from koi import conflicts, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
 from koi.board import Ticket
 
 
@@ -43,18 +43,18 @@ class MergeMixin:
         if any(m.id in busy for m in members):
             return False  # e.g. its conflict resolver is still running
         self._lane_held.discard(t.id)
-        remote = g.remote if gitops.has_remote(repo, g.remote) else None
+        remote = g.remote if gitremote.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)
         try:
             if remote:
-                gitops.fetch_remote(repo, remote)
-            gitops.ensure_work_branch(repo, remote, g.work_branch, g.release_branch)
+                gitremote.fetch_remote(repo, remote)
+            gitworkspace.ensure_work_branch(repo, remote, g.work_branch, g.release_branch)
             if self._hotfix_lane(t):
                 return self._merge_hotfix(t, ws, remote)
-            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), None)
+            gitworkspace.prepare_workspace(repo, ws, gitcore.base_ref(repo, g.remote, g.work_branch), None)
             return self._merge_members(t, members, ws, remote)
-        except gitops.GitError as e:
+        except gitcore.GitError as e:
             self._unpark_merge(t.id)  # the next `sync_remote` tries again, not every tick
             self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
             return False
@@ -76,17 +76,17 @@ class MergeMixin:
             mb = m.meta["branch"]
             gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
             author, tr = self._identity([m])
-            gitops.set_trailers(ws, tr)  # the hook also covers a merge concluded later
-            gitops.set_author(ws, author)
-            ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
+            gitworkspace.set_trailers(ws, tr)  # the hook also covers a merge concluded later
+            gitworkspace.set_author(ws, author)
+            ok, res = gitmerge.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
             if ok:
                 info = str(res)
             elif self.cfg.limits.conflict_resolver:
                 return self._solve_conflict(t, members, i, ws, remote, list(res))
-            elif gitops._resolve_union(ws, list(res)):  # resolver off: union files only
-                info = gitops.conclude_merge(ws)
+            elif gitmerge._resolve_union(ws, list(res)):  # resolver off: union files only
+                info = gitmerge.conclude_merge(ws)
             else:
-                gitops.abort_merge(ws)
+                gitmerge.abort_merge(ws)
                 self._conflict_to_builder(m, members, i, list(res))
                 return False
         ctx = {"info": info, "base": base, "timings": {"fetch_merge": time.monotonic() - t0}}
@@ -120,7 +120,7 @@ class MergeMixin:
         m = members[at]
         if not rules.remaining:
             base_ids = conflicts.base_ticket_ids(ws, files)  # needs MERGE_HEAD: before the merge is concluded
-            gitops.conclude_merge(ws)
+            gitmerge.conclude_merge(ws)
             self._save_resolution(m, ws, "auto", files, base_ids, ", ".join(sorted({r for _, r in rules.applied})))
             return self.merge(t)
         left = ", ".join(rules.remaining)
@@ -142,8 +142,8 @@ class MergeMixin:
         """A conflict is solved in ws (one merge commit): put it in the ticket's branch at once. From then on the
         branch merges cleanly, so a restart, failed tests or another merge can never lose the resolution."""
         g = self.cfg.git
-        remote = g.remote if g.push and gitops.has_remote(self.cfg.repo, g.remote) else None
-        gitops.save_resolution(self.cfg.repo, ws, m.meta["branch"], remote)
+        remote = g.remote if g.push and gitremote.has_remote(self.cfg.repo, g.remote) else None
+        gitmerge.save_resolution(self.cfg.repo, ws, m.meta["branch"], remote)
         self.store.set(f"resolution:{m.id}", how)
         self._record_pair(m.id, base_ids, files)
         self._conflict_event(m.id, how, files, detail)
@@ -166,8 +166,8 @@ class MergeMixin:
     def _base_sha(self) -> str | None:
         g = self.cfg.git
         try:
-            return gitops.git("rev-parse", gitops.base_ref(self.cfg.repo, g.remote, g.work_branch), cwd=self.cfg.repo)
-        except gitops.GitError:
+            return gitops.git("rev-parse", gitcore.base_ref(self.cfg.repo, g.remote, g.work_branch), cwd=self.cfg.repo)
+        except gitcore.GitError:
             return None
 
     def _verify_plan(self, ws: Path, related: bool = True) -> tuple[str, str]:
@@ -185,7 +185,7 @@ class MergeMixin:
                 changed = gitops.git("diff", "--name-only", "HEAD^1", "HEAD", cwd=ws).splitlines()
                 tests = [f for f in gitops.git("ls-files", "*test_*.py", cwd=ws).splitlines()]
                 rel = detect.related_tests(changed, tests)
-            except gitops.GitError:
+            except gitcore.GitError:
                 rel = []
         return detect.related_first(cmd, rel, detect.parallel_verify(cmd, cpus), cpus), cpus
 
@@ -270,7 +270,7 @@ class MergeMixin:
                         self._note_flaky(t, ctx["rerun_ids"])
                     ctx["timings"]["verify"] = time.monotonic() - ctx["verify_t0"]
                     self._complete_merge(t, members, ws, ctx["remote"], ctx, code, output)
-            except gitops.GitError as e:
+            except gitcore.GitError as e:
                 self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
             except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
                 self.store.event("merge_error", f"finishing the merge failed: {e}", ctx["ticket"])

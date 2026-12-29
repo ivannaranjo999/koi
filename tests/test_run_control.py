@@ -12,7 +12,8 @@ from koi import ops, projects, run_control
 from koi.board import Board
 from koi.runners import RunState
 from koi.store import Store
-from koi.supervisor import requests_dir, state_path, submit_request
+from koi.supervisor import requests_dir, state_path
+from koi.supervisor_parts.state_file import submit_request
 from koi.web import assets
 
 from conftest import git, settle, write_result

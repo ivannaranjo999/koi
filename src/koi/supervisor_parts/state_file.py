@@ -48,7 +48,7 @@ class StateMixin:
         elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
             message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
-                # unclamped by max_agents_total: ops.speed_info scales the gate's scope to whole-koi numbers with them
+                # unclamped by max_agents_total: speed.speed_info scales the gate's scope to whole-koi numbers with them
                 "scope_max": max_parallel, "scope_allowed": min(gate.allowed, max_parallel),
                 "message": message, "reason": gate.reason, "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
@@ -63,7 +63,7 @@ class StateMixin:
             return None
 
     def speed_facts(self) -> dict:
-        """What `ops.speed_sentence` needs besides the gate (T-299): agents running, the ceiling, pause, file cap."""
+        """What `speed.speed_sentence` needs besides the gate: agents running, the ceiling, pause, file cap."""
         engines = list(self.engines.values())
         return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
                 "uncapped": self.ceiling(clamp=False),
@@ -91,7 +91,7 @@ class StateMixin:
         return cap if isinstance(cap, int) and cap > 0 else None
 
     def ceiling(self, clamp: bool = True) -> int:
-        """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
+        """Most agents koi may run at once across every project: each project's max_parallel, summed;
         the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all
         (skipped with clamp=False)."""
         sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]

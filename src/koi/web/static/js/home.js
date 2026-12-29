@@ -1,4 +1,4 @@
-// ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question (T-478, T-564).
+// ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question.
 // Now, usage and Released are summary.js.
 // Stage as small progress: one mark per working stage of the workflow, in board order; the plain name beside it.
 function stageSteps(d, status){

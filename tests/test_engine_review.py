@@ -3,7 +3,7 @@
 import datetime as dt
 import pytest
 
-from koi import gitops
+from koi import gitmerge, gitremote
 from koi.engine import Engine
 from koi.store import Store
 
@@ -28,7 +28,7 @@ def test_sync_sends_conflicting_branch_back_to_programmer(cfg):
     assert e.board.get(ok.id).status == "ready_to_merge"
     cfg.git.auto_merge = False
     branch = e.board.get(ok.id).meta["branch"]
-    if gitops.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
+    if gitmerge.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
         pytest.skip("git merge-tree --write-tree needs git >= 2.38")
     e.sync_remote(force=True)
     assert e.board.get(ok.id).status == "ready_to_merge"  # clean: unchanged
@@ -49,10 +49,10 @@ def test_publish_reuses_existing_pr(cfg, monkeypatch):
     t = e.board.get(t.id)
     calls = []
     monkeypatch.setenv("GITHUB_TOKEN", "x")
-    monkeypatch.setattr(gitops, "has_remote", lambda *a: True)
-    monkeypatch.setattr(gitops, "push", lambda *a: calls.append("push"))
-    monkeypatch.setattr(gitops, "github_slug", lambda *a: "o/r")
-    monkeypatch.setattr(gitops, "open_pr", lambda *a: calls.append("pr") or "new")
+    monkeypatch.setattr(gitremote, "has_remote", lambda *a: True)
+    monkeypatch.setattr(gitremote, "push", lambda *a: calls.append("push"))
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/r")
+    monkeypatch.setattr(gitremote, "open_pr", lambda *a: calls.append("pr") or "new")
     e.publish(t)
     assert calls == ["push"]
 
@@ -64,7 +64,7 @@ def _review_ticket_with_conflict_setup(cfg):
     run_until_quiet(e)
     cfg.git.auto_merge = False
     branch = e.board.get(ok.id).meta["branch"]
-    if gitops.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
+    if gitmerge.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
         pytest.skip("git merge-tree --write-tree needs git >= 2.38")
     return e, ok.id
 

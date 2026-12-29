@@ -1,4 +1,4 @@
-// ---- The state sentence of the Pond (T-564): the one builder of its words. "needs you" is the only link.
+// ---- The state sentence of the Pond: the one builder of its words. "needs you" is the only link.
 const COUNT_WORDS = ["No","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"];
 const countWord = n => COUNT_WORDS[n] || String(n);
 // s: {agents, needs (each null: not known yet), running, paused, offline}. Returns texts and {link} parts, in order.

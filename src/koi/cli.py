@@ -5,57 +5,15 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-import time  # noqa: F401  (tests patch cli.time.sleep)
 from pathlib import Path
 
 from koi import config as config_mod, paths, prompt
-from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
+from koi.board import Board
 from koi.broken_tickets import BrokenTicketError
 from koi.dropped import StillDropped
-from koi.commands.daemon import (  # noqa: E402,F401
-    cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, _stop_kai, cmd_down, _dash_lan_info,
-    cmd_dash, _dash_pair, cmd_project, _gate_info, _other_queues, _speed_facts, cmd_status,
-)
 from koi.commands import init_cmd
-from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
-from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
-from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, _refused, _stops, cmd_retry,
-    cmd_move, cmd_pause, cmd_resume, cmd_idea, cmd_edit,
-)
-from koi.commands.get_cmd import _queue_notes  # noqa: E402,F401
-from koi.commands.todo_cmd import cmd_actions  # noqa: F401
-from koi.commands.drop_cmd import cmd_drop, cmd_undrop  # noqa: F401
-from koi.commands.reports import (  # noqa: E402,F401
-    _digest_usage, cmd_release, cmd_brain, cmd_logs,
-)
-from koi.commands.job_cmd import cmd_jobs  # noqa: E402,F401
-from koi.commands.maintenance import (  # noqa: E402,F401
-    cmd_smoke, cmd_doctor, cmd_ci_check, cmd_image, cmd_update, cmd_uninstall,
-)
-
-from koi.commands.config_cmd import (  # noqa: E402,F401
-    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input,
-    _config_edit, _config_menu, cmd_config,
-)
-from koi.commands.role_cmd import _role_file, _role_set, cmd_role  # noqa: E402,F401
-from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
-from koi.commands.workflow_cmd import (  # noqa: E402,F401
-    _workflow_problems, _workflow_table, _workflow_removal, _workflow_apply,
-    cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
-)
-from koi.commands.cli_help import (  # noqa: E402,F401
-    _verbs, _with_verbs, sections, command_names, top_help, commands_hint,
-)
-from koi.commands.argsets import (  # noqa: E402,F401
-    _args_config, _args_init, _args_service, _args_status, _args_doctor, _args_todo,
-    _args_brain, _args_jobs, _args_rule, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
-)
-from koi.commands.parser import (  # noqa: E402,F401
-    _hint_for, _build_parser,
-)
+from koi.commands.cli_help import commands_hint
+from koi.commands.parser import _build_parser, _hint_for
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
 HINT = "Run without arguments in a terminal to be asked for them (see --no-input)."

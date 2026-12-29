@@ -1,4 +1,4 @@
-"""Thinking effort of a run (T-393): the levels, the default per role and ticket size, and the choice. Pure functions.
+"""Thinking effort of a run: the levels, the default per role and ticket size, and the choice. Pure functions.
 
 `default` passes no `--effort`, so Claude thinks as in an interactive session. koi lowers it where quality does not
 need it and raises it only where a wrong answer costs a whole rework."""

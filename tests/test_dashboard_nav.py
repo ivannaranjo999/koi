@@ -1,6 +1,6 @@
 """Dashboard shell (T-256, T-477): top bar, Pond, Summary and Board, hash routes."""
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import re
 
 from koi.web import server
@@ -24,7 +24,7 @@ def test_only_pond_summary_and_board_are_places():
 
 def test_bar_has_every_control_and_works_without_ai():
     header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
-    for i in ("projSel", "speedPill", "meters", "pauseBtn", "stopall", "phoneBtn", "boardBtn", "kaiBtn", "themeBtn"):
+    for i in ("projSel", "speedPill", "meters", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"):
         assert f'id="{i}"' in header, i
     assert '${p.paused?"resume":"pause"}' in HTML and 'act("/api/stop")' in HTML
     assert 'if (confirm("Stop every running agent' in HTML  # stop asks first

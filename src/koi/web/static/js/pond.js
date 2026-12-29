@@ -1,4 +1,4 @@
-// ---- The Pond (T-526, T-563, T-564): the water with one fish per running agent of every project (pondloop.js),
+// ---- The Pond: the water with one fish per running agent of every project (pondloop.js),
 // under the state sentence (sentence.js). The same answer fills the agents of Now (summary.js).
 // The words about a run come from the server (api_pond.py); only the running time is counted here.
 let pondAsked = 0, pondData = null, pondOffline = false;

@@ -15,14 +15,10 @@ import re
 import shutil
 from pathlib import Path
 
-from koi.brain_log import (  # noqa: F401  (re-exported)
-    _append_lines, _archive_all, _prepend_entry, _write_atomic, record_merge, record_note, roll_over,
-)
-from koi.brain_rules import (  # noqa: F401  (re-exported)
-    _AREA, _BRIEF_PART, _FRONTMATTER, _LOG_ARCHIVE, _LOG_ENTRY, _TICKET_ID, _UPDATED, _WIKILINK, APPEND_ONLY,
-    DELETE_SUFFIX, FIXED_NAMES, NO_LINK_NEEDED, SECRET_PATTERNS, TAIL_LINES, TAIL_NAME, _additions, _merge_lines,
-    _split_frontmatter, _with_updated, area_note, broken_links, check_note, is_append_only,
-    is_archive, size_warning, valid_name, validate,
+from koi.brain_log import _append_lines, _archive_all, _write_atomic, record_merge
+from koi.brain_rules import (
+    APPEND_ONLY, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter, area_note,
+    valid_name, validate,
 )
 
 

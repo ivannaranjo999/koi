@@ -1,4 +1,4 @@
-"""Module-level constants and helpers shared by Engine and its mixins (T-311)."""
+"""Module-level constants and helpers shared by Engine and its mixins."""
 
 from __future__ import annotations
 
@@ -37,9 +37,9 @@ def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
 ACTIVE_STATUSES = active_statuses(default_workflow())
 HOLDING_STATUSES = holding_statuses(default_workflow())
 INTEGRATE_STATUSES = integrate_statuses(default_workflow())
-DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
+DIGEST_HOUR = 8  # local hour from which the daily digest may go out
 DIGEST_EVERY_H = 20
-USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
+USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage
 RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the builder rebases
 
 

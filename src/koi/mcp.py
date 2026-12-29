@@ -20,7 +20,7 @@ TRANSPORTS = ("stdio", "http", "sse")
 NAME_RE = re.compile(r"^[a-z0-9_-]+$")
 VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 TOOL_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
-# koi's own credentials: never handed to an MCP server (T-190: no git push credentials)
+# koi's own credentials: never handed to an MCP server (no git push credentials)
 FORBIDDEN_SECRETS = {"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"}
 _KEYS = {"transport", "command", "args", "url", "env", "secret_env", "headers", "secret_headers", "description",
          "enabled", "writes_outside_repo", "approved_stages"}

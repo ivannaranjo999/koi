@@ -162,20 +162,20 @@ def test_overlap_real_shared_file_without_changelog(env, tmp_path, use_repo):
 
 
 def test_merge_timing_text_and_why(env):
-    from koi import ops
+    from koi import ops_status
     store, _ = env
     store.decision("merge", "merged", "old", "T-1", None)
     store.decision("merge", "merged", "new", "T-2", {"verify": "reused", "saved_s": 120.0,
                                                     "timings": {"fetch_merge": 3.2, "push": 1.0}})
-    assert ops.merge_timing_text(store.decisions("T-1")[0]) == ""
-    out = ops.decisions_text(store, "T-2")
+    assert ops_status.merge_timing_text(store.decisions("T-1")[0]) == ""
+    out = ops_status.decisions_text(store, "T-2")
     assert "Merge timing: fetch_merge 3s, push 1s" in out
-    assert "Merge timing" not in ops.decisions_text(store, "T-1")
-    assert ops.merge_timing_text({"kind": "merge", "data": {"timings": "bad"}}) == ""
+    assert "Merge timing" not in ops_status.decisions_text(store, "T-1")
+    assert ops_status.merge_timing_text({"kind": "merge", "data": {"timings": "bad"}}) == ""
 
 
 def test_merge_timing_text_orders_steps_and_marks_sub_second():
-    from koi.ops import merge_timing_text
+    from koi.ops_status import merge_timing_text
     d = {"kind": "merge", "data": {"timings": {"push": 0.3, "verify": 41.2, "fetch_merge": 2.4}, "verify": "ran"}}
     assert merge_timing_text(d) == "Merge timing: fetch_merge 2s, verify 41s, push <1s (verify ran)"
     assert merge_timing_text("not a dict") == "" and merge_timing_text({"kind": "merge"}) == ""
@@ -206,9 +206,9 @@ def test_resolver_block_weekly_spend_and_redone(env):
 
 
 def test_why_shows_resolver_line(env):
-    from koi import ops
+    from koi import ops_status
     store, _ = env
     store.decision("merge", "merged", "x", "T-1", None)
-    out = ops.decisions_text(store, "T-1", resolver="resolver runs 1 of 3 ($0.10)")
+    out = ops_status.decisions_text(store, "T-1", resolver="resolver runs 1 of 3 ($0.10)")
     assert out.endswith("resolver runs 1 of 3 ($0.10)")
-    assert "resolver runs" not in ops.decisions_text(store, "T-1")
+    assert "resolver runs" not in ops_status.decisions_text(store, "T-1")

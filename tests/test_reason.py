@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from koi import limit_reasons, ops, pause, reason, times
+from koi import limit_reasons, pause, reason, speed, times
 from koi.speed import speed_info
 
 CASES = [
@@ -31,11 +31,14 @@ CASES = [
 ]
 
 
+MAX_LEN = 80  # a headline never needs more
+
+
 @pytest.mark.parametrize("cause,kw,want", CASES)
 def test_sentences_short_and_flat(cause, kw, want):
     got = reason.short(cause, **kw)
     assert got == want
-    assert len(got) <= reason.MAX_LEN and "(" not in got
+    assert len(got) <= MAX_LEN and "(" not in got
 
 
 def _gate(window, line=90, allowed=0, kind="stop_line", resume="2026-12-29T19:00:00+00:00"):
@@ -49,7 +52,7 @@ def test_usage_line_pause_names_only_the_cause_window():
     assert info["text"] == f"Paused: week usage over 90%. Resuming {times.local('2026-12-29T19:00:00+00:00')}."
     assert "session" not in info["text"] and "6%" not in info["text"]
     assert "session 6%" in info["detail"]  # the numbers stay in the details
-    assert ops.speed_sentence(_gate("week"), running=0, mx=2) == info["text"]
+    assert speed.speed_sentence(_gate("week"), running=0, mx=2) == info["text"]
 
 
 def test_week_pacing_slowdown_has_no_session():
@@ -72,7 +75,7 @@ def test_every_limit_has_a_short_headline(code):
                                    "setting": "x.y", "text": "long text (x.y)"}])
     got = reason.limit(main, 10, 12)
     assert got.startswith("10 of 12 agents: ") and got.endswith(".")
-    assert len(got) <= reason.MAX_LEN and "(" not in got
+    assert len(got) <= MAX_LEN and "(" not in got
 
 
 def test_limit_wording():

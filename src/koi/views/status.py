@@ -5,7 +5,10 @@ from __future__ import annotations
 import datetime as dt
 import textwrap
 
-from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, run_warnings, split_groups, textfmt, times
+from koi import (
+    glance, needs, pause as pause_mod, queue, queue_places, relogin, run_warnings, split_groups, textfmt, times,
+    speed as speed_mod,
+)
 from koi.board import CLOSED
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
@@ -40,14 +43,14 @@ def _bare(rows: list[tuple], **kw) -> str:
 
 # ---------------------------------------------------------------- the top
 def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
-    """`ops.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
+    """`speed.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
     project), like the NOW rows. The supervisor's facts count used slots, which a command stage without AI takes too:
     they only choose the word that says why fewer agents run."""
     sp = facts if isinstance(facts, dict) else {}
     gi = gate_info if isinstance(gate_info, dict) else {}
     n = queue_places.agents(snaps)
     slots = next((v for v in (_int(sp.get("running")), _int(gi.get("running"))) if v is not None), n)
-    info = ops.speed_info(gate_info, running=slots, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
+    info = speed_mod.speed_info(gate_info, running=slots, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
                           pause=paused, same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
                           ready=_int(sp.get("ready")), held=sp.get("held"))
     word = info["word"]
@@ -97,11 +100,11 @@ def alerts(cfg, store) -> list[tuple[str, str, str]]:
     """(symbol, what is wrong, how to fix it) of the agent image and the last health scan."""
     out = []
     if cfg.runner.kind == "docker":
-        from koi import lifecycle
+        from koi import agent_images
 
-        st = lifecycle.image_state(cfg.runner.image)
+        st = agent_images.image_state(cfg.runner.image)
         if st["exists"] and (st["stale"] or st.get("label_missing")):
-            out.append(("you", plain(lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT), ""))
+            out.append(("you", plain(agent_images.STALE_IMAGE_TEXT if st["stale"] else agent_images.STALE_LABEL_TEXT), ""))
     from koi import autoideas
 
     for a in autoideas.cached_alerts(store)[:5]:

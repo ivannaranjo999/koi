@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from koi import config as config_mod
-from koi import paths, yamledit
+from koi import filewrite, paths
 from koi.kai import permissions
 
 PACKAGE = Path(__file__).resolve().parent.parent
@@ -51,7 +51,7 @@ def _read(path: Path) -> str | None:
 
 def _write(result: HomeResult, path: Path, text: str) -> None:
     if _read(path) != text:
-        yamledit.atomic_write(path, text, mode=0o600)
+        filewrite.atomic_write(path, text, mode=0o600)
         result.written.append(path)
 
 

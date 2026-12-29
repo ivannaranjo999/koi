@@ -1,4 +1,4 @@
-"""`koi skill add`: copy a skill from a local folder or from GitHub into config/skills/ (T-243, T-534).
+"""`koi skill add`: copy a skill from a local folder or from GitHub into config/skills/.
 
 A skill from GitHub steers the agents with its text, so a person sees it first: in a terminal koi shows it and asks.
 Without a terminal (kAI) it shows it, copies nothing, and names the command for after the yes; that command holds the
@@ -11,25 +11,19 @@ import json
 import os
 import shlex
 import shutil
-import sys
 import tempfile
 import unicodedata
 from pathlib import Path
 
-from koi import paths, prompt, skill_github, skills as sk, textfmt
+from koi import cli_scope, paths, prompt, skill_github, skills as sk, textfmt
 from koi.kai import inside
 
 SHOWN_FILES = 40
 
 
-def fail(msg: str) -> SystemExit:
-    print(f"koi: {msg}", file=sys.stderr)
-    return SystemExit(1)
-
-
 def cmd_add(args) -> int:
     if len(args.names) != 1:
-        raise fail("koi skill add PATH|ADDRESS: give one folder that holds SKILL.md, or its address on GitHub")
+        raise cli_scope.fail("koi skill add PATH|ADDRESS: give one folder that holds SKILL.md, or its address on GitHub")
     given = args.names[0]
     if skill_github.is_address(given) and not Path(given).exists():
         return _add_github(args, given)
@@ -40,13 +34,13 @@ def _add_folder(args, given: str) -> int:
     src = Path(given).expanduser()
     if not src.is_dir():
         if inside.inside():
-            raise fail(f"{_on_host(src)} is not visible to kAI, which sees only ~/.koi and the projects' repositories; "
+            raise cli_scope.fail(f"{_on_host(src)} is not visible to kAI, which sees only ~/.koi and the projects' repositories; "
                        f"run this on your computer: koi skill add {_quoted(_on_host(src))}")
-        raise fail(f"{src} is not a folder")
+        raise cli_scope.fail(f"{src} is not a folder")
     src = src.resolve()
     root = paths.skills_dir()
     if src.is_relative_to(root.resolve()) or root.resolve().is_relative_to(src):
-        raise fail(f"that folder overlaps koi's skills folder ({root}); copy it somewhere else first")
+        raise cli_scope.fail(f"that folder overlaps koi's skills folder ({root}); copy it somewhere else first")
     _refuse_taken(src.name, args.force)
     return _install(src)
 
@@ -63,7 +57,7 @@ def _quoted(path: str) -> str:
 
 def _refuse_taken(name: str, force: bool) -> None:
     if (paths.skills_dir() / name).exists() and not force:
-        raise fail(f"user skill {name!r} already exists in {paths.skills_dir()}; pass --force to replace it")
+        raise cli_scope.fail(f"user skill {name!r} already exists in {paths.skills_dir()}; pass --force to replace it")
 
 
 def _install(src: Path, source: dict | None = None) -> int:
@@ -72,7 +66,7 @@ def _install(src: Path, source: dict | None = None) -> int:
     if not errs and not sk._description(src / "SKILL.md"):
         errs.append("SKILL.md needs a description: line in its front matter (a run lists it in the prompt)")
     if errs:
-        raise fail("; ".join(errs))
+        raise cli_scope.fail("; ".join(errs))
     root, name = paths.skills_dir(), src.name
     dest, tmp = root / name, root / f".{name}.tmp"
     root.mkdir(parents=True, exist_ok=True)
@@ -93,11 +87,11 @@ def _add_github(args, given: str) -> int:
     try:
         address = skill_github.parse(given)
         if args.yes and not address.commit:
-            raise fail("--yes needs the address with the commit you looked at; "
+            raise cli_scope.fail("--yes needs the address with the commit you looked at; "
                        "run it without --yes first, it prints that address")
         found = skill_github.fetch(address)
     except ValueError as e:
-        raise fail(str(e))
+        raise cli_scope.fail(str(e))
     _refuse_taken(found.name, args.force)
     if not args.yes:
         print(show(found))
@@ -114,7 +108,7 @@ def _add_github(args, given: str) -> int:
         try:
             skill_github.write(found, folder)
         except OSError as e:  # for example two names that this disk takes for one
-            raise fail(f"cannot write the files of {found.name}: {e}; nothing was copied")
+            raise cli_scope.fail(f"cannot write the files of {found.name}: {e}; nothing was copied")
         return _install(folder, {"url": found.url, "commit": found.commit, "ref": found.ref, "licence": found.licence,
                                  "added": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
 

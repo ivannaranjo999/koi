@@ -9,7 +9,7 @@ from test_conflicts import _scenario, resolving_agent
 from test_engine import happy_agent, make_engine
 from test_integrate_early import _branch, _setup
 
-from koi import gitops
+from koi import gitcore
 
 
 def _rules_scenario(cfg, tmp_path):
@@ -95,7 +95,7 @@ def test_refresh_runs_in_the_background_and_applies_in_poll(cfg, tmp_path):
     assert not e.store.active_runs()
     gate.set()
     settle(e)
-    assert gitops.is_ancestor(cfg.repo, "main", "koi/clean")
+    assert gitcore.is_ancestor(cfg.repo, "main", "koi/clean")
     assert e.board.get(k.id).meta.get("conflict_with_base") is True
     assert "branch updated" in e.board.get(c.id).path.read_text()
     assert e._refreshing == {} and not list(cfg.runs_dir.glob("integrate-*"))
@@ -115,7 +115,7 @@ def test_refresh_respects_max_background_and_queues(cfg, tmp_path):
         settle(e)
         if not e._refreshing:
             break
-    assert gitops.is_ancestor(cfg.repo, "main", "koi/clean") and e.board.get(k.id).meta.get("conflict_with_base")
+    assert gitcore.is_ancestor(cfg.repo, "main", "koi/clean") and e.board.get(k.id).meta.get("conflict_with_base")
 
 
 def test_first_tick_after_start_refreshes_without_waiting(cfg, tmp_path):
@@ -127,7 +127,7 @@ def test_first_tick_after_start_refreshes_without_waiting(cfg, tmp_path):
     assert set(e._refreshing) == {c.id, k.id}
     gate.set()
     settle(e)
-    assert gitops.is_ancestor(cfg.repo, "main", "koi/clean")
+    assert gitcore.is_ancestor(cfg.repo, "main", "koi/clean")
 
 
 def test_shutdown_mid_refresh_and_stale_dirs_removed_at_start(cfg, tmp_path):

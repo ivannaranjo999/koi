@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import brain, config as config_mod, ops
+from koi import brain, brain_rules, config as config_mod, config_template, ops, ops_brain
 from koi.board import Board
 from koi.store import Store
 
@@ -71,33 +71,33 @@ def test_assemble_without_brain_creates_nothing(tmp_path):
 
 # ------------------------------------------------------------------ links and size
 def test_check_note_requires_a_wikilink_except_log_and_decisions():
-    assert "no [[wikilink]]" in brain.check_note("Map.md", note(link=False), 60)
-    assert "no [[wikilink]]" in brain.check_note("Map - Engine.md", note(link=False), 60)
-    assert brain.check_note("Map.md", note("see [[Brief|the brief]]", link=False), 60) is None
+    assert "no [[wikilink]]" in brain_rules.check_note("Map.md", note(link=False), 60)
+    assert "no [[wikilink]]" in brain_rules.check_note("Map - Engine.md", note(link=False), 60)
+    assert brain_rules.check_note("Map.md", note("see [[Brief|the brief]]", link=False), 60) is None
     for name in ("Decisions.md", "Log.md", "Log 2026-11.md"):
-        assert brain.check_note(name, note(link=False), 60) is None
+        assert brain_rules.check_note(name, note(link=False), 60) is None
 
 
 def test_append_only_names():
     for stem in ("Log 2026-11", "Decisions 2026-12", "Decisions 2026-12 part 2"):
-        assert brain.is_archive(stem) and brain.is_append_only(stem)
+        assert brain_rules.is_archive(stem) and brain_rules.is_append_only(stem)
     for stem in ("Log", "Decisions"):
-        assert brain.is_append_only(stem) and not brain.is_archive(stem)
+        assert brain_rules.is_append_only(stem) and not brain_rules.is_archive(stem)
     for stem in ("Map", "Map - Log 2026-11", "Brief"):
-        assert not brain.is_append_only(stem)
+        assert not brain_rules.is_append_only(stem)
 
 
 def test_size_warning_over_80_percent():
-    assert not brain.size_warning("a\n" * 48, 60)
-    assert brain.size_warning("a\n" * 49, 60)
-    assert not brain.size_warning("", 60)
+    assert not brain_rules.size_warning("a\n" * 48, 60)
+    assert brain_rules.size_warning("a\n" * 49, 60)
+    assert not brain_rules.size_warning("", 60)
 
 
 def test_broken_links(tmp_path):
     (tmp_path / "Map.md").write_text(note("[[Brief]] [[Map - Gone]] [[T-012]] [[Brief|x]]"))
     (tmp_path / "Brief.md").write_text(note("[[Map#h]] [[Nope|alias]]"))
-    assert brain.broken_links(tmp_path) == ["Brief: [[Nope]]", "Map: [[Map - Gone]]"]
-    assert brain.broken_links(tmp_path / "missing") == []
+    assert brain_rules.broken_links(tmp_path) == ["Brief: [[Nope]]", "Map: [[Map - Gone]]"]
+    assert brain_rules.broken_links(tmp_path / "missing") == []
 
 
 # ------------------------------------------------------------------ validate
@@ -241,7 +241,7 @@ def test_brain_config_rejects_unknown_keys(tmp_path):
 
 
 def test_template_has_brain_section(tmp_path):
-    text = config_mod.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker",
+    text = config_template.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker",
                                       work_branch="dev", release_branch="main", auto_merge="false", verify="")
     import yaml
     assert yaml.safe_load(text)["brain"] == {"enabled": True}
@@ -307,10 +307,10 @@ def test_append_creates_missing_decisions_and_log_inserts_newest_first(tmp_path)
 
 
 def test_check_note_append_only_needs_no_frontmatter_or_link_and_limits_additions():
-    assert brain.check_note("Decisions.md", "- one\n", 60) is None
-    assert brain.check_note("Decisions.md", "- x\n" * 61, 60)
-    assert brain.check_note("Decisions.md", "- TOKEN=abc\n", 60)
-    assert brain.check_note("Decisions.md", "- one\n", 60, append_only=()) 
+    assert brain_rules.check_note("Decisions.md", "- one\n", 60) is None
+    assert brain_rules.check_note("Decisions.md", "- x\n" * 61, 60)
+    assert brain_rules.check_note("Decisions.md", "- TOKEN=abc\n", 60)
+    assert brain_rules.check_note("Decisions.md", "- one\n", 60, append_only=())
 
 
 def test_stage_merges_append_only_additions_across_runs(tmp_path):
@@ -426,7 +426,7 @@ def test_ops_settle_brain_unfinished_keeps_folder(cfg):
     pend = cfg.brain_pending_dir / t.id
     pend.mkdir(parents=True)
     (pend / "Brief.md").write_text(note("staged"))
-    ops.settle_brain(cfg, store, board.get(t.id))  # never raises
+    ops_brain.settle_brain(cfg, store, board.get(t.id))  # never raises
     assert (pend / "Brief.md").is_file()
     assert any(e["kind"] == "brain_error" for e in store.events(limit=50))
 
@@ -440,12 +440,12 @@ def test_ops_settle_brain(cfg):
     pend = cfg.brain_pending_dir / t.id
     pend.mkdir(parents=True)
     (pend / "Brief.md").write_text(note("stale"))
-    ops.settle_brain(cfg, store, board.get(t.id))
+    ops_brain.settle_brain(cfg, store, board.get(t.id))
     assert (cfg.brain_dir / "Brief.md").read_text() == note("live")
     assert not (cfg.brain_pending_dir / t.id).exists()
     assert any(e["kind"] == "brain_skipped" for e in store.events(limit=50))
     cfg.brain.enabled = False
-    ops.settle_brain(cfg, store, board.get(t.id))  # no-op, no raise
+    ops_brain.settle_brain(cfg, store, board.get(t.id))  # no-op, no raise
 
 
 def test_split_note_names_and_check_size():
@@ -456,8 +456,8 @@ def test_split_note_names_and_check_size():
                 "Decisions 2026-00.md", "Brief -/x.md"):
         assert not brain.valid_name(bad), bad
     big = "---\nupdated: 2026-12-01\n---\n[[Map]]\n" + "x\n" * 80
-    assert "lines" in brain.check_note("Map - X.md", big, 60)
-    assert brain.check_note("Map - X.md", big, 60, check_size=False) is None
+    assert "lines" in brain_rules.check_note("Map - X.md", big, 60)
+    assert brain_rules.check_note("Map - X.md", big, 60, check_size=False) is None
 
 
 def _long_note(n=80):
@@ -569,7 +569,7 @@ def test_sibling_stem_keeps_other_notes_sub_notes_on_stage_and_apply(tmp_path):
     brain.stage(out, pending, 60, brain_dir=live)  # only Map.md this time
     brain.apply(pending, live)
     assert all((live / n).is_file() for n in subs)  # applying Map.md keeps live Map - Engine subs
-    assert brain.broken_links(live) == []
+    assert brain_rules.broken_links(live) == []
 
 
 def test_own_subnotes_follows_up_chain_to_grandchildren(tmp_path):
@@ -588,5 +588,5 @@ def test_links_in_code_are_not_broken(tmp_path):
     (tmp_path / "Map.md").write_text(note(
         "`Up: [[stem]]` and ``a ` [[two]]`` then [[Real]]\n```md\n[[fenced]]\n~~~\n[[still]]\n```\n"
         "~~~\n[[tilde]]\n~~~\n[[After]] a lone ` tick [[Lone]]\n```x``` [[Inline]]"))
-    assert brain.broken_links(tmp_path) == [
+    assert brain_rules.broken_links(tmp_path) == [
         "Map: [[Real]]", "Map: [[After]]", "Map: [[Lone]]", "Map: [[Inline]]"]

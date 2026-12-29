@@ -1,4 +1,4 @@
-"""What koi leaves of a removed feature (Telegram, T-605): project files of older versions may still hold it.
+"""What koi leaves of a removed feature (Telegram): project files of older versions may still hold it.
 
 The one place that knows the old names. Loading ignores the section; `koi doctor` names the file that has it."""
 

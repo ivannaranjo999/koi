@@ -1,4 +1,4 @@
-// ---- Board, Split column (T-198): each split idea is one group card with its progress and its parts as chips.
+// ---- Board, Split column: each split idea is one group card with its progress and its parts as chips.
 // Which groups there are, their order and the texts "1 of 3 done" and "you: T-75 +1" come from the
 // server (`groups`, split_groups.py).
 // The board element holds one colour per open group, as `--group-T-7`: the hues are spread over the groups there are, so

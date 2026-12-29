@@ -3,7 +3,8 @@
 import pytest
 
 from koi import config as config_mod, modelstats, projects, quality_bias, settings
-from koi.config import ModelsConfig, _build_models, _default_routing
+from koi.config import ModelsConfig, _build_models
+from koi.role_defaults import _default_routing
 from engine_helpers import happy_agent, make_engine
 from test_escalation_reason import _review, _run
 

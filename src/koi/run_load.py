@@ -1,4 +1,4 @@
-"""CPU and memory of the running agent containers (T-524), for the run view of the dashboard.
+"""CPU and memory of the running agent containers, for the run view of the dashboard.
 
 The dashboard has no Docker, so the supervisor asks and puts the answer into state.json (`run_load`). `docker stats`
 takes about 2 s and may hang, so a thread does it. The two may run different koi versions: a missing key shows nothing."""

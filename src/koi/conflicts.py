@@ -1,6 +1,6 @@
 """Cheap merge-conflict resolution at merge time (no AI here).
 
-The engine merges a ticket branch in a scratch workspace with `gitops.merge_keep_conflict`. When files
+The engine merges a ticket branch in a scratch workspace with `gitmerge.merge_keep_conflict`. When files
 conflict, `apply_rules` tries the automatic rules first:
 
 - union files (CHANGELOG.md, `merge=union` in .gitattributes): keep both sides' lines;
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from koi import docmerge, gitops
+from koi import docmerge, gitmerge, gitops
 
 RunFn = Callable[[Path, str, int], tuple[int, str]]
 
@@ -101,7 +101,7 @@ def apply_rules(ws: Path, files: list[str], rules: list[dict[str, str]], run: Ru
     """Resolve what the automatic rules can, in the mid-merge workspace. Never commits."""
     result = RuleResult(remaining=[])
     for path in files:
-        if gitops.is_union_file(ws, path) and gitops._resolve_union(ws, [path]):
+        if gitmerge.is_union_file(ws, path) and gitmerge._resolve_union(ws, [path]):
             result.applied.append((path, "union"))
             continue
         rule = _rule_for(path, rules)
@@ -242,7 +242,7 @@ def extra_changes(ws: Path, pre: dict, rev: str = "HEAD") -> list[str]:
     return extra
 
 
-# ---- ping-pong between tickets (T-308): pure helpers over a JSON-able dict {"A|B": {"n": int, "files": [...]}}
+# ---- ping-pong between tickets: pure helpers over a JSON-able dict {"A|B": {"n": int, "files": [...]}}
 PINGPONG_AT = 2
 
 

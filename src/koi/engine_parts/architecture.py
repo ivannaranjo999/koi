@@ -5,10 +5,10 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
-from koi import arch_review, archscan, gitops, routines
+from koi import arch_review, archscan, gitcore, gitmerge, gitops, routines
 from koi.board import Ticket, render
 
-# The run's own base (`_base_ref`: the work branch, local without a remote) as `gitops.prepare_workspace` names it in
+# The run's own base (`_base_ref`: the work branch, local without a remote) as `gitworkspace.prepare_workspace` names it in
 # every workspace. The host's name for it does not exist there.
 RUN_BASE = "refs/remotes/origin/main"
 
@@ -49,9 +49,9 @@ class ArchitectureMixin:
         work branch yet). Empty when the repository cannot be read."""
         g = self.cfg.git
         try:
-            return self._commit_of(gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, False))) \
+            return self._commit_of(gitcore.base_ref(self.cfg.repo, g.remote, gitmerge.branch_base(g, False))) \
                 or self._commit_of("HEAD")
-        except (gitops.GitError, OSError):
+        except (gitcore.GitError, OSError):
             return ""
 
     def _commit_of(self, rev: str) -> str:

@@ -264,7 +264,7 @@ What is left open:
 
 ## Home folder: `~/.koi/kai/`
 
-`koi.kai.ensure_home()` creates and refreshes it (mode 700). The parts that start kAI call it. A file is
+`koi.kai.home.ensure_home()` creates and refreshes it (mode 700). The parts that start kAI call it. A file is
 written only when its content changes.
 
 | File | What it is | Who owns it |

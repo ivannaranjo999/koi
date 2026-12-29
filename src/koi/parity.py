@@ -1,4 +1,4 @@
-"""Runtime parity (T-357): every place koi itself runs must be on the same code. No AI, never raises.
+"""Runtime parity: every place koi itself runs must be on the same code. No AI, never raises.
 
 The reference is this process (`koi doctor`, the CLI on the host). It is compared with the running
 supervisor (`code_hash` in state.json) and the koi-dash container (its `koi.code` label). A part that is

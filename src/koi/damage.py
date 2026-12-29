@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from koi import codesize, gitops
+from koi import codesize, gitcore
 
 # Changing these is a side effect of normal work, never "unrelated code" (deleting a document still counts).
 SIDE_FILES = ("*.lock", "package-lock.json", "pnpm-lock.yaml", "go.sum", "*.min.*", "*.snap")
@@ -96,7 +96,7 @@ def _diff(repo: Path, span: str, *args: str) -> str:
     p = subprocess.run(["git", "-c", "core.quotepath=off", "diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv",
                         *args, span, "--"], cwd=repo, capture_output=True)
     if p.returncode != 0:
-        raise gitops.GitError(f"git diff {span}: {p.stderr.decode(errors='replace').strip()}")
+        raise gitcore.GitError(f"git diff {span}: {p.stderr.decode(errors='replace').strip()}")
     return p.stdout.decode(errors="replace")
 
 

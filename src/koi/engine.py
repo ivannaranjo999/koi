@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import datetime as dt
 import threading
-from pathlib import Path
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
+from pathlib import Path
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitops, ops, routines, runner_health, times
+from koi import gitcore, gitremote, gitworkspace, ops, routines, runner_health, times
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
@@ -22,13 +23,7 @@ from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
 from koi.workflow import BUILD_ROLES, Stage
-from koi.engine_parts.common import (  # noqa: F401  re-exports
-    ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES,
-    INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
-    MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, USAGE_WARN_AFTER, _brain_areas, _child_priority,
-    _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, read_result, role_for, run_role, run_stage, stage_of, touches_overlap,
-)
+from koi.engine_parts.common import INFRA_OUTCOMES, active_statuses, role_for, run_role, run_stage
 from koi.engine_parts.architecture import ArchitectureMixin
 from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
@@ -73,7 +68,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
         self.running_total: Callable[[], int] | None = None
-        self.file_capped = 0  # tickets the same-file cap held at the last candidates() (T-299)
+        self.file_capped = 0  # tickets the same-file cap held at the last candidates()
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -92,7 +87,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._stopped_jobs: dict[str, str] = {}  # background jobs stopped for a person's decision -> why
-        self.unsure_starts: set[int] = set()  # runs cut while starting whose container Docker could not tell (T-517)
+        self.unsure_starts: set[int] = set()  # runs cut while starting whose container Docker could not tell
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
@@ -102,7 +97,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
         self._solo_sup = None
-        self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick (T-329)
+        self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick
         self.ranked: list[dict] = []  # candidates in scheduler order with their named sort key
         self.started_tick: list[str] = []
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
@@ -124,14 +119,14 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             return
         self._work_branch_checked = True
         g = self.cfg.git
-        remote = g.remote if gitops.has_remote(self.cfg.repo, g.remote) else None
+        remote = g.remote if gitremote.has_remote(self.cfg.repo, g.remote) else None
         try:
-            gitops.ensure_work_branch(self.cfg.repo, remote, g.work_branch, g.release_branch)
-        except gitops.GitError as e:
+            gitworkspace.ensure_work_branch(self.cfg.repo, remote, g.work_branch, g.release_branch)
+        except gitcore.GitError as e:
             self.notify(f"could not prepare work branch {g.work_branch}: {e}", kind="error")
 
     def drop_infra_floors(self) -> None:
-        """Once per process: drop kept tier floors that came only from infrastructure failures (T-335)."""
+        """Once per process: drop kept tier floors that came only from infrastructure failures."""
         if self._floors_checked:
             return
         self._floors_checked = True
@@ -182,8 +177,8 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if self.runner.kind != "docker":
             return None
         try:
-            from koi import lifecycle
-            st = lifecycle.image_state(self.cfg.runner.image)
+            from koi import agent_images
+            st = agent_images.image_state(self.cfg.runner.image)
             if not st.get("exists"):
                 return None
             return bool(st.get("browser"))

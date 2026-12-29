@@ -1,4 +1,4 @@
-"""The test results of a project's git host: which pushed commits koi watches and whether they keep failing (T-591).
+"""The test results of a project's git host: which pushed commits koi watches and whether they keep failing.
 
 Pure: the state (store key `ci_results`, JSON) and what follows from it, no network, no git, no AI. A commit is watched
 on a line: `work` (each push to the work branch) or `release`. Two failures in a row on `work`, or one on `release`,

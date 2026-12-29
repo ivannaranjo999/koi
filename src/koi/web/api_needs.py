@@ -1,4 +1,4 @@
-"""What every Needs you row of the dashboard says besides its own text (T-188): what it blocks and what to do."""
+"""What every Needs you row of the dashboard says besides its own text: what it blocks and what to do."""
 
 from __future__ import annotations
 

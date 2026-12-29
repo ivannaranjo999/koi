@@ -1,4 +1,4 @@
-"""Split ideas as groups: a parent in status `split` with its parts and how far they are (T-198).
+"""Split ideas as groups: a parent in status `split` with its parts and how far they are.
 
 Pure, one source for the dashboard's Split column, the SPLIT rows of `koi status`, the card of `koi get T-3`, the
 dashboard's ticket view and `Board.split_summary`. A part counts as done when nobody works on it any more (done or

@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from koi import release as rel
+from koi import release as rel, release_decide
 from test_release import _dev_setup, make_engine
 from test_engine import happy_agent
 
@@ -117,7 +117,7 @@ def test_auto_release_busy_is_waiting_not_failing(cfg, tmp_path, monkeypatch):
     _dev_setup(cfg, tmp_path, "- Add f.py\n")
     e = make_engine(cfg, happy_agent)
     cfg.git.release = "auto"
-    monkeypatch.setattr(e, "_decide_release", lambda: (rel.Decision("release", "test"), False))
+    monkeypatch.setattr(e, "_decide_release", lambda: (release_decide.Decision("release", "test"), False))
     monkeypatch.setattr(e, "_merges_in_flight", lambda: [])
     _write(cfg.release_lock_path)
     e.auto_release()

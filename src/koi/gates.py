@@ -1,4 +1,4 @@
-"""Approval gates on the board: the question an approve stage asks, and the person's answer (T-464).
+"""Approval gates on the board: the question an approve stage asks, and the person's answer.
 
 The ticket's front matter holds one gate, the latest:
 `gate: {id: G1, stage, state, asked_at, checklist, text, run, head, ok, changed}`. States: `open`, `approved`, `answered` (`text` says

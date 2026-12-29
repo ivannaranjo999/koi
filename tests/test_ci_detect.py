@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from koi import doctor
+from koi import doctor, runner_doctor
 from koi.ci import detect_ci
 from koi.detect import detect
 
@@ -75,7 +75,7 @@ def test_doctor_check_ci(repo, tmp_path, monkeypatch):
     assert "3.99" in cs["ci python"].detail
     assert not cs["ci python installed"].ok and not cs["ci python installed"].required
     cfg.runner.kind = "docker"  # docker runner: asked inside the agent image instead (docker down: no check)
-    monkeypatch.setattr(doctor, "_ci_runtimes_in_image", lambda c, n, v: [doctor.Check("ci python installed", True, "x")])
+    monkeypatch.setattr(runner_doctor, "_ci_runtimes_in_image", lambda c, n, v: [doctor.Check("ci python installed", True, "x")])
     assert {c.name: c for c in doctor.check_ci(cfg)}["ci python installed"].ok
 
 

@@ -20,14 +20,14 @@ The related tests must pass before you finish (koi runs the verify command, the 
 ## Layout
 
 - `src/koi/engine.py`: coordinator state machine and scheduler. This is the only code that changes ticket status.
-- `src/koi/engine_parts/`: mixins of Engine, one per area (`common.py` shared helpers, `housekeeping.py`, `idle.py`); engine.py stays the hub and re-exports every name. Module table and the ~400-line guideline: `docs/architecture.md`.
+- `src/koi/engine_parts/`: mixins of Engine, one per area (`common.py` shared helpers, `housekeeping.py`, `idle.py`); engine.py stays the hub. Module table and the ~400-line guideline: `docs/architecture.md`.
 - `src/koi/board.py`: markdown tickets with YAML front matter.
 - `src/koi/ticket_ids.py`: how a ticket id is written (`T-7`; tickets of older boards keep `T-007`) and sorted (`sort_key`, by number). `Board.resolve` turns what a person or an agent typed into the id the ticket really has; never build an id by hand or sort ids as text.
 - `src/koi/person_stop.py`: when a person's status change (`human_status`, set by `ops.set_status`) must stop the ticket's work, and what the answer says; `engine_parts/person_stops.py` stops it. New ways to end a ticket go through `ops.set_status`.
 - `src/koi/run_control.py`: Restart of one running agent (request `restart_run` of the dashboard); Stop is pausing the ticket. Both end the agent through `Engine.stop_unless_ended`, which keeps the result of a run that just finished. The buttons are `runButtons` in `static/js/runcontrol.js`.
 - `src/koi/dropped.py`: rules of dropped tickets (status `dropped`: blockers, open parts, refusals, sentences); `drop_ops.py` = drop, undrop, go on without (CLI and dashboard); `engine_parts/drops.py` keeps the branch as a tag. `board.CLOSED` = done and dropped: use it for "nobody works on it any more".
 - `src/koi/proof.py`: the proof files of a ticket, and `left_out`, the one place that builds "12 of 72 pictures"; `proof_pick.py` = which files are kept when a run left more than 12 (the agent's `show_first`, then a fair mix).
-- `src/koi/ok_scope.py`: whether an OK at an approval gate still covers a ticket an agent worked on again (pure; which file is a test, a doc or UI comes from `codesize.is_test`, `docmerge.is_project_doc`, `ui_work.is_ui_file`: no second list) and its sentences; `gitops.changed_since` finds the files, `engine_parts/approvals.py` acts.
+- `src/koi/ok_scope.py`: whether an OK at an approval gate still covers a ticket an agent worked on again (pure; which file is a test, a doc or UI comes from `codesize.is_test`, `docmerge.is_project_doc`, `ui_work.is_ui_file`: no second list) and its sentences; `gitmerge.changed_since` finds the files, `engine_parts/approvals.py` acts.
 - `src/koi/needs.py`: the one list of what waits for a person (held tickets, gates, actions, failed deploys and tool updates, data, proposed house rules), each with its command. `koi get todo`, `koi status`, the digest and the dashboard all use it; add a new kind there only. `commands/todo_list.py` prints it.
 - `src/koi/split_groups.py`: split ideas as groups (parts, `n of m done`, order, which part waits for a person): the one source of the board's Split column (`static/js/groups.js`), the SPLIT rows of `koi status`, the split state of the card of `koi get T-3`, the sentence of the dashboard's ticket view and the text of `Board.split_summary`; every wording of the progress is built there.
 - `src/koi/need_impact.py`: what a Needs you item blocks (`Impact`: tickets, split parents, next release) from the board and the last release check, no git; `needs.items` sorts by it and `web/api_needs.py` puts it on the dashboard rows.
@@ -58,11 +58,11 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/run_folders.py`: how long run folders stay (daily job `run_cleanup`, `runs.keep_days`); `streamfile.py` = the one way to read a finished run's `stream.jsonl` (it may be `stream.jsonl.gz`).
 - `src/koi/finished_branches.py`: branches finished tickets left (a step of `home_cleanup`) and their list in `koi doctor`; every push of a ticket branch calls `note_pushed`, because koi deletes on the remote only what it pushed. `gitclean.py` = the git steps.
 - `src/koi/home_cleanup.py`, `src/koi/home_backup.py`: the daily jobs `home_cleanup` (Docker leftovers, databases, koi.log, `home_max_gb`) and `backup` (archives in `state/backups`; secrets only with `backup_secrets`, and kAI must never see that folder). Machine-wide steps run under `upkeep_lock.hold`.
-- `src/koi/ops.py`: operator actions shared by CLI, dashboard and engine; texts and brain steps in `ops_status.py`, `ops_cost.py`, `ops_brain.py` (re-exported).
-- `src/koi/settings.py`: settings for `koi config`, re-exports `settings_*.py`; add a setting in `settings_sections.py`.
-- `src/koi/config.py`: project config, re-exports `config_*.py` (sections and defaults in `config_sections.py`, secrets in `config_secrets.py`).
+- `src/koi/ops.py`: operator actions shared by CLI, dashboard and engine; texts and brain steps in `ops_status.py`, `ops_cost.py`, `ops_brain.py`.
+- `src/koi/settings.py`: settings for `koi config`; the rest is in `settings_*.py`; add a setting in `settings_sections.py`.
+- `src/koi/config.py`: project config; the rest is in `config_*.py` (sections and defaults in `config_sections.py`, secrets in `config_secrets.py`).
 - `src/koi/supervisor.py`: the one `koi up` loop; mixins in `supervisor_parts/`.
-- `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents), re-exported by `ops.py`.
+- `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents).
 - `src/koi/first_tool.py`: which AI tool a new project gets (flag, question, `new_project_tool`, detection); `koi init` and `koi project new|add` call `resolve` before anything is created.
 - `src/koi/tool_offer.py`: the same choice for the dashboard: the supervisor looks for the tools on a thread and writes `ai_tools` to state.json, the dashboard offers and checks them, the request file carries the answer (`static/js/toolpick.js` draws both forms). `commands/first_tool_cmd.py` is `koi system tool`, run by install.sh.
 - `src/koi/local_probe.py`: `koi doctor` checks of the `local-ai` server; `checks` is quick (the hourly health scan runs it), `prompt_checks` loads the model (only `koi doctor`).
@@ -88,17 +88,18 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/web/api_pond.py`: `GET /api/pond`, the Pond page (`static/js/pond.js`): one row per running agent of all projects, only from the queue snapshots; parsed stream facts are cached by size and time.
 - `src/koi/web/assets.py`: serves `/koi.css` as one bundle of `src/koi/web/static/css/*.css` (`CSS_PARTS`: fonts, tokens, base, components, glance, views, then one file per view, last `press.css` for every press effect; in that order, each at most 400 lines; edit those, not a single koi.css), and `/app.js` as one bundle of `static/js/*.js` (`JS_PARTS`: core first, then `glance.js` (usage bar, wait word, short agent line, focus keeper) and `markdown.js` (the markdown reader: `mdView` for a document, `mdInline` for one text; agent text with marks goes through them, never `innerHTML`), `barsheet.js` (phones: moves the rarely used bar controls into the ⋯ sheet, layout in `css/phonebar.css`), one file per view, main last; same global scope in that order, no modules).
 - `src/koi/web/static/js/`: the dashboard script split by view (`index.html` keeps only markup, the theme script and the token line), each at most 400 lines.
-- `src/koi/gitops.py`: git work on the host repo, the module callers import; `gitcore.py` (run git, refs), `gitworkspace.py` (scratch repo of a run), `gitremote.py` (fetch, push, PRs), `gitmerge.py` (merges). Agents never push.
+- `src/koi/gitops.py`: git questions about history (tags, merged tickets, unreleased commits); `gitcore.py` (run git, refs), `gitworkspace.py` (scratch repo of a run), `gitremote.py` (fetch, push, PRs), `gitmerge.py` (merges). Agents never push.
 - `src/koi/brain.py`: the project brain (markdown notes): assemble into `ctx/brain/`, validate, stage per ticket, apply after merge. Pure functions, no AI. Note rules in `brain_rules.py`, append-only notes in `brain_log.py`; `brainsplit.py` splits long notes (reading in `brainparse.py`).
 - `src/koi/brainmaint.py`: brain checks and fixes without AI; `brainpaths.py` finds a moved file's new path in git, `mdcode.py` strips code from markdown.
 - `src/koi/roles/*.md`: agent system prompts. They are stable text, so keep them free of variable data (for prompt caching).
-- `src/koi/cli.py`: the `koi` command: `main`, shared helpers (`_cfg`, `_pid_alive`, ...) and re-exports of the moved `cmd_*`.
+- `src/koi/cli.py`: the `koi` command: `main`, shared helpers (`_cfg`, `_pid_alive`, ...).
 - `src/koi/things/`: the verb table: `table.py` (`Thing`, `Entry`, the rule for `get` and `describe`), one module per group of things (`work.py`: tickets, runs; `reports.py`: todo, usage, cost, models, digest, release, jobs), `parse.py` (parsers, help, the words people type), `output.py` (`-o json|yaml|id`). A new thing is one entry there: `koi VERB THING`, its help and kAI's rules follow. Handlers: `commands/get_cmd.py` (tickets, runs), `commands/reports.py`, `commands/job_cmd.py`, `commands/todo_cmd.py`. A `get` or `describe` never writes state (`routines.overview` only reads, `routines.watch` of the running koi saves). `tests/test_command_names.py` fails for a text that names a command koi does not have.
 - `src/koi/commands/`: the command handlers by group (`daemon`, `tickets`, `reports`, `maintenance`, `config_cmd`, `role_cmd`, `rule_cmd`, `workflow_cmd`) plus `parser.py` (the argparse tree), at most 400 lines each. They call the helpers that stay in cli.py as `cli._pid_alive()` (looked up at call time, so tests can patch `koi.cli`).
 - `docs/`: user docs, one page per area; README stays short.
 
 ## Conventions
 
+- Import a name from the module that defines it; no module only passes names on (`tests/test_no_pass_through.py`).
 - Keep runtime dependencies minimal (currently only PyYAML). Prefer the standard library.
 - The coordinator is plain code. Calling an AI from the coordinator needs a strong reason and must use a cheap model.
 - Never log or print secrets. Secrets come only from the environment or koi's `.env` files (`~/.koi/config/secrets.env`, `~/.koi/config/projects/<n>.env`).

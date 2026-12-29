@@ -1,4 +1,4 @@
-/* ---------- places (T-256, T-477) ---------- */
+/* ---------- places ---------- */
 .skip{position:absolute;left:12px;top:-60px;z-index:var(--z-toast);padding:10px 14px;border-radius:var(--r-sm);background:var(--koi);color:var(--on-koi);font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
 .placeh{grid-column:1/-1;margin:0;color:var(--navy);font-family:var(--serif);font-size:var(--fs-2xl);font-weight:400;outline:none}
@@ -20,7 +20,7 @@ body:not([data-place=summary]) main{grid-template-columns:minmax(0,1fr)}
 .lily .lilypad svg{width:64px;height:40px;display:block;margin:0 auto 6px}
 .lily p{margin:0}
 .pill:empty{display:none}
-/* ---------- table rows (T-259): the usage windows of the speed panel ----------
+/* ---------- table rows: the usage windows of the speed panel ----------
    A dense table at >= 768px (scrolls inside its own box if it is wider than the pane); stacked labelled rows below. */
 .rowswrap{overflow-x:auto;max-width:100%;margin:0 0 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel2)}
 table.rows{font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
@@ -39,7 +39,7 @@ table.rows tbody tr:last-child td{border-bottom:0}
 }
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
-/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Summary and the board header, details dialog. */
+/* Speed: why koi runs fewer agents than it may. Pill in the top bar, line in Summary and the board header, details dialog. */
 .speedline.warn{color:var(--warn);border-color:var(--warn-line)}
 .speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
 #projPanel .speedline{width:auto;max-width:48ch;margin:0}

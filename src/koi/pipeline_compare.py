@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from koi import gitops
+from koi import gitcore, gitops
 
 UNLABELLED = "unlabelled"  # tickets from before koi recorded the pipeline
 _REVERT = re.compile(r'^Revert "(T-\d+)\b')  # what `git revert` writes for koi's "T-xxx: ..." commits
@@ -34,7 +34,7 @@ def reverted_ids(repo, work_branch) -> list[str] | None:
         return None
     try:
         log = gitops.git("log", "--format=%s", work_branch, "--", cwd=repo)
-    except (gitops.GitError, OSError):
+    except (gitcore.GitError, OSError):
         return None
     return [m.group(1) for m in (_REVERT.match(line) for line in log.splitlines()) if m]
 

@@ -15,10 +15,11 @@ from pathlib import Path
 from typing import Callable
 
 from koi import __version__, image_tools, paths, times
-from koi import config as config_mod
+from koi import config as config_mod, config_secrets
 from koi.dashboard import VERSION_FILE
 from koi.executors import credentials
-from koi.kai import CONTAINER, IMAGE, RUN_DIR, RUN_VOLUME, SESSION, ensure_home, mounts
+from koi.kai import CONTAINER, IMAGE, mounts, RUN_DIR, RUN_VOLUME, SESSION
+from koi.kai.home import ensure_home
 from koi.runners import docker as docker_runner
 
 PACKAGE = Path(__file__).resolve().parent.parent
@@ -116,7 +117,7 @@ def credential(gcfg: config_mod.GlobalConfig) -> tuple[str, str] | None:
     billing = gcfg.defaults.get("billing")
     mode = billing.get("mode") if isinstance(billing, dict) else None
     name = credentials.secret_env("claude", mode or config_mod.BillingConfig().mode)[0]
-    value = config_mod._real_env(name) or config_mod.read_dotenv(paths.secrets_env()).get(name)
+    value = config_secrets._real_env(name) or config_secrets.read_dotenv(paths.secrets_env()).get(name)
     if not value and name == "CLAUDE_CODE_OAUTH_TOKEN":
         return None
     if not value:

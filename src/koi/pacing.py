@@ -1,12 +1,12 @@
 """Pacing rules of the subscription windows: the even pace, where koi pauses, where it goes on again, and which window
 it waits for. `pace_of` is the one calculation; the gate, the resume time, the rows and the forecast all use it.
 
-koi stops at its own line (`billing.reserve_for_me`), so the even pace ends there and not at 100% (T-588):
+koi stops at its own line (`billing.reserve_for_me`), so the even pace ends there and not at 100%:
 `target = share of the window passed * line`. Usage may run ahead of the target by an allowance, which is never more
 than half of the points between the target and the line. So it shrinks to nothing at the reset, and a koi that always
 works at the edge does not reach the line early and wait.
 
-koi pauses above the allowance and goes on only `billing.pace_resume_margin` points under it (T-326). With one line for
+koi pauses above the allowance and goes on only `billing.pace_resume_margin` points under it. With one line for
 both, the first percent of a fresh start paused koi again. `PaceHold` remembers the windows koi waits for."""
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
 import pytest
 
-from koi import cli, paths, places, projects, settings, textfmt
+from koi import cli, paths, places, projects, settings, settings_registry, textfmt
 
 
 def test_every_setting_has_a_known_place():
-    for s in settings.all_settings():
+    for s in settings_registry.all_settings():
         assert places.place_of(s.key, s.group) in places.PLACES, s.key
 
 
@@ -22,7 +22,7 @@ def test_place_mapping():
     assert of("skills.roles") == "tools"
     assert of("git.push") == of("billing.mode") == "koi"
     assert places.place_of("commands.deploy", "general") == "commands"
-    assert not [s for s in settings.all_settings() if places.place_of(s.key, s.group) == "rules"]
+    assert not [s for s in settings_registry.all_settings() if places.place_of(s.key, s.group) == "rules"]
 
 
 # ------------------------------------------------------------------ koi get config
@@ -49,7 +49,7 @@ def test_fresh_project_shows_a_handful_and_counts_the_rest(demo, capsys):
     assert "Data:" not in out and "Knowledge:" not in out  # empty places are left out
     hidden = int(out.splitlines()[-1].split()[0])
     assert out.splitlines()[-1].endswith("more at default: koi get config -a")
-    assert hidden + len(keys(out)) == len(settings.all_settings(None))
+    assert hidden + len(keys(out)) == len(settings_registry.all_settings(None))
 
 
 def test_a_changed_key_appears_with_default_and_origin(demo, capsys):

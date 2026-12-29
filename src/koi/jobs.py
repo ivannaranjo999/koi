@@ -77,11 +77,11 @@ register(Job("selfcheck", "Check that the board loads", "every", _selfcheck, eve
 
 
 def _image_rebuild(engine, deadline) -> str:
-    from koi import lifecycle
+    from koi import agent_images
 
     if engine.cfg.runner.kind != "docker":
         return "not using the docker runner; nothing to do"
-    return lifecycle.rebuild_stale_image(engine.cfg.runner.image)
+    return agent_images.rebuild_stale_image(engine.cfg.runner.image)
 
 
 register(Job("image_rebuild", "Rebuild a stale agent image", "idle", _image_rebuild, max_minutes=30))
@@ -141,12 +141,17 @@ def _key(name: str) -> str:
     return f"job:{name}"
 
 
-def load_state(engine, name: str) -> dict:
+def saved_dict(store, key: str) -> dict:
+    """The JSON object under a state key; {} when it is missing or damaged."""
     try:
-        d = json.loads(engine.store.get(_key(name)) or "{}")
+        d = json.loads(store.get(key) or "{}")
     except (json.JSONDecodeError, TypeError):
         d = {}
     return d if isinstance(d, dict) else {}
+
+
+def load_state(engine, name: str) -> dict:
+    return saved_dict(engine.store, _key(name))
 
 
 def _save(engine, name: str, state: dict) -> None:

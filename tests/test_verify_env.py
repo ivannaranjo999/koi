@@ -11,7 +11,8 @@ from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_conflicts import _replace, _scenario, resolving_agent
 
 from koi import package_cache, role_shell, verify_env
-from koi.config import SECRET_NAMES, RunnerConfig
+from koi.config import RunnerConfig
+from koi.config_secrets import SECRET_NAMES
 from koi.executors import command as command_mod
 from koi.prompts import resolver_prompt, user_prompt
 from koi.runners import RunSpec, write_script

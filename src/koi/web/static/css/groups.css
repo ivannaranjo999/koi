@@ -1,4 +1,4 @@
-/* ---------- Split column (T-198): group cards, chips of their parts, the "part of" tag. `--gc` = the group's colour (groups.js) ---------- */
+/* ---------- Split column: group cards, chips of their parts, the "part of" tag. `--gc` = the group's colour (groups.js) ---------- */
 .tk.group{cursor:default;box-shadow:inset 4px 0 0 var(--gc);padding-left:17px}
 .tk.group:hover{border-color:transparent}
 .tk.group button.t{display:block;width:100%;padding:0;border:0;border-radius:4px;background:none;color:inherit;font:inherit;font-size:var(--fs-lg);text-align:left;cursor:pointer;overflow-wrap:anywhere}

@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from koi.web import assets, server
-from koi.web.assets import page_source
+from webpage import page_source
 
 CSS = assets.css_bundle().decode()
 INDEX = page_source()

@@ -7,7 +7,7 @@ import pytest
 from koi import config as config_mod, paths
 from koi.board import Board
 from koi.kai import container, opening, requests
-from koi.supervisor import submit_request
+from koi.supervisor_parts.state_file import submit_request
 from koi.web import assets
 from test_supervisor_web import call, home, supervisor, web  # noqa: F401  (fixtures)
 

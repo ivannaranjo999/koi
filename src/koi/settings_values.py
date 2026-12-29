@@ -10,7 +10,10 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, knowledge, mcp as mcp_mod, mounts as mounts_mod, skills as skills_mod, yamledit
+from koi import (
+    coauthor, config as config_mod, knowledge, mcp as mcp_mod, mounts as mounts_mod, skills as skills_mod,
+    envedit,
+)
 from koi.settings_schema import SCOPES, SECRET_SCOPES, Setting
 from koi.settings_sections import OWNER_ONLY, PROJECT_ONLY
 
@@ -108,7 +111,7 @@ def validate(setting: Setting, value: Any) -> Any:
         if not isinstance(value, str) or not value:
             raise ValueError(f"{s.key}: expected a non-empty secret")
         try:
-            yamledit.env_quote(value)
+            envedit.env_quote(value)
         except ValueError as e:
             raise ValueError(f"{s.key}: {e}") from None
         return value

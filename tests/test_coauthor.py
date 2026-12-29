@@ -1,6 +1,6 @@
 import subprocess
 
-from koi import coauthor, ops, settings
+from koi import coauthor, ops, settings, settings_registry
 from koi.board import Board
 
 
@@ -91,7 +91,7 @@ KOI_TRAILER = "Co-authored-by: koi <koi@localhost>"
 def test_commit_identity_setting(cfg):
     from koi import config
     assert config.GitConfig().commit_identity == "human-author"
-    s = {x.key: x for x in settings.all_settings()}["git.commit_identity"]
+    s = {x.key: x for x in settings_registry.all_settings()}["git.commit_identity"]
     assert s.type == "enum" and "koi-author" in s.choices
     try:
         settings.validate(s, "bogus")
@@ -150,7 +150,7 @@ def test_commit_identity_modes(tmp_path):
 
 
 def test_workspace_author(tmp_path, monkeypatch):
-    from koi import gitops
+    from koi import gitmerge, gitops, gitworkspace
     for who in ("AUTHOR", "COMMITTER"):  # conftest pins these; real runs do not set them
         monkeypatch.delenv(f"GIT_{who}_NAME")
         monkeypatch.delenv(f"GIT_{who}_EMAIL")
@@ -167,19 +167,19 @@ def test_workspace_author(tmp_path, monkeypatch):
     g("add", "."); g("commit", "-qm", "main moves")
     trailers = [KOI_TRAILER]
     ws = tmp_path / "ws"
-    gitops.prepare_workspace(host, ws, "refs/heads/main", "work", trailers, ADA)
+    gitworkspace.prepare_workspace(host, ws, "refs/heads/main", "work", trailers, ADA)
     (ws / "w.txt").write_text("w")
     g("add", ".", cwd=ws); g("commit", "-qm", "work", cwd=ws)
     fmt = "%an <%ae>|%cn <%ce>|%B"
     out = g("log", "-1", f"--format={fmt}", cwd=ws)
     assert out.startswith(f"{ADA}|koi <koi@localhost>|") and KOI_TRAILER in out
     ws2 = tmp_path / "ws2"
-    ok, _ = gitops.merge_in_workspace(host, ws2, "refs/heads/main", "feat", "Merge feat", trailers, ADA)
+    ok, _ = gitmerge.merge_in_workspace(host, ws2, "refs/heads/main", "feat", "Merge feat", trailers, ADA)
     assert ok
     out = g("log", "-1", f"--format={fmt}", cwd=ws2)
     assert out.startswith(f"{ADA}|koi <koi@localhost>|") and KOI_TRAILER in out
     assert len(g("log", "-1", "--format=%P", cwd=ws2).split()) == 2
     # without author nothing changes
     ws4 = tmp_path / "ws4"
-    gitops.merge_in_workspace(host, ws4, "refs/heads/main", "feat", "Merge feat")
+    gitmerge.merge_in_workspace(host, ws4, "refs/heads/main", "feat", "Merge feat")
     assert g("log", "-1", "--format=%an <%ae>", cwd=ws4) == "koi <koi@localhost>"

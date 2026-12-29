@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 from koi.kai import requests
 from koi.kai.term import SOCKET
-from koi.supervisor import submit_request
+from koi.supervisor_parts.state_file import submit_request
 from koi.web import common
 from koi.web.common import ApiError
 

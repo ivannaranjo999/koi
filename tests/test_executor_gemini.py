@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from koi import detect, executors, tool_smoke, tool_versions
-from koi.config import SECRET_NAMES, Config
+from koi.config import Config
+from koi.config_secrets import SECRET_NAMES
 from koi.executors import credentials
 from koi.executors.gemini import LOGIN, GeminiExecutor
 from koi.runners import RunSpec, docker as docker_runner

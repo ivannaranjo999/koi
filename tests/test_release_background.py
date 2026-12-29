@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from koi import release as rel
+from koi import release_decide
 from koi.background import Finished
 from koi.release import ReleaseLock
 
@@ -29,7 +29,7 @@ def testing(cfg, tmp_path, monkeypatch):
     e.runner.run_command = command
     e.runner.stop_command = lambda name: (e.told.append(f"stop {name}"), e.go.set())
     monkeypatch.setattr(e, "notify", lambda text, *a, **k: e.told.append(text))
-    monkeypatch.setattr(e, "_decide_release", lambda: (rel.Decision("release", "test"), False))
+    monkeypatch.setattr(e, "_decide_release", lambda: (release_decide.Decision("release", "test"), False))
     e.auto_release()
     assert e._release_job["tag"] == "v0.1.0" and not git("tag", cwd=cfg.repo)
     yield e

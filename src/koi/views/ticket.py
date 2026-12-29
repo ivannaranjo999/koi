@@ -24,7 +24,7 @@ def _list(v) -> str:
 
 def decisions_table(rows, ticket: bool = False) -> str:
     """TIME [TICKET] KIND CHOICE REASON; a merge decision's timing is added to its reason."""
-    from koi.ops import merge_timing_text
+    from koi.ops_status import merge_timing_text
 
     out = []
     for d in rows:
@@ -103,7 +103,7 @@ def proof_section(cfg, store, ticket) -> str:
 
 
 def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | None = None) -> str:
-    from koi.ops import shares_with
+    from koi.same_files import shares_with
 
     t = board.get(tid)
     m = t.meta
@@ -186,7 +186,7 @@ def release_waiting(cfg, store, board) -> str:
 
 def release_text(store, limit: int) -> str:
     """`koi get release`: each release decision (time, choice, reason) with its exact input below it."""
-    from koi.ops import kind_decisions
+    from koi.ops_status import kind_decisions
 
     rows = kind_decisions(store, "release", limit)
     if not rows:

@@ -1,4 +1,4 @@
-"""The roles koi knows, their default run limits and tools, and the default model routing (re-exported by config)."""
+"""The roles koi knows, their default run limits and tools, and the default model routing."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
-"""Secrets: their names, the .env files and which source wins (re-exported by config.py).
+"""Secrets: their names, the .env files and which source wins.
 
 Precedence: the real environment, then config/projects/<n>.env, then config/secrets.env. `_from_files` is live state:
-read and patch it here, never through config.py.
+read and patch it here.
 """
 
 from __future__ import annotations

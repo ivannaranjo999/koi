@@ -1,4 +1,4 @@
-"""The builder's investigation (T-392): `out/investigation.md` becomes `## Investigation` in the ticket. Pure functions."""
+"""The builder's investigation: `out/investigation.md` becomes `## Investigation` in the ticket. Pure functions."""
 
 from __future__ import annotations
 

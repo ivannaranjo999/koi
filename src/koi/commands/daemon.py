@@ -12,7 +12,7 @@ from koi import paths
 from koi import prompt
 from koi import cli, first_tool
 from koi.commands import data_init, init_cmd
-from koi.commands.reports import _digest_usage
+from koi.commands import reports
 
 
 def cmd_init(args) -> int:
@@ -239,7 +239,7 @@ def _gate_info():
 
 
 def _speed_facts():
-    """`speed` facts (T-299) from the supervisor's state.json while it runs; None otherwise."""
+    """`speed` facts from the supervisor's state.json while it runs; None otherwise."""
     import json
 
     try:
@@ -276,5 +276,5 @@ def cmd_status(args) -> int:
             names = config_mod.projects()
     cfgs = [config_mod.load(n) if n else cli._cfg(args) for n in names]
     print(status_view.render_all([(cfg, *cli._stores(cfg)) for cfg in cfgs], bool(cli._pid_alive()), args.all,
-                                 _digest_usage(), _gate_info(), _speed_facts(), _other_queues([c.name for c in cfgs])))
+                                 reports._digest_usage(), _gate_info(), _speed_facts(), _other_queues([c.name for c in cfgs])))
     return 0

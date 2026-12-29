@@ -1,4 +1,4 @@
-// ---- Summary (T-564): usage, Now and Released. Needs you is needs.js, Next and Done today are home.js.
+// ---- Summary: usage, Now and Released. Needs you is needs.js, Next and Done today are home.js.
 const nowRows = new Map();  // key -> {sig, node}: an unchanged row is not rebuilt, so focus and "why" stay
 const nowOpen = new Set();  // rows whose "why" is open
 

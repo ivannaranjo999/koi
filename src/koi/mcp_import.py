@@ -1,4 +1,4 @@
-"""Find MCP server definitions in the user's own configs so `koi mcp import` can offer them (T-193).
+"""Find MCP server definitions in the user's own configs so `koi mcp import` can offer them.
 
 Pure parsing, stdlib only (json, tomllib): no koi state is read or written here. Only `koi mcp import` calls it;
 runs never read personal configs (the engine and executors must not import this module).

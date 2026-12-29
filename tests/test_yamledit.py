@@ -4,7 +4,7 @@ import stat
 import pytest
 import yaml
 
-from koi import config as config_mod, paths, yamledit as y
+from koi import config as config_mod, config_secrets, config_template, envedit, filewrite, paths, yamledit as y
 from koi.yamledit import UnsupportedYaml
 
 
@@ -12,7 +12,7 @@ def template(**kw) -> str:
     args = dict(name="demo", repo="/r", billing="subscription", runner="docker", release_branch="main",
                 work_branch="dev", auto_merge="false", verify="null")
     args.update(kw)
-    return config_mod.TEMPLATE.format(**args)
+    return config_template.TEMPLATE.format(**args)
 
 
 def changed_lines(a: str, b: str) -> tuple[list[str], list[str]]:
@@ -158,33 +158,33 @@ def test_format_scalar():
 def test_env_set_and_unset_keep_comments():
     from koi.projects import PROJECT_ENV, SHARED_ENV
 
-    new = y.env_set(SHARED_ENV, "ANTHROPIC_API_KEY", "sk-123")
+    new = envedit.env_set(SHARED_ENV, "ANTHROPIC_API_KEY", "sk-123")
     assert new.replace("ANTHROPIC_API_KEY=sk-123", "ANTHROPIC_API_KEY=") == SHARED_ENV
-    assert y.env_unset(new, "ANTHROPIC_API_KEY") == SHARED_ENV
-    new = y.env_set(PROJECT_ENV, "GITHUB_TOKEN", "ghp_x")
+    assert envedit.env_unset(new, "ANTHROPIC_API_KEY") == SHARED_ENV
+    new = envedit.env_set(PROJECT_ENV, "GITHUB_TOKEN", "ghp_x")
     assert new == PROJECT_ENV + "GITHUB_TOKEN=ghp_x\n"
-    assert config_mod.parse_dotenv(new) == {"GITHUB_TOKEN": "ghp_x"}
+    assert config_secrets.parse_dotenv(new) == {"GITHUB_TOKEN": "ghp_x"}
 
 
 def test_env_quoting_reads_back():
     for value in ["a b", "x#y", "a'b c", 'a"b c', "$HOME", "plain-1.2/x=y"]:
-        new = y.env_set("", "K", value)
-        assert config_mod.parse_dotenv(new) == {"K": value}
-    assert y.env_set("export K=1\nK=2\n", "K", "3") == "export K=3\n"
+        new = envedit.env_set("", "K", value)
+        assert config_secrets.parse_dotenv(new) == {"K": value}
+    assert envedit.env_set("export K=1\nK=2\n", "K", "3") == "export K=3\n"
     for bad in ["two\nlines", " pad", "'quoted'"]:
         with pytest.raises(ValueError):
-            y.env_set("", "K", bad)
+            envedit.env_set("", "K", bad)
 
 
 # ------------------------------------------------------------------ files
 def test_atomic_write_modes(tmp_path):
     p = tmp_path / "x.env"
-    y.atomic_write(p, "A=1\n", mode=0o600)
+    filewrite.atomic_write(p, "A=1\n", mode=0o600)
     assert p.read_text() == "A=1\n" and stat.S_IMODE(p.stat().st_mode) == 0o600
     q = tmp_path / "c.yaml"
     q.write_text("a: 1\n")
     q.chmod(0o640)
-    y.atomic_write(q, "a: 2\n")
+    filewrite.atomic_write(q, "a: 2\n")
     assert stat.S_IMODE(q.stat().st_mode) == 0o640
     assert sorted(f.name for f in tmp_path.iterdir()) == ["c.yaml", "x.env"]  # no temp files left
 
@@ -194,15 +194,15 @@ def test_backup_names_modes_and_pruning(tmp_path, monkeypatch):
     env = paths.ensure_secret_file(paths.project_env("demo"), "K=v\n")
     yml = paths.global_config()
     yml.write_text("a: 1\n")
-    b = y.backup(env)
+    b = filewrite.backup(env)
     assert b.name.endswith("-projects__demo.env") and stat.S_IMODE(b.stat().st_mode) == 0o600
     assert b.read_text() == "K=v\n"
     for _ in range(25):
-        y.backup(yml)
+        filewrite.backup(yml)
     names = [p.name for p in paths.config_backups_dir().iterdir()]
     assert sum(n.endswith("-koi.yaml") for n in names) == 20
     assert sum(n.endswith("-projects__demo.env") for n in names) == 1
-    assert y.backup(tmp_path / "missing.yaml") is None
+    assert filewrite.backup(tmp_path / "missing.yaml") is None
 
 
 def _tmp_yaml(text: str):

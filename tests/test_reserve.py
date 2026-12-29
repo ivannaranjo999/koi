@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import ops
+from koi import speed
 from koi.runners import RunState
 
 from engine_helpers import make_engine
@@ -39,7 +39,7 @@ def test_slowing_down_is_said_while_every_slot_is_busy(busy):
     world.said = (85, 1)  # more than 30 ahead: the running one may finish
     world.budget._cached_at = 0
     sup.tick_engines()
-    info = ops.speed_info(sup.last_gate_info, running=1, mx=1)
+    info = speed.speed_info(sup.last_gate_info, running=1, mx=1)
     assert sup.last_gate_info["allowed"] == 0 and "running agent finishes, then koi waits" in info["detail"]
     assert not e.stopped and len(e.store.active_runs()) == 1
 

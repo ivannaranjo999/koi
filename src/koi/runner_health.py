@@ -52,7 +52,7 @@ _PERMISSION_HINT = "add your user to the docker group"
 
 def is_name_conflict(text: str) -> bool:
     """Docker's `Conflict. The container name "/x" is already in use by container ...`: Docker itself works; the
-    name is held by a leftover or by another job (T-458)."""
+    name is held by a leftover or by another job."""
     low = (text or "").lower()
     return "the container name" in low and "is already in use" in low
 

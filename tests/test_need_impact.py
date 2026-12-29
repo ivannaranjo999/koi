@@ -7,7 +7,7 @@ from koi import cli, config, needs, ops
 from koi.board import Board
 from koi.need_impact import Impact
 from koi.store import Store
-from koi.web.assets import page_source
+from webpage import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 from screens import status
 

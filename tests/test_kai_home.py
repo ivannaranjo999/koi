@@ -9,6 +9,7 @@ import stat
 import pytest
 
 from koi import cli, config as config_mod, kai, paths, settings
+from koi.kai import home as home_mod
 from koi.kai import permissions
 
 CHANGING = {"set", "reset", "preset", "unset", "edit", "add", "rm", "idea", "retry", "done", "apply", "release", "up", "down"}
@@ -29,7 +30,7 @@ def _snapshot() -> dict:
 
 def test_creates_every_file_and_is_idempotent():
     _project("demo", "/code/demo")
-    result = kai.ensure_home()
+    result = home_mod.ensure_home()
     home = paths.kai_home()
     assert home == paths.home() / "kai" and stat.S_IMODE(home.stat().st_mode) == 0o700
     names = {str(p.relative_to(home)) for p in result.written}
@@ -40,12 +41,12 @@ def test_creates_every_file_and_is_idempotent():
     assert json.loads((home / ".claude.json").read_text()) == {"hasCompletedOnboarding": True}
     assert "defaultMode" not in _settings()["permissions"]
     before = _snapshot()
-    assert kai.ensure_home().written == [] and _snapshot() == before
+    assert home_mod.ensure_home().written == [] and _snapshot() == before
 
 
 def test_refresh_keeps_what_the_user_has():
     _project("demo", "/code/demo")
-    kai.ensure_home()
+    home_mod.ensure_home()
     home = paths.kai_home()
     data = _settings()
     data["permissions"]["allow"].append("Bash(git log:*)")
@@ -59,7 +60,7 @@ def test_refresh_keeps_what_the_user_has():
     paths.project_config("demo").unlink()
     _project("other", "/code/other")
 
-    kai.ensure_home()
+    home_mod.ensure_home()
     allow = _settings()["permissions"]["allow"]
     assert "Bash(git log:*)" in allow and _settings()["theme"] == "dark"
     assert "Bash(koi -p other status:*)" in allow
@@ -72,26 +73,26 @@ def test_refresh_keeps_what_the_user_has():
 
 @pytest.mark.parametrize("broken", ["{not json", "[1]", '{"permissions": {"allow": "x"}}'])
 def test_unreadable_settings_are_left_alone(broken):
-    kai.ensure_home()
+    home_mod.ensure_home()
     path = paths.kai_home() / ".claude" / "settings.json"
     path.write_text(broken)
-    result = kai.ensure_home()
+    result = home_mod.ensure_home()
     assert path.read_text() == broken and "settings.json" in result.warnings[0]
 
 
 def test_symlinks_are_not_followed(tmp_path):
-    kai.ensure_home()
+    home_mod.ensure_home()
     home = paths.kai_home()
     outside = tmp_path / "outside"
     outside.write_text("keep")
     (home / "CLAUDE.md").unlink()
     (home / "CLAUDE.md").symlink_to(outside)
-    kai.ensure_home()
+    home_mod.ensure_home()
     assert outside.read_text() == "keep" and not (home / "CLAUDE.md").is_symlink()
     (home / ".claude").rename(tmp_path / "moved")
     (home / ".claude").symlink_to(tmp_path / "moved")
     with pytest.raises(ValueError, match="symlink"):
-        kai.ensure_home()
+        home_mod.ensure_home()
 
 
 def test_secret_files_are_denied():
@@ -148,4 +149,4 @@ def test_config_without_kai_section(text):
 
 
 def test_docs_dir_has_the_docs():
-    assert (kai.docs_dir() / "kai.md").is_file()
+    assert (home_mod.docs_dir() / "kai.md").is_file()

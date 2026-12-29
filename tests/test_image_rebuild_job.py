@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import jobs, lifecycle
+from koi import agent_images, jobs
 from koi.runners import docker as docker_runner
 from tests.test_engine import make_engine
 
@@ -29,12 +29,12 @@ def fake_docker(label, calls, up=True):
 
 @pytest.fixture(autouse=True)
 def _clear():
-    lifecycle._IMAGE_CACHE.clear()
+    agent_images._IMAGE_CACHE.clear()
 
 
 def test_stale_builds_temp_tag_then_retags():
     calls, built = [], []
-    out = lifecycle.rebuild_stale_image("koi-agent:latest", fake_docker("old|0", calls),
+    out = agent_images.rebuild_stale_image("koi-agent:latest", fake_docker("old|0", calls),
                                         lambda tag, browser: built.append((tag, browser)) or 0)
     assert built == [("koi-agent:latest-new", False)]  # browser choice kept
     assert ["docker", "tag", "koi-agent:latest-new", "koi-agent:latest"] in calls
@@ -49,7 +49,7 @@ def test_rebuild_keeps_koi_tools_label():
             return SimpleNamespace(returncode=0, stdout="claude,codex")
         return base(cmd, **kw)
     built = []
-    lifecycle.rebuild_stale_image("koi-agent:latest", run,
+    agent_images.rebuild_stale_image("koi-agent:latest", run,
                                   lambda tag, browser, tools=None: built.append((tag, browser, tools)) or 0)
     assert built == [("koi-agent:latest-new", False, ["claude", "codex"])]
 
@@ -57,28 +57,28 @@ def test_rebuild_keeps_koi_tools_label():
 def test_failed_build_keeps_old_tag():
     calls = []
     with pytest.raises(RuntimeError):
-        lifecycle.rebuild_stale_image("koi-agent:latest", fake_docker(OLD, calls), lambda t, b: 1)
+        agent_images.rebuild_stale_image("koi-agent:latest", fake_docker(OLD, calls), lambda t, b: 1)
     assert not any(c[:2] == ["docker", "tag"] for c in calls)
 
 
 def test_current_or_no_docker_is_noop():
     def boom(tag, browser):
         raise AssertionError("no build")
-    assert "up to date" in lifecycle.rebuild_stale_image("x:latest", fake_docker(NEW, []), boom)
-    assert "docker not available" in lifecycle.rebuild_stale_image("x:latest", fake_docker(OLD, [], up=False), boom)
-    assert "not built" in lifecycle.rebuild_stale_image("x:latest", fake_docker(None, []), boom)
+    assert "up to date" in agent_images.rebuild_stale_image("x:latest", fake_docker(NEW, []), boom)
+    assert "docker not available" in agent_images.rebuild_stale_image("x:latest", fake_docker(OLD, [], up=False), boom)
+    assert "not built" in agent_images.rebuild_stale_image("x:latest", fake_docker(None, []), boom)
 
 
 def test_missing_browser_label_builds_with_browser():
     built = []
-    out = lifecycle.rebuild_stale_image("x:latest", fake_docker("old|", []), lambda t, b: built.append(b) or 0)
+    out = agent_images.rebuild_stale_image("x:latest", fake_docker("old|", []), lambda t, b: built.append(b) or 0)
     assert built == [True]  # the probe found koi-shot (fake docker run succeeds)
     assert out.endswith("rebuilt (with browser; stale)")  # code is stale too: the reason names it
 
 
 def test_current_image_without_browser_label_is_rebuilt(monkeypatch):
     # code matches, label missing: rebuilt (so the label appears), browser choice taken from the probe
-    lifecycle._BROWSER_PROBE.clear()
+    agent_images._BROWSER_PROBE.clear()
     built, calls = [], []
     current = f"{docker_runner.agent_image_hash()}||sha256:z"
 
@@ -87,7 +87,7 @@ def test_current_image_without_browser_label_is_rebuilt(monkeypatch):
         if cmd[:2] == ["docker", "run"]:
             return SimpleNamespace(returncode=1, stdout="")  # no koi-shot in this image
         return fake_docker(current, [])(cmd, **kw)
-    out = lifecycle.rebuild_stale_image("x:latest", run, lambda t, b: built.append((t, b)) or 0)
+    out = agent_images.rebuild_stale_image("x:latest", run, lambda t, b: built.append((t, b)) or 0)
     assert built == [("x:latest-new", False)]
     assert ["docker", "tag", "x:latest-new", "x:latest"] in calls
     assert "rebuilt (without browser; no koi.browser label)" == out.split(": ", 1)[1]
@@ -95,8 +95,8 @@ def test_current_image_without_browser_label_is_rebuilt(monkeypatch):
 
 def test_label_missing_and_probe_unanswered_keeps_the_image(monkeypatch):
     # the probe gave no answer (docker error): rebuilding would label the new image koi.browser=0 and lose koi-shot
-    lifecycle._BROWSER_PROBE.clear()
-    lifecycle._PROBE_FAILED_AT.clear()
+    agent_images._BROWSER_PROBE.clear()
+    agent_images._PROBE_FAILED_AT.clear()
     current = f"{docker_runner.agent_image_hash()}||sha256:y"
     stale = "old||sha256:y"
     for label in (current, stale):
@@ -108,15 +108,15 @@ def test_label_missing_and_probe_unanswered_keeps_the_image(monkeypatch):
         def boom(tag, browser):
             raise AssertionError("no build when the probe gave no answer")
         with pytest.raises(RuntimeError, match="could not probe"):
-            lifecycle.rebuild_stale_image("x:latest", run, boom)
-        lifecycle._IMAGE_CACHE.clear()
-        lifecycle._PROBE_FAILED_AT.clear()
+            agent_images.rebuild_stale_image("x:latest", run, boom)
+        agent_images._IMAGE_CACHE.clear()
+        agent_images._PROBE_FAILED_AT.clear()
 
 
 def test_labelled_current_image_is_left_alone():
     def boom(tag, browser):
         raise AssertionError("no build")
-    assert lifecycle.rebuild_stale_image("x:latest", fake_docker(NEW, []), boom).endswith("up to date")
+    assert agent_images.rebuild_stale_image("x:latest", fake_docker(NEW, []), boom).endswith("up to date")
 
 
 def test_job_registered_idle():

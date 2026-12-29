@@ -1,4 +1,4 @@
-"""What koi knows about each `data.remote` source, when a fetch is due, and its folders (T-497). No Engine, no AI.
+"""What koi knows about each `data.remote` source, when a fetch is due, and its folders. No Engine, no AI.
 
 Store keys (JSON): `remote_data:<name>` = its state, `remote_data_request:<name>` = the last request of a person,
 `remote_data_sources` = the sources seen at the last tick, `remote_data_dismissed:<name>` = the failure a person

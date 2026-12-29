@@ -6,7 +6,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, deploy_config, deploy_doctor, human_actions, paths, projects, settings
+from koi import (
+    cli, config as config_mod, deploy_config, deploy_doctor, human_actions, paths, projects, settings,
+    config_template,
+)
 from koi.kai import home as kai_home
 from koi.kai import permissions, setup
 
@@ -120,7 +123,7 @@ def test_config_edit_checks_it_and_the_template_example_is_valid(proj, monkeypat
     editor.write_text("sed -i 's/^commands:.*/commands:\\n  deploy: {dev: {run: x}}/' \"$1\"\n")
     assert cli.main(["-p", proj, "config", "edit"]) == 0
     assert list(config_mod.load(proj).deploy) == ["dev"]
-    block = config_mod.TEMPLATE.split("  # deploy:")[1].split("\n\n")[0]
+    block = config_template.TEMPLATE.split("  # deploy:")[1].split("\n\n")[0]
     text = "deploy:" + "\n".join([line.removeprefix("  # ") for line in block.splitlines()])
     env = deploy_config.parse(yaml.safe_load(text)["deploy"])["dev"]
     assert (env.after, env.health_wait_s, env.timeout_min) == ("merge", 60, 15)

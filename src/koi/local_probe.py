@@ -126,8 +126,8 @@ def tiny_prompt(base_url: str, model: str, key: str | None = None, wire_api: str
 
 
 def _used_by(cfg: Config) -> list[str]:
-    from koi import doctor
-    return doctor.tools_in_use(cfg).get(local_ai.TOOL, [])
+    from koi import tool_doctor
+    return tool_doctor.tools_in_use(cfg).get(local_ai.TOOL, [])
 
 
 def _check(name: str, ok: bool, detail: str, fix: str = "", need: str = "") -> Check:

@@ -1,5 +1,5 @@
-"""The data agents may use (T-422) in the dashboard: the DATA rows of Needs you and their actions.
-Failed fetches of `data.remote` are DATA rows too (T-498); Fetch again only queues a request for the running koi.
+"""The data agents may use in the dashboard: the DATA rows of Needs you and their actions.
+Failed fetches of `data.remote` are DATA rows too; Fetch again only queues a request for the running koi.
 
 Reads only the project Store and config. In the dashboard container host paths do not exist, so sizes are the
 ones the engine stored (`koi.data_requests`), and the engine checks every path again before a run.

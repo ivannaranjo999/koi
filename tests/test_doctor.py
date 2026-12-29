@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+import shutil
 import datetime as dt
 import subprocess
 from types import SimpleNamespace
@@ -7,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from koi import config, doctor, paths, usage
+from koi import config, doctor, paths, runner_doctor, usage
 from koi.cli import main
 
 
@@ -56,14 +58,14 @@ def test_repo_ok_branch_and_remote(cfg):
 
 def test_local_runner_claude(cfg, monkeypatch):
     cfg.runner.kind = "local"
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
+    monkeypatch.setattr(shutil, "which", lambda n: None)
     assert not doctor.check_runner(cfg)[0].ok
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/usr/bin/claude")
+    monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/claude")
     assert doctor.check_runner(cfg)[0].ok
 
 
 def test_docker_unreachable_and_image(cfg, monkeypatch):
-    monkeypatch.setattr(doctor.subprocess, "run", fake_run(1))
+    monkeypatch.setattr(subprocess, "run", fake_run(1))
     c = doctor.check_runner(cfg)
     assert len(c) == 1 and not c[0].ok
     calls = []
@@ -72,17 +74,17 @@ def test_docker_unreachable_and_image(cfg, monkeypatch):
         calls.append(cmd)
         return SimpleNamespace(returncode=1 if cmd[:3] == ["docker", "image", "inspect"] else 0, stdout="", stderr="")
 
-    monkeypatch.setattr(doctor.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     c = doctor.check_runner(cfg)
     assert c[0].ok and not c[1].ok and "koi system image build" in c[1].fix
-    monkeypatch.setattr(doctor.subprocess, "run", fake_run(0))
+    monkeypatch.setattr(subprocess, "run", fake_run(0))
     assert all(x.ok for x in doctor.check_runner(cfg) if x.required)
 
 
 def test_docker_missing_binary(cfg, monkeypatch):
     def boom(*a, **k):
         raise FileNotFoundError("docker")
-    monkeypatch.setattr(doctor.subprocess, "run", boom)
+    monkeypatch.setattr(subprocess, "run", boom)
     assert not doctor.check_runner(cfg)[0].ok
 
 
@@ -105,7 +107,7 @@ def test_credentials(cfg, monkeypatch):
 def test_claude_version_shown(cfg, monkeypatch):
     out = SimpleNamespace(returncode=0, stdout="2.1.337 (Claude Code)\n", stderr="")
     monkeypatch.setattr(doctor, "_run", lambda cmd, timeout=20: out)
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/usr/bin/claude")
+    monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/claude")
     cfg.runner.kind = "local"
     assert "2.1.337" in doctor.check_runner(cfg)[0].detail
     cfg.runner.kind = "docker"
@@ -183,7 +185,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "SECRET-OAUTH")
     monkeypatch.setenv("GITHUB_TOKEN", "SECRET-GH")
     cfg.runner.kind = "local"
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/bin/claude")
+    monkeypatch.setattr(shutil, "which", lambda n: "/bin/claude")
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "subscription\nCurrent session: 30% used")
     text, code = doctor.doctor(cfg)
     assert code == 0 and "SECRET" not in text and "reset time unknown" in text
@@ -195,7 +197,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
 def test_cli_doctor(cfg, monkeypatch, capsys):
     monkeypatch.setattr("koi.cli._cfg", lambda args: cfg)
     cfg.runner.kind = "local"
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
+    monkeypatch.setattr(shutil, "which", lambda n: None)
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert main(["doctor"]) == 1
     out = capsys.readouterr().out
@@ -295,10 +297,10 @@ def test_check_routines_silent_and_warns(cfg, monkeypatch):
 
 def test_container_start_and_kernel_modules(cfg, monkeypatch):
     from koi import runner_health
-    monkeypatch.setattr(doctor.subprocess, "run", fake_run(0))
+    monkeypatch.setattr(subprocess, "run", fake_run(0))
     monkeypatch.setattr(runner_health, "probe", lambda image, **kw: (False, "failed to set up container networking: veth"))
     monkeypatch.setattr(runner_health, "kernel_mismatch", lambda *a, **k: "running kernel 7.3.8 has no modules: reboot")
-    monkeypatch.setattr(doctor.sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "linux")
     c = {x.name: x for x in doctor.check_runner(cfg)}
     assert not c["container start"].ok and c["container start"].required
     assert "reboot" in c["container start"].fix
@@ -320,13 +322,13 @@ class _FakeRunner:
 
 def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
     """T-395: with the docker runner koi system ci-check runs in the agent image, so the host's pythons do not matter."""
-    ok = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\nhave:uv\n"))
+    ok = runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\nhave:uv\n"))
     assert ok[0].ok and "3.13 via uv in the agent image" in ok[0].detail
-    both = doctor._ci_runtimes_in_image(cfg, "python", ["3.11"], _FakeRunner("have:python3.11\n"))
+    both = runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.11"], _FakeRunner("have:python3.11\n"))
     assert both[0].ok and both[0].detail == "in the agent image"
-    bad = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\n"))
+    bad = runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\n"))
     assert not bad[0].ok and "3.13" in bad[0].detail and not bad[0].required
-    assert doctor._ci_runtimes_in_image(cfg, "python", ["3.13"], _FakeRunner("", code=125)) == []
+    assert runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.13"], _FakeRunner("", code=125)) == []
 
 
 _LONG = "run `docker run --rm --entrypoint true registry.example.invalid/koi/agent:latest` and read /very/long/path/to.log"

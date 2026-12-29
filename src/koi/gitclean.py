@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import gitops
+from . import gitops, gitcore
 
 BRANCH_RE = re.compile(r"^koi/(T-\d+)(?:-.*)?$")
 
@@ -48,7 +48,7 @@ def kept_refs(repo: Path, remote: str | None, branches: list[str]) -> list[str]:
 
 def contained(repo: Path, sha: str, refs: list[str]) -> bool:
     """Every commit of `sha` is in one of `refs`. A squash commit that names the ticket does not count."""
-    return any(gitops.is_ancestor(repo, sha, r) for r in refs)
+    return any(gitcore.is_ancestor(repo, sha, r) for r in refs)
 
 
 def delete(repo: Path, b: TicketBranch) -> None:

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from koi import cli, config as config_mod, paths, textfmt
+from koi.commands import config_cmd
 from koi.commands import from_file
 from koi.things import output
 
@@ -14,7 +15,7 @@ def _role_file(args) -> tuple[str, Path]:
     """The checked role name and its file in this project's roles directory (a bad name is a usage error)."""
     from koi import prompts
 
-    name = cli._project_name(args)
+    name = config_cmd._project_name(args)
     if not args.name:
         cli._missing("role", "NAME")
     try:
@@ -39,7 +40,7 @@ def get_roles(args) -> int:
     from koi import prompts
 
     if not args.name:
-        rows = [{"name": n, "source": kind} for n, kind in prompts.list_roles(paths.project_roles_dir(cli._project_name(args)))]
+        rows = [{"name": n, "source": kind} for n, kind in prompts.list_roles(paths.project_roles_dir(config_cmd._project_name(args)))]
         if args.output:
             output.show(args.output, rows, ident=lambda r: r["name"])
         else:
@@ -69,7 +70,7 @@ def describe_role(args) -> int:
     if found is None:
         return 1
     try:
-        stages = skill_users.stages_of_roles(config_mod.load(cli._project_name(args), with_secrets=False).workflow).get(role)
+        stages = skill_users.stages_of_roles(config_mod.load(config_cmd._project_name(args), with_secrets=False).workflow).get(role)
         used = ", ".join(stages) if stages else "no stage of this project's workflow"
     except ValueError as e:
         used = f"not known, the settings do not load: {e}"

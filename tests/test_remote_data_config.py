@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, human_actions, paths, remote_data_config, settings
+from koi import cli, config as config_mod, config_template, human_actions, paths, remote_data_config, settings
 from koi.kai import home as kai_home
 from koi.kai import setup
 from test_deploy_config import proj  # noqa: F401  (fixture)
@@ -101,7 +101,7 @@ def test_config_edit_checks_it(proj, monkeypatch, tmp_path, capsys):  # noqa: F8
 
 
 def test_the_examples_in_the_template_and_the_docs_are_valid():
-    block = config_mod.TEMPLATE.split("\n# data:")[1].split("\n\n")[0]
+    block = config_template.TEMPLATE.split("\n# data:")[1].split("\n\n")[0]
     text = "data:" + "\n".join(line.removeprefix("# ") for line in block.splitlines())
     docs = (Path(__file__).parents[1] / "docs" / "data.md").read_text(encoding="utf-8")
     section = docs.split("## Data on another machine")[1].split("\n## ")[0]

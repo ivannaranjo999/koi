@@ -86,7 +86,7 @@ async function renderProject(cached){
   renderDeps(name, d);
 }
 
-// A touchpad swipe is never exactly sideways, and the browser gives a slanted one to the column under the pointer (T-125).
+// A touchpad swipe is never exactly sideways, and the browser gives a slanted one to the column under the pointer.
 // Mostly sideways goes to the board. The browser keeps the rest: shift+wheel, zoom, the phone layout that snaps to a
 // stage, and a board already at its end.
 function boardWheel(e){

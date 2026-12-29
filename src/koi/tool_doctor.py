@@ -1,8 +1,7 @@
 """`koi doctor` checks for the AI tools a project uses: binary, login and run cap. Never prints secrets.
 
 `check_claude_cli` and `check_credentials` are Claude's own and return nothing when the project does not use Claude;
-`check_tools` covers every other tool. `koi.doctor` re-exports them; it is imported inside functions because it imports
-this module."""
+`check_tools` covers every other tool. `koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 
@@ -35,11 +34,11 @@ def tools_in_use(cfg: Config) -> dict[str, list[str]]:
 
 def check_claude_cli(cfg: Config) -> list[Check]:
     """Local runner: `claude` is on PATH. Nothing for a project that does not use Claude."""
-    from koi import doctor
+    from koi import doctor, runner_doctor
     if not budget.uses_claude(cfg):
         return []
     found = shutil.which("claude")
-    ver = doctor._claude_version(["claude", "--version"]) if found else None
+    ver = runner_doctor._claude_version(["claude", "--version"]) if found else None
     return [doctor.Check("claude CLI", bool(found),
                          ("found on PATH" + (f", {ver}" if ver else "")) if found else "not on PATH",
                          "install Claude Code (https://claude.com/claude-code) and make sure `claude` is on PATH",
@@ -60,22 +59,22 @@ def check_credentials(cfg: Config) -> list[Check]:
 
 
 def _image_label(image: str, key: str) -> str | None:
-    from koi import lifecycle
+    from koi import agent_images
     try:
-        return lifecycle.image_label(image, functools.partial(subprocess.run, timeout=30), key=key) or None
+        return agent_images.image_label(image, functools.partial(subprocess.run, timeout=30), key=key) or None
     except (OSError, subprocess.SubprocessError):  # no docker or it hangs: the docker check reports that
         return None
 
 
 def check_versions(cfg: Config) -> list[Check]:
-    """The version of every agent CLI in the image and whether a newer one exists (T-434). Being behind is no
+    """The version of every agent CLI in the image and whether a newer one exists. Being behind is no
     warning: the weekly `tool_update` job handles it, and a failed update is an item in `koi get todo`."""
-    from koi import doctor
+    from koi import doctor, runner_doctor
     out = []
     pinned = cfg.runner.tool_versions == "pinned" or image_tools.pinned(cfg.runner.image)
     for tool in image_tools.label_tools(_image_label(cfg.runner.image, "koi.tools")):
         binary = tool_versions.PACKAGES[tool].binary
-        ver = doctor._claude_version(["docker", "run", "--rm", "--entrypoint", binary, cfg.runner.image, "--version"], 60)
+        ver = runner_doctor._claude_version(["docker", "run", "--rm", "--entrypoint", binary, cfg.runner.image, "--version"], 60)
         detail = ver or "could not be read from the image"
         newest = tool_versions.newest(tool) if ver else None
         if newest and tool_versions.newer(newest, tool_versions.find(ver)):
