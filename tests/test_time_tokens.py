@@ -1,4 +1,4 @@
-"""T-440: stored and dashboard sentences carry UTC time tokens; the CLI and Telegram show local time."""
+"""T-440: stored and dashboard sentences carry UTC time tokens; the CLI shows local time."""
 import datetime as dt
 import json
 import shutil

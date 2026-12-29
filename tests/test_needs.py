@@ -1,5 +1,5 @@
 """One list of what waits for a person (T-499): every reason a ticket is in `needs_human` shows in `koi todo`, `koi
-status`, the digest, Telegram and the dashboard, with a command that ends the wait."""
+status`, the digest and the dashboard, with a command that ends the wait."""
 import json
 import re
 import shlex

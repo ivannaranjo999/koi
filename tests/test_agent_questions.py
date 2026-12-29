@@ -1,4 +1,4 @@
-"""Questions only a person can answer (T-554): from the agent to Needs you, Telegram and the dashboard, and back as a
+"""Questions only a person can answer (T-554): from the agent to Needs you and the dashboard, and back as a
 note. Tickets of an older koi may still carry planner questions (`questions:`): they load, show, and wait for nothing."""
 import json
 

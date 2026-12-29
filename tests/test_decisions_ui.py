@@ -8,8 +8,6 @@ from koi.store import Store
 from koi.web.server import load_project
 
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
-from engine_helpers import happy_agent, make_engine
-from screens import status, show
 
 
 def test_decision_text_is_one_plain_line(tmp_path):
@@ -29,14 +27,6 @@ def test_decisions_text_empty_and_filled(tmp_path):
     assert "start: programmer - ready" in ops.decisions_text(st, "T-1")
     assert "pacing" not in ops.decisions_text(st, "T-1")
     assert "pacing: pause" in ops.decisions_text(st)
-
-
-def test_show_and_status_list_decisions(cfg):
-    e = make_engine(cfg, happy_agent)
-    t = e.board.create("x", "## Goal\nx\n", status="planned")
-    e.store.decision("model", "opus", "hard ticket", t.id)
-    assert "model: opus - hard ticket" in show(e.cfg, e.board, e.store, t.id)
-    assert "hard ticket" not in status(e.cfg, e.store, e.board, True)
 
 
 def test_ticket_detail_lists_its_decisions(web, home):

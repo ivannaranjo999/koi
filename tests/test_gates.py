@@ -27,10 +27,10 @@ def test_design_is_default_with_your_ok_before_the_merge():
 
 
 def test_defaults_of_an_approve_stage():
-    wf = w.parse_workflow(flow(checklist=[" a  phone ", "Telegram"]))
+    wf = w.parse_workflow(flow(checklist=[" a  phone ", "Screen"]))
     st = wf.get("ok")
     assert w.validate(wf) == []
-    assert (st.when, st.on_fail, st.checklist) == ("all", "in_progress", ["a phone", "Telegram"])
+    assert (st.when, st.on_fail, st.checklist) == ("all", "in_progress", ["a phone", "Screen"])
     assert w.parse_workflow(flow(checklist=[])).get("ok").checklist is None
     assert w.parse_workflow([{"id": "x", "kind": "human"}]).get("x").on_fail == "needs_human"
 

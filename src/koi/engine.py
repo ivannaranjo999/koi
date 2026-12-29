@@ -168,7 +168,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     self.store.event("floor_dropped", msg, t.id)
                     self._decide("model", "floor_dropped", msg, t.id, {"role": role})
         except Exception as e:
-            self.store.event("floor_cleanup_error", describe_error(e))
+            self.store.event("floor_cleanup_error", type(e).__name__)
 
     def _cfg_stamp(self) -> int | None:
         try:

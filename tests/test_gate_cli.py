@@ -1,4 +1,4 @@
-"""Approval gates from the terminal and Telegram: `koi todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
+"""Approval gates from the terminal: `koi todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
 import json
 import sys
 
