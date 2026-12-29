@@ -68,7 +68,7 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     assert _group(snap, "role_limit")["summary"] == want
     text = queue.render_text(snap)
     assert text.splitlines()[0] == "agents ###-- 3/5  waits: role limit"
-    assert want not in text and "when a uiux run ends / when a builder run ends" in text  # setting: `koi why`
+    assert want not in text and "when a uiux run ends / when a builder run ends" in text  # setting: `koi describe`
 
 
 def test_no_slot_names_the_agent_total(cfg):
@@ -112,7 +112,7 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
     assert _code_of(snap, a.id) == "start_retry"
     assert snap["now"]["limit"] is None  # a retry is no limit
     line = _sentence(e)
-    assert line == "0 of 5 agents: 1 ready ticket waits. See koi ls."
+    assert line == "0 of 5 agents: 1 ready ticket waits. See koi get tickets."
     assert "start_retry" not in [h["code"] for h in _facts(e)["held"]]
 
 

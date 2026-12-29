@@ -1,4 +1,4 @@
-"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS, RUNS and TIME tables)."""
+"""`koi describe T-3`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS, RUNS and TIME tables)."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import re
 from koi import gates, gitops, needs, paths, proof, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
-from koi.textfmt import duration, human, kv, plain, section, table, usd, when
+from koi.textfmt import _wrap, duration, human, kv, plain, section, table, usd, when, width
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
@@ -101,7 +101,7 @@ def proof_section(cfg, store, ticket) -> str:
     return "PROOF\n" + _CONTROL.sub("", "\n".join(out))
 
 
-def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
+def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | None = None) -> str:
     from koi.ops import shares_with
 
     t = board.get(tid)
@@ -112,7 +112,7 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     held = needs.hold(t, cfg, store)
     head = kv([
         ("ID", t.id),
-        ("Title", t.title),
+        ("Title", _wrap(t.title, width() - 14) or None),  # wrapped beside the longest key, never cut
         ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
         ("Needs you", f"{gates.wait_note(t)} (koi todo show {t.id} {gates.open_gate(t)['id']})"
          if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
@@ -137,7 +137,9 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     parts = [head, _body(t.body)]
     decs = store.decisions(t.id, decisions)
     if decs:
-        parts.append(section(f"Decisions (newest first; more: koi show {t.id} -n 20)", decisions_table(decs)))
+        parts.append(section(f"Decisions (newest first; more: koi describe {t.id} -n 20)", decisions_table(decs)))
+    else:
+        parts.append(f"No decisions recorded for {t.id} yet.")
     if runs:
         parts.append(section("Runs", runs_table(runs)))
     parts.append(times_section(ticket_times.read(store, t.id)))

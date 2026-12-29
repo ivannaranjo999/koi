@@ -50,7 +50,7 @@ def test_from_install_to_a_done_ticket(tool, tmp_path, monkeypatch, capfd):
         return
     assert all(s["auth_readable"] and s["claude_secrets"] == [] and s["model"] is None for s in seen)
     me.koi("status")
-    me.koi("show", ticket_id)
+    me.koi("get", ticket_id)
     events = "\n".join(e["message"] for e in engine.store.events(500))
     printed = capfd.readouterr()
     for text in (me.said, events, printed.out + printed.err):

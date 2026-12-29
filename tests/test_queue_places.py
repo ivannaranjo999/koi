@@ -1,4 +1,4 @@
-"""T-487: one reading of the queue snapshot feeds the short words and the sentences of `koi ls --json`."""
+"""T-487: one reading of the queue snapshot feeds the short words and the sentences of `koi get tickets -o json`."""
 from koi import cli
 from koi.queue_places import other_work, places, waits
 from koi.views import notes

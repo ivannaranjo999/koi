@@ -273,7 +273,7 @@ class RunsMixin:
                 self.notify(f"{tid}: {why}", tid, kind="error")
             elif t:
                 self._needs_human(t, why)
-        except Exception as e2:  # never silent: `koi why` shows it
+        except Exception as e2:  # never silent: `koi describe` shows it
             self.store.event("finish_error", f"could not hand {tid} to a person: {type(e2).__name__}: {e2}", tid)
 
     def _file_followups(self, run_id: int, result: dict) -> None:

@@ -1,4 +1,4 @@
-"""What `koi status` and `koi show --full` print, for tests that look for a sentence in them."""
+"""What `koi status` and `koi describe` print, for tests that look for a sentence in them."""
 
 from koi.views import status as status_view, ticket as ticket_view
 

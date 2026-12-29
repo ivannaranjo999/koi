@@ -101,11 +101,11 @@ def test_commands_find_an_old_ticket_by_its_short_number(proj, capsys):
     b, store = Board.for_config(cfg), Store(cfg.db_path)
     _file(b, "T-003")
     store.add_run("T-003", "builder", "opus")
-    assert cli.main(["logs", "3", "--list"]) == 0
+    assert cli.main(["get", "runs", "3"]) == 0
     assert "T-003" in capsys.readouterr().out
     assert cli.main(["idea", "next", "--depends", "3"]) == 0
     assert b.get("4").id == "T-4" and b.get("4").depends_on == ["T-003"]
-    assert cli.main(["show", "T-3"]) == 0
+    assert cli.main(["get", "T-3"]) == 0
     assert "T-003" in capsys.readouterr().out
 
 

@@ -55,7 +55,7 @@ def test_idea_decline(proj, monkeypatch, capsys):
     assert board(proj).tickets() == []
 
 
-@pytest.mark.parametrize("argv", [["idea"], ["show"], ["retry"], ["edit", "--status", "done"], ["logs"], ["project", "new"]])
+@pytest.mark.parametrize("argv", [["idea"], ["describe", "ticket"], ["retry"], ["edit", "--status", "done"], ["logs"], ["project", "new"]])
 def test_non_tty_and_no_input_usage_error(proj, monkeypatch, argv, capsys):
     no_prompts(monkeypatch, False)
     with pytest.raises(SystemExit) as e:
@@ -100,7 +100,7 @@ def test_show_retry_done_pick(proj, monkeypatch, capsys):
     b.create("first", "", status="backlog")
     b.create("second", "", status="needs_human")
     tty(monkeypatch, "1")
-    assert cli.main(["show"]) == 0
+    assert cli.main(["describe", "ticket"]) == 0
     assert "second" in capsys.readouterr().out  # needs_human tickets are not first for show
     tty(monkeypatch, "1")
     assert cli.main(["retry"]) == 0  # needs_human listed first
@@ -112,7 +112,7 @@ def test_show_retry_done_pick(proj, monkeypatch, capsys):
 
 def test_pick_no_tickets(proj, monkeypatch, capsys):
     tty(monkeypatch)
-    assert cli.main(["show"]) == 1
+    assert cli.main(["describe", "ticket"]) == 1
     assert "no tickets" in capsys.readouterr().out
 
 

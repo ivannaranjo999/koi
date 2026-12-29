@@ -13,6 +13,7 @@ from koi import cli, config as config_mod, doctor, gates, paths, projects, usage
 from koi.board import Board
 from koi.kai import home, inside, permissions
 from koi.store import Store
+from koi.things import table
 from koi.workflow import default_workflow
 
 
@@ -85,7 +86,7 @@ def _subparsers(parser):
 def test_every_command_is_classified():
     top = _subparsers(cli._build_parser())
     names = set(top) | set(_subparsers(top["system"]))
-    groups = [inside.WORKS, inside.HOST, set(inside.MIXED)]
+    groups = [inside.WORKS, inside.HOST, set(inside.MIXED), set(table.verbs())]
     assert names == set().union(*groups), "classify the new command in koi/kai/inside.py"
     assert sum(map(len, groups)) == len(names), "a command is in two groups"
     for name, verbs in inside.MIXED.items():
@@ -119,7 +120,7 @@ def test_tickets(proj, capsys):
     board = Board.for_config(proj)
     assert board.get("T-001").title == "Dark mode"
     for argv in (["edit", "T-1", "-P", "1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
-                 ["pause"], ["resume"], ["ls"], ["show", "T-1"], ["job", "ls"], ["project", "ls"], ["digest"]):
+                 ["pause"], ["resume"], ["get", "tickets"], ["get", "T-1"], ["job", "ls"], ["project", "ls"], ["digest"]):
         assert cli.main(argv) == 0, argv
     assert board.get("T-001").priority == 1
 
