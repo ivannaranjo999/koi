@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pond: a finished koi swims straight out also after the pond changed size, instead of circling near the edge; agents that ended while you were not looking at the pond are simply gone (T-617).
+
 ## v0.14.17 (2026-12-29)
 
 - Fixed: merge tests could fail by chance, depending on their order, because drawing the status loaded the command line in a circle.

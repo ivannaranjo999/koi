@@ -34,6 +34,9 @@ Only water, one sentence and the idea box. The sentence says what happens ("Two 
 **needs you** opens Summary on *Needs you*. The sentence stands on the water itself, where the light is calm so that it
 reads well.
 
+There is one koi for each running agent. When an agent ends, its koi swims out on the nearer free side. Agents that ended
+while you were not looking at the Pond are simply gone when you come back.
+
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
 - **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
   the project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)

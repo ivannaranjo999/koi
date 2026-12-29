@@ -129,7 +129,7 @@ function pondDraw(now, dt){
   g.setTransform(pondSharp, 0, 0, pondSharp, 0, 0);
   g.clearRect(0, 0, pondWidth, pondHeight);
   for (const [key, f] of pondKois){
-    if (dt) fishSwim(f, dt);
+    if (dt) fishSwim(f, dt, pondWidth);
     if (fishGone(f, pondWidth)) pondKois.delete(key); else fishPaint(g, f);
   }
   pondDrops = pondDrops.filter(d=>now - d[2] < 5000);
@@ -142,7 +142,8 @@ function pondShowAgents(rows){
   const keys = new Set(rows.map(r=>r.key));
   for (const [key, mark] of pondMarks) if (!keys.has(key)){
     mark.node.parentElement.remove(); pondMarks.delete(key);
-    fishLeave(pondKois.get(key), pondWidth);
+    // Nobody is looking: the fish is just gone, so none is found on its way out later.
+    if (pondShown()) fishLeave(pondKois.get(key), pondWidth); else pondKois.delete(key);
   }
   let changed = false;
   rows.slice().sort((a, b)=>a.order.localeCompare(b.order)).forEach((row, i)=>{
