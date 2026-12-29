@@ -4,7 +4,7 @@ Not a check: a warning would become a health alert and maybe a ticket, but faili
 and a missing key is only said here."""
 from __future__ import annotations
 
-from koi import ci, ci_results, gitops, times
+from koi import ci, ci_results, gitremote, times
 from koi.store import Store
 
 
@@ -19,7 +19,7 @@ def _missing(cfg, problem: dict) -> str:
 
 def doctor_lines(cfg) -> list[str]:
     try:
-        if not ci.test_workflows(cfg.repo) or not gitops.github_slug(cfg.repo, cfg.git.remote):
+        if not ci.test_workflows(cfg.repo) or not gitremote.github_slug(cfg.repo, cfg.git.remote):
             return []
         state = ci_results.load(Store(cfg.db_path))
         problem, last = state["problem"] or {}, ci_results.last_results(state)

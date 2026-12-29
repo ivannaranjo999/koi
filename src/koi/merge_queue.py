@@ -13,7 +13,7 @@ def merge_rank(ticket, hotfix: bool = False, conflicted: bool = False, budget_sp
     """Order of ready merges: resolver budget spent, then bugs and hotfixes, then clean before conflicted ones."""
     key = sort_key(ticket, hotfix)
     if budget_spent:
-        return -1, key  # lands next, without a resolver (T-307)
+        return -1, key  # lands next, without a resolver
     return key[0] * 2 + (1 if conflicted else 0), key
 
 

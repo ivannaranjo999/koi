@@ -98,11 +98,11 @@ class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin):
         if "brain" not in cols:
             # Runs recorded before the brain existed had no brain in context, so 0 is accurate.
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
-        # Model learning (T-075). NULL = unknown: older runs are never judged.
+        # Model learning. NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
                            ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"), ("effort", "TEXT"),
-                           ("max_turns", "INTEGER"), ("fallback", "INTEGER"),  # the turn cap (T-522); 1 = ran on the fallback tool (T-177)
-                           ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)
+                           ("max_turns", "INTEGER"), ("fallback", "INTEGER"),  # the turn cap; 1 = ran on the fallback tool
+                           ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
@@ -304,7 +304,7 @@ class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin):
         return self.db.execute(f"{sql} ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
 
     def events_of_kind(self, kind: str, limit: int = 500) -> list[sqlite3.Row]:
-        """Newest `kind` events only, so busy projects do not push them out of a fixed window (T-267)."""
+        """Newest `kind` events only, so busy projects do not push them out of a fixed window."""
         return self.db.execute("SELECT * FROM events WHERE kind = ? ORDER BY id DESC LIMIT ?",
                                (kind, limit)).fetchall()
 

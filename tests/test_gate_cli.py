@@ -68,6 +68,18 @@ def test_details(board, capsys, tmp_path, argv):
     assert "2026-12-23T10:00" not in out
 
 
+def test_details_say_when_pictures_are_left_out(board, capsys, tmp_path):
+    tid = mk(board)
+    out = tmp_path / "out" / "shots"
+    out.mkdir(parents=True)
+    for i in range(13):
+        (out / f"phone-{i}.png").write_bytes(bytes([i]))
+    proof.collect(tmp_path / "out", paths.proofs_dir("p") / tid, 7, "uiux")
+    capsys.readouterr()
+    assert koi("describe", "todo", tid, "G1") == 0
+    assert "12 of 13 pictures" in capsys.readouterr().out
+
+
 def test_done_approves_once(board, capsys):
     tid = mk(board)
     assert koi("todo", "done", tid, "G1") == 0 and gate(board, tid)["state"] == "approved"
@@ -138,7 +150,7 @@ def test_done_cannot_skip_the_gate(board, capsys, argv):
 
 def test_config_ls_and_doctor(board, capsys):
     capsys.readouterr()
-    assert koi("config", "ls", "--place", "gates") == 0
+    assert koi("get", "config", "--place", "gates") == 0
     out = capsys.readouterr().out
     assert "approve: asks for your OK about design work" in out and "git.auto_merge" in out
     cfg = config.load("p")

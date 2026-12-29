@@ -1,4 +1,4 @@
-"""Fair share of free agent slots between projects (T-519).
+"""Fair share of free agent slots between projects.
 
 When slots are scarce, the scheduler starts the projects in turn: among candidates equal in bug flag, priority and
 place in their project's queue, the project whose last start is longest ago goes first. A project that never started
@@ -32,7 +32,7 @@ class StartOrder:
 
 
 class FairnessMixin:
-    """Supervisor's side of the fair order: every start that succeeded moves its project back (T-519)."""
+    """Supervisor's side of the fair order: every start that succeeded moves its project back."""
 
     start_order: StartOrder  # created by the hub (Supervisor.__init__)
 

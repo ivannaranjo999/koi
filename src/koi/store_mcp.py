@@ -1,4 +1,4 @@
-"""SQLite tables and methods for per-run MCP usage (T-372); mixed into `Store`."""
+"""SQLite tables and methods for per-run MCP usage; mixed into `Store`."""
 
 from __future__ import annotations
 

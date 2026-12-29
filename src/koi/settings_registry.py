@@ -5,7 +5,10 @@ from __future__ import annotations
 import difflib
 from dataclasses import replace
 
-from koi import config as config_mod, deploy_config, executors, remote_data_config, settings_models
+from koi import (
+    config as config_mod, deploy_config, executors, remote_data_config, settings_models, role_defaults,
+    config_secrets,
+)
 from koi.settings_schema import Setting, _default
 from koi.settings_sections import _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, LIVE_GLOBAL, RESTART_KEYS
 
@@ -59,13 +62,13 @@ def _build_registry() -> dict[str, Setting]:
                        "(docs/data.md). koi runs the commands on this machine with your keys; each run gets its own copy. Set it "
                        "yourself with `koi config edit`; agents and the dashboard cannot", "data"))
     out += settings_models.build(Setting)
-    for role in config_mod.ROLES:
+    for role in role_defaults.ROLES:
         base = config_mod.DEFAULT_ROLES[role]
         for name, spec in _ROLE_FIELDS.items():
             add(f"roles.{role}.{name}", "project", spec, getattr(base, name), family=f"roles.<role>.{name}")
-    for name in config_mod.SECRET_NAMES:
+    for name in config_secrets.SECRET_NAMES:
         group, help_ = _SECRETS.get(name, ("general", "secret"))
-        scope = "secret_project" if name in config_mod.PROJECT_ONLY_SECRETS else "secret_shared"
+        scope = "secret_project" if name in config_secrets.PROJECT_ONLY_SECRETS else "secret_shared"
         out.append(Setting(name, scope, "str", None, help_, group, secret=True))
     return {s.key: _live(s) for s in out}
 
@@ -81,5 +84,5 @@ def find(key: str) -> Setting:
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)
-    hint = f" Did you mean: {', '.join(close)}?" if close else " See `koi config list`."
+    hint = f" Did you mean: {', '.join(close)}?" if close else " See `koi get config -a`."
     raise ValueError(f"unknown setting {key!r}.{hint}")

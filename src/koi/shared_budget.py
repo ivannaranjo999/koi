@@ -1,4 +1,4 @@
-"""Which projects wait on the shared Claude subscription budget of a Supervisor (T-432): only those that can run claude.
+"""Which projects wait on the shared Claude subscription budget of a Supervisor: only those that can run claude.
 
 Settings reload while koi runs, so `refresh` checks again before every scheduling round: a project switched to claude
 must not keep a budget without the `/usage` gate, and one that left claude must not wait on it."""

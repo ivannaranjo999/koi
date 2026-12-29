@@ -1,4 +1,4 @@
-// ---- Where the pond's fish may swim (T-564). Pure: the stage and the box of the words in, free water out.
+// ---- Where the pond's fish may swim. Pure: the stage and the box of the words in, free water out.
 // The words are the state sentence and the idea box: no fish and no label is ever under them.
 const ROOM_GAP = 16;
 const ROOM_SIDE = 200;  // water beside the words counts from this width on

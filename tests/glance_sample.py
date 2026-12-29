@@ -14,7 +14,8 @@ from pathlib import Path
 
 from koi import autoideas, config as config_mod, deploys, glance, paths, projects, usage
 from koi.board import Board
-from koi.budget import SESSION_SECONDS, WEEK_SECONDS, SubscriptionBudget
+from koi.budget import SubscriptionBudget
+from koi.pacing import SESSION_SECONDS, WEEK_SECONDS
 from koi.supervisor import state_path
 from koi.speed import gate_info_of
 from koi.store import Store

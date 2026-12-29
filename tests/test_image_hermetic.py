@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import lifecycle
+from koi import agent_images
 from engine_helpers import happy_agent, make_engine
 
 
@@ -27,6 +27,6 @@ def test_a_stale_image_of_this_machine_holds_no_builder(cfg, tmp_path, monkeypat
 @pytest.mark.parametrize("turn", [1, 2])  # the second turn would find what the first one left in the cache
 def test_a_stale_image_cached_by_an_earlier_test_holds_no_builder(cfg, turn):
     assert _start_builder(cfg) == ["builder"]
-    lifecycle._IMAGE_CACHE.clear()
-    stale = lifecycle.image_state(cfg.runner.image, lambda cmd, **kw: SimpleNamespace(returncode=0, stdout="old|1|sha256:a"))
+    agent_images._IMAGE_CACHE.clear()
+    stale = agent_images.image_state(cfg.runner.image, lambda cmd, **kw: SimpleNamespace(returncode=0, stdout="old|1|sha256:a"))
     assert stale["stale"] and "builder" not in _start_builder(cfg)  # it really would wait

@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, projects
+from koi import board, cli, config as config_mod, projects
+from koi.commands import daemon
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ def test_invalid_choice_explains_choices(capsys):
 
 
 @pytest.mark.parametrize("argv, line, more", [
-    (["project"], "  ls   list the projects koi knows", "koi project -h"),
+    (["project"], "  add  add an existing git repository: `koi project add PATH`", "koi project -h"),
     (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
      "koi system image -h"),
     (["get", "cost", "year"], "  month  since the 1st of this month (default)", "koi get cost -h"),
@@ -76,7 +77,7 @@ def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
     err = usage_error(["edit", "T-001", "--status", "bogus"], capsys)
     assert "invalid status: 'bogus'" in err
     assert "status is one of:" in err
-    for status in cli.STATUSES:
+    for status in board.STATUSES:
         assert f"  {status}" in err
     assert "set aside until `koi resume T-3` puts it back" in err
 
@@ -84,7 +85,7 @@ def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
 def test_no_command_shows_the_status(monkeypatch):
     """`koi` alone is `koi status` (T-210), like `docker` lists what you can do."""
     seen = []
-    monkeypatch.setattr(cli, "cmd_status", lambda a: seen.append(a.all) or 0)
+    monkeypatch.setattr(daemon, "cmd_status", lambda a: seen.append(a.all) or 0)
     assert cli.main([]) == 0
     assert seen == [False]
 
@@ -94,9 +95,9 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
         cli.main(["-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
+    for head in ("Common commands:", "Verbs (koi VERB THING", "Management commands:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " in out
+    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " not in out
     assert "\n  smoke " not in out
 
 

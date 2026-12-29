@@ -1,4 +1,4 @@
-"""Hide secrets in text of a run that koi copies out of its run folder (T-284). No AI, no store.
+"""Hide secrets in text of a run that koi copies out of its run folder. No AI, no store.
 
 The transcript itself stays as it is. What koi copies from it reaches the board and the next agent, so `cleaner` hides
 the values koi knows (its own secrets and those of MCP servers) and, for values it cannot know, what a dump of an

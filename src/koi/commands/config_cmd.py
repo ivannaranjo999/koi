@@ -1,4 +1,4 @@
-"""Command handlers: koi config."""
+"""Command handlers: koi config (change settings). Reading them is in `config_get`."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from koi import config as config_mod
 from koi import paths
-from koi import places
 from koi import prompt
 from koi import cli
 from koi.kai import inside
@@ -97,28 +96,6 @@ def _secret_input(args, s) -> str | None:
     return None
 
 
-def _config_list(args) -> int:
-    from koi import settings
-    from koi.views import config as config_view
-
-    if args.group and args.group not in settings.GROUPS:
-        print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
-        return 2
-    if args.place and args.place not in places.PLACES:
-        print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
-        return 2
-    try:
-        project = _project_name(args)
-    except SystemExit:
-        project = None
-    out, skipped = config_view.render(project, args.group, args.place, args.all, getattr(args, "project", None))
-    if out:
-        print(out)
-    if skipped:
-        print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
-    return 0
-
-
 def _config_edit(args) -> int:
     import shlex
     import shutil
@@ -166,21 +143,21 @@ def _config_edit(args) -> int:
 def _config_menu(args) -> int:
     import getpass
 
-    from koi import settings
+    from koi import settings, settings_registry, settings_schema, settings_text
 
     try:
         project = _project_name(args)
     except SystemExit:
         project = None
     while True:
-        groups = list(settings.GROUPS)
-        g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings.GROUPS.items()])]
-        items = [s for s in settings.all_settings(g) if project or s.scope in ("global", "secret_shared")]
+        groups = list(settings_schema.GROUPS)
+        g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings_schema.GROUPS.items()])]
+        items = [s for s in settings_registry.all_settings(g) if project or s.scope in ("global", "secret_shared")]
         if not items:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
         infos = [settings.get(*_setting_scope(args, s), s.key) for s in items]
-        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings.show(i['value'])}"
+        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings_text.show(i['value'])}"
                   for s, i in zip(items, infos)]
         k = prompt.choose("Which setting?", labels)
         s, info = items[k], infos[k]
@@ -189,8 +166,8 @@ def _config_menu(args) -> int:
         if s.secret:
             print(f"  currently {inside.secret_state(info['set'])} in {settings.file_for(scope, name)}")
         else:
-            print(f"  current: {settings.show(info['value'])}   default: {settings.show(info['default'])}")
-            allowed = settings._allowed(s).replace(" \\|", ",")
+            print(f"  current: {settings_text.show(info['value'])}   default: {settings_text.show(info['default'])}")
+            allowed = settings_text._allowed(s).replace(" \\|", ",")
             if allowed:
                 print(f"  allowed: {allowed}")
         action = prompt.choose("What now?", ["set a new value", "reset to the default", "cancel"])
@@ -206,7 +183,7 @@ def _config_menu(args) -> int:
                     if value:
                         _changed(settings.set_value(scope, name, s.key, value), s)
                 else:
-                    current = "" if info["value"] is None else settings.show(info["value"])
+                    current = "" if info["value"] is None else settings_text.show(info["value"])
                     text = prompt.ask("New value", current)
                     if text != current:
                         _changed(settings.set_value(scope, name, s.key, text), s)
@@ -219,7 +196,7 @@ def _config_menu(args) -> int:
 
 
 def cmd_config(args) -> int:
-    from koi import settings
+    from koi import settings, settings_text
 
     action = args.action
     if action is None:
@@ -227,42 +204,12 @@ def cmd_config(args) -> int:
             return _config_menu(args)
         cli._missing("config", "action")
     try:
-        if action == "path":
-            if args.key:
-                s = settings.find(args.key)
-                print(settings.file_for(*_setting_scope(args, s)))
-                return 0
-            print(f"global:          {paths.global_config()}")
-            print(f"secrets:         {paths.secrets_env()}")
-            try:
-                name = _project_name(args)
-                print(f"project:         {paths.project_config(name)}")
-                print(f"project secrets: {paths.project_env(name)}")
-            except SystemExit:
-                pass
-            print(f"backups:         {paths.config_backups_dir()}")
-            return 0
-        if action == "list":
-            return _config_list(args)
         if action == "edit":
             return _config_edit(args)
         if not args.key:
             cli._missing("config", "KEY")
         s = settings.find(args.key)
         scope, name = _setting_scope(args, s)
-        if action == "get":
-            if scope in ("global_default", "secret_shared") and getattr(args, "glob", False):
-                info = settings.get(scope, name, s.key)  # --global: just the machine-wide level
-                origin = "machine-wide" if info["set"] else ("not set" if s.secret else "built-in default")
-            elif s.secret and not args.show_origin:
-                info = settings.get(scope, name, s.key)  # the level this flag selects (as before)
-                origin = ""
-            else:
-                info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
-                origin = info["origin"]
-            text = inside.secret_state(info["set"]) if s.secret else settings.show(info["value"])
-            print(f"{text}\t{origin}" if args.show_origin else text)
-            return 0
         if s.secret:
             inside.check_secret(s.key, name)
         if action == "unset":
@@ -279,7 +226,7 @@ def cmd_config(args) -> int:
         elif value is None and args.stdin:
             value = sys.stdin.read().strip()
         elif value is None and prompt.interactive(args):
-            value = prompt.ask(f"{s.key}", settings.show(settings.get(scope, name, s.key)["value"]))
+            value = prompt.ask(f"{s.key}", settings_text.show(settings.get(scope, name, s.key)["value"]))
         if value is None:
             cli._missing("config", "VALUE")
         _changed(settings.set_value(scope, name, s.key, value), s)

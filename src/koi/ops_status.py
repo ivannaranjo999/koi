@@ -1,13 +1,12 @@
 """The texts about tickets: status icons, decisions, conflict resolutions.
 
-Every function returns plain text and never prints. `ops.py` re-exports every name; callers use `ops`."""
+Every function returns plain text and never prints."""
 
 from __future__ import annotations
 
 import datetime as dt
 
 from koi import times
-from koi.board import Board
 from koi.store import Store
 from koi.ticket_times import merge_timings
 

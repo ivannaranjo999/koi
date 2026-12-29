@@ -9,7 +9,7 @@ from koi import coauthor, devices, ops, person_stop, settings, tool_offer
 from koi.board import Board, normalize_id, normalize_kind
 from koi.dropped import StillDropped
 from koi.store import Store
-from koi.supervisor import submit_request
+from koi.supervisor_parts.state_file import submit_request
 from koi.web import common
 from koi.web.common import ApiError, _text
 from koi.web.api_activity import resolve_action

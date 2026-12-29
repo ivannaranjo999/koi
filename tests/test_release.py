@@ -6,7 +6,7 @@ import json
 import pytest
 
 from conftest import git, settle
-from koi import detect, gitops, release as rel, releases_log
+from koi import detect, gitcore, gitmerge, release as rel, releases_log
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine as _make_engine, run_until_quiet
 
@@ -242,9 +242,9 @@ def test_advance_local_branch_refuses_non_ff(repo):
     side = git("rev-parse", "HEAD", cwd=repo)
     git("checkout", "-q", "main", cwd=repo)
     _commit(repo, {"b": "1"}, "main moved")
-    with pytest.raises(gitops.GitError, match="not an ancestor"):
-        gitops.advance_local_branch(repo, "main", side)
-    gitops.advance_local_branch(repo, "new", base)
+    with pytest.raises(gitcore.GitError, match="not an ancestor"):
+        gitmerge.advance_local_branch(repo, "main", side)
+    gitmerge.advance_local_branch(repo, "new", base)
     assert git("rev-parse", "new", cwd=repo) == base
 
 

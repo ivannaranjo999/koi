@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import shutil  # noqa: F401 - tests patch doctor.shutil
 import stat
-import sys  # noqa: F401 - tests patch doctor.sys
 import json
 import subprocess
 from dataclasses import dataclass
@@ -15,14 +13,12 @@ from koi import old_settings
 from koi import budget, codesize, gitops, paths, usage
 from koi import config as config_mod
 from koi.config import Config
-from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
-from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_layout,  # noqa: F401 - re-exported
+from koi.mcp_doctor import check_mcp
+from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_layout,
                                 check_routines, check_routing, check_tickets)
-from koi.runner_doctor import (_ci_runtimes_in_image, _claude_version, _runtime_binary, check_ci,  # noqa: F401 - re-exported
-                               check_runner)
-from koi.skills_doctor import _SKILL_LINK, _skill_problems, check_skill_use, check_skills  # noqa: F401 - re-exported
-from koi.tool_doctor import (check_claude_cli, check_credentials, check_tools, check_versions,  # noqa: F401 - re-exported
-                             tools_in_use)
+from koi.runner_doctor import check_ci, check_runner
+from koi.skills_doctor import check_skill_use, check_skills
+from koi.tool_doctor import check_credentials, check_tools
 
 
 @dataclass
@@ -173,7 +169,7 @@ def doctor(cfg: Config, show_all: bool = False) -> tuple[str, int]:
 
 
 def _idea_lines(cfg: Config, checks: list[Check]) -> list[str]:
-    """Health alerts are never tickets on a normal project (T-267); list the ideas koi filed in the last 24 hours."""
+    """Health alerts are never tickets on a normal project; list the ideas koi filed in the last 24 hours."""
     import datetime as dt
 
     from koi import autoideas

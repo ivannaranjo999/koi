@@ -39,7 +39,7 @@ def test_role_lists_and_stage_overrides(cfg):
 
 
 def test_run_stage_keeps_the_default_stage_for_a_role_out_of_place():
-    """The rule `skill ls` and the engine share: a role the ticket's stage does not run gets the default's stage."""
+    """The rule `koi get skills` and the engine share: a role the ticket's stage does not run gets the default's stage."""
     wf = default_workflow()
     ticket = lambda status: Ticket(Path(), {"status": status, "role": "programmer"}, "")  # noqa: E731
     assert run_stage(ticket("backlog"), wf, "reviewer").id == "review"
@@ -126,12 +126,12 @@ def test_ls_names_projects_idle_roles_and_counts(repo, monkeypatch, capsys):
     store.set_skills_opened(1, ["pond"])
     store.set_skills_opened(2, [])
     capsys.readouterr()
-    assert cli.main(["skill", "ls"]) == 0
+    assert cli.main(["get", "skills"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0].split() == ["NAME", "FROM", "USED", "BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"]
     assert out.splitlines()[2].split()[:5] == ["pond", "yours", "uiux", "3", "1"]
     assert "pond: assigned to programmer, but no run in demo" in out
-    assert cli.main(["skill", "ls", "--json", "-p", "demo"]) == 0
+    assert cli.main(["get", "skills", "-o", "json", "-p", "demo"]) == 0
     guide, row = json.loads(capsys.readouterr().out)
     assert guide["built_in"] and not row["built_in"] and row["design_guide"] == {}
     assert (row["runs"], row["opened"], row["unknown"], row["roles"]) == (3, 1, 1, ["uiux"])

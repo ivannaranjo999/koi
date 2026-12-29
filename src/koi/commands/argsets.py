@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import argparse
 
-from koi import cli, executors, workflow as w
+from koi import executors, workflow as w
+from koi.commands import (
+    daemon, reports, maintenance, drop_cmd, workflow_cmd, first_tool_cmd, todo_cmd, role_cmd, rule_cmd,
+    config_cmd, job_cmd,
+)
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
 
 
@@ -28,18 +32,18 @@ def _args_init(s, verb_note: str = "") -> None:
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
     _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
-    s.set_defaults(fn=cli.cmd_init)
+    s.set_defaults(fn=daemon.cmd_init)
 
 
 def _args_service(s) -> None:
     s.add_argument("action", choices=["install", "uninstall", "status"])
     s.add_argument("--no-start", action="store_true", help="install: enable for next login, don't start now")
-    s.set_defaults(fn=cli.cmd_service, cmd="service")
+    s.set_defaults(fn=daemon.cmd_service, cmd="service")
 
 
 def _args_status(s) -> None:
     s.add_argument("-a", "--all", action="store_true", help="every open ticket, not only the first ones")
-    s.set_defaults(fn=cli.cmd_status)
+    s.set_defaults(fn=daemon.cmd_status)
 
 
 def _args_logs(s) -> None:
@@ -52,17 +56,12 @@ def _args_logs(s) -> None:
     s.add_argument("--full", action="store_true", help="what the agent thought in full, not one shortened line each")
     s.add_argument("-n", "--limit", type=int, default=15, metavar="N",
                    help="--events: how many (default 15)")
-    s.set_defaults(fn=cli.cmd_logs)
-
-
-def _args_show(s) -> None:
-    s.add_argument("id", choices=["summary"])
-    s.set_defaults(fn=cli.cmd_show)
+    s.set_defaults(fn=reports.cmd_logs)
 
 
 def _args_doctor(s) -> None:
     s.add_argument("-a", "--all", action="store_true", help="list the passed checks too, one line each")
-    s.set_defaults(fn=cli.cmd_doctor)
+    s.set_defaults(fn=maintenance.cmd_doctor)
 
 
 def _args_drop(s) -> None:
@@ -70,12 +69,12 @@ def _args_drop(s) -> None:
     s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
     s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
                    help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
-    s.set_defaults(fn=cli.cmd_drop)
+    s.set_defaults(fn=drop_cmd.cmd_drop)
 
 
 def _args_undrop(s) -> None:
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.set_defaults(fn=cli.cmd_undrop)
+    s.set_defaults(fn=drop_cmd.cmd_undrop)
 
 
 def _args_todo(s) -> None:
@@ -85,24 +84,24 @@ def _args_todo(s) -> None:
     s.add_argument("text", nargs="*", help="answer: what to change (asked for when missing, in a terminal)")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"done": "resolve"}), cmd="todo")
+    s.set_defaults(fn=_with_verbs(todo_cmd.cmd_actions, {"done": "resolve"}), cmd="todo")
 
 
 def _args_brain(s) -> None:
     s.add_argument("action", choices=["maintain"])
-    s.set_defaults(fn=cli.cmd_brain, cmd="brain")
+    s.set_defaults(fn=reports.cmd_brain, cmd="brain")
 
 
 def _args_jobs(s) -> None:
     s.add_argument("action", nargs="?", choices=["run"])
     s.add_argument("name", nargs="?", help="its name in koi get jobs")
     s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
-    s.set_defaults(fn=cli.cmd_jobs)
+    s.set_defaults(fn=job_cmd.cmd_jobs)
 
 
 def _args_workflow(s) -> None:
-    s.description = ("The stages a ticket goes through. `show` prints them and whether they are valid "
-                     "(--yaml: the full text, to change and give to `set`); "
+    s.description = ("Change the stages a ticket goes through; `koi get workflow` prints them (-o yaml: the full text, "
+                     "to change and give to `set`). "
                      "`set --from FILE` replaces the workflow with a preset name or a YAML list of stages; "
                      "`edit` opens the workflow in $VISUAL/$EDITOR; both write it only when valid. "
                      "`preset NAME` switches to a preset. A saved change prints the steps before and after; "
@@ -110,32 +109,31 @@ def _args_workflow(s) -> None:
                      "Removing a stage that tickets sit in is refused unless --move-to STAGE names a "
                      "stage that stays; the tickets then move, with a log line. "
                      "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
-    s.add_argument("action", nargs="?", choices=["show", "set", "edit", "preset"])
+    s.add_argument("action", nargs="?", choices=["set", "edit", "preset"])
     s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
     s.add_argument("--from", dest="from_file", metavar="FILE", help="set: read the workflow from FILE (- = standard input)")
-    s.add_argument("--yaml", action="store_true", help="show: print the stages as YAML, ready for set --from")
     s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
     s.add_argument("--dry-run", action="store_true", help="set/preset: show the steps before and after, save nothing")
     s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
     s.add_argument("--tool", metavar="NAME",
                    help="edit --stage ID: the stage's agent tool (e.g. claude, codex, copilot, gemini); `default` = the project's tool")
-    s.set_defaults(fn=cli.cmd_workflow)
+    s.set_defaults(fn=workflow_cmd.cmd_workflow)
 
 
 def _args_role(s) -> None:
-    s.add_argument("action", choices=_verbs(["ls", "show", "set", "edit", "diff", "reset"], {"ls": "list"}))
-    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
+    s.add_argument("action", choices=["set", "edit", "reset"])
+    s.add_argument("name", nargs="?", metavar="NAME", help="role name: letters, digits, - and _")
     s.add_argument("--from", dest="from_file", metavar="FILE",
                    help="set: read the role's prompt from FILE (- = standard input)")
     s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+    s.set_defaults(fn=role_cmd.cmd_role)
 
 
 def _args_rule(s) -> None:
-    s.add_argument("action", choices=_verbs(["ls", "add", "edit", "rm"], {"ls": "list", "rm": "remove"}))
+    s.add_argument("action", choices=_verbs(["add", "edit", "rm"], {"rm": "remove"}))
     s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
     s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
-    s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
+    s.set_defaults(fn=_with_verbs(rule_cmd.cmd_rule, {"rm": "remove"}))
 
 
 def _args_ci_check(s) -> None:
@@ -143,20 +141,19 @@ def _args_ci_check(s) -> None:
     s.add_argument("--repo", default=".", help="repository (default: current directory)")
     s.add_argument("--python", action="append", help="python version override, e.g. 3.12 (repeatable)")
     s.add_argument("--cpus", type=int, help=argparse.SUPPRESS)
-    s.set_defaults(fn=cli.cmd_ci_check, cmd="ci-check")
+    s.set_defaults(fn=maintenance.cmd_ci_check, cmd="ci-check")
 
 
 def _args_skills(s) -> None:
-    s.add_argument("action", nargs="?", choices=_verbs(["ls", "add", "rm", "assign"], {"ls": "list", "rm": "remove"}))
+    s.add_argument("action", nargs="?", choices=_verbs(["add", "rm", "assign"], {"rm": "remove"}))
     s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH or GitHub address; rm: NAME; assign: ROLE then skill NAMEs")
-    s.add_argument("--json", action="store_true", help="ls: print JSON")
     s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
     s.add_argument("--yes", "-y", action="store_true",
                    help="add: copy from GitHub without asking; needs the address with the commit that add printed")
     s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="assign/ls: this project's level (same as the global -p NAME); without it: machine-wide")
-    s.set_defaults(fn=_with_verbs(cli.cmd_skills, {"ls": "list", "rm": "remove"}))
+                   help="assign: this project's level (same as the global -p NAME); without it: machine-wide")
+    s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_skills, {"rm": "remove"}))
 
 
 def _args_image(s) -> None:
@@ -167,20 +164,20 @@ def _args_image(s) -> None:
     s.add_argument("--tools", metavar="LIST",
                    help="agent CLIs to install, comma-separated: claude, codex, copilot, gemini (default: the variable KOI_TOOLS, the "
                         "setting new_project_tool, what the projects need and what the image already has)")
-    s.set_defaults(fn=cli.cmd_image, cmd="image")
+    s.set_defaults(fn=maintenance.cmd_image, cmd="image")
 
 
 def _args_system_tool(s) -> None:
     s.add_argument("names", nargs="?", metavar="NAMES",
                    help=f"{', '.join(executors.project_names())}; several with commas: the first is for new projects, all "
                         "get their login step (default: the saved choice, else asked in a terminal, else the one found here)")
-    s.set_defaults(fn=cli.cmd_tool, cmd="tool")
+    s.set_defaults(fn=first_tool_cmd.cmd_tool, cmd="tool")
 
 
 def _args_uninstall(s) -> None:
     s.add_argument("--purge", action="store_true", help="also delete ~/.koi without asking")
     s.add_argument("--dry-run", action="store_true", help="only list what would be done")
-    s.set_defaults(fn=cli.cmd_uninstall, cmd="uninstall")
+    s.set_defaults(fn=maintenance.cmd_uninstall, cmd="uninstall")
 
 
 _SERVICE_DESC = "Start koi at login with a systemd user service (Linux)."
@@ -198,18 +195,12 @@ _CI_DESC = ("Replay the repo's CI locally: clean clone, scrubbed env, one run pe
 
 
 def _args_config(s) -> None:
-    s.add_argument("action", nargs="?", choices=_verbs(["get", "set", "unset", "ls", "edit", "path"], {"ls": "list"}))
+    s.add_argument("action", nargs="?", choices=["set", "unset", "edit"])
     s.add_argument("key", nargs="?", metavar="KEY", help="setting key (edit: which FILE)")
     s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
     s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
-    s.add_argument("-a", "--all", action="store_true",
-                   help="ls: every setting, not only those that differ from their default")
-    s.add_argument("--group", help="ls: only this group")
-    s.add_argument("--place", help="ls: only this place (commands, gates, rules, data, knowledge, tools, koi)")
-    s.add_argument("--show-origin", action="store_true",
-                   help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
     s.add_argument("--global", dest="glob", action="store_true",
-                   help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
+                   help="set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
     s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="get/set/unset: this project's level (same as -p NAME)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
+                   help="set/unset: this project's level (same as -p NAME)")
+    s.set_defaults(fn=config_cmd.cmd_config)

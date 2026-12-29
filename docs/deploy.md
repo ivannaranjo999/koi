@@ -34,8 +34,8 @@ No environments means no deploys. A name starts with a letter or digit; quote a 
 See what is set:
 
 ```sh
-koi -p NAME config ls --place commands   # one line per environment: "dev: after merge: ssh myserver deploy.sh dev"
-koi -p NAME config get commands.deploy   # everything, as JSON
+koi -p NAME get config --place commands   # one line per environment: "dev: after merge: ssh myserver deploy.sh dev"
+koi -p NAME get config commands.deploy   # everything, as JSON
 koi -p NAME doctor                       # check "deploy"
 ```
 
@@ -114,6 +114,6 @@ Only you set the commands:
 - The dashboard cannot change the environments.
 - [kAI](kai.md) proposes the text and you add it. Claude Code asks you before kAI could change a settings file.
 - They are read from the project's own file only. `commands.deploy` under `defaults:` in `config/koi.yaml` is ignored.
-- Never write a password or token into a command: `koi config ls` shows the settings. Keep it on the server or in your SSH setup.
+- Never write a password or token into a command: `koi get config` shows the settings. Keep it on the server or in your SSH setup.
 
 In the dashboard a failed deploy is listed under **Needs you** with **Try again** and **Dismiss** ([dashboard](dashboard.md)).

@@ -1,4 +1,4 @@
-"""What koi works on right now: the one list behind the queue, the cards and `koi status` (T-441, docs/queue.md)."""
+"""What koi works on right now: the one list behind the queue, the cards and `koi status` (docs/queue.md)."""
 
 from __future__ import annotations
 

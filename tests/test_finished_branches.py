@@ -9,7 +9,7 @@ from conftest import git
 from test_engine import happy_agent, make_engine
 from test_integrate_early import _branch, _setup
 
-from koi import finished_branches as fb, gitclean, gitops, home_cleanup, paths
+from koi import finished_branches as fb, gitclean, gitcore, home_cleanup, paths
 
 LATER = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
 
@@ -176,7 +176,7 @@ def test_job_runs_it_and_one_failure_does_not_stop_the_rest(cfg, engine, monkeyp
 
     def refuse(repo, b):
         if b.name == names[0]:
-            raise gitops.GitError("nope")
+            raise gitcore.GitError("nope")
         real(repo, b)
     monkeypatch.setattr(gitclean, "delete", refuse)
     assert home_cleanup.job(cfg, LATER) == f"1 merged branch of T-2 removed; could not remove {names[0]}: nope"

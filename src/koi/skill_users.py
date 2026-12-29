@@ -28,7 +28,7 @@ class Users:
     guide: bool | None = None  # only for the design guide: whether UI tickets get its text in the prompt
 
 
-def _runs(wf: Workflow) -> dict[str, dict]:
+def stages_of_roles(wf: Workflow) -> dict[str, dict]:
     """role -> {stage id: the stage whose settings its run has}, for every run koi can start on a ticket."""
     out: dict[str, dict] = {}
     probes = [{"status": s, "role": r} for s in wf.ids if s in reachable(wf, [*wf.ids[:1], "planned"]) for r in CODING_ROLES]
@@ -46,7 +46,7 @@ def _runs(wf: Workflow) -> dict[str, dict]:
 
 def of_project(cfg) -> dict[str, Users]:
     """skill -> who gets it in this project; always with the design guide."""
-    runs = _runs(cfg.workflow)
+    runs = stages_of_roles(cfg.workflow)
     out = {ui_work.GUIDE: Users(guide=any(ui_work.gives_guide(cfg, role) for role in runs))}
     for role, stages in sorted(runs.items()):
         given: dict[str, list[str]] = {}

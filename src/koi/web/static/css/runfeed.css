@@ -1,4 +1,4 @@
-/* ---------- one run, live (js/runfeed.js, T-199) ---------- */
+/* ---------- one run, live (js/runfeed.js) ---------- */
 .watchlive{min-height:var(--tap);margin-top:var(--sp-1)}
 .runhead{position:sticky;top:-16px;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) calc(-1 * var(--sheet-pad)) var(--sp-3);padding:var(--sp-3) var(--sheet-pad);background:var(--bg2);border-bottom:1px solid var(--line)}
 .runhead .phase{flex:1;margin:0;min-width:0;font-family:var(--serif);font-size:24px;overflow-wrap:anywhere}

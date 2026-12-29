@@ -5,9 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
-import time
 
-from koi import finished_branches, gitops, merge_queue, routines
+from koi import finished_branches, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses, run_role
 
@@ -29,8 +28,8 @@ class IntegrateMixin:
         skip = set(merged_ids or [])
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         pending = set(json.loads(self.store.get("integrate_pending") or "[]"))
-        remote = g.remote if gitops.has_remote(repo, g.remote) else None
-        base = gitops.base_ref(repo, g.remote, g.work_branch)
+        remote = g.remote if gitremote.has_remote(repo, g.remote) else None
+        base = gitcore.base_ref(repo, g.remote, g.work_branch)
         results: dict[str, str] = {}
         for t in self.board.tickets():
             branch = t.meta.get("branch")
@@ -61,7 +60,7 @@ class IntegrateMixin:
         ws = self.cfg.runs_dir / f"integrate-{t_id}"
         shutil.rmtree(ws, ignore_errors=True)
         try:
-            return gitops.update_branch(repo, ws, branch, base,
+            return gitmerge.update_branch(repo, ws, branch, base,
                                         f"{t_id}: merge {g.work_branch} into {branch} (koi integrate early)")
         finally:
             shutil.rmtree(ws, ignore_errors=True)
@@ -81,7 +80,7 @@ class IntegrateMixin:
         try:
             t = self.board.get(fin.ticket_id)
             if fin.error is not None:
-                if isinstance(fin.error, gitops.GitError):
+                if isinstance(fin.error, gitcore.GitError):
                     self.store.event("integrate_error",
                                      f"could not update {ctx['branch']} with {self.cfg.git.work_branch}: {fin.error}", t.id)
                     return
@@ -96,7 +95,7 @@ class IntegrateMixin:
     def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
         try:
             status, info = self._integrate_git(t.id, branch, base)
-        except gitops.GitError as e:
+        except gitcore.GitError as e:
             self.store.event("integrate_error", f"could not update {branch} with {self.cfg.git.work_branch}: {e}", t.id)
             return "error"
         return self._integrate_apply(t, branch, remote, status, info)
@@ -125,9 +124,9 @@ class IntegrateMixin:
         self.store.event("integrated", f"{branch} updated with {g.work_branch} ({info[:12]})", t.id)
         if remote and gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}"):
             try:
-                gitops.push(repo, remote, branch, force_with_lease=False)
+                gitremote.push(repo, remote, branch, force_with_lease=False)
                 finished_branches.note_pushed(self.store, branch)
-            except gitops.GitError as e:
+            except gitcore.GitError as e:
                 self.store.event("integrate_error", f"push of updated {branch} failed: {e}", t.id)
         return status
 
@@ -144,10 +143,10 @@ class IntegrateMixin:
             spent = self._resolver_budget_spent(t.id)
             conflicted = not spent and (
                 t.id in self._parked_merge
-                or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
+                or gitmerge.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
             return merge_queue.merge_rank(t, self._hotfix_lane(t), conflicted, spent)
         ordered = sorted(ready, key=rank)
-        for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
+        for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back
             ids = [t.id for t in ordered]
             if a in ids and b in ids:
                 i, j = sorted((ids.index(a), ids.index(b)))
@@ -162,13 +161,13 @@ class IntegrateMixin:
             return
         self._last_remote_sync = now
         g = self.cfg.git
-        if gitops.has_remote(self.cfg.repo, g.remote):
+        if gitremote.has_remote(self.cfg.repo, g.remote):
             try:
-                gitops.fetch_remote(self.cfg.repo, g.remote)
-            except gitops.GitError as e:
+                gitremote.fetch_remote(self.cfg.repo, g.remote)
+            except gitcore.GitError as e:
                 self.store.event("error", f"fetch failed: {e}")
-        base = gitops.base_ref(self.cfg.repo, g.remote, g.work_branch)
-        remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
+        base = gitcore.base_ref(self.cfg.repo, g.remote, g.work_branch)
+        remote_ok = gitremote.has_remote(self.cfg.repo, g.remote)
         for t in self._merge_order(base):
             if t.status == "ready_to_merge" and t.meta.get("branch"):
                 try:
@@ -178,7 +177,7 @@ class IntegrateMixin:
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):
                     continue
                 branch = t.meta["branch"]
-                if gitops.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
+                if gitmerge.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
                     self._judge_merged(t.id)
                     self._unpark_merge(t.id)
                     self.board.update(t.id, status="done", log="merged")
@@ -196,7 +195,7 @@ class IntegrateMixin:
                     self.merge(t)
                     if (self._merges and t.id not in self._merges and self.cfg.limits.conflict_resolver
                             and not self._hotfix_lane(t)
-                            and gitops.merges_cleanly(self.cfg.repo, branch, base) is False):
+                            and gitmerge.merges_cleanly(self.cfg.repo, branch, base) is False):
                         self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
@@ -223,10 +222,10 @@ class IntegrateMixin:
                 continue  # merge() handles it (rules, resolver, then the builder), also for review/testing
             onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
             ref = self._base_ref(t) if lane else base
-            if gitops.merges_cleanly(self.cfg.repo, branch, ref) is False:
+            if gitmerge.merges_cleanly(self.cfg.repo, branch, ref) is False:
                 try:
                     sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
-                except gitops.GitError:
+                except gitcore.GitError:
                     sha = None
                 self._conflict(t, f"branch {branch} no longer merges cleanly onto {onto}: "
                                   f"{run_role(t.role)}, rebase onto {onto} (in your workspace it is also called "

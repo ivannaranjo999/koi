@@ -1,11 +1,11 @@
 """The web API never needs the project's repo (T-122): the Docker dashboard mounts only ~/.koi."""
 
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 import shutil
 from types import SimpleNamespace
 
-from koi import ops
+from koi import same_files
 from koi.board import Board
 from koi.web.server import load_project
 
@@ -44,26 +44,26 @@ def test_shares_hint_still_found_by_string_overlap_without_repo(tmp_path):
     missing = tmp_path / "gone"
     held = SimpleNamespace(id="T-1", touches=["src/a.py", "CHANGELOG.md"])
     t = SimpleNamespace(id="T-2", touches=["src/a.py"])
-    assert ops.effective_touches(missing, held) == ["src/a.py"]  # CHANGELOG.md is still a union file
-    assert ops.effective_touches(missing, t) == ["src/a.py"]
+    assert same_files.effective_touches(missing, held) == ["src/a.py"]  # CHANGELOG.md is still a union file
+    assert same_files.effective_touches(missing, t) == ["src/a.py"]
 
 
 def test_effective_touches_treats_unreadable_union_check_as_plain_file(tmp_path, monkeypatch):
-    from koi import gitops
+    from koi import gitcore, gitmerge
 
     def broken(repo, path):
-        raise gitops.GitError("boom")
+        raise gitcore.GitError("boom")
 
-    monkeypatch.setattr(gitops, "is_union_file", broken)
+    monkeypatch.setattr(gitmerge, "is_union_file", broken)
     t = SimpleNamespace(touches=["src/a.py", "CHANGELOG.md", "src/*.py"])
-    assert ops.effective_touches(tmp_path, t) == ["src/a.py", "src/*.py"]
+    assert same_files.effective_touches(tmp_path, t) == ["src/a.py", "src/*.py"]
 
 
 def test_effective_touches_with_readable_repo_unchanged(tmp_path):
     repo = make_repo(tmp_path, "readable")
     (repo / ".gitattributes").write_text("gen.txt merge=union\n")
     t = SimpleNamespace(touches=["src/a.py", "CHANGELOG.md", "gen.txt"])
-    assert ops.effective_touches(repo, t) == ["src/a.py"]
+    assert same_files.effective_touches(repo, t) == ["src/a.py"]
 
 
 def test_failing_part_gives_warning_and_rest_of_ticket(web, home, tmp_path, monkeypatch):
@@ -72,7 +72,7 @@ def test_failing_part_gives_warning_and_rest_of_ticket(web, home, tmp_path, monk
     def boom(*a, **k):
         raise OSError("repo gone")
 
-    monkeypatch.setattr(ops, "shares_with", boom)
+    monkeypatch.setattr(same_files, "shares_with", boom)
     status, body = call(web + f"/api/projects/webby/tickets/{other.id}")
     d = json.loads(body)
     assert status == 200, body

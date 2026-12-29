@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, paths, projects
+from koi import cli, config as config_mod, config_secrets, paths, projects
 from koi import places
 
 
@@ -37,7 +37,7 @@ def test_help_lists_config(capsys):
 
 
 def test_get_set_unset(proj, capsys):
-    assert run(capsys, "-p", "demo", "config", "get", "billing.max_parallel")[1] == "2\n"
+    assert run(capsys, "-p", "demo", "get", "config", "billing.max_parallel")[1] == "2\n"
     code, out, _ = run(capsys, "-p", "demo", "config", "set", "billing.max_parallel", "5")
     assert code == 0 and "applies the next time koi starts" in out
     assert config_mod.load("demo").billing.max_parallel == 5
@@ -68,19 +68,19 @@ def test_secret_stdin_never_printed(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys, "stdin", io.StringIO("ghp_topsecret\n"))
     code, out, err = run(capsys, "-p", "demo", "config", "set", "GITHUB_TOKEN", "--stdin")
     assert code == 0 and "ghp_topsecret" not in out + err
-    assert config_mod.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "ghp_topsecret"
+    assert config_secrets.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "ghp_topsecret"
     assert stat.S_IMODE(paths.project_env("demo").stat().st_mode) == 0o600
-    assert run(capsys, "-p", "demo", "config", "get", "GITHUB_TOKEN")[1] == "set\n"
-    out = run(capsys, "-p", "demo", "config", "list")[1]
+    assert run(capsys, "-p", "demo", "get", "config", "GITHUB_TOKEN")[1] == "set\n"
+    out = run(capsys, "-p", "demo", "get", "config")[1]
     assert "ghp_topsecret" not in out and "GITHUB_TOKEN" in out
 
 
 def test_secret_on_command_line_warns_and_shared_without_p(proj, capsys):
     code, out, err = run(capsys, "config", "set", "ANTHROPIC_API_KEY", "sk-x")
     assert code == 0 and "shell history" in err and "sk-x" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["ANTHROPIC_API_KEY"] == "sk-x"
-    assert run(capsys, "config", "get", "ANTHROPIC_API_KEY")[1] == "set\n"
-    assert run(capsys, "-p", "demo", "config", "get", "ANTHROPIC_API_KEY")[1] == "not set\n"  # project file
+    assert config_secrets.read_dotenv(paths.secrets_env())["ANTHROPIC_API_KEY"] == "sk-x"
+    assert run(capsys, "get", "config", "ANTHROPIC_API_KEY")[1] == "set\n"
+    assert run(capsys, "-p", "demo", "get", "config", "ANTHROPIC_API_KEY")[1] == "not set\n"  # project file
 
 
 def test_secret_prompt_uses_getpass(proj, capsys, monkeypatch):
@@ -89,7 +89,7 @@ def test_secret_prompt_uses_getpass(proj, capsys, monkeypatch):
     monkeypatch.setattr(builtins, "input", lambda p="": pytest.fail("secret asked with input()"))
     code, out, err = run(capsys, "config", "set", "GEMINI_API_KEY")
     assert code == 0 and "tg-token" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "tg-token"
+    assert config_secrets.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "tg-token"
 
 
 def test_missing_value_without_tty_is_usage_error(proj, capsys):
@@ -103,16 +103,16 @@ def test_missing_value_without_tty_is_usage_error(proj, capsys):
 
 
 def test_list_and_group(proj, capsys):
-    out = run(capsys, "-p", "demo", "config", "list", "--group", "runner")[1]
+    out = run(capsys, "-p", "demo", "get", "config", "--group", "runner")[1]
     lines = out.splitlines()
     assert lines[0].split() == ["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"]
     assert any(ln.split()[:3] == ["runner.kind", "docker", "docker"] for ln in lines)
     assert all(ln.startswith(("KEY", "runner.")) for ln in lines)
-    assert run(capsys, "-p", "demo", "config", "list", "--group", "bogus")[0] == 2
+    assert run(capsys, "-p", "demo", "get", "config", "--group", "bogus")[0] == 2
 
 
 def test_list_without_project_shows_global(home_only, capsys):
-    _, out, err = run(capsys, "config", "list", "--all")
+    _, out, err = run(capsys, "get", "config", "--all")
     assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in err
 
 
@@ -124,9 +124,9 @@ def home_only(tmp_path, monkeypatch):
 
 
 def test_path(proj, capsys):
-    out = run(capsys, "-p", "demo", "config", "path")[1]
+    out = run(capsys, "-p", "demo", "get", "config", "--path")[1]
     assert str(paths.project_config("demo")) in out and str(paths.config_backups_dir()) in out
-    assert run(capsys, "-p", "demo", "config", "path", "max_agents_total")[1].strip() == str(paths.global_config())
+    assert run(capsys, "-p", "demo", "get", "config", "--path", "max_agents_total")[1].strip() == str(paths.global_config())
 
 
 def _editor(tmp_path, monkeypatch, script: str):
@@ -170,7 +170,7 @@ def test_edit_secrets_keeps_mode(proj, capsys, tmp_path, monkeypatch):
     _editor(tmp_path, monkeypatch, 'echo "GITHUB_TOKEN=abc" >> "$1"\n')
     assert run(capsys, "-p", "demo", "config", "edit", "project-secrets")[0] == 0
     assert stat.S_IMODE(paths.project_env("demo").stat().st_mode) == 0o600
-    assert config_mod.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "abc"
+    assert config_secrets.read_dotenv(paths.project_env("demo"))["GITHUB_TOKEN"] == "abc"
 
 
 def test_edit_no_change_and_editor_failure(proj, capsys, tmp_path, monkeypatch):
@@ -183,10 +183,10 @@ def test_edit_no_change_and_editor_failure(proj, capsys, tmp_path, monkeypatch):
 
 def test_interactive_menu(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    groups = list(__import__("koi.settings", fromlist=["GROUPS"]).GROUPS)
-    from koi import settings
+    from koi import settings_registry, settings_schema
 
-    runner = [s.key for s in settings.all_settings("runner")]
+    groups = list(settings_schema.GROUPS)
+    runner = [s.key for s in settings_registry.all_settings("runner")]
     answers = iter([str(groups.index("runner") + 1), str(runner.index("runner.memory") + 1), "1", "8g", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))
     code, out, _ = run(capsys, "-p", "demo", "config")
@@ -199,39 +199,39 @@ def test_interactive_menu(proj, capsys, monkeypatch):
 
 
 def test_interactive_secret_hidden(proj, capsys, monkeypatch):
-    from koi import settings
+    from koi import settings, settings_registry, settings_schema
 
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    groups = list(settings.GROUPS)
+    groups = list(settings_schema.GROUPS)
     group = settings.find("GEMINI_API_KEY").group
-    keys = [s.key for s in settings.all_settings(group)]
+    keys = [s.key for s in settings_registry.all_settings(group)]
     answers = iter([str(groups.index(group) + 1), str(keys.index("GEMINI_API_KEY") + 1), "1", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))
     monkeypatch.setattr(getpass, "getpass", lambda p="": "hidden-tok")
     code, out, err = run(capsys, "config")
     assert code == 0 and "hidden-tok" not in out + err
-    assert config_mod.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "hidden-tok"
+    assert config_secrets.read_dotenv(paths.secrets_env())["GEMINI_API_KEY"] == "hidden-tok"
 
 
 def test_show_origin_and_chain(proj, capsys):
     k = "billing.max_parallel"
     run(capsys, "-p", "demo", "config", "unset", k)  # init writes it into the project file
-    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "2\tbuilt-in default\n"
+    assert run(capsys, "-p", "demo", "get", "config", k, "--show-origin")[1] == "2\tbuilt-in default\n"
     assert run(capsys, "config", "set", k, "4", "--global")[0] == 0
-    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "4\tmachine-wide\n"
-    assert run(capsys, "-p", "demo", "config", "get", k)[1] == "4\n"
+    assert run(capsys, "-p", "demo", "get", "config", k, "--show-origin")[1] == "4\tmachine-wide\n"
+    assert run(capsys, "-p", "demo", "get", "config", k)[1] == "4\n"
     assert run(capsys, "config", "set", k, "6", "--project", "demo")[0] == 0
-    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "6\tproject\n"
+    assert run(capsys, "-p", "demo", "get", "config", k, "--show-origin")[1] == "6\tproject\n"
     assert run(capsys, "-p", "demo", "config", "unset", k)[0] == 0
-    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "4\tmachine-wide\n"
+    assert run(capsys, "-p", "demo", "get", "config", k, "--show-origin")[1] == "4\tmachine-wide\n"
     assert run(capsys, "config", "unset", k, "--global")[0] == 0
-    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "2\tbuilt-in default\n"
+    assert run(capsys, "-p", "demo", "get", "config", k, "--show-origin")[1] == "2\tbuilt-in default\n"
 
 
 def test_default_is_project_of_cwd(proj, capsys, repo, monkeypatch):
     monkeypatch.chdir(repo)
     assert run(capsys, "config", "set", "billing.max_parallel", "3")[0] == 0
-    assert run(capsys, "config", "get", "billing.max_parallel", "--show-origin")[1] == "3\tproject\n"
+    assert run(capsys, "get", "config", "billing.max_parallel", "--show-origin")[1] == "3\tproject\n"
     assert config_mod.load("demo").billing.max_parallel == 3
     assert run(capsys, "config", "set", "max_agents_total", "5")[0] == 0
     assert config_mod.load("demo").billing.max_parallel == 3
@@ -250,32 +250,32 @@ def test_global_errors_and_list_origin(proj, capsys):
     assert code == 1 and "cannot be used together" in err
     run(capsys, "-p", "demo", "config", "unset", "git.push")
     run(capsys, "config", "set", "git.push", "false", "--global")
-    out = run(capsys, "-p", "demo", "config", "list", "--all")[1]
+    out = run(capsys, "-p", "demo", "get", "config", "--all")[1]
     assert "ORIGIN" in out
     line = next(l for l in out.splitlines() if l.startswith("git.push "))
     assert line.rstrip().endswith("machine-wide")
 
 
 def test_show_origin_secret_never_prints_value(proj, capsys, monkeypatch):
-    from koi import settings
-    key = next(s.key for s in settings.all_settings() if s.secret and s.scope == "secret_shared")
+    from koi import settings_registry
+    key = next(s.key for s in settings_registry.all_settings() if s.secret and s.scope == "secret_shared")
     monkeypatch.setattr(sys, "stdin", io.StringIO("sekrit-value\n"))
     assert run(capsys, "config", "set", key, "--stdin", "--global")[0] == 0
-    code, out, _ = run(capsys, "-p", "demo", "config", "get", key, "--show-origin")
+    code, out, _ = run(capsys, "-p", "demo", "get", "config", key, "--show-origin")
     assert out == "set\tmachine-wide\n" and "sekrit" not in out
 
 
 def test_list_groups_by_place(proj, capsys):
-    out = run(capsys, "-p", "demo", "config", "ls", "-a")[1]
+    out = run(capsys, "-p", "demo", "get", "config", "-a")[1]
     heads = [places.heading(p) for p in places.PLACES]
     assert [ln for ln in out.splitlines() if ln in heads] == heads
     assert f"{places.heading('rules')}\n{places.EMPTY_NOTE['rules']}\n" in out
 
 
 def test_list_one_place(proj, capsys):
-    out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
+    out = run(capsys, "-p", "demo", "get", "config", "--place", "commands")[1]
     lines = out.splitlines()
     assert lines[0] == places.heading("commands")
     assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.deploy"]
-    code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
+    code, _, err = run(capsys, "-p", "demo", "get", "config", "--place", "bogus")
     assert code == 2 and all(p in err for p in places.PLACES)

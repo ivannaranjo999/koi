@@ -64,7 +64,7 @@ class ModelsMixin:
             step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
             plain_step = (nfail - docs) // step
-            # a stage always escalates at least once before it uses up its attempts (T-358)
+            # a stage always escalates at least once before it uses up its attempts
             attempts = int(t.meta.get("attempts") or 0)
             last_chance = attempts >= 1 and attempts >= self.cfg.limits.max_attempts - 1
             code_tier = tier + (max(plain_step, 1) if last_chance else plain_step)
@@ -93,7 +93,7 @@ class ModelsMixin:
         """(model of `tool`, reason, escalated); "" = the tool's own default model.
 
         `escalated` = the tier is above what routing/learning alone would pick, because of this stage's
-        failures or a kept floor; such runs never teach modelstats (T-290)."""
+        failures or a kept floor; such runs never teach modelstats."""
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
             return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False

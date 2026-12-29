@@ -57,7 +57,7 @@ If kAI cannot start, or the project uses another AI tool and no Claude credentia
 
 ### Skills
 
-Ask "which skills do I have and who uses them?" and kAI answers with a short table (`koi skill ls`). It can also add, assign and remove
+Ask "which skills do I have and who uses them?" and kAI answers with a short table (`koi get skills`). It can also add, assign and remove
 [skills](roles.md#skills): "add this design skill for whoever builds the UI", with a GitHub address or a folder. For a skill from
 GitHub it first tells you what the text asks agents to do, the licence and the scripts, and adds exactly that version after your yes.
 A folder works when it is in a project's repository or in `~/.koi`; kAI cannot see others and gives you the command to run on your computer.
@@ -124,9 +124,8 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `get`, `describe`, `run digest`, `show`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
-| `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add` |
-| `project ls` | `job run` |
+| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
+| `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add`, `job run` |
 | `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set; `skill add` of a folder kAI cannot see |
 | `mcp`, without the health check after `add` and `edit` | `mcp test` |
 | `doctor`, for what can be checked there | setting a secret, `config edit secrets` |
@@ -265,7 +264,7 @@ What is left open:
 
 ## Home folder: `~/.koi/kai/`
 
-`koi.kai.ensure_home()` creates and refreshes it (mode 700). The parts that start kAI call it. A file is
+`koi.kai.home.ensure_home()` creates and refreshes it (mode 700). The parts that start kAI call it. A file is
 written only when its content changes.
 
 | File | What it is | Who owns it |
@@ -279,9 +278,7 @@ Chat history and everything else in the folder is never touched.
 
 ## What runs without a question
 
-Only koi commands that read: every `get` and `describe`, `status`, `show summary`, `logs`, `project ls`,
-`workflow show`, `role show`, `config ls`, `config get`, `config path`, `rule ls`, `skill ls`
-and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
+Only koi commands that read: every `get` and `describe`, `status`, `logs` and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
 something gets Claude Code's permission question, which is your confirmation. `koi doctor` asks too,
 because it calls Claude to check your usage.
 
@@ -297,7 +294,7 @@ alone and reports a warning.
 
 ```sh
 koi config set kai.model sonnet
-koi config get kai.model
+koi get config kai.model
 ```
 
 The terminal has its own day and night colours, which follow the theme button while the panel is open. Its cursor does not blink.

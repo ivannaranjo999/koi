@@ -1,4 +1,4 @@
-"""`koi mcp test` / `status` / the check after add (T-367). mcp_probe.probe is patched: no Docker, no network."""
+"""`koi mcp test`, the health in `koi get mcp`, the check after add (T-367). mcp_probe.probe is patched: no Docker, no network."""
 import pytest
 
 from koi import cli, mcp_probe, projects
@@ -41,7 +41,7 @@ def test_add_probes_then_test_status(proj, capsys, monkeypatch):
     assert run("test", "docs") == 0
     assert run("test", "nope") == 1
     capsys.readouterr()
-    assert run("status") == 0
+    assert cli.main(["get", "mcp", "-p", "demo"]) == 0
     out = capsys.readouterr().out
     assert "docs" in out and "ok" in out and "auth: HTTP 401" in out and "s3cr3t-value" not in out
 
@@ -50,5 +50,5 @@ def test_no_test_flag_and_never_checked(proj, capsys):
     assert run("add", "docs", "--url", "https://x.example/mcp", "--no-test") == 0
     assert proj == []
     capsys.readouterr()
-    assert run("status") == 0
+    assert cli.main(["get", "mcp", "-p", "demo"]) == 0
     assert "unchecked" in capsys.readouterr().out

@@ -1,10 +1,10 @@
-"""Why koi runs fewer agents than it may: the gate and speed sentences (T-298, T-299). Pure, no `ops` import.
+"""Why koi runs fewer agents than it may: the gate and speed sentences. Pure, no `ops` import.
 
-`speed_info` gives the short headline (`text`, worded in `koi.reason`, T-377) and the long sentence with the numbers and
+`speed_info` gives the short headline (`text`, worded in `koi.reason`) and the long sentence with the numbers and
 the setting (`detail`).
 
 Sentences are built with UTC time tokens (`times.token`). `raw=True` keeps them, for text that is stored or sent to
-the dashboard; the default turns them into this process's local time, for the CLI (T-440).
+the dashboard; the default turns them into this process's local time, for the CLI.
 """
 
 from __future__ import annotations
@@ -94,13 +94,13 @@ def _int(v) -> int | None:
 def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
                ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
-    """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (the short headline, never empty),
+    """Why koi runs fewer agents than it may, as data: `cause`, `label`, `text` (the short headline, never empty),
     `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), `word` (`glance.cause_word`),
     the agent numbers, the windows and the settings that change it.
 
-    T-365: `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
+    `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
     the gate; `ready` > 0 never ends as "No ready work" (that is `held`: ready tickets wait for something else).
-    T-410: `held` (`limit_reasons.held`) names the limit that keeps tickets waiting while agents are free, also when a
+    `held` (`limit_reasons.held`) names the limit that keeps tickets waiting while agents are free, also when a
     gate slows koi but its allowed agents are not all used.
     `windows`: the usage windows to show while no gate was asked.
     Causes: paused (by you) > a usage pause > the gate's (week_pace | session_pace | usage_line | unknown_usage | api_cap) >

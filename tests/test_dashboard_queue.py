@@ -1,7 +1,7 @@
 """Queue tab and the Summary's Now and Next (T-332): static checks of the page, JS and CSS."""
 
 from koi.web import assets
-from koi.web.assets import page_source
+from webpage import page_source
 import re
 from pathlib import Path
 
@@ -11,7 +11,7 @@ CSS = assets.css_bundle().decode()
 
 
 def _queue_js() -> str:
-    a = HTML.index("// Queue (T-332)")
+    a = HTML.index("// Queue: why tickets run")
     return HTML[a:HTML.index("async function renderProject")]
 
 
@@ -50,7 +50,7 @@ def test_queue_never_uses_innerhtml_and_missing_snapshot_is_calm():
 
 
 def test_queue_css_uses_tokens_and_no_motion():
-    a = CSS.index("/* queue tab and Summary card (T-332)")
+    a = CSS.index("/* queue tab and Summary card")
     end = CSS.find("\n/* ", a + 1)  # only this section: later ones may animate
     block = CSS[a:end if end > 0 else len(CSS)]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block)

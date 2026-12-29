@@ -112,17 +112,18 @@ def test_failed_push_is_retried_on_sync(cfg, tmp_path):
     cfg.git.push = True
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Ship it")
-    real_push = __import__("koi.gitops", fromlist=["push"]).push
-    import koi.gitops as g
+    from koi import gitcore, gitremote
+
+    real_push = gitremote.push
 
     def broken_push(*a, **k):
-        raise g.GitError("no access yet")
+        raise gitcore.GitError("no access yet")
 
-    g.push = broken_push
+    gitremote.push = broken_push
     try:
         run_until_quiet(e)
     finally:
-        g.push = real_push
+        gitremote.push = real_push
     branch = e.board.get(t.id).meta["branch"]
     assert e.board.get(t.id).status == "ready_to_merge"
     assert branch not in git("ls-remote", "--heads", str(remote), cwd=cfg.repo)

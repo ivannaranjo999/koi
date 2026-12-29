@@ -1,4 +1,4 @@
-"""How a ticket id is written (T-127): `T-` and the plain number (T-1, T-23, T-14233). Pure, no board import.
+"""How a ticket id is written: `T-` and the plain number (T-1, T-23, T-14233). Pure, no board import.
 
 Older koi versions padded to three digits (T-007). Those tickets keep their id for good, because branches, commits,
 run folders and the database name them. `Board.resolve` finds the id a ticket really has from any spelling."""

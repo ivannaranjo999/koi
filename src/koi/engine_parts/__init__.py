@@ -1,4 +1,4 @@
-"""Mixins of `koi.engine.Engine`, one module per area (T-311). engine.py stays the hub.
+"""Mixins of `koi.engine.Engine`, one module per area. engine.py stays the hub.
 
 - common.py: module-level constants and helpers shared by Engine and the mixins.
 - architecture.py: ArchitectureMixin (the weekly architecture review: files it, gives the run the scan, files the one cleanup ticket).

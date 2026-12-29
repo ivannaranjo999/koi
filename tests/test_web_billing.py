@@ -1,6 +1,6 @@
 """Subscription costs are labelled API-equivalent (T-115)."""
 
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 
 from test_supervisor_web import call, home, web, make_repo  # noqa: F401  (fixtures)

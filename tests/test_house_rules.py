@@ -1,4 +1,4 @@
-"""House rules (T-471): the file, `koi rule`, and the rules place of `koi config ls`."""
+"""House rules (T-471): the file, `koi rule`, and the rules place of `koi get config`."""
 import sys
 
 import pytest
@@ -93,15 +93,15 @@ def test_violated_keeps_only_real_rule_names():
 
 # ------------------------------------------------------------------ koi rule
 def test_cli(proj, capsys):
-    assert koi("rule", "ls") == 0
-    assert "no house rules yet" in capsys.readouterr().out
+    assert koi("get", "rules") == 0
+    assert "no house rules yet" in capsys.readouterr().err
     assert koi("rule", "add", "one-text", "One function", "builds it.") == 0
     assert "added the house rule one-text" in capsys.readouterr().out
     assert koi("rule", "edit", "one-text", "Changed.") == 0
     assert koi("rule", "add", "gone", "Soon.") == 0
     assert koi("rule", "remove", "gone") == 0
     capsys.readouterr()
-    assert koi("rule", "list") == 0
+    assert koi("get", "rules") == 0
     lines = capsys.readouterr().out.splitlines()
     assert [ln.split() for ln in lines] == [["NAME", "RULE"], ["one-text", "Changed."]]
 
@@ -111,7 +111,7 @@ def test_cli_errors(proj, capsys):
     assert "koi: bad rule name 'Bad'" in capsys.readouterr().err
     assert koi("rule", "edit", "nope", "x") == koi("rule", "rm", "nope") == 1
     assert "no rule 'nope'" in capsys.readouterr().err
-    assert koi("rule", "rm", "a", "b") == koi("rule", "ls", "a") == 2
+    assert koi("rule", "rm", "a", "b") == 2 and koi("get", "rule", "a") == 1
     for argv in (["add"], ["add", "name"], ["edit", "name"], ["rm"]):
         with pytest.raises(SystemExit) as e:
             koi("rule", *argv)
@@ -120,19 +120,19 @@ def test_cli_errors(proj, capsys):
 
 def test_ls_names_bad_lines_on_stderr(proj, capsys):
     write("- ok: Fine.\n- Bad: x\n")
-    assert koi("rule", "ls") == 0
+    assert koi("get", "rules") == 0
     out, err = capsys.readouterr()
     assert "ok" in out and "Bad" not in out
     assert "line 2 skipped: bad rule name 'Bad'" in err
 
 
 def test_config_ls_shows_the_rules(proj, capsys):
-    assert koi("config", "ls", "--place", "rules") == 0
+    assert koi("get", "config", "--place", "rules") == 0
     assert "koi rule add NAME TEXT" in capsys.readouterr().out
     koi("rule", "add", "one-text", "One function builds it.")
     capsys.readouterr()
-    assert koi("config", "ls", "--place", "rules") == 0
+    assert koi("get", "config", "--place", "rules") == 0
     out = capsys.readouterr().out
     assert out.startswith("Rules: ") and "one-text  One function builds it." in out and "koi rule add" not in out
-    assert koi("config", "ls") == 0
+    assert koi("get", "config") == 0
     assert "one-text  One function builds it." in capsys.readouterr().out

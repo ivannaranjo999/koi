@@ -1,4 +1,4 @@
-// ---- Held tickets (T-499): tickets handed to the person, with the reason, answered in place in Needs you.
+// ---- Held tickets: tickets handed to the person, with the reason, answered in place in Needs you.
 // Reasons and questions come from agents: they only go in through el() as text nodes.
 // What the person typed per ticket survives the 4 s refresh.
 const HOLD_DRAFTS = new Map();

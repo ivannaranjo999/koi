@@ -95,7 +95,7 @@ def test_every_command_is_classified():
 
 
 @pytest.mark.parametrize("argv", [
-    ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "devices"], ["chat"], ["init"], ["update"], ["release"],
+    ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "pair"], ["chat"], ["init"], ["update"], ["release"],
     ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
     ["system", "service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
     ["-p", "demo", "system", "brain", "maintain"], ["system", "ci-check"],
@@ -120,7 +120,7 @@ def test_tickets(proj, capsys):
     board = Board.for_config(proj)
     assert board.get("T-001").title == "Dark mode"
     for argv in (["edit", "T-1", "-P", "1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
-                 ["pause"], ["resume"], ["get", "tickets"], ["get", "T-1"], ["get", "jobs"], ["project", "ls"], ["get", "digest"]):
+                 ["pause"], ["resume"], ["get", "tickets"], ["get", "T-1"], ["get", "jobs"], ["get", "projects"], ["get", "digest"]):
         assert cli.main(argv) == 0, argv
     assert board.get("T-001").priority == 1
 
@@ -150,8 +150,8 @@ def test_gates(proj, capsys):
 def test_settings(proj):
     assert cli.main(["config", "set", "kai.model", "sonnet"]) == 0
     assert cli.main(["-p", "demo", "config", "set", "billing.max_parallel", "2"]) == 0
-    assert cli.main(["workflow", "preset", "default"]) == 0 and cli.main(["workflow", "show"]) == 0
-    assert cli.main(["role", "ls"]) == 0 and cli.main(["skill", "ls"]) == 0
+    assert cli.main(["workflow", "preset", "default"]) == 0 and cli.main(["get", "workflow"]) == 0
+    assert cli.main(["get", "roles"]) == 0 and cli.main(["get", "skills"]) == 0
     assert config_mod.load_global().kai.model == "sonnet"
     cfg = config_mod.load("demo")
     assert cfg.billing.max_parallel == 2 and "review" in cfg.workflow.ids
@@ -165,7 +165,7 @@ def test_add_a_tester_and_go_back(proj, monkeypatch, capsys):
         return code, capsys.readouterr().out
 
     file = paths.project_config("demo")
-    stages = yaml.safe_load(koi("workflow", "show", "--yaml")[1])
+    stages = yaml.safe_load(koi("get", "workflow", "-o", "yaml")[1])
     review = next(s for s in stages if s["id"] == "review")
     review["on_pass"] = "testing"
     stages.insert(stages.index(review) + 1, {"id": "testing", "title": "Testing", "roles": ["my-tester"],
@@ -177,7 +177,7 @@ def test_add_a_tester_and_go_back(proj, monkeypatch, capsys):
     old, new = out.split("after (custom):")
     assert code == 0 and "my-tester" not in old and "my-tester" in new and file.read_bytes() == before
     assert koi("workflow", "set", "--from", "-", text=text)[0] == 0
-    assert "validation: ok" in koi("workflow", "show")[1]
+    assert "validation: ok" in koi("get", "workflow")[1]
     assert config_mod.load("demo").workflow.get("testing").roles == ["my-tester"]
 
     before = file.read_bytes()
@@ -208,7 +208,7 @@ def test_secrets_are_not_written(proj, capsys):
 
 
 def test_lists_say_hidden(proj, capsys):
-    assert cli.main(["config", "get", "GEMINI_API_KEY"]) == 0
+    assert cli.main(["get", "config", "GEMINI_API_KEY"]) == 0
     assert capsys.readouterr().out == "hidden from kAI\n"
 
 
@@ -220,7 +220,7 @@ def test_mcp_add_keeps_the_definition_only(proj, monkeypatch, capsys):
     out, err = capsys.readouterr()
     assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi mcp test docs -p demo" in out
     assert "s3cret" not in out + err + paths.project_env("demo").read_text()
-    assert cli.main(["mcp", "ls", "-p", "demo"]) == 0
+    assert cli.main(["get", "mcp", "-p", "demo"]) == 0
     assert "DOCS_TOKEN: hidden from kAI" in capsys.readouterr().out
 
 

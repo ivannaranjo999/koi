@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from koi import prompts
-from koi.config import ROLES
+from koi.role_defaults import ROLES
 
 BUILTIN = Path(prompts.__file__).resolve().parent / "roles"
 
@@ -99,21 +99,21 @@ def test_user_prompt_browser_line_for_true_false_none():
 
 def test_engine_browser_flag(monkeypatch):
     from types import SimpleNamespace
-    from koi import lifecycle
+    from koi import agent_images
     from koi.engine import Engine
     e = SimpleNamespace(runner=SimpleNamespace(kind="docker"), cfg=SimpleNamespace(runner=SimpleNamespace(image="i")))
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
+    monkeypatch.setattr(agent_images, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
     assert Engine._image_browser(e) is True
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": False})
+    monkeypatch.setattr(agent_images, "image_state", lambda image: {"exists": True, "stale": False, "browser": False})
     assert Engine._image_browser(e) is False  # image exists, built without koi-shot
     # image missing / docker unavailable: unknown, so the prompt says nothing
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": False, "stale": False, "browser": False})
+    monkeypatch.setattr(agent_images, "image_state", lambda image: {"exists": False, "stale": False, "browser": False})
     assert Engine._image_browser(e) is None
     e.runner.kind = "local"
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
+    monkeypatch.setattr(agent_images, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
     assert Engine._image_browser(e) is None
     e.runner.kind = "docker"
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: 1 / 0)
+    monkeypatch.setattr(agent_images, "image_state", lambda image: 1 / 0)
     assert Engine._image_browser(e) is None
 
 

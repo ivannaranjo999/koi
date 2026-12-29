@@ -1,4 +1,4 @@
-// ---- Needs you (T-478): one list of everything that waits for the person, answered in place on Summary.
+// ---- Needs you: one list of everything that waits for the person, answered in place on Summary.
 // Sources: gates, held tickets and failed deploys (gates.js, holds.js),
 // human steps and data (GET /api/actions) and koi's health alerts. Agent text only goes in through el().
 async function loadNeeds(){

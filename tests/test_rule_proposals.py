@@ -117,7 +117,7 @@ def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     assert koi("todo", "apply", "rules", "One-Text", "--yes") == 0
     assert koi("todo", "apply", "RULES", "one-text", "--yes") == 1
     capsys.readouterr()
-    assert koi("rule", "ls") == 0 and ONE["text"] in capsys.readouterr().out
+    assert koi("get", "rules") == 0 and ONE["text"] in capsys.readouterr().out
     assert koi("todo", "done", "RULES", "other") == 0 and koi("todo", "done", "RULES", "other") == 1
     assert koi("todo", "done", "RULES", "nope") == 1
     with pytest.raises(SystemExit):

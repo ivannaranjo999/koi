@@ -1,4 +1,4 @@
-"""Build and check the sections of a project yaml that need more than `config_build.build` (re-exported by config.py).
+"""Build and check the sections of a project yaml that need more than `config_build.build`.
 
 Each builder takes the raw yaml value and returns the section, or raises ValueError naming the bad key.
 """

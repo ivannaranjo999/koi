@@ -1,4 +1,4 @@
-// ---- The top bar on phones (T-295): one slim row. The rarely used controls move into the #barSheet dialog.
+// ---- The top bar on phones: one slim row. The rarely used controls move into the #barSheet dialog.
 // The same buttons are moved, never copied, so ids, listeners and state stay one. Layout: css/phonebar.css.
 const PHONE_BAR = matchMedia("(max-width:640px)");
 const TUCKED = ["#projWrap","#meters","#pauseBtn","#stopall","#phoneBtn","#kaiBtn","#themeBtn"].map($);  // in page order

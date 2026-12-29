@@ -1,4 +1,4 @@
-/* ---------- Summary (T-564, js/summary.js): usage, the agents of Now, Released ---------- */
+/* ---------- Summary (js/summary.js): usage, the agents of Now, Released ---------- */
 body[data-place=summary] .placeh{font-family:var(--serif);font-weight:400;font-size:clamp(32px,4vw,44px)}
 .sumcol{display:flex;flex-direction:column;gap:28px;min-width:0}
 /* the column is narrow on every screen: name and numbers, the bar, the reset (as on phones) */

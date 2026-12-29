@@ -1,10 +1,10 @@
-"""`koi mcp assign`: set a stage's MCP servers (split from mcp_cli.py, T-371). Shared helpers are called as `mcp_cli._x`."""
+"""`koi mcp assign`: set a stage's MCP servers (split from mcp_cli.py). Helpers of `mcp_cli` are called as `mcp_cli._x`."""
 from __future__ import annotations
 
 import copy
 import dataclasses
 
-from koi import config as config_mod, prompt, settings, workflow as w, yamledit
+from koi import cli_scope, config as config_mod, prompt, settings, workflow as w, yamledit
 
 _STAGE_DEFAULTS = {f.name: f.default for f in dataclasses.fields(w.Stage) if f.default is not dataclasses.MISSING}
 
@@ -24,27 +24,28 @@ def _materialize(wf: w.Workflow, raw) -> list[dict]:
 
 
 def cmd_assign(args) -> int:
-    from koi import cli, mcp_cli
+    from koi import mcp_cli
+    from koi.commands import config_cmd
 
     pname = getattr(args, "project", None)
     if not pname:
         try:
-            pname = cli._project_name(args)
+            pname = config_cmd._project_name(args)
         except Exception:
-            raise mcp_cli._fail("koi mcp assign STAGE [SERVER ...]: needs a project (-p NAME or run inside its repo): "
+            raise cli_scope.fail("koi mcp assign STAGE [SERVER ...]: needs a project (-p NAME or run inside its repo): "
                         "stages belong to the project's workflow")
     elif not config_mod.exists(pname):
-        raise mcp_cli._fail(f"no project named {pname!r} (run `koi init`)")
+        raise cli_scope.fail(f"no project named {pname!r} (run `koi init`)")
     if not args.names:
-        raise mcp_cli._fail("koi mcp assign: missing STAGE (usage: koi mcp assign STAGE [SERVER ...]; no server clears the stage)")
+        raise cli_scope.fail("koi mcp assign: missing STAGE (usage: koi mcp assign STAGE [SERVER ...]; no server clears the stage)")
     stage_id, wanted = args.names[0], list(dict.fromkeys(args.names[1:]))
     wf, raw = mcp_cli._workflow(pname)
     if stage_id not in wf.ids:
-        raise mcp_cli._fail(f"unknown stage {stage_id!r} in project {pname} (stages: {', '.join(wf.ids)})")
+        raise cli_scope.fail(f"unknown stage {stage_id!r} in project {pname} (stages: {', '.join(wf.ids)})")
     eff = mcp_cli._effective(pname)
     unknown = [n for n in wanted if n not in eff]
     if unknown:
-        raise mcp_cli._fail(f"unknown server(s): {', '.join(unknown)} (see `koi mcp list`)")
+        raise cli_scope.fail(f"unknown server(s): {', '.join(unknown)} (see `koi get mcp`)")
     # approval gate: writes_outside_repo servers need a human yes for this stage
     need = []
     for n in wanted:
@@ -59,7 +60,7 @@ def cmd_assign(args) -> int:
         else:
             ok = False
         if not ok:
-            raise mcp_cli._fail(f"{n} is marked writes_outside_repo: it may change things outside the repository, so a "
+            raise cli_scope.fail(f"{n} is marked writes_outside_repo: it may change things outside the repository, so a "
                         f"person must approve each stage. Run `koi mcp assign {stage_id} {' '.join(wanted)} -p {pname}` "
                         f"in a terminal and answer y, or pass --approve. Nothing was changed.")
     stages = _materialize(wf, raw)
@@ -76,12 +77,12 @@ def cmd_assign(args) -> int:
         text = settings.block_text("project", pname, "workflow", stages, text=text)
         settings.check_text("project", pname, text)
     except ValueError as e:
-        raise mcp_cli._fail(str(e))
+        raise cli_scope.fail(str(e))
     for n in need:
         print(f"approved {n} for stage {stage_id} in project {pname}")
     target = settings.file_for("project", pname)
     if text == target.read_text():
         print("unchanged (already that assignment)")
         return 0
-    cli._changed(settings.write_file("project", pname, text), None, "project")
+    config_cmd._changed(settings.write_file("project", pname, text), None, "project")
     return 0

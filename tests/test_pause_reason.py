@@ -3,7 +3,7 @@ import datetime as dt
 import json
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from koi import ops, pause, queue, times
+from koi import ops, pause, queue, speed, times
 from koi.budget import Gate
 from koi.store import Store
 from koi.web import api_board, common
@@ -57,7 +57,7 @@ def test_week_pacing_pause_says_so_everywhere_and_after_restart(cfg):
 def test_speed_headline_paused_never_no_ready_work(cfg):
     e, _ = _paused_engine(cfg)
     p = pause.pause_state(e.store)
-    info = ops.speed_info(None, running=0, mx=2, pause=p, ready=6)
+    info = speed.speed_info(None, running=0, mx=2, pause=p, ready=6)
     assert info["paused"] and info["cause"] == "week_pace" and info["text"].startswith("Paused: week usage ahead of pace. Resuming ")
     assert "No ready work" not in info["text"] and info["resume_at"] == p["until"]
 
@@ -69,12 +69,12 @@ def test_manual_pause_says_paused_by_you(cfg):
     e.tick()
     assert "paused by you" in status(cfg, e.store, e.board, True)
     assert "paused: by you" in queue.render_text(queue.load(e.store)).splitlines()[0]
-    assert ops.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
+    assert speed.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
 
 
 def test_empty_queue_is_no_ready_work_and_ready_tickets_are_held_back():
-    assert ops.speed_info(None, running=0, mx=2, ready=0)["text"].startswith("0 of 2 agents: no ready work")
-    held = ops.speed_info(None, running=0, mx=2, ready=3)
+    assert speed.speed_info(None, running=0, mx=2, ready=0)["text"].startswith("0 of 2 agents: no ready work")
+    held = speed.speed_info(None, running=0, mx=2, ready=3)
     assert held["cause"] == "held" and held["text"].startswith("0 of 2 agents: 3 ready tickets wait")
 
 
@@ -101,7 +101,7 @@ def test_resume_force_clears_pause_info(cfg):
 def test_overview_pause_fallback_for_old_state_json():
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
     sp = pause.overview_pause({}, [{"paused_until": later}, {"paused_until": later}])
-    assert sp["by"] == "usage_pause" and "Paused for usage" in ops.speed_info(None, 0, 2, pause=sp)["text"]
+    assert sp["by"] == "usage_pause" and "Paused for usage" in speed.speed_info(None, 0, 2, pause=sp)["text"]
     assert pause.overview_pause({}, [{"paused_until": later}, {"paused_until": None}]) is None
     given = {"by": "week_pace", "until": later, "numbers": "n", "cause": "week_pace"}
     assert pause.overview_pause({"pause": given}, []) is given
@@ -116,7 +116,7 @@ def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
         "supervisor": {"running": True, "updated": dt.datetime.now(dt.timezone.utc).isoformat()},
         "projects": {}, "speed": {"running": 0, "max": 2, "pause": p}}))
     api = api_board.overview()["speed"]["text"]
-    cli = ops.speed_info(None, running=0, mx=2, pause=p)["text"]
+    cli = speed.speed_info(None, running=0, mx=2, pause=p)["text"]
     assert api == queued and times.localize(api) == cli  # the API keeps the UTC time token
     assert cli.startswith("Paused: week usage ahead of pace. Resuming ")
     assert queue.render_text(queue.load(e.store)).splitlines()[0].endswith(f"paused: week pace, until {cli.split('Resuming ')[1][:-1]}")

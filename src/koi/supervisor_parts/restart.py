@@ -9,7 +9,7 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
-from koi import config as config_mod, lifecycle
+from koi import config_secrets, lifecycle
 
 if TYPE_CHECKING:  # type hints only: the mixins never import the hub or the engine
     from koi.engine import Engine
@@ -26,7 +26,7 @@ def _run_smoke() -> subprocess.CompletedProcess:
 
 def _redact(text: str, extra: tuple[str, ...] = ()) -> str:
     """Hide secret values (environment and per-project) that might appear in the probe's output."""
-    for value in (*(os.environ.get(k) for k in config_mod.SECRET_NAMES), *extra):
+    for value in (*(os.environ.get(k) for k in config_secrets.SECRET_NAMES), *extra):
         if value and len(value) >= 4:
             text = text.replace(value, "***")
     return text

@@ -1,6 +1,6 @@
 """`koi doctor` checks for skills: whether each one assigned to a role would load in a run, and whether runs open it.
 
-`koi.doctor` re-exports it; it is imported inside functions because it imports this module."""
+`koi.doctor` is imported inside functions because it imports this module."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def check_skill_use(cfg: Config) -> list[Check]:
     from koi.doctor import Check
     return [Check(f"skill use {name}", False,
                   f"none of the {runs} runs that got {name} in the last {skill_users.RECENT_DAYS} days opened it",
-                  "say in the description: of its SKILL.md when it helps, or take it from the role (koi skill ls)",
+                  "say in the description: of its SKILL.md when it helps, or take it from the role (koi get skills)",
                   required=False) for name, runs in sorted(skill_users.never_opened(cfg).items())]
 
 
@@ -60,7 +60,7 @@ def check_skills(cfg: Config) -> list[Check]:
     from koi import skills as skills_mod
     roles = getattr(getattr(cfg, "skills", None), "roles", None) or {}
     if not roles:
-        return [Check("skills", True, "none assigned to a role (koi skill ls; koi skill assign ROLE NAME)",
+        return [Check("skills", True, "none assigned to a role (koi get skills; koi skill assign ROLE NAME)",
                       required=False)]
     known = skills_mod.discover()
     out: list[Check] = []
@@ -80,6 +80,6 @@ def check_skills(cfg: Config) -> list[Check]:
         if bad:
             detail += "; broken: " + "; ".join(bad)
         out.append(Check(f"skills {role}", not bad, detail,
-                         "fix the skill (koi skill ls) or unassign it (koi skill assign ROLE ...)" if bad else "",
+                         "fix the skill (koi get skills) or unassign it (koi skill assign ROLE ...)" if bad else "",
                          required=False))
     return out

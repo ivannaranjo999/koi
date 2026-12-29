@@ -4,7 +4,7 @@ import datetime as dt
 import os
 import time
 
-from koi import autoideas, brain_rules, brainsplit, ops
+from koi import autoideas, brain_rules, brainsplit, ops_brain
 from test_engine import make_engine
 
 
@@ -216,7 +216,7 @@ def test_full_decisions_archives_file_no_idea(cfg):
     assert brain_rules.size_warning((bd / "Decisions 2026-12 part 2.md").read_text(), 60)
     e._scan_ideas()
     assert ideas(e) == []
-    ops._brain_warnings(cfg, e.store, "T-001")
+    ops_brain._brain_warnings(cfg, e.store, "T-001")
     assert not [ev for ev in e.store.events(50) if ev["kind"] == "brain_warning" and "Decisions 2026-12" in ev["message"]]
 
 
@@ -261,11 +261,11 @@ def test_full_decisions_archives_are_no_idea_and_no_warning(cfg):
     assert "Decisions 2026-12" in full
     e._scan_ideas()
     assert ideas(e) == []
-    ops._brain_warnings(cfg, e.store, "T-1")
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
     warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
     assert not any("Decisions 2026-12" in w for w in warned)
     (bd / "Map.md").write_text("x\n" * 55)
-    ops._brain_warnings(cfg, e.store, "T-1")
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
     warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
     assert "Map is near" in warned[-1]
 

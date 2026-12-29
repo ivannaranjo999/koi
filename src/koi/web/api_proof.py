@@ -1,4 +1,4 @@
-"""Proof of a ticket for the dashboard (T-417): list the runs' files and serve one of them."""
+"""Proof of a ticket for the dashboard: list the runs' files and serve one of them."""
 
 from __future__ import annotations
 

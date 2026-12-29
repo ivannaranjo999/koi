@@ -1,5 +1,5 @@
 // ---- Speed: why koi runs fewer agents than it may (top-bar sentence, board header, details dialog).
-// Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
+// Speed: one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
 // Shown as the top-bar status sentence (shell.js), the Summary and the board header; each opens the #speedPanel details dialog.
 const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
 const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week's even pace koi still runs 1 agent",

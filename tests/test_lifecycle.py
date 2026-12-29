@@ -161,7 +161,7 @@ def test_supervisor_self_update_uses_install(home, monkeypatch):
     sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(),
                                 update_fn=lambda **kw: calls.append(kw) or 0, smoke_fn=SMOKE_OK)
     sup.engines = {"koi": E()}
-    monkeypatch.setattr(supervisor.subprocess, "run",
+    monkeypatch.setattr(subprocess, "run",
                         lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
     sup.maybe_restart()
     assert calls and calls[0]["restart"] is False and calls[0]["version"] is None
@@ -186,7 +186,7 @@ def test_supervisor_without_install_keeps_checkout_flow(home, monkeypatch):
             pass
 
     sup.engines = {"koi": E()}
-    monkeypatch.setattr(supervisor.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
     sup.maybe_restart()
     assert calls == [] and sup.restart_requested
 

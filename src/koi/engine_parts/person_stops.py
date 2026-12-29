@@ -1,4 +1,4 @@
-"""Stops the work on a ticket that a person closed, paused or moved away (T-469). The rules are in `koi.person_stop`.
+"""Stops the work on a ticket that a person closed, paused or moved away. The rules are in `koi.person_stop`.
 
 Every way to end a ticket goes through here: whoever changes the status only writes the ticket, the next tick stops
 its agent or command run and its merge tests."""

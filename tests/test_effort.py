@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from koi import config as config_mod, effort, effortstats, modelstats, release, settings
+from koi import config as config_mod, effort, effortstats, modelstats, release, settings_registry, settings_schema
 from koi.executors.claude import ClaudeExecutor
 from koi.executors.codex import CodexExecutor
 from koi.release import ask_model  # the real one: conftest replaces `release.ask_model` in every test
@@ -53,11 +53,11 @@ def test_config_overrides_and_validation():
 
 
 def test_settings_match_the_default_table():
-    keys = {k for k in settings.REGISTRY if k.startswith("models.effort.")}
+    keys = {k for k in settings_registry.REGISTRY if k.startswith("models.effort.")}
     table = effort.default_table()
     assert keys == {f"models.effort.{r}.{s}" for r in table for s in table[r]}
-    assert settings.REGISTRY["models.effort.builder.bug"].default == "high"
-    assert settings.label_for("models.effort.builder.bug") == "Builder, bugs: thinking effort"
+    assert settings_registry.REGISTRY["models.effort.builder.bug"].default == "high"
+    assert settings_schema.label_for("models.effort.builder.bug") == "Builder, bugs: thinking effort"
 
 
 def start(e, role, **meta):

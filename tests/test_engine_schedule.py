@@ -1,7 +1,7 @@
 """Scheduling: touches, priorities, plan-ahead, resolver-first, turn caps."""
 
 
-from koi import ops
+from koi import same_files
 
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
@@ -86,8 +86,8 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
     e = make_engine(cfg, happy_agent)
     h = e.board.create("H", status="in_progress", role="programmer", touches=["src/a.py"], branch="koi/h")
     t = e.board.create("T", status="planned", role="programmer", touches=["src/*.py", "x.md"])
-    assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
-    assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
+    assert same_files.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
+    assert same_files.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
     assert h.id in show(cfg, e.board, e.store, t.id)
 
 

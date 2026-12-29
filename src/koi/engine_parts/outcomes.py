@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, fix_rounds, gitops, house_rules, run_recovery, run_redact, ticket_ids
+from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -89,7 +89,7 @@ class OutcomesMixin:
             base = self._base_ref(t)
             branch = t.meta.get("branch")  # harvested into the host repo just before
             return int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0) > 0
-        except gitops.GitError:
+        except gitcore.GitError:
             return False
 
     def _out_of_turns(self, t: Ticket, role: str, run: dict, stats: Any, out: Path, repo: Path,
@@ -104,7 +104,7 @@ class OutcomesMixin:
         if role in BUILD_ROLES and repo.exists():
             try:
                 head = gitops.git("rev-parse", "HEAD", cwd=repo).strip()
-            except gitops.GitError:
+            except gitcore.GitError:
                 head = ""
         progress = bool((digest and digest != t.meta.get("last_handoff_hash"))
                         or (head and start_head and head != start_head))
@@ -145,7 +145,7 @@ class OutcomesMixin:
         return True
 
     def _stall_escalation(self, t: Ticket, role: str, run: dict) -> tuple[dict, dict, str, str] | None:
-        """A stalled run (out of turns, no progress) moves the next run of `role` one tier up (T-358).
+        """A stalled run (out of turns, no progress) moves the next run of `role` one tier up.
         (min_tiers, floor_why, next model, stalled model), or None: escalation off, fixed or unknown model, top tier."""
         m = self.cfg.models
         if not m.escalate:

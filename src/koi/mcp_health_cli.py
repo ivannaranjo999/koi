@@ -1,4 +1,4 @@
-"""`koi mcp test` / `koi mcp status` and the check after `koi mcp add/edit`. Never prints secret values."""
+"""`koi mcp test` and the check after `koi mcp add/edit`. Never prints secret values."""
 from __future__ import annotations
 
 import sys
@@ -14,11 +14,18 @@ HINTS = {
     "auth": "check the token",
     "timeout": "server slow or hanging",
 }
+
+
+def problem(kind: str | None, error: str | None, fix: bool = True) -> str:
+    """`missing_env: ... (fix: ...)`: why a server is down."""
+    hint = HINTS.get(kind or "", "") if fix else ""
+    return f"{kind}: {error}" + (f" (fix: {hint})" if hint else "")
+
+
 def _line(r) -> str:
     """`docs  down  missing_env: ... (fix: ...)` or `docs  ok  120ms  4 tools`."""
     if r.status == "down":
-        hint = HINTS.get(r.error_kind or "", "")
-        return f"{r.server}  down  {r.error_kind}: {r.error}" + (f" (fix: {hint})" if hint else "")
+        return f"{r.server}  down  {problem(r.error_kind, r.error)}"
     return f"{r.server}  {r.status}  {r.latency_ms}ms  {len(r.tools)} tools"
 
 
@@ -54,36 +61,13 @@ def cmd_test(args) -> int:
     return 1 if _probe_all(cfg, names) else 0
 
 
-def _ago(ts: str) -> str:
+def ago(ts: str) -> str:
     try:
         t = datetime.fromisoformat(ts)
         s = int((datetime.now(timezone.utc) - t).total_seconds())
     except (ValueError, TypeError):
         return "?"
     return f"{s}s ago" if s < 120 else f"{s // 60} min ago" if s < 7200 else f"{s // 3600} h ago"
-
-
-def cmd_status(args) -> int:
-    from koi import cli
-
-    cfg = cli._cfg(args)
-    servers = cfg.mcp.parsed()
-    from koi import textfmt
-
-    if not servers:
-        return textfmt.empty("No MCP servers.")
-    data = mcp_health.load(Store(cfg.db_path))
-    rows = []
-    for n in sorted(servers):
-        e = data.get(n)
-        if not e:
-            rows.append((n, "unchecked", "-", "-", "-", "-"))
-            continue
-        err = f"{e.get('error_kind')}: {e.get('error')}" if e.get("status") == "down" else "-"
-        rows.append((n, e.get("status", "?"), f"{e.get('latency_ms', 0)}ms", len(e.get("tools") or []),
-                     _ago(e.get("checked_at", "")), textfmt.plain(err)))
-    print(textfmt.table(["NAME", "STATE", "LATENCY", "TOOLS", "CHECKED", "ERROR"], rows, flex=5, right=[2, 3]))
-    return 0
 
 
 def after_change(args, name: str, pname: str | None) -> None:

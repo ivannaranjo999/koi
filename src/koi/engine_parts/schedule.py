@@ -4,7 +4,10 @@ from __future__ import annotations
 
 
 from koi import dropped, gates, limit_reasons, ticket_ids, times
-from koi import budget as budget_mod, executors, fallback, jobs, ops, quiet_events, routines, runner_health, same_files
+from koi import (
+    budget as budget_mod, executors, fallback, jobs, quiet_events, routines, runner_health, same_files,
+    ops_brain,
+)
 from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import CLOSED, BrokenTicketError, Ticket
@@ -20,8 +23,8 @@ class ScheduleMixin:
         job = jobs.REGISTRY.get("image_rebuild")
         if job is None or not jobs.enabled(self, job):
             return False
-        from koi import lifecycle
-        st = (image_state or lifecycle.image_state)(self.cfg.runner.image)
+        from koi import agent_images
+        st = (image_state or agent_images.image_state)(self.cfg.runner.image)
         if not (st.get("exists") and (st.get("stale") or st.get("label_missing"))):
             return False
         nxt = jobs.next_run(job, jobs.load_state(self, job.name), now or jobs.utcnow())
@@ -39,9 +42,9 @@ class ScheduleMixin:
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets.
 
-        Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
+        Finish before starting: conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
-        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
+        self.file_capped = 0  # tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
@@ -51,7 +54,7 @@ class ScheduleMixin:
                        clears_when="when Docker answers again")
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
-        if only_commands:  # T-365: one global reason (what paused koi, the numbers, when it ends) for status and queue
+        if only_commands:  # one global reason (what paused koi, the numbers, when it ends) for status and queue
             self._hold("usage_gate", self._usage_gate_text(), clears_when=self._usage_gate_when())
         tickets = self.board.tickets()
         active = self.store.active_runs()
@@ -111,7 +114,7 @@ class ScheduleMixin:
         self.ranked = []
         while remaining:
             # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
-            # stage), then fewer overlapping files (touches), then ticket number (T-232)
+            # stage), then fewer overlapping files (touches), then ticket number
             keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
                            "depth": self.cfg.workflow.depth(x.status), "overlap": overlaps(x),
                            "number": x.number} for x in remaining}
@@ -257,7 +260,7 @@ class ScheduleMixin:
             self._infra_fail(t, role, f"could not start: {e}")
             return False
 
-    # ------------------------------------------------------------ docker gate (T-321)
+    # ------------------------------------------------------------ docker gate
 
     def _solo_supervisor(self):
         """The one-project `koi up` supervisor around this engine (lazy: supervisor imports engine)."""
@@ -271,7 +274,7 @@ class ScheduleMixin:
         self._solo_supervisor().schedule()
 
     def prepare_schedule(self) -> list[str]:
-        """Steps before any start, run by Supervisor.schedule (T-323): close split
+        """Steps before any start, run by Supervisor.schedule: close split
         parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
         self.reasons.clear()
         self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
@@ -282,7 +285,7 @@ class ScheduleMixin:
         return self._finish_first()
 
     def _finish_first(self) -> list[str]:
-        """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
+        """Finish before starting: retry merges parked for the conflict resolver (oldest first) before
         any new start, then return the parked ids whose next free slot stays reserved for the resolver."""
         preparing = {tid for tid, c in self._merges.items() if c["kind"] == "rules"}  # it may need the resolver next
         if not (self._parked_merge or preparing) or not (
@@ -331,21 +334,21 @@ class ScheduleMixin:
                 # not ops.set_status: koi closes it, so it must not look like a person's change (`human_status`)
                 t = self.board.update(t.id, status=dropped.DROPPED, log=dropped.ALL_PARTS,
                                       **{dropped.REASON: dropped.ALL_PARTS})
-                ops.settle_brain(self.cfg, self.store, t)
+                ops_brain.settle_brain(self.cfg, self.store, t)
                 continue
             why = self._blocking_why(t.id)
             self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")
             if why:
                 self._needs_human(self.board.get(t.id), why, return_to="done")
             else:  # held back (needs_human): its folder is settled once a human sets it done
-                ops.settle_brain(self.cfg, self.store, self.board.get(t.id))
+                ops_brain.settle_brain(self.cfg, self.store, self.board.get(t.id))
 
     def _settle_brain_pending(self) -> None:
         """Settle brain notes still pending for done or dropped tickets (older runs, `koi edit --status done`, drops)."""
         if not self.cfg.brain.enabled:
             return
-        for t in ops.settled_pending(self.cfg, self.board):
-            ops.settle_brain(self.cfg, self.store, t)
+        for t in ops_brain.settled_pending(self.cfg, self.board):
+            ops_brain.settle_brain(self.cfg, self.store, t)
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in self.active:

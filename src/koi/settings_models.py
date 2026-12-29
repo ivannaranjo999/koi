@@ -31,7 +31,7 @@ def default_of(s, bias: str):
 
 
 def build(setting) -> list:
-    """The settings, made with `setting` (the Setting dataclass), in the order `koi config list` shows them."""
+    """The settings, made with `setting` (the Setting dataclass), in the order `koi get config -a` shows them."""
     out = []
     defaults = LearningConfig()
     for name, (typ, group, help_, extra) in _LEARNING.items():

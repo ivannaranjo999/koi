@@ -1,4 +1,4 @@
-"""`koi role list|edit|reset|diff` (T-088): per project, no real editor, traversal rejected."""
+"""`koi get roles`, `koi describe role` and `koi role edit|reset` (T-088): per project, no real editor, traversal rejected."""
 import subprocess
 
 import pytest
@@ -35,6 +35,10 @@ def run(*argv) -> int:
     return cli.main(["-p", "demo", "--no-input", "role", *argv])
 
 
+def koi(*argv) -> int:
+    return cli.main(["-p", "demo", "--no-input", *argv])
+
+
 def rdir():
     return paths.project_roles_dir("demo")
 
@@ -47,7 +51,7 @@ def test_list_shows_built_in_override_and_custom(proj, capsys):
     rdir().mkdir(parents=True)
     (rdir() / "reviewer.md").write_text("mine\n")
     (rdir() / "docs.md").write_text("docs\n")
-    assert run("list") == 0
+    assert koi("get", "roles") == 0
     lines = capsys.readouterr().out.splitlines()
     rows = {ln.split()[0]: ln.split()[1] for ln in lines[1:]}
     assert rows["reviewer"] == "override" and rows["docs"] == "custom"
@@ -122,31 +126,31 @@ def test_diff_shows_changes_against_builtin(proj, capsys):
     rdir().mkdir(parents=True)
     builtin = prompts.builtin_text("reviewer")
     (rdir() / "reviewer.md").write_text(builtin.replace("Read", "Skim", 1))
-    assert run("diff", "reviewer") == 0
+    assert koi("describe", "role", "reviewer") == 0
     out = capsys.readouterr().out
     assert "-" in out and "+" in out and "Skim" in out
     assert "built-in/reviewer.md" in out
 
 
 def test_diff_identical_and_no_override(proj, capsys):
-    assert run("diff", "reviewer") == 0
+    assert koi("describe", "role", "reviewer") == 0
     assert "no override" in capsys.readouterr().out
     rdir().mkdir(parents=True)
     (rdir() / "reviewer.md").write_text(prompts.builtin_text("reviewer"))
-    assert run("diff", "reviewer") == 0
+    assert koi("describe", "role", "reviewer") == 0
     assert "same as the built-in" in capsys.readouterr().out
 
 
 def test_diff_custom_role_shows_whole_file_as_added(proj, capsys):
     rdir().mkdir(parents=True)
     (rdir() / "mine.md").write_text("line one\n")
-    assert run("diff", "mine") == 0
+    assert koi("describe", "role", "mine") == 0
     assert "+line one" in capsys.readouterr().out
 
 
 def test_missing_name_is_a_usage_error(proj, capsys):
     with pytest.raises(SystemExit) as e:
-        cli.main(["-p", "demo", "--no-input", "role", "diff"])
+        cli.main(["-p", "demo", "--no-input", "describe", "role"])
     assert e.value.code == 2
     assert "NAME" in capsys.readouterr().err
 

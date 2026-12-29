@@ -1,4 +1,4 @@
-// ---- Stop or restart one running agent (T-525). For every view that shows a run: {id, role, ticket}.
+// ---- Stop or restart one running agent. For every view that shows a run: {id, role, ticket}.
 function runButtons(project, run){
   const base = `/api/projects/${encodeURIComponent(project)}`, who = `the ${run.role} on ${run.ticket}`;
   const buttons = [];

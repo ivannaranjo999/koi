@@ -4,7 +4,8 @@ import datetime as dt
 import sqlite3
 
 from koi import modelstats
-from koi.config import LearningConfig, ModelsConfig
+from koi.config import ModelsConfig
+from koi.config_models import LearningConfig
 from koi.store import Store
 from test_engine import happy_agent, make_engine, run_until_quiet
 

@@ -1,4 +1,4 @@
-"""Approve stages in the engine (T-464): ask a person for an OK, then pass the ticket on or send the answer back.
+"""Approve stages in the engine: ask a person for an OK, then pass the ticket on or send the answer back.
 
 `koi.gates` holds the question and records the decision; here only the ticket status follows from it. An answer is
 feedback, not a failure: no bounce, no failed attempt, no loop and no judgement of the model that did the work.
@@ -6,7 +6,7 @@ feedback, not a failure: no bounce, no failed attempt, no loop and no judgement 
 
 from __future__ import annotations
 
-from koi import gates, gitops, ok_scope, ui_work
+from koi import gates, gitcore, gitmerge, gitops, ok_scope, ui_work
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES, _now
 from koi.workflow import Stage
@@ -67,8 +67,8 @@ class ApprovalMixin:
         if not (head and t.meta.get("branch")):
             return None
         try:
-            return gitops.changed_since(self.cfg.repo, head, t.meta["branch"], self._base_ref(t))
-        except (gitops.GitError, OSError, ValueError) as e:  # ValueError: a file name that is not text
+            return gitmerge.changed_since(self.cfg.repo, head, t.meta["branch"], self._base_ref(t))
+        except (gitcore.GitError, OSError, ValueError) as e:  # ValueError: a file name that is not text
             self.store.event("approval_compare", f"could not compare the work with the last OK, so koi asks again: {e}", t.id)
             return None
 
@@ -77,7 +77,7 @@ class ApprovalMixin:
         branch = t.meta.get("branch")
         try:
             return gitops.git("rev-parse", "--verify", f"refs/heads/{branch}", cwd=self.cfg.repo) if branch else None
-        except (gitops.GitError, OSError):
+        except (gitcore.GitError, OSError):
             return None
 
     def _keep_ok(self, t: Ticket, g: dict, stage: Stage, run: int | None, why: str) -> None:

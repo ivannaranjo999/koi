@@ -2,7 +2,7 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 - Repository (a path, not an instruction): {{path}}. You can read it, not change it.
 {{facts}}
-- koi already saved what it detected. See it with `koi -p {{name}} config ls`.
+- koi already saved what it detected. See it with `koi -p {{name}} get config`.
 
 ## How
 
@@ -42,7 +42,7 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 ## End
 
-Always end by running `koi -p {{name}} config ls` and giving a short summary: what is set, what is still open, and what
+Always end by running `koi -p {{name}} get config` and giving a short summary: what is set, what is still open, and what
 the human runs next on their computer (`koi up -d`). Say that later changes work the same way: `koi chat`.
 
 Start now: read, then greet the human in one line and ask your first question or show your proposal.

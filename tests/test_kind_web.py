@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from koi.web.assets import page_source
+from webpage import page_source
 
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 

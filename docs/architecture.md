@@ -2,18 +2,18 @@
 
 `src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` or `code.max_test_file_lines`.
 
-Where a module was split, callers keep importing the old module (`settings`, `config`, `supervisor`, `ops`, `gitops`, `doctor`, `brain`, `brainsplit`, `yamledit`, `release`), which re-exports the moved names.
+Import each name from the module that defines it, in code and in tests (`gitmerge.publish_merge`, not through `gitops`). No module only passes a name on; `tests/test_no_pass_through.py` fails on an import a module does not use itself. Patch a name in the module that defines it.
 
 | path | purpose |
 | --- | --- |
-| `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown |
 | `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
-| `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
-| `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
+| `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing |
+| `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation; building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
 | `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi get models` |
-| `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
+| `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store |
 | `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
 | `ticket_ids.py` | how a ticket id is written and sorted: plain numbers for new tickets, padded ids of older boards; `Board.resolve` finds the real id from any spelling |
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
@@ -41,7 +41,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `run_control.py` | `restart`: ends one running agent for a person so that its stage starts again; the supervisor calls it for the dashboard's `restart_run` request |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; `_split_from` splits or closes a ticket, `_plan_meta` reads what the run rated |
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
-| `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
+| `agent_images.py` | agent image state, stale rebuilds and tags in use |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | one merge at a time: the ready tickets that wait for the slot are tried again when it is free |
 | `engine_parts/activity.py`, `activities.py` | `ActivityMixin`: the one list of what runs now, with and without AI; its kinds, words and counts (pure) |
@@ -67,11 +67,12 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
 | `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi get tickets` and `koi get tickets -o json` (pure) |
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
+| `proof.py`, `proof_pick.py` | the proof files of a ticket and the words for what was left out (`left_out`); which files are kept when a run left more than 12 |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
 | `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi get models` (reads only, changes no setting) |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
-| `ok_scope.py` | which changes after an OK keep it (tests, docs) and the sentences about it; the files come from `gitops.changed_since` (pure) |
+| `ok_scope.py` | which changes after an OK keep it (tests, docs) and the sentences about it; the files come from `gitmerge.changed_since` (pure) |
 | `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/deploying.py`, `deploys.py`, `deploy_process.py` | `DeployMixin.deploy_tick`: starts, follows and reports deploys; state, requests and targets (what is due); the detached command on the host, its files, its end and `look`, the one answer to what it does now |
@@ -97,7 +98,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 
 ## Times in sentences
 
-`src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
+`src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops_status.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences.
 
 ## Dashboard API
 

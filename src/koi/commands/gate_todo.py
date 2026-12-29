@@ -21,13 +21,10 @@ def handles(args) -> bool:
 
 
 def screenshots(cfg, tid: str) -> list[str]:
-    """Paths of the images of the newest run that left any."""
+    """Paths of the images of the newest run that left any, after a line that says when some are missing."""
     dest = paths.proofs_dir(cfg.name) / tid
-    for run in proof.index(dest):
-        found = [_CONTROL.sub("", str(dest / str(f.get("stored")))) for f in run["files"] if f.get("kind") == "image"]
-        if found:
-            return found
-    return []
+    files, left_out = proof.latest_pictures(dest)
+    return [left_out] * bool(left_out) + [_CONTROL.sub("", str(dest / str(f.get("stored")))) for f in files]
 
 
 def details(cfg, t: Ticket, g: dict) -> str:

@@ -4,7 +4,7 @@ Used by the scheduler and by views. The dashboard container has no repo, so an u
 
 from __future__ import annotations
 
-from koi import gitops, ticket_ids
+from koi import gitcore, gitmerge, ticket_ids
 from koi.engine_parts.common import HOLDING_STATUSES, _norm_path, holding_statuses, touches_overlap
 
 SHOWN_FILES = 2  # files a wait sentence names before "+N more"
@@ -14,8 +14,8 @@ def _is_union(repo, path: str) -> bool:
     """`is_union_file`, but False when the repo cannot be read (the dashboard container mounts only ~/.koi).
     CHANGELOG.md is still recognised without git; other union files are then treated as ordinary files."""
     try:
-        return gitops.is_union_file(repo, path)
-    except (OSError, gitops.GitError):
+        return gitmerge.is_union_file(repo, path)
+    except (OSError, gitcore.GitError):
         return path == "CHANGELOG.md"
 
 

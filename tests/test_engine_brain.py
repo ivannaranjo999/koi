@@ -280,15 +280,15 @@ def test_brain_warning_after_merge_for_broken_links_and_big_notes(cfg):
 
 
 def test_no_brain_warning_after_merge_for_full_archives(cfg):
-    from koi import ops
+    from koi import ops_brain
     cfg.brain_dir.mkdir(parents=True, exist_ok=True)
     for name in ("Decisions 2026-12 part 3", "Log 2026-11"):
         (cfg.brain_dir / f"{name}.md").write_text("- 2026-12-01 line\n" * 59)
     e = make_engine(cfg, happy_agent)
-    ops._brain_warnings(cfg, e.store, "T-1")
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
     assert not [x for x in e.store.events(50) if x["kind"] in ("brain_warning", "brain_error")]
     (cfg.brain_dir / "Decisions.md").write_text("- 2026-12-01 line\n" * 55)  # a live note still warns
-    ops._brain_warnings(cfg, e.store, "T-1")
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
     (ev,) = [x for x in e.store.events(50) if x["kind"] == "brain_warning"]
     assert ev["message"].startswith("Decisions is near the 60-line limit")
 
@@ -328,7 +328,7 @@ def _write_out(cfg, files):
 
 
 def test_oversize_brain_note_is_split_not_rejected(cfg):
-    from koi import ops
+    from koi import ops_status
     cfg.brain_dir.mkdir()
     (cfg.brain_dir / "Map.md").write_text("---\nupdated: 2026-12-08\n---\n# Map\n[[Brief]]\n")
     (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-12-08\n---\n# Brief\n[[Map]]\n")
@@ -344,12 +344,12 @@ def test_oversize_brain_note_is_split_not_rejected(cfg):
     run_until_quiet(e)
     kinds = [ev["kind"] for ev in e.store.events(200)]
     assert "brain_split" in kinds and "brain_rejected" not in kinds
-    assert "split Map - Engine" in ops.decisions_text(e.store, t.id)
+    assert "split Map - Engine" in ops_status.decisions_text(e.store, t.id)
     pend = cfg.brain_pending_dir / t.id
     assert len(list(pend.glob("*.md"))) > 1
     assert e.merge(e.board.get(t.id))
-    from koi import brain
-    assert (cfg.brain_dir / "Map - Engine.md").is_file() and brain.broken_links(cfg.brain_dir) == []
+    from koi import brain_rules
+    assert (cfg.brain_dir / "Map - Engine.md").is_file() and brain_rules.broken_links(cfg.brain_dir) == []
 
 
 def test_merge_with_oversize_log_records_brain_archived_event(cfg):

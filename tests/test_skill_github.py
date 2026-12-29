@@ -88,7 +88,7 @@ def test_without_a_terminal_it_shows_and_copies_nothing(hub, capsys):
     saved = json.loads((dest / skills.SOURCE_FILE).read_text())
     assert saved["commit"] == sha and saved["url"] == pinned and skills.source(dest) == pinned
     capsys.readouterr()
-    assert run("ls") == 0
+    assert cli.main(["get", "skills"]) == 0
     assert f"pond: from {pinned}" in capsys.readouterr().out
 
 

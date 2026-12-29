@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import cli, settings
+from koi import cli, settings_schema
 from koi.commands.cli_help import top_help
 from koi.executors.credentials import login_help
 
@@ -15,7 +15,7 @@ def test_help_tagline_is_tool_neutral():
 
 
 def test_models_group_help_does_not_name_claude():
-    assert "Claude" not in settings.GROUPS["models"]
+    assert "Claude" not in settings_schema.GROUPS["models"]
 
 
 @pytest.mark.parametrize("tool, mode, who, fix", [

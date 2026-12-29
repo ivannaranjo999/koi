@@ -1,5 +1,5 @@
-// ---- Phone dialog (T-477): LAN switch, pair code with QR, paired devices. Only the local page manages devices.
-// ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The controls show
+// ---- Phone dialog: LAN switch, pair code with QR, paired devices. Only the local page manages devices.
+// ---- Phone access. Header badge from GET /api/lan on every refresh. The controls show
 // only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
 // Markup: el() for text; the QR is drawn with innerHTML from digits only (never user text).
 const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);

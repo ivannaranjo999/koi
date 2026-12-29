@@ -21,10 +21,6 @@ MIXINS = {
     "restart": "RestartMixin",
     "fairness": "FairnessMixin",
 }
-MOVED = {
-    "state_file": "requests_dir state_path pid_path submit_request".split(),
-    "restart": "RESTART_WAIT_MIN SMOKE_TIMEOUT _run_smoke _redact".split(),
-}
 
 
 def _mixin(mod: str) -> type:
@@ -34,11 +30,6 @@ def _mixin(mod: str) -> type:
 def test_every_part_is_a_base_of_supervisor():
     assert {f.stem for f in PARTS.glob("*.py")} == {"__init__", *MIXINS}
     assert set(Supervisor.__bases__) == {_mixin(mod) for mod in MIXINS}
-
-
-@pytest.mark.parametrize("mod,name", [(m, n) for m, names in MOVED.items() for n in names])
-def test_moved_names_are_reexported(mod, name):
-    assert getattr(supervisor_mod, name) is getattr(importlib.import_module(f"koi.supervisor_parts.{mod}"), name)
 
 
 @pytest.mark.parametrize("name", ["RESTART_EXIT", "GONE_REQUESTS", "HEARTBEAT_SECONDS"])

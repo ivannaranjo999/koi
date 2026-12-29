@@ -1,4 +1,4 @@
-"""Why a ticket that could start did not (T-329, T-410): run by the Supervisor after each scheduling round, when it is
+"""Why a ticket that could start did not: run by the Supervisor after each scheduling round, when it is
 known which runs really started."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ def explain(sup) -> None:
     """Queue contract: every candidate of `sup` that did not start gets the reason that really held it."""
     total = sup.gcfg.max_agents_total
     used = sum(len(e.store.active_runs()) for e in sup.engines.values())
-    for e in sup.engines.values():  # T-365: the pause may have begun after candidates() ran this tick
+    for e in sup.engines.values():  # the pause may have begun after candidates() ran this tick
         if e.usage_paused() and e.store.get("paused") != "1":
             e._hold("usage_gate", e._usage_gate_text(), clears_when=e._usage_gate_when())
         _recheck_role_limits(e)

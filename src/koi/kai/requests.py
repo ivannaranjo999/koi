@@ -15,7 +15,7 @@ import tempfile
 import threading
 
 from koi import paths
-from koi import config as config_mod
+from koi import config as config_mod, config_secrets
 from koi.board import Board
 
 KIND = "kai_start"
@@ -58,8 +58,8 @@ def read_status() -> tuple[str, str, dt.timedelta]:
 
 
 def _without_secrets(text: str) -> str:
-    values = [os.environ.get(name) for name in config_mod.SECRET_NAMES]
-    values += config_mod.read_dotenv(paths.secrets_env()).values()
+    values = [os.environ.get(name) for name in config_secrets.SECRET_NAMES]
+    values += config_secrets.read_dotenv(paths.secrets_env()).values()
     for value in sorted({v for v in values if v and len(v) >= 4}, key=len, reverse=True):
         text = text.replace(value, "***")
     return text

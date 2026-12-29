@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from koi import config as config_mod, deploy_config, executors, local_ai, quality_bias, remote_data_config
+from koi import (
+    config as config_mod, deploy_config, executors, local_ai, quality_bias, remote_data_config, config_sections,
+)
 
 # key -> (type, group, help, extra) for every plain dataclass field; defaults come from the dataclass
 _GLOBAL = {
@@ -174,7 +176,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "proof": (config_mod.ProofConfig, {
         "mode": ("enum", "proof", "how strict the review gate is: require, warn or off",
-                 {"choices": config_mod.PROOF_MODES}),
+                 {"choices": config_sections.PROOF_MODES}),
         "run_command": ("str", "proof", "how a user runs the product (agents use it to produce proof)", {}),
         "url": ("str", "proof", "page to screenshot once run_command serves it", {}),
     }),

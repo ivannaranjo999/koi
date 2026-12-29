@@ -1,6 +1,6 @@
 """Dashboard "Needs you" panel (T-105): open human actions, blocking first, and the resolve endpoint."""
 
-from koi.web.assets import page_source
+from webpage import page_source
 import json
 import re
 

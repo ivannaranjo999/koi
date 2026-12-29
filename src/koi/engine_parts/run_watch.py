@@ -1,4 +1,4 @@
-"""Watch the running agents for signs of a loop or a hang (`koi.run_warnings`) and tell the owner once (T-523).
+"""Watch the running agents for signs of a loop or a hang (`koi.run_warnings`) and tell the owner once.
 
 The events of a transcript have no reliable time, so the watcher remembers when it last saw the file grow and the number
 of edits rise. All of that is in one state key, so a restart of koi neither forgets nor repeats a warning."""

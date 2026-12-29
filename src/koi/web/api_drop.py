@@ -1,4 +1,4 @@
-"""Dashboard POST actions to drop a ticket, put it back, or let one go on without a dropped ticket (T-201)."""
+"""Dashboard POST actions to drop a ticket, put it back, or let one go on without a dropped ticket."""
 
 from __future__ import annotations
 

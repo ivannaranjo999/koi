@@ -112,13 +112,13 @@ def machine_free_detection(monkeypatch):
 def no_real_agent_image(monkeypatch):
     """The builder waits while the agent image is stale: neither this machine's image nor the state an earlier test
     left in the process-wide cache (60 s) may hold a run. Tests about the image pass their own `run`."""
-    from koi import agent_images, lifecycle
+    from koi import agent_images
 
     def no_docker(*a, **k):
         raise OSError("no docker in tests")
 
-    real = lifecycle.image_state
-    monkeypatch.setattr(lifecycle, "image_state", lambda image, run=no_docker, **kw: real(image, run, **kw))
+    real = agent_images.image_state
+    monkeypatch.setattr(agent_images, "image_state", lambda image, run=no_docker, **kw: real(image, run, **kw))
     for cache in (agent_images._IMAGE_CACHE, agent_images._BROWSER_PROBE, agent_images._PROBE_FAILED_AT):
         cache.clear()
 

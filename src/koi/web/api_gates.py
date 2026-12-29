@@ -1,4 +1,4 @@
-"""Approval gates, held tickets and failed deploys in the dashboard (T-466): the Needs you rows and their actions.
+"""Approval gates, held tickets and failed deploys in the dashboard: the Needs you rows and their actions.
 
 A held ticket is answered with the ticket actions `retry` and `done`. Approve and Answer only write gate meta through `koi.gates`; Try again only queues a deploy request and Dismiss only
 marks the failure handled (`koi.deploy_jobs`). The running koi does the rest, so no repository is needed here.
@@ -21,15 +21,12 @@ _GATE_ACTION = re.compile(r"/api/gates/([^/]+)/([^/]+)/(approve|answer)")
 _DEPLOY_ACTION = re.compile(r"/api/deploys/([^/]+)/(retry|dismiss)")
 
 
-def screenshots(project: str, tid: str) -> list[dict]:
-    """The images of the newest run that left any, served by the proof route."""
-    for run in proof.index(paths.proofs_dir(project) / tid):
-        base = f"/api/projects/{quote(project, safe='')}/tickets/{quote(tid, safe='')}/proof/"
-        found = [{"name": str(f.get("name") or f.get("stored")), "url": base + quote(str(f["stored"]), safe="")}
-                 for f in run["files"] if f.get("kind") == "image"]
-        if found:
-            return found
-    return []
+def screenshots(project: str, tid: str) -> tuple[list[dict], str]:
+    """The images of the newest run that left any, served by the proof route, and the words for what is missing."""
+    files, left_out = proof.latest_pictures(paths.proofs_dir(project) / tid)
+    base = f"/api/projects/{quote(project, safe='')}/tickets/{quote(tid, safe='')}/proof/"
+    return [{"name": str(f.get("name") or f.get("stored")), "url": base + quote(str(f["stored"]), safe="")}
+            for f in files], left_out
 
 
 def gate_row(project: str, t) -> dict | None:
@@ -38,13 +35,14 @@ def gate_row(project: str, t) -> dict | None:
     if g is None:
         return None
     try:
-        shots = screenshots(project, t.id)
+        shots, left_out = screenshots(project, t.id)
     except (OSError, ValueError, KeyError):
-        shots = []  # unreadable proof must not hide the question
+        shots, left_out = [], ""  # unreadable proof must not hide the question
     return {"project": project, "ticket": t.id, "title": t.title, "id": str(g["id"]),
             "since": _iso_local(str(g.get("asked_at") or "")),
             "changed": str(g.get("changed") or ""),
-            "checklist": [str(c) for c in g.get("checklist") or []], "shots": shots}
+            "checklist": [str(c) for c in g.get("checklist") or []], "shots": shots,
+            "shots_left_out": left_out}
 
 
 def gate_rows(project: str, tickets) -> list[dict]:

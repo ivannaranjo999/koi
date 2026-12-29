@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import cli, config as config_mod, damage_report, ops, projects, prompts
+from koi import cli, config as config_mod, damage_report, ops_cost, projects, prompts
 from koi.board import Board
 from koi.engine_parts.common import role_for, run_role
 from koi.store import Store
@@ -49,7 +49,7 @@ def test_a_merge_conflict_starts_a_builder_and_is_counted_as_builder(cfg, tmp_pa
     settle(e)
     back = e.board.get(t.id)
     assert back.status == "in_progress" and "back to the builder to rebase" in back.body
-    assert ops.conflict_totals(e.store)["builder"]["count"] == 1 and e.store.ai_merged(t.id)
+    assert ops_cost.conflict_totals(e.store)["builder"]["count"] == 1 and e.store.ai_merged(t.id)
     e.schedule()
     assert ("builder", t.id) in e.runner.started
 
@@ -82,7 +82,7 @@ def test_old_and_new_conflicts_are_one_kind(cfg):
     store = Store(cfg.db_path)
     store.event("conflict", "resolution=programmer files=a.py", "T-1")
     store.event("conflict", "resolution=builder files=a.py", "T-2")
-    totals = ops.conflict_totals(store)
+    totals = ops_cost.conflict_totals(store)
     assert set(totals) == {"none", "auto", "resolver", "builder"} and totals["builder"]["count"] == 2
     assert store.ai_merged("T-1") and store.ai_merged("T-2") and not store.ai_merged("T-3")
 
@@ -116,7 +116,7 @@ def test_later_damage_still_finds_the_programmer_run(old_project):
 
 
 def test_role_ls_lists_the_built_in_roles(old_project, capsys):
-    assert cli.main(["role", "ls"]) == 0
+    assert cli.main(["get", "roles"]) == 0
     rows = [ln.split(None, 1) for ln in capsys.readouterr().out.splitlines()[1:]]
     built_in = {r[0] for r in rows if "built-in" in r[1]}
     assert built_in == {"builder", "uiux", "reviewer", "diffreview", "resolver", "architect"}

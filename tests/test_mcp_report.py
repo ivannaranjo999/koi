@@ -1,9 +1,9 @@
-"""MCP report and `koi mcp usage` (T-373)."""
+"""MCP report and `koi describe mcp` (T-373)."""
 
 import json
 from types import SimpleNamespace
 
-from koi import mcp_report, mcp_usage_cli
+from koi import mcp_get, mcp_report
 from koi.store import Store
 
 
@@ -76,9 +76,9 @@ def test_unused_skips_removed_server(tmp_path):
 def run_cli(tmp_path, monkeypatch, capsys, **kw):
     from koi import cli
     db = tmp_path / "k.db"
-    monkeypatch.setattr(cli, "_cfg", lambda a: SimpleNamespace(db_path=db))
-    args = SimpleNamespace(names=kw.get("names", []), period=kw.get("period", "week"), json=kw.get("json", False))
-    rc = mcp_usage_cli.cmd_usage(args)
+    monkeypatch.setattr(cli, "_cfg", lambda a: kw.get("cfg") or SimpleNamespace(db_path=db))
+    monkeypatch.setattr(mcp_get, "_load", lambda a: ([], cli._cfg(a)))
+    rc = mcp_get.describe_mcp(SimpleNamespace(name=kw.get("name"), period=kw.get("period", "week"), output=kw.get("output")))
     cap = capsys.readouterr()
     return rc, cap.out + cap.err  # an empty report is a note on stderr
 
@@ -88,12 +88,12 @@ def test_cli_output(tmp_path, monkeypatch, capsys):
     assert rc == 0 and "No MCP usage recorded since" in out
     st = Store(tmp_path / "k.db")
     seed(st, "T-1", "build", 3)
-    rc, out = run_cli(tmp_path, monkeypatch, capsys, names=["docs"], period="month")
+    rc, out = run_cli(tmp_path, monkeypatch, capsys, name="docs", period="month")
     assert "docs" in out and "docs.search" in out
-    rc, out = run_cli(tmp_path, monkeypatch, capsys, json=True)
+    rc, out = run_cli(tmp_path, monkeypatch, capsys, output="json")
     assert json.loads(out)["totals"]["calls"] == 3
-    rc, out = run_cli(tmp_path, monkeypatch, capsys, names=["nope"])
-    assert "No MCP usage" in out
+    rc, out = run_cli(tmp_path, monkeypatch, capsys, name="nope")
+    assert rc == 1 and "no server 'nope'" in out
 
 
 def test_unused_uses_current_config(tmp_path):
@@ -116,7 +116,7 @@ def test_enabled_by_stage():
 
 
 def test_cli_hint_follows_config(tmp_path, monkeypatch, capsys):
-    from koi import cli, mcp
+    from koi import mcp
     st = Store(tmp_path / "k.db")
     for i in range(20):
         seed(st, f"T-{i}", "build", 0, server="docs")
@@ -125,11 +125,8 @@ def test_cli_hint_follows_config(tmp_path, monkeypatch, capsys):
     stage = SimpleNamespace(id="build", mcp=[])
     cfg = SimpleNamespace(db_path=tmp_path / "k.db", workflow=SimpleNamespace(stages=[stage]),
                           mcp=SimpleNamespace(parsed=lambda: mcp.load_servers({"docs": {"command": "d"}})))
-    monkeypatch.setattr(cli, "_cfg", lambda a: cfg)
-    args = SimpleNamespace(names=[], period="month", json=False)
-    assert mcp_usage_cli.cmd_usage(args) == 0
-    out = capsys.readouterr().out
+    rc, out = run_cli(tmp_path, monkeypatch, capsys, cfg=cfg, period="month")
+    assert rc == 0
     assert "docs" in out and "HINTS" not in out
     stage.mcp = ["docs"]
-    mcp_usage_cli.cmd_usage(args)
-    assert "HINTS" in capsys.readouterr().out
+    assert "HINTS" in run_cli(tmp_path, monkeypatch, capsys, cfg=cfg, period="month")[1]

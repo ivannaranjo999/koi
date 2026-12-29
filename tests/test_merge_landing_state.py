@@ -4,7 +4,7 @@ from conftest import settle
 from test_conflicts import _replace, _scenario, resolving_agent
 from test_merge_parked import _clean_ticket
 
-from koi import gitops
+from koi import gitmerge
 
 
 def test_landing_is_reported_only_while_the_push_runs(cfg, tmp_path, monkeypatch):
@@ -12,13 +12,13 @@ def test_landing_is_reported_only_while_the_push_runs(cfg, tmp_path, monkeypatch
                                {"app.py": _replace(1, "feature\n")})
     clean = _clean_ticket(e, cfg)
     seen = []
-    real = gitops.publish_merge
+    real = gitmerge.publish_merge
 
     def spy(*a, **kw):
         seen.append([b for b in e.background_state() if b["kind"] == "landing"])
         return real(*a, **kw)
 
-    monkeypatch.setattr(gitops, "publish_merge", spy)
+    monkeypatch.setattr(gitmerge, "publish_merge", spy)
     e.sync_remote(force=True)
     settle(e)
     assert e.board.get(clean.id).status == "done"

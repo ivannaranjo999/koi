@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import glance, ops, queue, speed, usage
+from koi import glance, queue, speed, usage
 from koi.budget import SubscriptionBudget
 from koi.store import Store
 
@@ -123,7 +123,7 @@ def test_new_fields_are_only_added(cfg, tmp_path):
     assert {k: row[k] for k in ("name", "pct", "passed", "target", "ahead", "full", "slow")} == {
         "name": "session", "pct": 36, "passed": 20, "target": 14, "ahead": 22, "full": row["full"], "slow": row["slow"]}
     json.dumps(row)
-    info = ops.speed_info(None, running=1, mx=2)
+    info = speed.speed_info(None, running=1, mx=2)
     assert info["word"] == "no work" and info["short"] == "No ready work · 1/2"
 
 

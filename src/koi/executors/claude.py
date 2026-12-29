@@ -10,7 +10,7 @@ from koi.executors import Needs, Usage, parse_stream_json, register
 
 # Commits are authored by plain "koi" (no Co-Authored-By trailer). Empty attribution hides the trailer in
 # current Claude Code; includeCoAuthoredBy covers older versions. Passed as a flag so it applies in both runners.
-# showThinkingSummaries: without it `claude -p` streams thinking blocks with an empty text (T-394). A setting, not the
+# showThinkingSummaries: without it `claude -p` streams thinking blocks with an empty text. A setting, not the
 # hidden --thinking-display flag, because an older CLI ignores a setting it does not know but stops at an unknown flag.
 RUN_SETTINGS = json.dumps(
     {"attribution": {"commit": "", "pr": ""}, "includeCoAuthoredBy": False, "showThinkingSummaries": True}, separators=(",", ":"))

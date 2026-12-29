@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, paths, yamledit
+from koi import coauthor, config as config_mod, config_template, executors, paths, yamledit
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -107,7 +107,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     cfg_path = paths.project_config(name)
     if cfg_path.exists():
         raise ProjectExists(f"project {name!r} already exists at {cfg_path}")
-    text = _with_tool(config_mod.TEMPLATE.format(
+    text = _with_tool(config_template.TEMPLATE.format(
         name=name, repo=_yaml_text(str(repo)), billing=billing, runner=runner, release_branch=base_branch,
         work_branch=work_branch or base_branch,
         auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"),

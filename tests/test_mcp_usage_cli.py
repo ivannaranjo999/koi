@@ -1,4 +1,4 @@
-"""`koi mcp usage` parser wiring and the MCP lines of `koi get cost` (T-373)."""
+"""`koi describe mcp` parser wiring and the MCP lines of `koi get cost` (T-373)."""
 
 import pytest
 
@@ -9,31 +9,23 @@ from koi.store import Store
 
 
 def parse(*argv):
-    return cli._build_parser().parse_args(["mcp", *argv])
+    return cli.parse(["describe", "mcp", *argv])
 
 
-def test_usage_defaults_to_week_without_json():
-    a = parse("usage")
-    assert (a.action, a.names, a.period, a.json) == ("usage", [], "week", False)
+def test_usage_defaults_to_week_as_text():
+    a = parse()
+    assert (a.thing, a.name, a.period, a.output) == ("mcp", None, "week", None)
 
 
 def test_usage_name_period_and_json():
-    a = parse("usage", "docs", "--period", "month", "--json")
-    assert (a.action, a.names, a.period, a.json) == ("usage", ["docs"], "month", True)
-    assert parse("usage", "--period", "today").period == "today"
+    a = parse("docs", "--period", "month", "-o", "json")
+    assert (a.name, a.period, a.output) == ("docs", "month", "json")
+    assert parse("--period", "today").period == "today"
 
 
 def test_usage_rejects_an_unknown_period(capsys):
     with pytest.raises(SystemExit):
-        parse("usage", "--period", "year")
-
-
-def test_usage_dispatches_to_cmd_usage(monkeypatch):
-    from koi import mcp_cli, mcp_usage_cli
-    seen = []
-    monkeypatch.setattr(mcp_usage_cli, "cmd_usage", lambda a: seen.append(a) or 0)
-    assert mcp_cli.run(parse("usage", "docs")) == 0
-    assert seen and seen[0].names == ["docs"]
+        parse("--period", "year")
 
 
 def _seed_mcp(store, rid):

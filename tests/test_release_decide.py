@@ -5,8 +5,8 @@ import json
 import pytest
 
 from conftest import git
-from koi import release as rel
-from koi.release import Decision, ReleaseRules, ReleaseTicket as RT, decide
+from koi import release as rel, release_decide
+from koi.release_decide import Decision, ReleaseRules, ReleaseTicket as RT, decide
 from test_release import _auto_setup, changelog_agent, make_engine, run_until_quiet
 
 R5 = ReleaseRules(release_every=5)
@@ -80,14 +80,14 @@ def test_ambiguous_is_unsure():
 
 def test_prompt_has_only_the_given_unreleased_lines():
     text = "# Changelog\n\n## Unreleased\n\n- Fix a crash\n\n## v0.0.1\n\n- Old human actions feature\n"
-    p = rel.release_prompt(["T-1 Fix"], rel.unreleased_lines(text))
+    p = release_decide.release_prompt(["T-1 Fix"], rel.unreleased_lines(text))
     assert "Fix a crash" in p and "Old human actions" not in p and "ignore anything else" in p
 
 
 def test_parse_answer():
-    assert rel.parse_answer("YES: complete set") == (True, "complete set")
-    assert rel.parse_answer("no - too small\nmore") == (False, "too small")
-    assert rel.parse_answer("maybe") is None and rel.parse_answer(None) is None
+    assert release_decide.parse_answer("YES: complete set") == (True, "complete set")
+    assert release_decide.parse_answer("no - too small\nmore") == (False, "too small")
+    assert release_decide.parse_answer("maybe") is None and release_decide.parse_answer(None) is None
 
 
 def _checks(e):
@@ -97,13 +97,13 @@ def _checks(e):
 @pytest.fixture
 def unsure(monkeypatch):
     """Make the parent-hold rule unsure, so the model path of the engine can be tested."""
-    real = rel.decide
+    real = release_decide.decide
 
     def fake(*a, **k):
         d = real(*a, **k)
         return Decision("unsure", d.reason) if d.action == "wait" and "belongs to" in d.reason else d
 
-    monkeypatch.setattr(rel, "decide", fake)
+    monkeypatch.setattr(release_decide, "decide", fake)
 
 
 def _with_lines(e):
@@ -137,8 +137,8 @@ def test_unsure_model_yes_releases(cfg, tmp_path, unsure):
     assert any("small model: yes, useful fix" in m for m in _checks(e))
     rec = [d for d in e.store.decisions(limit=20) if d["kind"] == "release" and d["data"].get("prompt")][0]
     assert rec["data"]["prompt"] == calls[0][0]  # the exact input is stored
-    from koi import ops
-    assert "input sent to the model" in ops.decisions_text(e.store, kind="release") and "Ship it" in ops.decisions_text(e.store, kind="release")
+    from koi import ops_status
+    assert "input sent to the model" in ops_status.decisions_text(e.store, kind="release") and "Ship it" in ops_status.decisions_text(e.store, kind="release")
 
 
 def test_child_of_open_parent_waits_and_never_asks_the_model(cfg, tmp_path):
@@ -288,7 +288,7 @@ def test_max_wait_config_default_and_validation():
 def test_max_wait_forces_release_of_finished_work(cfg):
     import datetime as dt
     e = make_engine(cfg, changelog_agent)
-    blocked = rel.Decision("wait", "only docs, tests or chores so far", True)
+    blocked = release_decide.Decision("wait", "only docs, tests or chores so far", True)
     assert e._apply_max_wait(blocked).action == "wait"
     since = e.store.get("release_blocked_since")
     assert since  # clock started
@@ -298,7 +298,7 @@ def test_max_wait_forces_release_of_finished_work(cfg):
     assert e._apply_max_wait(blocked).action == "release"
     cfg.git.release_max_wait_days = 0  # never force
     assert e._apply_max_wait(blocked).action == "wait"
-    assert e._apply_max_wait(rel.Decision("wait", "x")).action == "wait"
+    assert e._apply_max_wait(release_decide.Decision("wait", "x")).action == "wait"
     assert not e.store.get("release_blocked_since")  # unblocked: cleared
 
 
@@ -341,9 +341,9 @@ def test_engine_debounce_one_wait_then_one_release(cfg, tmp_path):
 
 
 def test_release_every_does_not_release_children_of_an_open_parent():
-    from koi import release as r
-    ts = [r.ReleaseTicket(f"T-27{i}", "x", "T-252", ["src/a.py"], [], "feature") for i in range(5)]
-    d = r.decide(ts, ["- a"], r.ReleaseRules(5), {"T-252": ["T-270"]})
+    from koi import release_decide
+    ts = [release_decide.ReleaseTicket(f"T-27{i}", "x", "T-252", ["src/a.py"], [], "feature") for i in range(5)]
+    d = release_decide.decide(ts, ["- a"], release_decide.ReleaseRules(5), {"T-252": ["T-270"]})
     assert d.action == "wait" and d.blocked and "still has open tickets" in d.reason
 
 

@@ -1,4 +1,4 @@
-"""What runs right now, AI agents and work without AI, as plain rows (T-441). Pure: no Board, Store or git.
+"""What runs right now, AI agents and work without AI, as plain rows. Pure: no Board, Store or git.
 
 `Engine.activities` (engine_parts/activity.py) builds the rows; the queue snapshot keeps them under `running`, and the
 CLI and the dashboard only read that list. A kind is free text: a command stage is its own kind (its stage id)."""
