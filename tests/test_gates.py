@@ -6,7 +6,6 @@ import pytest
 from koi import gates, workflow as w
 from koi.commands import workflow_cmd
 from koi.board import Board
-from koi.mcp_assign_cli import _materialize
 
 
 def flow(**stage):
@@ -76,7 +75,7 @@ def test_workflow_show_and_preset_written_out_keep_the_fields():
     assert "ok (when: design) asks for your OK about design work (uiux tickets, and tickets their agent marked as a design "\
         "change); checklist:\n  - Real phone" in text
     assert "asks for your OK" not in workflow_cmd._workflow_table(w.preset("default"))
-    again = w.parse_workflow(_materialize(w.preset("design"), "design"))
+    again = w.parse_workflow(w.stage_list(w.preset("design"), "design"))
     assert w.validate(again) == [] and again.get("approve") == w.preset("design").get("approve")
 
 

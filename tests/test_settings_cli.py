@@ -102,7 +102,7 @@ def test_missing_value_without_tty_is_usage_error(proj, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["set", "config"])
     assert e.value.code == 2
-    assert "action is one of" in capsys.readouterr().err
+    assert "the following arguments are required: KEY" in capsys.readouterr().err
 
 
 def test_list_and_group(proj, capsys):

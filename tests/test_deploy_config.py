@@ -158,7 +158,7 @@ def test_kai_is_asked_before_changing_settings():
 
 def test_kai_texts_know_the_deploy_settings(tmp_path):
     for text in (kai_home.brief_text(["demo"]), setup.opening_prompt("demo", tmp_path)):
-        assert "commands.deploy" in text and "config edit" in text
+        assert "commands.deploy" in text and "edit config" in text
         later = [part.split(".")[0] for part in text.split("- Coming later")[1:]]
         assert not any("deploys" in part for part in later) and "Deploys and approval gates" not in text
 

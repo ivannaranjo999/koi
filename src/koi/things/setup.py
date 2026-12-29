@@ -60,8 +60,9 @@ def _set_config(s: argparse.ArgumentParser) -> None:
 def _edit_config(s: argparse.ArgumentParser) -> None:
     from koi.commands.config_cmd import CONFIG_FILES
 
-    s.add_argument("file", nargs="?", metavar="FILE", choices=CONFIG_FILES, default="project",
-                   help="; ".join(f"{k}: {v}" for k, v in CONFIG_FILES.items()))
+    s.add_argument("file", nargs="?", metavar="FILE", choices=CONFIG_FILES, default="project", help="which file, see below")
+    s.formatter_class = argparse.RawDescriptionHelpFormatter
+    s.epilog = f"{s.epilog}\n\nFILE is one of:\n" + "\n".join(f"  {k:<16} {v}" for k, v in CONFIG_FILES.items())
 
 
 def _move_to(s: argparse.ArgumentParser) -> None:
