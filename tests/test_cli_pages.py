@@ -96,13 +96,21 @@ def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, ca
 
 
 @pytest.mark.parametrize("argv", [
-    ["workflow", "set"], ["workflow", "edit", "--from", "x"], ["get", "workflow", "--from", "x"],
+    ["workflow", "set"], ["workflow", "set", "--from", "x", "--stage", "review"], ["get", "workflow", "--from", "x"],
     ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "reset"],
     ["role", "reset", "reviewer", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):
     with pytest.raises(SystemExit) as e:
         koi(*argv)
     assert e.value.code == 2
+
+
+def test_from_goes_only_with_set(repo, monkeypatch, capsys):
+    projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    with pytest.raises(SystemExit) as e:  # on the host: kAI's container has no editor
+        cli.main(["workflow", "edit", "--from", "x"])
+    assert e.value.code == 2 and "--from goes with set" in capsys.readouterr().err
 
 
 def test_a_file_that_cannot_be_read(proj, tmp_path):
