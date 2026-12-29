@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from koi import knowledge as knowledge_mod, role_shell, verify_env
+from koi.proof import MAX_FILES
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
@@ -228,7 +229,10 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if proof is not None:  # (run_command, url), coding runs with proof on: other prompts stay byte for byte
         run_command, url = proof
         lines += ["", "Proof before review: run what you changed like a user and save the output in out/proof/ "
-                      '(screenshots in out/shots/ count); or set "no_proof": "<why>" in result.json.']
+                      '(screenshots in out/shots/ count); or set "no_proof": "<why>" in result.json.',
+                  f"koi shows a person at most {MAX_FILES} of these files. If you leave more, name the ones that matter in "
+                  'result.json, most important first: "show_first": ["phone-home.png", "desktop-home.png"]. '
+                  "koi fills up the rest with a mix."]
         if run_command:
             lines.append(f"How to run the product: `{run_command}`")
         if url:

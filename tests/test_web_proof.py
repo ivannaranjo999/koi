@@ -110,3 +110,10 @@ def test_show_no_proof_and_none_yet(web, home):
     assert "No proof: docs only, nothing to run" in _show(cfg, board, tid)
     cfg, board, tid = _ticket()
     assert _show(cfg, board, tid).endswith("Proof: none yet")
+
+
+def test_view_and_describe_say_what_was_left_out(web, home, tmp_path):
+    cfg, board, tid = _ticket(tmp_path, {f"phone-{i:02}.png": bytes([i]) for i in range(14)})
+    run = json.loads(call(f"{web}{BASE}/{tid}/proof")[1])["runs"][0]
+    assert len(run["files"]) == 12 and run["left_out"] == "12 of 14 pictures"
+    assert "(12 of 14 pictures)" in _show(cfg, board, tid)

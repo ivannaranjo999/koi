@@ -139,11 +139,30 @@ def test_small_ticket_is_gated(cfg):
     assert "tester" not in roles(e)
 
 
+def test_the_agents_choice_is_kept_and_the_reviewer_is_told_what_is_missing(cfg):
+    script, seen = agent(proofs=[True], result={"show_first": ["phone-home.png"]})
+
+    def many(role, spec):
+        if role == "builder":
+            shots = spec.workdir / "out" / "shots"
+            shots.mkdir(parents=True)
+            for i in range(20):
+                (shots / f"desktop-{i:02}.png").write_bytes(bytes([i]))
+            (shots / "phone-home.png").write_bytes(b"phone")
+        return script(role, spec)
+
+    e, t = run(cfg, many)
+    assert t.status == "ready_to_merge"
+    assert proof.latest(paths.proofs_dir(cfg.name) / t.id)["files"][0]["name"] == "phone-home.png"
+    assert "phone-home.png" in seen["ctx"]["reviewer"] and len(seen["ctx"]["reviewer"]) == 12
+    assert "koi kept 11 of 21 pictures of the latest run." in coordinator_text(e, t.id)
+
+
 def test_prompt_lines_only_when_set(cfg):
     script, seen = agent(proofs=[True])
     run(cfg, script)
     first = seen["prompts"]["builder"][0]
-    assert "Proof before review" in first
+    assert "Proof before review" in first and "at most 12 of these files" in first and '"show_first": [' in first
     assert "How to run the product" not in first and "Page to check" not in first
     assert "Proof before review" not in seen["prompts"]["reviewer"][0]
 
