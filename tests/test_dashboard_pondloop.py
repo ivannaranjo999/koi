@@ -225,3 +225,44 @@ def test_a_room_that_changes_under_an_entering_fish():
                "f.sp = f.sp.map(p=>[p[0], 20]); pondBox = {x0:0, y0:0, x1:800, y1:200}; pondHome(false);"
                "out.push(f.entering, f.sp.every(p=>p[1] > 200))")
     assert out == [True, True, False, True]
+
+
+@node
+def test_a_leaving_fish_swims_out_of_the_pond_of_now():
+    # T-617: the width when leaving, the width while swimming, and a second width from the given second on
+    code = FILES["fish.js"] + """
+    let seed = 7;
+    Math.random = ()=>(seed = (seed * 48271) % 2147483647) / 2147483647;
+    const out = [];
+    for (const [from, seen, later] of [[1280, 1280], [5120, 5120], [1280, 1920], [1900, 2560], [1280, 1280, 2560],
+                                       [1900, 1900, 5120], [2560, 2560, 1280], [5120, 5120, 390], [390, 390, 1280]]){
+      let inside = 0, circled = 0;
+      for (let i = 0; i < 150; i++){
+        const zone = [0, 0, from, 700], f = fishMake("run/" + i, zone, fishScale(1 + i % 12, from));
+        f.x = Math.random() * from; f.y = Math.random() * 700; f.v = 34;
+        f.sp = f.sp.map((_, j)=>[f.x - Math.cos(f.h) * j * 13 * f.k, f.y - Math.sin(f.h) * j * 13 * f.k]);
+        fishLeave(f, from);
+        let width = seen, turned = 0, t = 0;
+        while (!fishGone(f, width) && t < 10000){
+          if (later && t++ === 100) width = later;  // three seconds into the way out
+          else if (!later) t++;
+          const h = f.h;
+          fishSwim(f, .03, width);
+          turned += Math.abs(f.h - h);
+        }
+        inside += f.sp.every(p=>p[0] < 0 || p[0] > width) ? 0 : 1;
+        circled += turned > 2 * Math.PI ? 1 : 0;
+      }
+      out.push([from, seen, later || null, inside, circled]);
+    }
+    console.log(JSON.stringify(out));
+    """
+    assert [row for row in run_js(code) if row[3] or row[4]] == []
+
+
+@node
+def test_agents_that_end_while_the_pond_is_not_seen_leave_no_fish():
+    for away in ("document.hidden=true;", "document.body.dataset.place='summary';", "seen([{isIntersecting:false}]);"):
+        out = loop(f"{away} pondSync(); pondShowAgents([], 'none'); out.push(pondKois.size)")
+        assert out == [0], away
+    assert loop("pondShowAgents([], 'none'); out.push(pondKois.size, pondKois.get('a/1').leaving)") == [1, True]
