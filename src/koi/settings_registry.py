@@ -56,11 +56,11 @@ def _build_registry() -> dict[str, Setting]:
     out.append(Setting(deploy_config.KEY, "project", "map", {},
                        "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
                        "timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with "
-                       "`koi config edit`; agents and the dashboard cannot", "commands"))
+                       "`koi edit config`; agents and the dashboard cannot", "commands"))
     out.append(Setting(remote_data_config.KEY, "project", "map", {},
                        "how to fetch a copy of data from another machine, `<name>: {run, every_hours, timeout_min}` "
                        "(docs/data.md). koi runs the commands on this machine with your keys; each run gets its own copy. Set it "
-                       "yourself with `koi config edit`; agents and the dashboard cannot", "data"))
+                       "yourself with `koi edit config`; agents and the dashboard cannot", "data"))
     out += settings_models.build(Setting)
     for role in role_defaults.ROLES:
         base = config_mod.DEFAULT_ROLES[role]

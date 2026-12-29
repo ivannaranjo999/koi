@@ -21,7 +21,7 @@ from typing import Any
 import yaml
 
 
-EDIT_HINT = "edit the file by hand with `koi config edit`"
+EDIT_HINT = "edit the file by hand with `koi edit config`"
 
 
 class UnsupportedYaml(ValueError):

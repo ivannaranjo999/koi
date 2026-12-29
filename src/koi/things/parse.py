@@ -19,7 +19,7 @@ def things_help(verb: str) -> str:
     width = max(len(words) for words, _ in rows)
     lines = [f"Usage:  koi {verb} THING [NAME] [OPTIONS]", "", f"{table.VERBS[verb]}.", "", "Things:",
              *(f"  {words:<{width}}  {text}" for words, text in rows), ""]
-    if any(t.name == "ticket" for t in table.with_verb(verb)):
+    if verb != "create" and any(t.name == "ticket" for t in table.with_verb(verb)):
         lines.append(f"A ticket id alone is enough: koi {verb} T-3.")
     return "\n".join([*lines, f"Run 'koi {verb} THING -h' for its options."]) + "\n"
 
@@ -41,7 +41,7 @@ def add_verbs(add: Callable[..., argparse.ArgumentParser], parser_class: type, s
     for verb in table.verbs():
         s = add(verb, table.VERBS[verb].lower(), add_help=False)
         s.add_argument("-h", "--help", action=_ThingsHelp, nargs=0, const=verb, help=argparse.SUPPRESS)
-        _project_option(s)
+        project_option(s)
         s.set_defaults(fn=_list_things, thing=None)
         sub = s.add_subparsers(dest="thing", metavar="THING", parser_class=parser_class, prog=f"koi {verb}")
         for thing in table.with_verb(verb):
@@ -50,12 +50,12 @@ def add_verbs(add: Callable[..., argparse.ArgumentParser], parser_class: type, s
             also = f"Also: {', '.join(others)}. " if others else ""
             leaf = sub.add_parser(word, description=entry.help, epilog=also + "Examples: " + " | ".join(entry.examples))
             entry.args(leaf)
-            _project_option(leaf)
+            project_option(leaf)
             leaf.set_defaults(fn=entry.run, thing=thing.name)
             subs[f"{verb} {word}"] = leaf
 
 
-def _project_option(s: argparse.ArgumentParser) -> None:
+def project_option(s: argparse.ArgumentParser) -> None:
     s.add_argument("-p", "--project", metavar="NAME", default=argparse.SUPPRESS, help="the project (same as koi -p NAME)")
 
 
@@ -74,6 +74,24 @@ def _first_word(argv: list[str], start: int, takes: set[str]) -> int | None:
             return i
         i += 2 if argv[i] in takes else 1
     return None
+
+
+def _options_first(words: list[str], takes: set[str]) -> list[str]:
+    """`T-3 -p shop priority=1` as `-p shop T-3 priority=1`: argparse (before Python 3.12) gives up on arguments that stand on
+    both sides of an option."""
+    options, names, i = [], [], 0
+    while i < len(words) and words[i] != "--":
+        word = words[i]
+        if not word.startswith("-") or word == "-" or word[1:2].isdigit():
+            names.append(word)
+        else:
+            options.append(word)
+            # argparse also takes the start of a long option for it
+            if i + 1 < len(words) and (word in takes or word.startswith("--") and "=" not in word and any(o.startswith(word) for o in takes)):
+                i += 1
+                options.append(words[i])
+        i += 1
+    return [*options, *names, *words[i:]]
 
 
 def _refuse(text: str) -> NoReturn:
@@ -100,4 +118,7 @@ def rewrite(argv: list[str], parser: argparse.ArgumentParser, subs: dict) -> lis
         _refuse(f"'{verb}' does not work for {'' if thing.plural == thing.name else 'a '}{thing.name}; use: "
                 + ", ".join(f"koi {v} {thing.word(v)}" for v in table.VERBS if v in thing.verbs))
     name = [word] if table.is_ticket_id(word) else []
-    return [*argv[:at + 1], thing.word(verb), *name, *argv[at + 1:where], *argv[where + 1:]]
+    if name and verb == "create":  # else the id would become the title of a new ticket
+        _refuse(f'a new ticket gets its id from koi; use: koi create {thing.word(verb)} "TITLE"')
+    rest = [*argv[at + 1:where], *name, *argv[where + 1:]]
+    return [*argv[:at + 1], thing.word(verb), *_options_first(rest, _takes_value(subs[f"{verb} {thing.word(verb)}"]))]

@@ -4,7 +4,7 @@ koi can deploy your project after a merge or a release: it runs your command on 
 
 ## Settings
 
-Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME config edit`:
+Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME edit config`:
 
 ```yaml
 commands:
@@ -69,7 +69,7 @@ A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi g
 
 ```sh
 koi describe todo DEPLOY dev  # commit, times and the end of the output
-koi todo done DEPLOY dev      # dismiss it without deploying
+koi delete todo DEPLOY dev    # dismiss it without deploying
 ```
 
 It disappears when a later deploy of that environment succeeds.
@@ -110,7 +110,7 @@ The commands run on your machine, as you, with your own SSH keys and logins.
 
 Only you set the commands:
 
-- An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi todo apply`.
+- An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi approve`.
 - The dashboard cannot change the environments.
 - [kAI](kai.md) proposes the text and you add it. Claude Code asks you before kAI could change a settings file.
 - They are read from the project's own file only. `commands.deploy` under `defaults:` in `config/koi.yaml` is ignored.

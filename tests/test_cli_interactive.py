@@ -55,7 +55,7 @@ def test_idea_decline(proj, monkeypatch, capsys):
     assert board(proj).tickets() == []
 
 
-@pytest.mark.parametrize("argv", [["idea"], ["describe", "ticket"], ["retry"], ["edit", "--status", "done"], ["logs"], ["project", "new"]])
+@pytest.mark.parametrize("argv", [["idea"], ["describe", "ticket"], ["retry"], ["set", "ticket", "status=done"], ["delete", "ticket"], ["logs"], ["project", "new"]])
 def test_non_tty_and_no_input_usage_error(proj, monkeypatch, argv, capsys):
     no_prompts(monkeypatch, False)
     with pytest.raises(SystemExit) as e:
@@ -106,7 +106,7 @@ def test_show_retry_done_pick(proj, monkeypatch, capsys):
     assert cli.main(["retry"]) == 0  # needs_human listed first
     assert b.get("T-2").status != "needs_human"
     tty(monkeypatch, "1")
-    assert cli.main(["edit", "--status", "done"]) == 0
+    assert cli.main(["set", "ticket", "status=done"]) == 0
     assert b.get("T-1").status == "done"
 
 
@@ -121,10 +121,10 @@ def test_move_interactive(proj, monkeypatch):
     from koi.board import STATUSES
 
     tty(monkeypatch, "1", str(STATUSES.index("planned") + 1))
-    assert cli.main(["edit"]) == 0
+    assert cli.main(["set", "ticket"]) == 0
     assert board(proj).get("T-1").status == "planned"
     tty(monkeypatch, str(STATUSES.index("backlog") + 1))
-    assert cli.main(["edit", "T-1"]) == 0
+    assert cli.main(["set", "T-1"]) == 0
     assert board(proj).get("T-1").status == "backlog"
 
 

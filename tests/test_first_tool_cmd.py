@@ -38,7 +38,7 @@ def saved():
 @pytest.mark.parametrize("name, login", [
     ("claude", "`claude setup-token`"), ("codex", "`codex login`"), ("copilot", "COPILOT_GITHUB_TOKEN"),
     ("gemini", "GEMINI_API_KEY"),
-    ("local-ai", "`koi config set local.model NAME --global`"),
+    ("local-ai", "`koi set config local.model NAME --global`"),
 ])
 def test_a_name_is_saved_with_its_login_step(terminal, capsys, name, login):
     assert tool(name) == 0
@@ -47,7 +47,7 @@ def test_a_name_is_saved_with_its_login_step(terminal, capsys, name, login):
 
 
 def test_the_printed_local_ai_command_works():
-    assert cli.main(["config", "set", "local.model", "qwen", "--global"]) == 0
+    assert cli.main(["set", "config", "local.model", "qwen", "--global"]) == 0
     assert config_mod.load_global().defaults["local"]["model"] == "qwen"
 
 

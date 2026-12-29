@@ -5,6 +5,8 @@ The engine drives dispatch and transitions from it (engine.py: active_statuses, 
 """
 from __future__ import annotations
 
+import copy
+import dataclasses
 from dataclasses import dataclass, field, fields
 from typing import Any, Iterable
 
@@ -326,3 +328,17 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
     if any(s.id not in bounded and s.id not in state and cyclic(s.id) for s in wf.stages):
         errs.append("a loop has no stage with max_loops > 0 (it could repeat forever)")
     return errs
+
+
+def stage_list(wf: Workflow, raw) -> list[dict]:
+    """The workflow as a list of stage dicts: the file's own list, or the preset's stages without default values."""
+    if isinstance(raw, list):
+        return copy.deepcopy(raw)
+    default = {f.name: f.default for f in fields(Stage) if f.default is not dataclasses.MISSING}
+    out = []
+    for st in wf.stages:
+        d = {k: v for k, v in dataclasses.asdict(st).items() if k in ("id", "on_pass", "on_fail") or v != default.get(k)}
+        if not d.get("mcp"):
+            d.pop("mcp", None)
+        out.append(d)
+    return out

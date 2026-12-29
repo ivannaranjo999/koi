@@ -39,7 +39,7 @@ def check_role_name(name: str) -> str:
 
 
 def check_role_text(text) -> str:
-    """The text of a role file as it is saved (`koi role set`, the dashboard); ValueError when it cannot be one."""
+    """The text of a role file as it is saved (`koi set role`, the dashboard); ValueError when it cannot be one."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("text must be a non-empty string")
     if len(text) > MAX_ROLE_CHARS:

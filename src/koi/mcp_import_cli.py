@@ -79,7 +79,7 @@ def cmd_import(args) -> int:
             secrets[var] = val
     if done:
         print(f"imported (disabled, not assigned to any stage): {', '.join(done)}. "
-              f"Review, then `koi mcp enable NAME` and `koi mcp assign STAGE NAME`.")
+              f"Review, then `koi mcp enable NAME` and `koi set workflow --stage STAGE mcp=NAME`.")
     _import_secrets(args, scope, pname, secrets)
     return 0
 

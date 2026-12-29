@@ -28,10 +28,10 @@ def test_todo_status_show_done(failed, capsys):
     store, board = Store(failed.db_path), Board.for_config(failed)
     assert koi("describe", "todo", "TOOLS", "update") == 0
     assert "2.1.400" in capsys.readouterr().out
-    assert koi("todo", "apply", "TOOLS", "update") == 1
-    assert koi("todo", "done", "TOOLS", "nope") == 1
-    assert koi("todo", "done", "TOOLS", "update") == 0
-    assert koi("todo", "done", "TOOLS", "update") == 1
+    assert koi("approve", "TOOLS", "update") == 1
+    assert koi("delete", "todo", "TOOLS", "nope") == 1
+    assert koi("delete", "todo", "TOOLS", "update") == 0
+    assert koi("delete", "todo", "TOOLS", "update") == 1
     capsys.readouterr()
     koi("get", "todo")
     assert "TOOLS" not in capsys.readouterr().out

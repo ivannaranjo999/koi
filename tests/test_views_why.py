@@ -47,7 +47,7 @@ def test_held_by_a_ticket_and_by_same_files(proj, say):  # noqa: F811
     hold(proj[2], b.id, "same_files", f"touches app.py like {a.id}", holders=[a.id])
     out = say(b.id)
     assert f"Touches app.py like {a.id}." in out and "setting  limits.max_same_file (" in out
-    assert "change   koi config set limits.max_same_file VALUE" in out
+    assert "change   koi set config limits.max_same_file VALUE" in out
 
 
 def test_held_by_a_person_shows_the_whole_question(proj, say):  # noqa: F811
@@ -55,7 +55,7 @@ def test_held_by_a_person_shows_the_whole_question(proj, say):  # noqa: F811
     question = "Which server " * 30 + "END?"
     proj[1].update(t.id, log=f"needs human: planner has questions: {question}")
     out = say(t.id)
-    assert "END?" in out and f'do       koi retry {t.id} --note "your answer"' in out and "setting  none" in out
+    assert "END?" in out and f'do       koi answer {t.id} "your answer"' in out and "setting  none" in out
     proj[1].update(t.id, log="needs human: ticket budget of $5.00 used up")
     assert "setting  billing.per_ticket_usd (" in say(t.id)
 

@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import argparse
 
-from koi import executors, workflow as w
+from koi import executors
 from koi.commands import (
-    daemon, reports, maintenance, drop_cmd, workflow_cmd, first_tool_cmd, todo_cmd, role_cmd, rule_cmd,
-    config_cmd, job_cmd,
+    daemon, reports, maintenance, workflow_cmd, first_tool_cmd, todo_cmd, job_cmd,
 )
-from koi.commands.cli_help import _Choices, _verbs, _with_verbs
+from koi.commands.cli_help import _verbs, _with_verbs
 
 
 def _args_tool(s) -> None:
@@ -64,27 +63,13 @@ def _args_doctor(s) -> None:
     s.set_defaults(fn=maintenance.cmd_doctor)
 
 
-def _args_drop(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
-    s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
-                   help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
-    s.set_defaults(fn=drop_cmd.cmd_drop)
-
-
-def _args_undrop(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.set_defaults(fn=drop_cmd.cmd_undrop)
-
-
-def _args_todo(s) -> None:
-    s.add_argument("action", nargs="?", choices=_Choices(["done", "apply", "answer"], ["resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (done, apply), DEPLOY, TOOLS or TESTS (done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (done, apply), or gate G1 (also answer)")
-    s.add_argument("text", nargs="*", help="answer: what to change (asked for when missing, in a terminal)")
-    s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
-    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.set_defaults(fn=_with_verbs(todo_cmd.cmd_actions, {"done": "resolve"}), cmd="todo")
+def _args_approve(s) -> None:
+    s.add_argument("id", metavar="TICKET", help="ticket, DATA or RULES")
+    s.add_argument("action_id", nargs="?", metavar="ITEM",
+                   help="item id such as G1, A1 or a rule name (not needed when only one thing on the ticket waits)")
+    s.add_argument("--only", metavar="N,N", help="DATA A1: only these numbers of its list (or none)")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask before a setting, data or a rule is saved")
+    s.set_defaults(fn=todo_cmd.cmd_approve)
 
 
 def _args_brain(s) -> None:
@@ -99,43 +84,6 @@ def _args_jobs(s) -> None:
     s.set_defaults(fn=job_cmd.cmd_jobs)
 
 
-def _args_workflow(s) -> None:
-    s.description = ("Change the stages a ticket goes through; `koi get workflow` prints them (-o yaml: the full text, "
-                     "to change and give to `set`). "
-                     "`set --from FILE` replaces the workflow with a preset name or a YAML list of stages; "
-                     "`edit` opens the workflow in $VISUAL/$EDITOR; both write it only when valid. "
-                     "`preset NAME` switches to a preset. A saved change prints the steps before and after; "
-                     "with --dry-run `set` and `preset` run every check and print the steps, but save nothing. "
-                     "Removing a stage that tickets sit in is refused unless --move-to STAGE names a "
-                     "stage that stays; the tickets then move, with a log line. "
-                     "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
-    s.add_argument("action", nargs="?", choices=["set", "edit", "preset"])
-    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
-    s.add_argument("--from", dest="from_file", metavar="FILE", help="set: read the workflow from FILE (- = standard input)")
-    s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
-    s.add_argument("--dry-run", action="store_true", help="set/preset: show the steps before and after, save nothing")
-    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
-    s.add_argument("--tool", metavar="NAME",
-                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex, copilot, gemini); `default` = the project's tool")
-    s.set_defaults(fn=workflow_cmd.cmd_workflow)
-
-
-def _args_role(s) -> None:
-    s.add_argument("action", choices=["set", "edit", "reset"])
-    s.add_argument("name", nargs="?", metavar="NAME", help="role name: letters, digits, - and _")
-    s.add_argument("--from", dest="from_file", metavar="FILE",
-                   help="set: read the role's prompt from FILE (- = standard input)")
-    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
-    s.set_defaults(fn=role_cmd.cmd_role)
-
-
-def _args_rule(s) -> None:
-    s.add_argument("action", choices=_verbs(["add", "edit", "rm"], {"rm": "remove"}))
-    s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
-    s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
-    s.set_defaults(fn=_with_verbs(rule_cmd.cmd_rule, {"rm": "remove"}))
-
-
 def _args_ci_check(s) -> None:
     s.add_argument("--ref", default="HEAD", help="committed ref to check")
     s.add_argument("--repo", default=".", help="repository (default: current directory)")
@@ -145,14 +93,11 @@ def _args_ci_check(s) -> None:
 
 
 def _args_skills(s) -> None:
-    s.add_argument("action", nargs="?", choices=_verbs(["add", "rm", "assign"], {"rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH or GitHub address; rm: NAME; assign: ROLE then skill NAMEs")
+    s.add_argument("action", nargs="?", choices=_verbs(["add", "rm"], {"rm": "remove"}))
+    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH or GitHub address; rm: NAME")
     s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
     s.add_argument("--yes", "-y", action="store_true",
                    help="add: copy from GitHub without asking; needs the address with the commit that add printed")
-    s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
-    s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="assign: this project's level (same as the global -p NAME); without it: machine-wide")
     s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_skills, {"rm": "remove"}))
 
 
@@ -192,15 +137,3 @@ _UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent, dashboard and 
                    "in a terminal or pass --purge. Project repositories are never touched.")
 _CI_DESC = ("Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version "
             "(exit 0 ok, 1 failed, 3 install failed, 4 runtime missing).")
-
-
-def _args_config(s) -> None:
-    s.add_argument("action", nargs="?", choices=["set", "unset", "edit"])
-    s.add_argument("key", nargs="?", metavar="KEY", help="setting key (edit: which FILE)")
-    s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
-    s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
-    s.add_argument("--global", dest="glob", action="store_true",
-                   help="set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
-    s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="set/unset: this project's level (same as -p NAME)")
-    s.set_defaults(fn=config_cmd.cmd_config)

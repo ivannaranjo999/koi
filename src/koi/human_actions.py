@@ -141,7 +141,7 @@ def check_setting(a: dict) -> tuple[str, Any]:
     scope, name = st.get("scope") or "", st.get("name") or None
     s = settings.find(st["key"])
     if s.secret:
-        raise ValueError(f"{s.key} is a secret: set it yourself with `koi config set`")
+        raise ValueError(f"{s.key} is a secret: set it yourself with `koi set config`")
     if s.key in settings_sections.OWNER_ONLY:
         raise ValueError(settings_sections.OWNER_ONLY[s.key].REFUSAL)
     settings._check_scope(s, scope)
@@ -158,9 +158,16 @@ def can_apply(a: dict) -> bool:
         return False
 
 
+def command(tid: str, a: dict) -> str:
+    """What a person runs once an action is done: `koi approve`, which writes the action's setting when it has one. A
+    setting koi must not or cannot write is set by hand, then the row comes off the list."""
+    verb = "delete todo" if a.get("setting") and not can_apply(a) else "approve"
+    return f"koi {verb} {tid} {a['id']}"
+
+
 def apply(ticket, action_id: str) -> list[dict]:
     """Write the action's setting through the settings layer and return the ticket's actions with it
-    resolved. Only for explicit human calls (`koi todo apply`, the dashboard button), never agents or the
+    resolved. Only for explicit human calls (`koi approve`, the dashboard button), never agents or the
     coordinator. ValueError (nothing written, action stays open) or KeyError (no such action)."""
     from koi import settings
     want = action_id.strip().upper()

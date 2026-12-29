@@ -60,7 +60,7 @@ def check_skills(cfg: Config) -> list[Check]:
     from koi import skills as skills_mod
     roles = getattr(getattr(cfg, "skills", None), "roles", None) or {}
     if not roles:
-        return [Check("skills", True, "none assigned to a role (koi get skills; koi skill assign ROLE NAME)",
+        return [Check("skills", True, "none assigned to a role (koi get skills; koi set role ROLE skills=NAME)",
                       required=False)]
     known = skills_mod.discover()
     out: list[Check] = []
@@ -80,6 +80,6 @@ def check_skills(cfg: Config) -> list[Check]:
         if bad:
             detail += "; broken: " + "; ".join(bad)
         out.append(Check(f"skills {role}", not bad, detail,
-                         "fix the skill (koi get skills) or unassign it (koi skill assign ROLE ...)" if bad else "",
+                         "fix the skill (koi get skills) or unassign it (koi set role ROLE skills=...)" if bad else "",
                          required=False))
     return out

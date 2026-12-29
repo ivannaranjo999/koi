@@ -28,7 +28,7 @@ STATUSES = (
     "done",
     "needs_human",
     "paused",
-    "dropped",  # will not be done (`koi drop`): nothing was built (`koi.dropped`)
+    "dropped",  # will not be done (`koi delete`): nothing was built (`koi.dropped`)
 )
 CLOSED = ("done", "dropped")  # statuses of a ticket nobody works on any more
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature

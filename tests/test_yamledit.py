@@ -136,7 +136,7 @@ def test_four_space_indent():
     ("a: !!str 1\n", "a"),
 ])
 def test_unsupported_shapes_raise_and_point_to_edit(text, path):
-    with pytest.raises(UnsupportedYaml, match="koi config edit"):
+    with pytest.raises(UnsupportedYaml, match="koi edit config"):
         y.set_value(text, path, 5)
 
 

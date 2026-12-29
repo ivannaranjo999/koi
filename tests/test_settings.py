@@ -37,7 +37,7 @@ def demo(home, repo):
     projects.init_project(repo, "demo")
     return "demo"
 
-GLOBAL_FILE_ONLY = {"defaults"}  # edited in config/koi.yaml, not through `koi config`
+GLOBAL_FILE_ONLY = {"defaults"}  # edited in config/koi.yaml, not through `koi set config`
 
 
 # ------------------------------------------------------------------ schema

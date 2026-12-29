@@ -6,7 +6,6 @@ import pytest
 from koi import gates, workflow as w
 from koi.commands import workflow_cmd
 from koi.board import Board
-from koi.mcp_assign_cli import _materialize
 
 
 def flow(**stage):
@@ -76,7 +75,7 @@ def test_workflow_show_and_preset_written_out_keep_the_fields():
     assert "ok (when: design) asks for your OK about design work (uiux tickets, and tickets their agent marked as a design "\
         "change); checklist:\n  - Real phone" in text
     assert "asks for your OK" not in workflow_cmd._workflow_table(w.preset("default"))
-    again = w.parse_workflow(_materialize(w.preset("design"), "design"))
+    again = w.parse_workflow(w.stage_list(w.preset("design"), "design"))
     assert w.validate(again) == [] and again.get("approve") == w.preset("design").get("approve")
 
 
@@ -128,7 +127,7 @@ def test_question_and_description_have_the_commands(waiting):
     _, t = waiting
     text = gates.question(t, t.meta["gate"])
     assert "“Card” waits for your OK (G1)\n☐ Real phone\n" in text
-    for cmd in ("koi todo done T-1 G1", 'koi todo answer T-1 G1 "what to change"'):
+    for cmd in ("koi approve T-1 G1", 'koi answer T-1 "what to change"'):
         assert cmd in text and cmd in gates.describe(t)
 
 

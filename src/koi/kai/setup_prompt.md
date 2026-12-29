@@ -14,27 +14,27 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 ## What to go through
 
-- Commands: `koi -p {{name}} config set commands.verify "COMMAND"` (tests that run before every merge).
+- Commands: `koi -p {{name}} set config commands.verify "COMMAND"` (tests that run before every merge).
   If the project has a UI: `runner.app_command` and `runner.app_url`.
 - Gates: who merges and releases (`git.auto_merge`, `git.release`). Leave `git.auto_merge` off unless the human wants
-  koi to merge by itself. Without a git remote, propose `koi -p {{name}} config set git.push false`.
+  koi to merge by itself. Without a git remote, propose `koi -p {{name}} set config git.push false`.
 - Design changes: only if the project has a UI (or will have one), ask: "Do you want to see design changes before they
   merge?" Default no. Say that such tickets then wait for the human's OK. No, or no UI: change nothing. Yes: show the steps
-  before and after from `koi -p {{name}} workflow preset design --dry-run`, and after the human's yes run
-  `koi -p {{name}} workflow preset design`.
+  before and after from `koi -p {{name}} set workflow design --dry-run`, and after the human's yes run
+  `koi -p {{name}} set workflow design`.
 - Data: `koi -p {{name}} describe todo DATA A1` lists data koi found, if any. After the human chose:
-  `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
+  `koi -p {{name}} approve DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} delete todo DATA A1` (none).
 - Data on another machine: only if the human asks. The sources are in `data.remote`; koi fetches them on their computer and
   gives each agent run a copy. Propose a command that exports only what agents need (the data may be personal).
-  You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
+  You cannot set them: propose the text and let the human add it with `koi -p {{name}} edit config` on their computer.
 - Secrets: never ask for one here. The human writes them into {{env}} on their computer.
 - Knowledge: ask if there are notes outside the repository that agents must read first (an Obsidian vault, a style
   guide). You cannot see them: ask for the path and the files to read first, then
-  `koi -p {{name}} config set knowledge.sources "[{path: FOLDER, read_first: [FILE]}]"`. Agents get copies.
+  `koi -p {{name}} set config knowledge.sources "[{path: FOLDER, read_first: [FILE]}]"`. Agents get copies.
 - Tools: mention MCP servers only if they matter for this project.
 - Skills: only if one clearly fits, suggest it as your instructions say ("Which skills would help here?"). Else say nothing.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
-  You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
+  You cannot set them: propose the text and let the human add it with `koi -p {{name}} edit config` on their computer.
 - Only if the human asks: no setting lists topics agents must always ask about. They ask only
   when a person must decide (money, security, legal, privacy, irreversible or public steps).
 

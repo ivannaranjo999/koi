@@ -154,7 +154,7 @@ def test_what_a_person_does_is_a_whole_command(proj, narrow):
     t = board.create("x", "", status="needs_human")
     board.update(t.id, log=f"needs human: ticket budget of ${cfg.billing.per_ticket_usd:.2f} used up")
     out = card(proj, t.id)
-    assert re.search(r"next     koi config set billing.per_ticket_usd \d+ && koi retry " + t.id, out)
+    assert re.search(r"next     koi set config billing.per_ticket_usd \d+ && koi retry " + t.id, out)
     assert "! you" in out
 
 

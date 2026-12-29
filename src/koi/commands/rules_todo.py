@@ -1,13 +1,9 @@
-"""House rules agents propose: the RULES rows of `koi get todo` (describe, apply = accept, done = dismiss)."""
+"""House rules agents propose: the RULES rows of `koi get todo` (describe, approve = accept, delete = dismiss)."""
 from __future__ import annotations
 
 import sys
 
 from koi import cli, prompt, rule_proposals, textfmt
-
-
-def handles(args) -> bool:
-    return args.action not in ("list", "answer") and (args.id or "").upper() == rule_proposals.TICKET
 
 
 def run(args) -> int:
@@ -22,7 +18,7 @@ def run(args) -> int:
             print(textfmt.kv([("Ticket", rule_proposals.TICKET), ("Rule", p["id"]), ("Text", p["text"]),
                               ("Why", p["why"] or None), ("Asked by", f"{p['role']} on {p['ticket']}"),
                               ("When", textfmt.when(p["at"])), ("Accept", accept), ("Dismiss", dismiss)]))
-        elif args.action == "apply":
+        elif args.action == "approve":
             if not args.yes:
                 print(f"{p['id']}: {p['text']}")
                 if not prompt.confirm("Make this a house rule that every agent follows?", False):

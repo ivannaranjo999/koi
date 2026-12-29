@@ -33,6 +33,13 @@ def proj(repo, monkeypatch, folder):
     return "demo"
 
 
+def set_role(*argv):
+    try:
+        return cli.main(["set", "role", *argv])
+    except SystemExit as e:
+        return e.code
+
+
 def run(*argv):
     try:
         return cli.main(["skill", *argv])
@@ -108,29 +115,29 @@ def test_add_refuses_symlink_escape_and_own_folder(proj, tmp_path, capsys):
 
 def test_assign_machine_wide_and_project_and_clear(proj, tmp_path, folder, capsys):
     mk(folder, "lint", desc="Lints")
-    assert run("assign", "programmer", "lint") == 0
+    assert set_role("programmer", "skills=lint") == 0
+    assert "programmer gets lint, machine-wide" in capsys.readouterr().out
     assert machine() == {"programmer": ["lint"]}
-    assert run("assign", "reviewer", "lint", "-p", "demo") == 0
+    assert set_role("reviewer", "skills=lint", "-p", "demo") == 0
+    assert "reviewer gets lint, in project demo" in capsys.readouterr().out
     assert project() == {"reviewer": ["lint"]}
     capsys.readouterr()
     rows = listing(capsys, "-p", "demo")
     assert rows["lint"]["roles"] == ["reviewer"]
     assert rows["lint"]["idle"] == {"demo": ["programmer"]}  # the default workflow builds with `builder`
-    assert run("assign", "reviewer", "--clear", "-p", "demo") == 0
+    assert set_role("reviewer", "skills=", "-p", "demo") == 0
     assert project() == {}
     assert "skills" not in yaml.safe_load(paths.project_config("demo").read_text())
-    assert run("assign", "reviewer", "--clear", "-p", "demo") == 0  # already clear: no change
+    assert set_role("reviewer", "skills=", "-p", "demo") == 0  # already clear: no change
     assert "unchanged" in capsys.readouterr().out
 
 
 def test_assign_refusals_write_nothing(proj, folder, capsys):
     before = paths.project_config("demo").read_text()
-    assert run("assign", "programmer", "no-such-skill", "-p", "demo") == 1
+    assert set_role("programmer", "skills=no-such-skill", "-p", "demo") == 1
     assert "unknown skill" in capsys.readouterr().err
-    assert run("assign", "../evil", "x") == 1
-    assert run("assign", "programmer") == 1  # no names and no --clear
-    assert run("assign", "programmer", "x", "--clear") == 1
-    assert run("assign", "programmer", "x", "-p", "nope") == 1
+    assert set_role("../evil", "skills=x") == 1
+    assert set_role("programmer", "skills=x", "-p", "nope") == 1
     assert paths.project_config("demo").read_text() == before
 
 
@@ -138,18 +145,18 @@ def test_assign_keeps_comments_in_project_file(proj, folder):
     mk(folder, "lint")
     p = paths.project_config("demo")
     p.write_text(p.read_text() + "\n# keep me\n")
-    assert run("assign", "programmer", "lint", "-p", "demo") == 0
+    assert set_role("programmer", "skills=lint", "-p", "demo") == 0
     assert "# keep me" in p.read_text()
     assert project() == {"programmer": ["lint"]}
 
 
 def test_remove_user_skill_and_refusals(proj, tmp_path, folder, capsys):
     assert run("add", str(mk(tmp_path, "temp"))) == 0
-    assert run("assign", "programmer", "temp") == 0
+    assert set_role("programmer", "skills=temp") == 0
     assert run("remove", "temp") == 1  # still assigned: nothing removed
     assert "programmer" in capsys.readouterr().err
     assert (paths.skills_dir() / "temp").is_dir()
-    assert run("assign", "programmer", "--clear") == 0
+    assert set_role("programmer", "skills=") == 0
     assert run("remove", "temp") == 0
     assert not (paths.skills_dir() / "temp").exists()
 

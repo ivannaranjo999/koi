@@ -163,9 +163,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "job": {"action": {"run": "run one now, ignoring its schedule: koi job run NAME"}},
-    "todo": {"action": {"resolve": "mark one done, or say OK: koi todo done T-12 A1 (gate: G1)",
-                        "answer": 'send a gate back with what to change: koi todo answer T-12 G1 "smaller title"',
-                        "apply": "write the setting it asks for, then mark it done: koi todo apply T-12 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
         "uninstall": "stop and remove the login service",
@@ -175,22 +172,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "new": 'create a project from an idea: `koi project new NAME --idea "..."`',
         "add": "add an existing git repository: `koi project add PATH`",
     }},
-    "config": {"action": {
-        "set": "change a setting: `koi config set KEY VALUE` (secrets: --stdin or asked, hidden)",
-        "unset": "reset a setting to its default (removes it from the file)",
-        "edit": "open a config file in $VISUAL/$EDITOR, validated before it is saved",
-    }},
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
-    "role": {"action": {
-        "set": "save a file (or standard input, `--from -`) as the project's text, without an editor; a new name makes a custom role",
-        "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
-        "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
-    }},
-    "rule": {"action": {
-        "add": 'add a rule: koi rule add NAME "TEXT" (at most 20 rules)',
-        "edit": 'change the text of a rule: koi rule edit NAME "TEXT"',
-        "remove": "delete a rule: koi rule rm NAME",
-    }},
     "mcp": {"action": {
         "add": "define a server: koi mcp add NAME --command CMD [--arg A] | --url URL [--secret-env VAR]",
         "edit": "change a server defined at this level: koi mcp edit NAME --url URL ...",
@@ -199,36 +181,10 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "disable": "keep the definition but leave the server out of every run",
         "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
         "test": "probe a server (or every enabled one) without any AI call and record the result",
-        "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "skill": {"action": {
         "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
         "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
-        "assign": "set the skills a role gets: koi skill assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
-    }},
-    "workflow": {
-        "action": {
-            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
-            "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
-            "preset": "switch to a preset: `koi workflow preset NAME` (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
-        },
-        "arg": {
-            "default": "one builder session, a small diff review, merge (also without a `workflow:` key)",
-            "design": "default, and design work waits for your OK before it merges",
-        },
-    },
-    "edit": {"status": {
-        "backlog": "an idea (the builder picks it up)",
-        "planned": "plan ready, waiting for the builder",
-        "in_progress": "the builder or uiux is working, or rework after review or tests",
-        "review": "waiting for the reviewer",
-        "testing": "waiting for the test step of your own workflow",
-        "ready_to_merge": "reviewed and tested; you merge the branch",
-        "split": "split into children; becomes done when they all are (set by koi)",
-        "done": "finished",
-        "needs_human": 'an agent needs your answer (`koi describe T-3`, then `koi retry T-3 --note "your answer"`)',
-        "paused": "set aside until `koi resume T-3` puts it back",
-        "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
     }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
@@ -239,7 +195,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 
 
 # Short verbs share the explanations of the long ones.
-_LONG_VERB = {"rm": "remove", "done": "resolve"}
+_LONG_VERB = {"rm": "remove"}
 
 
 def choice_help(cmd: str, dest: str, choice: str) -> str:

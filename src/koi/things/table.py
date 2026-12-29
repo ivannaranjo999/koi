@@ -41,6 +41,7 @@ class Entry:
     examples: tuple[str, ...] = ()  # whole commands, for the help and the tests
     args: Callable[[argparse.ArgumentParser], None] = lambda s: None
     in_kai: bool = True  # works inside kAI's container
+    instead: str = ""  # when it does not: what does the same there
 
     def run(self, args: argparse.Namespace) -> int:
         module, name = self.handler.split(":")

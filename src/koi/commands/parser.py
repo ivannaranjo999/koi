@@ -8,30 +8,24 @@ The shared argument sets live in `argsets`, the help text and verb aliases in `c
 from __future__ import annotations
 
 import argparse
-import textwrap
 from pathlib import Path
 from koi import __version__
-from koi.board import STATUSES
 from koi import cli
-from koi.commands import chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
+from koi.commands import answer_cmd, chat_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
-from koi.things import parse
+from koi.things import parse, work
 from koi.commands.argsets import (
     _args_brain,
-    _args_ci_check, _args_config,
+    _args_ci_check,
+    _args_approve,
     _args_doctor,
-    _args_drop,
     _args_image,
     _args_init, _args_tool,
     _args_jobs,
-    _args_role, _args_rule,
     _args_service,
     _args_skills,
     _args_logs, _args_status, _args_system_tool,
-    _args_todo,
-    _args_undrop,
     _args_uninstall,
-    _args_workflow,
     _BRAIN_DESC,
     _CI_DESC,
     _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
@@ -80,37 +74,16 @@ def _build_parser() -> argparse.ArgumentParser:
                      "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
     s.set_defaults(fn=chat_cmd.cmd_chat)
 
-    s = add("idea", "give the team an idea; the builder takes it from there",
+    s = add("idea", "give the team an idea; the builder takes it from there (the same as koi create ticket)",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
                    "koi idea \"New icons\" --ready --role uiux (already planned). " + cli.HINT)
-    s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
-    s.add_argument("--details", help="more text for the builder")
-    s.add_argument("--details-file", dest="body_file", metavar="FILE", help="read the ticket body from FILE")
-    s.add_argument("-P", "--priority", type=int, default=3, help="1 (most urgent) to 5; default 3")
-    s.add_argument("--bug", action="store_true", help="a bug: released on its own as a hotfix when done")
-    s.add_argument("--ready", action="store_true", help="already planned: it is built, never split")
-    s.add_argument("--role", default="auto", help="--ready: who builds it (default: koi decides)")
-    s.add_argument("--depends", metavar="IDS", help="comma-separated ticket ids it must wait for")
-    s.add_argument("--hotfix", action="store_true",
-                   help="hotfix lane: branch from the release branch, merge there and release a patch")
+    work.idea_args(s)
     s.set_defaults(fn=tickets.cmd_idea)
 
     parse.add_verbs(add, cli._KoiParser, cli._SUBS)
 
     _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
                    epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --events -n 50. " + cli.HINT))
-
-    s = add("edit", "change a ticket's priority, kind, title or status",
-            epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "
-                   "koi edit T-12 --title \"Shorter title\". Without a flag, in a terminal, koi asks for the status.")
-    s.add_argument("id", nargs="?")
-    s.add_argument("-P", "--priority", type=int, help="1 (most urgent) to 5; only while the ticket is backlog or planned")
-    s.add_argument("--kind", choices=["feature", "bug", "chore"])
-    s.add_argument("--title")
-    s.add_argument("--without", metavar="IDS", help="no longer wait for these tickets, e.g. one that was dropped")
-    s.add_argument("--status", metavar="STATUS",
-                   help="move it: " + ", ".join(STATUSES))
-    s.set_defaults(fn=tickets.cmd_edit)
 
     s = add("retry", "send a ticket back to work (after Needs you)", epilog=cli.HINT)
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
@@ -127,21 +100,21 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause and the wait after an AI service outage")
     s.set_defaults(fn=tickets.cmd_resume)
 
-    _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
-                   epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
-                          "`koi get tickets -s dropped` lists dropped tickets. " + cli.HINT))
-    _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))
+    s = add("approve", "say yes to what waits for your OK: a gate, an action, data for agents, a house rule",
+            epilog="Examples: koi approve T-12 | koi approve T-12 G1 (an approval gate: the work goes on) | koi approve T-12 A1 "
+                   "(an action is done; when it asks for a setting, koi shows it, asks and writes it) | koi approve DATA A1 --only 1,3 | "
+                   "koi approve RULES NAME (adds the rule). Look first: koi describe todo T-12 G1. Not a yes: "
+                   "koi answer T-12 \"what to change\" sends the work back, koi delete todo T-12 A1 only takes a row off the list.")
+    _args_approve(s)
+    parse.project_option(s)
 
-    s = add("todo", "answer what waits for you (koi get todo lists it): done, apply, answer",
-            epilog="Examples: koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
-                   "Approval gates: koi todo done T-12 G1 (OK) | koi todo answer T-12 G1 \"smaller title\" (send back). "
-                   "Data for agents: koi todo apply DATA A1 --only 1,3 | koi todo done DATA R2 (skip, never asked again). "
-                   "A failed deploy or fetch: koi todo done DEPLOY dev | koi todo done DATA F-NAME (dismiss); again: "
-                   "koi job run deploy-dev, koi job run data-NAME. A house rule an agent proposes: koi todo apply RULES NAME "
-                   "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
-                   "Look at one first: koi describe todo T-12 A1. A ticket an agent or koi handed to you is listed with the "
-                   "reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
-    _args_todo(s)
+    s = add("answer", "answer an agent's question, or say what to change on work that waits for your OK",
+            epilog="Examples: koi answer T-12 \"use the blue one\" | koi answer T-12 \"make the title smaller\". "
+                   "Without a text koi asks for it, in a terminal.")
+    s.add_argument("id", metavar="TICKET", help="the ticket that waits")
+    s.add_argument("text", nargs="*", help="what the agent gets to read")
+    parse.project_option(s)
+    s.set_defaults(fn=answer_cmd.cmd_answer)
 
     # ---------------------------------------------------------------- management
     s = add("project", "create a project from an idea, or add a repository",
@@ -160,48 +133,19 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
     s.set_defaults(fn=daemon.cmd_project)
 
-    from koi import settings_text
-
-    s = add(
-        "config", "change settings (interactive menu without arguments)",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in config_cmd.CONFIG_FILES.items()) + "\n"
-               + settings_text.epilog())
-    s.description = textwrap.fill(
-        "Change koi's settings; `koi get config` shows them. Keys without a dot live in config/koi.yaml (all projects), "
-        "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
-        "(with -p NAME: config/projects/<n>.env). Changes keep comments, are validated, backed up to "
-        "state/config-backups/ and apply the next time koi starts. Avoid secrets on the command "
-        "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
-        "(`defaults:` in koi.yaml, `set --global`) > built-in default; `koi get config` shows which. "
-        "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100)
-    _args_config(s)
-
-    s = add("workflow", "set, edit or switch the project's pipeline (stages)",
-            epilog="The workflow lives in the project file (`workflow:`); see `koi get config --path`.")
-    _args_workflow(s)
-
-    s = add("role", "override agent role prompts for this project",
-            epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
-                   "Agents of a role read the file on their next run.")
-    _args_role(s)
-
-    _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
-                   epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
-
-    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "assign", "import", "test"]
+    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "import", "test"]
     s = add("mcp", "manage the MCP servers agents may use",
             epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
-                   "koi mcp assign build docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
+                   "koi set workflow --stage build mcp=docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
                    "koi describe mcp docs -p demo --period month")
     s.description = ("The MCP server registry. Without -p the server is defined machine-wide "
-                     "(`defaults:` in koi.yaml); with -p NAME in that project. `assign` sets the "
-                     "servers one workflow stage may use (needs a project). Secret values are asked "
+                     "(`defaults:` in koi.yaml); with -p NAME in that project. `koi set workflow "
+                     "--stage ID mcp=A,B` sets the servers one stage may use. Secret values are asked "
                      "with a hidden prompt (or --secret-from-env) and stored only in secrets.env / "
                      "projects/<n>.env (mode 600); they are never shown. A server marked "
                      "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).")
     s.add_argument("action", nargs="?", choices=_verbs(mcp_verbs, {"rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled; assign: STAGE then SERVER names)")
+    s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled)")
     s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
     s.add_argument("--command", help="add/edit: the program of a stdio server")
     s.add_argument("--arg", action="append", help="add/edit: one argument of the command (repeat; replaces the old list)")
@@ -220,21 +164,19 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--store-secrets", action="store_true",
                    help="import: copy secret values found in the source into the .env file without asking")
     s.add_argument("--no-test", dest="no_test", action="store_true", help="add/edit: skip the health check afterwards")
-    s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
+                   help="this project's level (same as the global -p NAME); without it: machine-wide")
     s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_mcp, {"rm": "remove"}))
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
                      "`koi get skills` shows each skill and the roles whose runs get it. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
                      "koi shows its text, licence, files and scripts, asks, and keeps the commit. `rm NAME` "
-                     "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
-                     "machine-wide, or with -p NAME for one project (--clear removes it). "
+                     "deletes one of your own skills. `koi set role ROLE skills=A,B` sets the list for a role. "
                      "`koi doctor` shows what each role gets and flags broken skills.")
     s.epilog = ("Examples: koi skill add ~/src/my-skill | "
                 "koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill | "
-                "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
+                "koi set role builder skills=my-skill -p demo")
     _args_skills(s)
 
     s = add("job", "run a routine, a deploy or a data fetch now (koi get jobs lists them): run NAME",

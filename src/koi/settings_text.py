@@ -1,5 +1,5 @@
 """Settings as text for people: one value (`koi get config KEY`), the table of docs/settings.md and the help of
-`koi config -h`. Reads no files."""
+`koi set config -h`. Reads no files."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def markdown() -> str:
 
 
 def epilog() -> str:
-    """The settings per group, for `koi config -h`."""
+    """The settings per group, for `koi set config -h`."""
     out = ["settings by group (koi get config --group G shows values):"]
     for group, about in GROUPS.items():
         keys = []
