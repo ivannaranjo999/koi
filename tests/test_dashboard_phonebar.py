@@ -38,3 +38,17 @@ console.log(JSON.stringify([fmtReset(at(3)), fmtReset(at(72)), fmtReset(at(24*8)
     near, week, far, none, bad = json.loads(r.stdout)
     assert re.fullmatch(r"\d\d:\d\d", near) and re.fullmatch(r"[A-Z][a-z]{2}", week) and re.fullmatch(r"\d+ [A-Z][a-z]+", far)
     assert none == bad == ""
+
+
+def test_touch_targets_are_tap_sized_on_phones_and_touch_screens():
+    css = assets.bundle_css() if hasattr(assets, "bundle_css") else "".join(
+        (assets.STATIC / "css" / name).read_text() for name in ("home.css", "board.css", "components.css", "kai.css", "pond.css", "phonebar.css"))
+    for rule in ("a.ntitle{display:flex;align-items:center;min-height:var(--tap)}", ".qrow .id{min-width:var(--tap);min-height:var(--tap)}",
+                 "summary{min-height:var(--tap)}", ".kaigrip::after", ".pondtext a{padding-block:4px}"):
+        assert rule in css
+    assert ".places a{padding:0 4px;font-size:14px}" in css
+
+
+def test_narrowest_phones_get_a_tighter_bar_so_the_page_does_not_scroll_sideways():
+    css = (assets.STATIC / "css" / "phonebar.css").read_text()
+    assert "@media (max-width:374px)" in css

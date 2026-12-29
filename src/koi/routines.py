@@ -191,10 +191,10 @@ def _switched_on(engine) -> dict[str, bool]:
     return on | {r.name: bool(r.enabled_fn(engine.cfg)[0]) for r in ROUTINES if r.every_hours and not r.since_key}
 
 
-def watch(engine, now=None) -> dict[str, dt.datetime]:
-    """When koi first saw each routine switched on; new ones are stamped now. "never ran" needs a full interval since
-    then, so a routine that an update brings or a person turns on is not reported at once. Names this koi does not
-    know are kept: the CLI, the dashboard and the supervisor may run different versions."""
+def _stamps(engine, now=None) -> tuple[dict[str, str], bool]:
+    """(when koi first saw each routine switched on, with now for the new ones; whether that differs from what is saved).
+    "never ran" needs a full interval since then, so a routine that an update brings or a person turns on is not reported
+    at once. Names this koi does not know are kept: the CLI, the dashboard and the supervisor may run different versions."""
     try:
         saved = json.loads(engine.store.get(SINCE_KEY) or "{}")
     except (ValueError, TypeError):
@@ -205,9 +205,14 @@ def watch(engine, now=None) -> dict[str, dt.datetime]:
             stamps.setdefault(name, _iso(_now(now)))
         else:
             stamps.pop(name, None)
-    if stamps != saved:
+    return stamps, stamps != saved
+
+
+def watch(engine, now=None) -> None:
+    """Save the stamps; the running koi does it at every tick. Reports (`overview`) only read them."""
+    stamps, changed = _stamps(engine, now)
+    if changed:
         engine.store.set(SINCE_KEY, json.dumps(stamps))
-    return {name: _parse(v) for name, v in stamps.items()}
 
 
 # ------------------------------------------------------------------ view
@@ -245,7 +250,7 @@ def _step(r: Routine, cfg) -> float | None:
 
 def overview(engine, now=None) -> list[dict]:
     now = _now(now)
-    since = watch(engine, now)
+    since = {name: _parse(v) for name, v in _stamps(engine, now)[0].items()}
     out = []
     for row in jobs.status(engine, now):
         job = jobs.REGISTRY[row["name"]]
@@ -323,5 +328,5 @@ def run(engine, name: str, running: bool | None = None) -> str:
         return engine.architecture_review()
     if name == ci_results.NAME:
         engine.store.set(ci_results.ASKED_KEY, "1")
-        return "queued: the running koi reads the test results on its next turn (`koi job show ci_results`)"
+        return "queued: the running koi reads the test results on its next turn (`koi describe job ci_results`)"
     raise ValueError(f"{name} is not safe to run by hand")

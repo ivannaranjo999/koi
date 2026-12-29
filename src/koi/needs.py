@@ -1,4 +1,4 @@
-"""What waits for a person: the one list behind `koi todo`, `koi status`, the digest and the dashboard (T-499).
+"""What waits for a person: the one list behind `koi get todo`, `koi status`, the digest and the dashboard (T-499).
 
 `items` gives every open item of a project with a short text and the exact command that deals with it. A new kind of
 item is added here, never in one of the places that show the list, so their lists and counts cannot disagree.
@@ -42,7 +42,7 @@ class Need:
     impact: Impact = field(default=Impact(), compare=False)  # what it blocks; set by `ticket_items` and `items`
 
     def as_dict(self) -> dict:
-        """For `koi todo --json`."""
+        """For `koi get todo -o json`."""
         return {"kind": self.kind, "ticket": self.ticket, "id": self.id or None, "title": self.title,
                 "text": times.localize(self.text), "command": self.command, "waits": self.waits,
                 "blocks": self.impact.text, "blocks_tickets": [*self.impact.tickets, *self.impact.parents],
@@ -253,6 +253,6 @@ def items(cfg, store, tickets) -> list[Need]:
             for f in remote_data_jobs.failures(cfg, store)]
     if tests := ci_results.item(store):
         out.append(replace(_system("tests", "Tests on the git host", ci_results.TICKET, tests),
-                           command=f"koi todo show {ci_results.TICKET} {ci_results.ITEM}"))
+                           command=f"koi describe todo {ci_results.TICKET} {ci_results.ITEM}"))
     out += [_rule(p) for p in rule_proposals.todo_rows(cfg, store)]
     return sorted(out, key=lambda n: (n.impact.rank, not n.waits))

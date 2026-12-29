@@ -1,6 +1,6 @@
 """Cost helpers: the period bounds, and the conflict totals.
 
-`koi cost` is built by `views/cost.py`.
+`koi get cost` is built by `views/cost.py`.
 
 Every function returns plain text and never prints. `ops.py` re-exports every name; callers use `ops`."""
 

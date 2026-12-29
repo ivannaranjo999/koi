@@ -1,4 +1,4 @@
-"""Why something waits (`koi describe T-3`, `koi why usage`): the one place for the whole
+"""Why something waits (`koi describe T-3`, `koi describe usage`): the one place for the whole
 sentence, the numbers and the setting (docs/glance.md, T-488).
 
 `ticket`: why a ticket waits. `usage`: how many agents koi runs now and what changes that."""
@@ -107,9 +107,9 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
 def usage(project: str | None, alive: bool, gate_info, facts) -> str:
     """The whole koi: agents, windows, the long sentence and every setting that changes it."""
     if not alive:
-        return _stopped("Usage now: koi usage.")
+        return _stopped("Usage now: koi get usage.")
     if not (gate_info or facts):
-        return "koi has not saved its speed yet: try again in a moment (usage now: koi usage)."
+        return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
     info = speed.all_projects_info(gate_info, facts)
     head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
     return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),

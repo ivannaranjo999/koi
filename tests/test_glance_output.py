@@ -20,7 +20,7 @@ MODES = {"terminal 80": (80, True), "terminal 120": (120, True), "pipe": (120, F
 # One ticket per way to wait: usage, another ticket, the person, running, merge queue (its wide title).
 TICKETS = ["T-015", "T-023", "T-054", "T-034", "T-049"]
 COMMANDS = [["status"], ["get", "tickets"], ["get", "tickets", "--queue"], *[[c, t] for c in ("get", "describe") for t in TICKETS],
-            ["why", "usage"], ["usage"], ["config", "ls"], ["models"], ["doctor"], ["job", "ls"]]
+            ["describe", "usage"], ["get", "usage"], ["config", "ls"], ["get", "models"], ["doctor"], ["get", "jobs"]]
 NO_SETTINGS = ("status", "get")
 SETTING = re.compile(r"\b(?:billing|limits|models|runner|git|notify|runs|code|project|data)\.[a-z]+_?[a-z_]*\b")
 BAR = re.compile(r"[█░|]{10,}|\[[#|-]{15,}\]")

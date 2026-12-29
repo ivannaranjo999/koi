@@ -1,4 +1,4 @@
-"""The TOOLS row of a failed agent tool update in `koi todo` and `koi status` (T-434)."""
+"""The TOOLS row of a failed agent tool update in `koi get todo` and `koi status` (T-434)."""
 from __future__ import annotations
 
 import pytest
@@ -19,19 +19,19 @@ def failed(proj):  # noqa: F811
 
 
 def test_todo_status_show_done(failed, capsys):
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     out = capsys.readouterr().out
     assert "TOOLS" in out and "agent tools were not updated" in out
     assert koi("status") == 0
     out = capsys.readouterr().out
     assert "needs you 1" in out and "koi job run tool_update" in out
     store, board = Store(failed.db_path), Board.for_config(failed)
-    assert koi("todo", "show", "TOOLS", "update") == 0
+    assert koi("describe", "todo", "TOOLS", "update") == 0
     assert "2.1.400" in capsys.readouterr().out
     assert koi("todo", "apply", "TOOLS", "update") == 1
     assert koi("todo", "done", "TOOLS", "nope") == 1
     assert koi("todo", "done", "TOOLS", "update") == 0
     assert koi("todo", "done", "TOOLS", "update") == 1
     capsys.readouterr()
-    koi("todo")
+    koi("get", "todo")
     assert "TOOLS" not in capsys.readouterr().out

@@ -1,4 +1,4 @@
-"""`koi todo` for the DATA rows (which data agents may use, failed fetches of `data.remote`), and `koi todo show` for any row."""
+"""The DATA rows of `koi get todo` (which data agents may use, failed fetches of `data.remote`), and `koi describe todo` for any action."""
 from __future__ import annotations
 
 import sys

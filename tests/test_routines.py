@@ -20,6 +20,7 @@ def eng(cfg):
 
 
 def row(e, name, now=NOW):
+    routines.watch(e, now)  # as the running koi does at every tick
     return next(r for r in routines.overview(e, now) if r["name"] == name)
 
 
@@ -113,6 +114,12 @@ def test_an_unreadable_stamp_starts_again(cfg, bad):
     e.store.set(routines.SINCE_KEY, bad)
     assert row(e, "selfcheck")["chip"] == "ok"
     assert row(e, "selfcheck", NOW + dt.timedelta(hours=25))["chip"] == "never ran"
+
+
+def test_reading_the_overview_writes_nothing(cfg):
+    e = eng(cfg)
+    rows = routines.overview(e, NOW)
+    assert e.store.get(routines.SINCE_KEY) is None and not [r for r in rows if r["chip"] == "never ran"]
 
 
 def test_sweep_next_run_from_config(cfg):

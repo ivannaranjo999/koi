@@ -16,7 +16,7 @@ from koi.things import table
 # Work on ~/.koi (tickets, settings, history), or only read. Every verb of `workflow` and `role` does; only their
 # `edit` needs an editor (`_needs_editor`), and `workflow set` / `role set --from -` do the same without one.
 WORKS = frozenset("""status idea show logs edit retry pause resume drop undrop todo config workflow role rule skill
-    why usage cost models digest doctor smoke""".split())
+    doctor smoke""".split())
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
 # AI tools of the machine it runs on; in the container `koi config set new_project_tool NAME` does the rest.
 HOST = frozenset("""up down chat dash init release update
@@ -24,7 +24,7 @@ HOST = frozenset("""up down chat dash init release update
 # Groups where it depends on the verb: verb -> works here.
 MIXED: dict[str, dict[str, bool]] = {
     "project": {"ls": True, "new": False, "add": False},
-    "job": {"ls": True, "show": True, "run": False},
+    "job": {"run": False},
     "mcp": {"ls": True, "add": True, "edit": True, "rm": True, "enable": True, "disable": True, "assign": True,
             "import": True, "status": True, "usage": True, "test": False},  # test starts the server in the agent image
 }

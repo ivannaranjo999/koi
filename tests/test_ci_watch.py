@@ -109,7 +109,7 @@ def test_a_series_is_one_item_and_one_bug_until_the_tests_pass(world):
     assert "tests/test_a.py::test_x" in bug.body and "`pytest -q`) passed on the same commit" in bug.body
     assert len(world.notices()) == 1
     [row] = [n for n in needs.items(world.cfg, world.store, world.engine.board.tickets()) if n.kind == "tests"]
-    assert row.command == "koi todo show TESTS host" and needs.todo(row)
+    assert row.command == "koi describe todo TESTS host" and needs.todo(row)
     world.push("passed")
     assert world.item is None
     world.push("failed")

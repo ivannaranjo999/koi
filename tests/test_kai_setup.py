@@ -103,7 +103,7 @@ def test_data_is_not_asked_but_stays_open(world, repo, capsys):
     assert world.asked == [] and config_mod.load("repo").runner.mounts is None
     assert "Choose data for agents" in world.window[-1]
     capsys.readouterr()
-    assert cli.main(["-p", "repo", "todo", "show", "DATA", "A1"]) == 0
+    assert cli.main(["-p", "repo", "describe", "todo", "DATA", "A1"]) == 0
     assert "data" in capsys.readouterr().out
 
 

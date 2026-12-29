@@ -128,7 +128,7 @@ class GateMixin:
         misses = getattr(self.budget, "read_failures", 0)
         if unknown and misses >= USAGE_WARN_AFTER and not self._usage_warned:
             self._usage_warned = True
-            self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
+            self.notify("Can't read your Claude usage (`koi get usage` to check). Running 1 agent at a time "
                         "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
                         kind="budget")
         elif not unknown and self._usage_warned:

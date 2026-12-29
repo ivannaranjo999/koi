@@ -42,7 +42,7 @@ def drop(store: Store, board: Board, tid: str, reason: str, parts: bool = False)
     status = {x.id: x.status for x in tickets}
     names = {x.id for x in gone}
     if left := [x for x in tickets if names & set(dropped.blockers(x, status))]:
-        msg += f"; {_ids(left)} depended on it: decide in Needs you (koi todo)"
+        msg += f"; {_ids(left)} depended on it: decide in Needs you (koi get todo)"
     return msg, [x.id for x in gone]
 
 

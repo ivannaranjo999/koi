@@ -61,35 +61,12 @@ def cmd_goal(args) -> int:
 
 
 def cmd_show(args) -> int:
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    if args.id == "release":
-        from koi.views.ticket import release_text, release_waiting
-
-        print(release_waiting(cfg, store, board) + "\n")
-        print(release_text(store, max(1, args.limit)))
-        return 0
+    """`koi show summary`: the project summary agents read."""
+    board = Board.for_config(cli._cfg(args))
     if not board.summary_path.is_file():
         return textfmt.empty(f"No project summary yet: an agent writes {board.summary_path} during its first runs.")
     text = board.summary_path.read_text()
     print(text, end="" if text.endswith("\n") else "\n")
-    return 0
-
-
-def cmd_why(args) -> int:
-    from koi.views import why
-
-    if args.id == "usage":  # about the whole koi: no project needed
-        try:
-            name = cli._cfg(args).name
-        except SystemExit:
-            if args.project:
-                raise
-            name = None
-        print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
-        return 0
-    store, _ = cli._stores(cli._cfg(args))
-    print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
     return 0
 
 

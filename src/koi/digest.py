@@ -137,7 +137,7 @@ def _asks(rows: list[dict], unicode: bool) -> list[str]:
         if r.get("command"):
             lines.append(f"{arrow} {r['command']}")
         out.append(lines)
-    return short_lines.capped(out, "koi todo", cap=3)
+    return short_lines.capped(out, "koi get todo", cap=3)
 
 
 def _week(d: Digest) -> list[str]:

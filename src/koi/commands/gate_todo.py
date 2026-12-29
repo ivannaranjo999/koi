@@ -1,4 +1,5 @@
-"""Approval gates in `koi todo`: the list, `show`, `done` (OK) and `answer` (send back) for an item `G1`.
+"""Approval gates: their part of `koi get todo`, and `koi describe todo`, `koi todo done` (OK) and `koi todo answer` (send back)
+for an item `G1`.
 `koi.gates` records the decision; the engine moves the ticket at its next tick."""
 from __future__ import annotations
 
@@ -45,7 +46,7 @@ def details(cfg, t: Ticket, g: dict) -> str:
 
 
 def show_open(cfg, items, verbose: bool) -> None:
-    """The gates part of `koi todo`: the `gate` items of `koi.needs`."""
+    """The gates part of `koi get todo`: the `gate` items of `koi.needs`."""
     if verbose:
         for n in items:
             print(details(cfg, n.obj, n.raw) + "\n" + textfmt.kv([("Blocks", n.impact.detail)]) + "\n")
@@ -54,7 +55,7 @@ def show_open(cfg, items, verbose: bool) -> None:
                             [(t.id, g["id"], n.impact.short, times.local(g.get("asked_at")) or "-", t.meta.get("branch") or "-", t.title)
                              for n in items for t, g in [(n.obj, n.raw)]], flex=5))
     print('\nOK: koi todo done TICKET G1. Change: koi todo answer TICKET G1 "text". '
-          "Look: koi todo show TICKET G1.", file=sys.stderr)
+          "Look: koi describe todo TICKET G1.", file=sys.stderr)
 
 
 def _ask(g: dict, args) -> str:

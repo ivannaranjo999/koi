@@ -1,4 +1,4 @@
-"""Short lines for `koi digest`: the fact first, then the number, no columns and no bars (docs/glance-more.md)."""
+"""Short lines for `koi get digest`: the fact first, then the number, no columns and no bars (docs/glance-more.md)."""
 from __future__ import annotations
 
 from koi import glance

@@ -101,7 +101,7 @@ def old_project(repo, monkeypatch):
     return cfg, t.id
 
 
-@pytest.mark.parametrize("command", [["cost"], ["models", "-a"], ["models", "--json"], ["describe", "T-1"],
+@pytest.mark.parametrize("command", [["get", "cost"], ["get", "models", "-a"], ["get", "models", "-o", "json"], ["describe", "T-1"],
                                      ["get", "T-1"], ["get", "runs"]], ids=" ".join)
 def test_runs_of_removed_roles_still_show(old_project, capsys, command):
     assert cli.main(command) == 0

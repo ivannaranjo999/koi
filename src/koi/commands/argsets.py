@@ -56,15 +56,8 @@ def _args_logs(s) -> None:
 
 
 def _args_show(s) -> None:
-    s.add_argument("id", choices=["release", "summary"])
-    s.add_argument("-n", "--limit", type=int, default=5, metavar="N", help="release: how many decisions (default 5)")
+    s.add_argument("id", choices=["summary"])
     s.set_defaults(fn=cli.cmd_show)
-
-
-def _args_why(s) -> None:
-    s.add_argument("id", choices=["usage", "release"])
-    s.add_argument("--limit", type=int, default=10, help="release: how many decisions (default 10)")
-    s.set_defaults(fn=cli.cmd_why)
 
 
 def _args_doctor(s) -> None:
@@ -86,15 +79,13 @@ def _args_undrop(s) -> None:
 
 
 def _args_todo(s) -> None:
-    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (show, done, apply), DEPLOY, TOOLS or TESTS (show, done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (show, done, apply), or gate G1 (also answer)")
+    s.add_argument("action", nargs="?", choices=_Choices(["done", "apply", "answer"], ["resolve"]))
+    s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (done, apply), DEPLOY, TOOLS or TESTS (done)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (done, apply), or gate G1 (also answer)")
     s.add_argument("text", nargs="*", help="answer: what to change (asked for when missing, in a terminal)")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
-    s.add_argument("--json", action="store_true", help="ls: machine-readable output")
-    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
+    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"done": "resolve"}), cmd="todo")
 
 
 def _args_brain(s) -> None:
@@ -103,11 +94,10 @@ def _args_brain(s) -> None:
 
 
 def _args_jobs(s) -> None:
-    s.add_argument("action", choices=_verbs(["ls", "show", "run"], {"ls": "list"}))
-    s.add_argument("name", nargs="?", help="routine name (for show and run)")
-    s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
+    s.add_argument("action", nargs="?", choices=["run"])
+    s.add_argument("name", nargs="?", help="its name in koi get jobs")
     s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
-    s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
+    s.set_defaults(fn=cli.cmd_jobs)
 
 
 def _args_workflow(s) -> None:
@@ -223,11 +213,3 @@ def _args_config(s) -> None:
     s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="get/set/unset: this project's level (same as -p NAME)")
     s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
-
-
-def _args_models(s) -> None:
-    s.add_argument("--role", help="only this role (builder, reviewer, ...)")
-    s.add_argument("-a", "--all", action="store_true",
-                   help="every table (scores, effort, damage, escalations) with all rows")
-    s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.set_defaults(fn=cli.cmd_models)

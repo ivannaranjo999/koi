@@ -144,5 +144,5 @@ class RemoteFetchMixin:
             koi = f"koi -p {self.cfg.name}"
             again = f"{koi} job run {remote_data_jobs.PREFIX}{name}"
             self.notify(f"{self.cfg.name}: fetching {name} failed: {state['result']}; {remote_data.kept_text(state)}\n"
-                        f"Log: {koi} todo show {remote_data_jobs.TICKET} {remote_data_jobs.item_id(name)}. "
+                        f"Log: {koi} describe todo {remote_data_jobs.TICKET} {remote_data_jobs.item_id(name)}. "
                         f"Again: {again}", kind="remote_data_failed")

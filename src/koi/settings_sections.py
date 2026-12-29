@@ -150,7 +150,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "quality_bias": ("enum", "models", "where code is written and reviewed (builder, reviewer), cost: the medium "
                          "tier, then the cheapest good-enough model; balanced: the large tier on large tickets; quality: also on "
                          "medium tickets, where a small share of first builds tries the medium tier (`models.learning.explore_rate`). "
-                         "`koi models` shows the expected cost", {"choices": quality_bias.BIASES}),
+                         "`koi get models` shows the expected cost", {"choices": quality_bias.BIASES}),
     }),
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),

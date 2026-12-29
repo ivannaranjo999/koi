@@ -46,7 +46,8 @@ def add_verbs(add: Callable[..., argparse.ArgumentParser], parser_class: type, s
         sub = s.add_subparsers(dest="thing", metavar="THING", parser_class=parser_class, prog=f"koi {verb}")
         for thing in table.with_verb(verb):
             entry, word = thing.verbs[verb], thing.word(verb)
-            also = f"Also: {', '.join(w for w in thing.words if w != word)}. "
+            others = [w for w in thing.words if w != word]
+            also = f"Also: {', '.join(others)}. " if others else ""
             leaf = sub.add_parser(word, description=entry.help, epilog=also + "Examples: " + " | ".join(entry.examples))
             entry.args(leaf)
             _project_option(leaf)
@@ -96,7 +97,7 @@ def rewrite(argv: list[str], parser: argparse.ArgumentParser, subs: dict) -> lis
         _refuse(f"no thing called '{word}'" + (f", did you mean: koi {verb} {guess}" if guess else "")
                 + f" (koi {verb} lists the things)")
     if verb not in thing.verbs:
-        _refuse(f"'{verb}' does not work for a {thing.name}; use: "
+        _refuse(f"'{verb}' does not work for {'' if thing.plural == thing.name else 'a '}{thing.name}; use: "
                 + ", ".join(f"koi {v} {thing.word(v)}" for v in table.VERBS if v in thing.verbs))
     name = [word] if table.is_ticket_id(word) else []
     return [*argv[:at + 1], thing.word(verb), *name, *argv[at + 1:where], *argv[where + 1:]]
