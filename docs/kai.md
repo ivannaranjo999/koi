@@ -299,3 +299,5 @@ alone and reports a warning.
 koi config set kai.model sonnet
 koi config get kai.model
 ```
+
+The terminal has its own day and night colours, which follow the theme button while the panel is open. Its cursor does not blink.

@@ -57,6 +57,16 @@ function whereSentence(t, snap){
   return nextStepText(t);
 }
 
+// Stage steps under the title: the workflow's stages, then Done. None for a ticket outside them (backlog, paused, waiting for you).
+function stageTrail(columns, status){
+  const work = workStages(columns), steps = [...work, {id:"done", title:"Done"}];
+  const at = steps.findIndex(c=>c.id===status), done = status==="done";
+  if (!work.length || at<0) return null;
+  return el("ol",{class:"stagesteps","aria-label":"Stages"}, ...steps.map((c,i)=>el("li",
+    {class:[i<at||done?"d":"", i===at?"n":""].join(" ").trim()||null, "aria-current":i===at?"step":null},
+    c.title, i<at ? el("span",{class:"sr"}, ", done") : null)));
+}
+
 // The answer field of a ticket that stopped (needs_human).
 function ticketNeed(t, base){
   if (!t.blocked) return [];
@@ -126,10 +136,11 @@ async function openTicket(project, id, {details=false}={}){
   const opener = document.activeElement;
   state.drawer = {project, id};
   const base = `/api/projects/${project}/tickets/${id}`;
-  let t, snap = null;
+  let t, snap = null, board = state.project && state.project.name===project ? state.project : null;
   try{
-    [t, snap] = await Promise.all([api(base),
-      api("/api/queue?project="+encodeURIComponent(project)).then(d=>d.queue||null, ()=>null)]);
+    [t, snap, board] = await Promise.all([api(base),
+      api("/api/queue?project="+encodeURIComponent(project)).then(d=>d.queue||null, ()=>null),
+      board || api(`/api/projects/${encodeURIComponent(project)}`).catch(()=>null)]);
   }catch(e){  // a broken ticket file (422) is explained in the view, with its fix
     fill($("#dBody"), el("p",{class:"why",role:"alert"}, `koi cannot read this ticket: ${e.message}`), el("p",{class:"muted small"}, `${id} · ${project}`));
     openSheet("Ticket not available", opener);
@@ -142,6 +153,7 @@ async function openTicket(project, id, {details=false}={}){
   const fold = el("details",{class:"sec details",ontoggle:()=>{ if (fold.open && !more.childNodes.length) fill(more, ...ticketDetails(t, project)); }},
     el("summary",{},"Details"), more);
   fill($("#dBody"),
+    stageTrail(board && board.columns, t.status),
     el("p",{class:"why"}, ...whereSentence(t, snap)),
     el("p",{class:"about"}, ...mdInline(shortAbout(body) || "No description yet.")),
     requestedBy(t.requested_by),

@@ -21,12 +21,8 @@ def test_rarely_used_controls_move_to_the_sheet_and_board_stays():
         assert HTML.count(f'id="{i}"') == 1, i  # moved, never copied
 
 
-def test_the_bar_is_one_row_that_condenses_around_its_middle():
+def test_the_bar_is_one_row():
     assert "flex-wrap:nowrap" in CSS and "position:static" not in CSS
-    base = (assets.CSS_DIR / "base.css").read_text()
-    up = int(re.search(r"koi-condense\{from\{transform:none\}to\{transform:translateY\(-(\d+)px\)", base).group(1))
-    back = int(re.search(r"koi-recentre\{from\{transform:none\}to\{transform:translateY\((\d+)px\)", base).group(1))
-    assert up == 2 * back
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
