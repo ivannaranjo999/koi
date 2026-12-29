@@ -190,7 +190,7 @@ async function loadProof(project, id, box){
         }).catch(()=>{ pre.textContent = "Could not load this file."; });
         return el("div",{class:"prooffile"}, el("div",{class:"proofname"}, el("span",{}, f.name), link(f, "open")), pre);
       })];
-    const when = fmtTime(r.at);
+    const when = fmtTime(r.at) + (r.left_out ? `, ${r.left_out}` : "");
     return i===0 ? el("div",{}, el("p",{class:"muted small"}, when), ...body.filter(Boolean)) : el("details",{}, el("summary",{}, `Earlier proof, ${when}`), ...body.filter(Boolean));
   });
   const none = d.no_proof ? el("p",{}, el("span",{class:"tag warn"},"no proof"), " ", d.no_proof) : null;
