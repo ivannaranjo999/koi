@@ -20,7 +20,7 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, _stops, cmd_retry, cmd_pause, cmd_resume, cmd_idea,
+    _idea_flow, _typed, cmd_goal, _stops, cmd_retry, cmd_pause, cmd_resume, cmd_idea,
 )
 from koi.commands.get_cmd import _queue_notes  # noqa: E402,F401
 from koi.commands.todo_cmd import cmd_approve  # noqa: F401

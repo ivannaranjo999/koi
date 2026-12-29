@@ -261,17 +261,17 @@ def test_a_release_is_noted_on_both_branches(world):
 
 def test_todo_shows_and_dismisses_the_row(world, monkeypatch, capsys):
     from koi import cli
-    from koi.commands import tests_todo
+    from koi.commands import tests_todo, todo_cmd
     world.push("failed")
     world.push("failed")
     monkeypatch.setattr(cli, "_cfg", lambda args: world.cfg)
     args = lambda action, item="host": SimpleNamespace(action=action, id="tests", action_id=item)  # noqa: E731
-    assert tests_todo.handles(args("show")) and tests_todo.run(args("show")) == 0
+    assert todo_cmd._one(args("show")) == 0
     assert "tests/test_a.py::test_x" in capsys.readouterr().out
-    assert tests_todo.run(args("show", "x")) == 1 and tests_todo.run(args("apply")) == 1
-    assert tests_todo.run(args("resolve")) == 0
+    assert tests_todo.run(args("show", "x")) == 1 and tests_todo.run(args("approve")) == 1
+    assert tests_todo.run(args("dismiss")) == 0
     assert capsys.readouterr().out == ci_results.dismissed_text() + "\n"
-    assert tests_todo.run(args("resolve")) == 1
+    assert tests_todo.run(args("dismiss")) == 1
 
 
 def test_a_real_merge_and_release_are_watched(cfg, tmp_path):

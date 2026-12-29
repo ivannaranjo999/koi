@@ -118,8 +118,8 @@ def test_answer_a_held_ticket_is_a_retry_with_a_note(board, capsys, monkeypatch)
 def test_a_merged_ticket_is_not_built_again_by_an_answer(board, capsys):
     blocking = held(board, "blocking human action open: Step A1", return_to="done", human_actions=[action(blocking=True)])
     nothing = held(board, "blocking human action open: x", return_to="done")
-    before = files(board)
     for tid, command in ((blocking, f"koi approve {blocking} A1"), (nothing, f"koi set {nothing} status=done")):
+        before = files(board)
         assert koi("answer", tid, "x") == 1 and command in capsys.readouterr().err
         assert files(board) == before
         assert koi(*shlex.split(command)[1:]) == 0 and board.get(tid).status == "done"
