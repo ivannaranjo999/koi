@@ -185,7 +185,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "NAMES, headers, secret_headers = header -> variable NAME, description, enabled, "
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
-                    "Edit with `koi config edit`", {}),
+                    "Edit with `koi edit config`", {}),
         "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
         "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
         "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
@@ -251,7 +251,7 @@ _SECRETS = {
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
 LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide settings a job reads each time it runs
-# settings whose commands run on the host with the owner's keys: only `koi config edit` writes them, never an agent's
+# settings whose commands run on the host with the owner's keys: only `koi edit config` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}
 PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", *OWNER_ONLY}  # never written machine-wide

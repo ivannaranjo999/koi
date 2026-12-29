@@ -184,11 +184,11 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 
 | You want | Command |
 |---|---|
-| Change a setting or secret | `koi get config`, `koi config set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
+| Change a setting or secret | `koi get config`, `koi set config`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi set config KEY --stdin` |
 | Skills per role | `koi get skills`, `koi skill assign ROLE NAME…` (`--clear`) |
-| Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
-| The workflow | `koi get workflow`, `koi workflow set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
-| Role prompts | `koi get roles`, `koi describe role NAME`, `koi role set`, `edit`, `reset` |
+| Data agents may use | `koi set config runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
+| The workflow | `koi get workflow`, `koi set workflow --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
+| Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `edit`, `reset` |
 | MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test` |
 | How models do | `koi get models` (`-a` for every table) |
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |

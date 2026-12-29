@@ -39,13 +39,13 @@ GROUPS = {
 
 # dataclass fields that deliberately have no Setting (the coverage test reads this)
 NOT_SETTINGS = {
-    ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
+    ("RoleConfig", "tools"): "tool allow-lists: edit with `koi edit config`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
     ("ModelsConfig", "cost_routing"): "derived: the routing without models.quality_bias",
     ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
     ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see settings_models.py)",
     ("ModelsConfig", "tools"): "generated keys models.tools.<tool>.<tier>",
-    ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi config edit`",
+    ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi edit config`",
 }
 
 

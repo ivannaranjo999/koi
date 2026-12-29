@@ -4,7 +4,7 @@ koi can deploy your project after a merge or a release: it runs your command on 
 
 ## Settings
 
-Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME config edit`:
+Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME edit config`:
 
 ```yaml
 commands:

@@ -1,18 +1,16 @@
-"""Command handlers: koi config (change settings). Reading them is in `config_get`."""
+"""Command handlers: koi set config and koi edit config. Reading settings is in `config_get`."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-from pathlib import Path
 from koi import config as config_mod
 from koi import paths
 from koi import prompt
 from koi import cli
+from koi.commands import editor
 from koi.kai import inside
 
 
-# ------------------------------------------------------------------ koi config
 CONFIG_FILES = {
     "project": "config/projects/<n>.yaml (default)",
     "global": "config/koi.yaml",
@@ -66,7 +64,7 @@ def _setting_scope(args, s) -> tuple[str, str | None]:
 
 
 def _changed(path, s=None, scope: str = "project") -> None:
-    """`s`: the Setting changed (None: a whole file, e.g. `koi config edit` of `scope`)."""
+    """`s`: the Setting changed (None: a whole file, e.g. `koi edit config` of `scope`)."""
     if path is None:
         print("unchanged (already that value)")
         return
@@ -96,48 +94,20 @@ def _secret_input(args, s) -> str | None:
     return None
 
 
-def _config_edit(args) -> int:
-    import shlex
-    import shutil
-    import tempfile
-
+def edit_config(args) -> int:
+    """`koi edit config [FILE]`: a whole file, checked before it is written."""
     from koi import settings
 
-    which = args.key or "project"
-    if which not in _FILE_SCOPE:
-        print(f"koi: edit one of: {', '.join(CONFIG_FILES)}", file=sys.stderr)
-        return 2
-    scope = _FILE_SCOPE[which]
+    scope = _FILE_SCOPE[args.file]
     name = _project_name(args) if scope in ("project", "secret_project") else None
     path = settings.file_for(scope, name)
-    original = path.read_text() if path.exists() else ""
-    editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
-    tmpdir = tempfile.mkdtemp(prefix="koi-edit-")  # mode 700: the copy of a .env file stays private
-    tmp = Path(tmpdir) / path.name
-    try:
-        paths.ensure_secret_file(tmp, original)
-        while True:
-            rc = subprocess.call([*editor, str(tmp)])
-            text = tmp.read_text()
-            if rc != 0:
-                print(f"koi: the editor exited with {rc}; nothing was changed", file=sys.stderr)
-                return 1
-            if text == original:
-                print("no changes")
-                return 0
-            try:
-                settings.check_text(scope, name, text)
-                break
-            except ValueError as e:
-                print(f"koi: {e}", file=sys.stderr)
-                if prompt.interactive(args) and prompt.confirm("Edit again?", True):
-                    continue
-                print("nothing was changed", file=sys.stderr)
-                return 1
+
+    def save(text: str) -> int:
+        settings.check_text(scope, name, text)
         _changed(settings.write_file(scope, name, text), None, scope)
         return 0
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+
+    return editor.edit_text(args, path.name, path.read_text() if path.exists() else "", save)
 
 
 def _config_menu(args) -> int:
@@ -195,27 +165,24 @@ def _config_menu(args) -> int:
             return 0
 
 
-def cmd_config(args) -> int:
+def set_config(args) -> int:
+    """`koi set config KEY VALUE`, `KEY --default`, or the menu without a key."""
     from koi import settings, settings_text
 
-    action = args.action
-    if action is None:
-        if prompt.interactive(args):
+    if args.key is None:
+        if prompt.interactive(args) and not (args.stdin or args.glob or args.default):
             return _config_menu(args)
-        cli._missing("config", "action")
+        cli._missing("set config", "KEY")
+    if args.default and (args.value is not None or args.stdin):
+        cli._SUBS["set config"].error("--default takes no VALUE: it goes back to the default")
     try:
-        if action == "edit":
-            return _config_edit(args)
-        if not args.key:
-            cli._missing("config", "KEY")
         s = settings.find(args.key)
         scope, name = _setting_scope(args, s)
         if s.secret:
             inside.check_secret(s.key, name)
-        if action == "unset":
+        if args.default:
             _changed(settings.reset_to_default(scope, name, s.key), s)
             return 0
-        # set
         value = args.value
         if s.secret:
             if value is not None:
@@ -228,7 +195,7 @@ def cmd_config(args) -> int:
         elif value is None and prompt.interactive(args):
             value = prompt.ask(f"{s.key}", settings_text.show(settings.get(scope, name, s.key)["value"]))
         if value is None:
-            cli._missing("config", "VALUE")
+            cli._missing("set config", "VALUE")
         _changed(settings.set_value(scope, name, s.key, value), s)
         return 0
     except ValueError as e:

@@ -82,7 +82,7 @@ def login_steps(tool: str, billing_mode: str, env_file: str, local=None,
         url, model = (f" ({v})" if v else "" for v in (getattr(local, "base_url", ""), getattr(local, "model", "")))
         level = " --global" if machine_wide else ""
         return (f"Start your model server (Ollama: `ollama serve`) and check its address{url} and model{model}; change "
-                f"them with `koi config set local.base_url URL{level}` and `koi config set local.model NAME{level}`")
+                f"them with `koi set config local.base_url URL{level}` and `koi set config local.model NAME{level}`")
     from koi import executors
     try:
         env = executors.get(tool).needs.env

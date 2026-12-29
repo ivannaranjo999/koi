@@ -8,27 +8,24 @@ The shared argument sets live in `argsets`, the help text and verb aliases in `c
 from __future__ import annotations
 
 import argparse
-import textwrap
 from pathlib import Path
 from koi import __version__
 from koi import cli
-from koi.commands import answer_cmd, chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
+from koi.commands import answer_cmd, chat_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.things import parse, work
 from koi.commands.argsets import (
     _args_brain,
-    _args_ci_check, _args_config,
+    _args_ci_check,
     _args_approve,
     _args_doctor,
     _args_image,
     _args_init, _args_tool,
     _args_jobs,
-    _args_role, _args_rule,
     _args_service,
     _args_skills,
     _args_logs, _args_status, _args_system_tool,
     _args_uninstall,
-    _args_workflow,
     _BRAIN_DESC,
     _CI_DESC,
     _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
@@ -136,48 +133,19 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
     s.set_defaults(fn=daemon.cmd_project)
 
-    from koi import settings_text
-
-    s = add(
-        "config", "change settings (interactive menu without arguments)",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in config_cmd.CONFIG_FILES.items()) + "\n"
-               + settings_text.epilog())
-    s.description = textwrap.fill(
-        "Change koi's settings; `koi get config` shows them. Keys without a dot live in config/koi.yaml (all projects), "
-        "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
-        "(with -p NAME: config/projects/<n>.env). Changes keep comments, are validated, backed up to "
-        "state/config-backups/ and apply the next time koi starts. Avoid secrets on the command "
-        "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
-        "(`defaults:` in koi.yaml, `set --global`) > built-in default; `koi get config` shows which. "
-        "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100)
-    _args_config(s)
-
-    s = add("workflow", "set, edit or switch the project's pipeline (stages)",
-            epilog="The workflow lives in the project file (`workflow:`); see `koi get config --path`.")
-    _args_workflow(s)
-
-    s = add("role", "override agent role prompts for this project",
-            epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
-                   "Agents of a role read the file on their next run.")
-    _args_role(s)
-
-    _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
-                   epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
-
-    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "assign", "import", "test"]
+    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "import", "test"]
     s = add("mcp", "manage the MCP servers agents may use",
             epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
-                   "koi mcp assign build docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
+                   "koi set workflow --stage build mcp=docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
                    "koi describe mcp docs -p demo --period month")
     s.description = ("The MCP server registry. Without -p the server is defined machine-wide "
-                     "(`defaults:` in koi.yaml); with -p NAME in that project. `assign` sets the "
-                     "servers one workflow stage may use (needs a project). Secret values are asked "
+                     "(`defaults:` in koi.yaml); with -p NAME in that project. `koi set workflow "
+                     "--stage ID mcp=A,B` sets the servers one stage may use. Secret values are asked "
                      "with a hidden prompt (or --secret-from-env) and stored only in secrets.env / "
                      "projects/<n>.env (mode 600); they are never shown. A server marked "
                      "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).")
     s.add_argument("action", nargs="?", choices=_verbs(mcp_verbs, {"rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled; assign: STAGE then SERVER names)")
+    s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled)")
     s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
     s.add_argument("--command", help="add/edit: the program of a stdio server")
     s.add_argument("--arg", action="append", help="add/edit: one argument of the command (repeat; replaces the old list)")
@@ -196,21 +164,19 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--store-secrets", action="store_true",
                    help="import: copy secret values found in the source into the .env file without asking")
     s.add_argument("--no-test", dest="no_test", action="store_true", help="add/edit: skip the health check afterwards")
-    s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
+                   help="this project's level (same as the global -p NAME); without it: machine-wide")
     s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_mcp, {"rm": "remove"}))
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
                      "`koi get skills` shows each skill and the roles whose runs get it. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
                      "koi shows its text, licence, files and scripts, asks, and keeps the commit. `rm NAME` "
-                     "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
-                     "machine-wide, or with -p NAME for one project (--clear removes it). "
+                     "deletes one of your own skills. `koi set role ROLE skills=A,B` sets the list for a role. "
                      "`koi doctor` shows what each role gets and flags broken skills.")
     s.epilog = ("Examples: koi skill add ~/src/my-skill | "
                 "koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill | "
-                "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
+                "koi set role builder skills=my-skill -p demo")
     _args_skills(s)
 
     s = add("job", "run a routine, a deploy or a data fetch now (koi get jobs lists them): run NAME",

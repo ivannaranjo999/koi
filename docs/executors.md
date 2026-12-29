@@ -3,8 +3,8 @@
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
 Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `gemini` (Google Gemini CLI), `local-ai` (the
 Codex CLI on your own OpenAI-compatible server), and the stage-only `command` (no AI).
-Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` for
-the project, `koi workflow edit --stage ID --tool NAME` for one stage.
+Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi set config tool codex` for
+the project, `koi set workflow --stage ID tool=NAME` for one stage.
 
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
@@ -157,7 +157,7 @@ models:
     codex: {small: NAME, medium: NAME, large: NAME}
 ```
 
-or `koi config set models.tools.codex.small NAME`. Routing, escalation, a stage's `model:` and fallback runs then use these
+or `koi set config models.tools.codex.small NAME`. Routing, escalation, a stage's `model:` and fallback runs then use these
 names, and koi learns from Codex runs apart from Claude's; learning needs three different names. A tier you leave out uses
 Codex's default. A ticket or role `model` may be a tier (`large` = the tool's large model) or a name, passed as written
 (a Claude name such as `opus` is left out). Older configs that put Codex names in `models.small|medium|large` still work
@@ -179,10 +179,10 @@ run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
 - **Login:** create a fine-grained personal access token on GitHub with the permission "Copilot Requests" and add it as
   `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`. It is passed by name. koi cannot use the login the CLI keeps
   on your machine, and it never gives a run your `GITHUB_TOKEN`, which has rights on the repository.
-- **Use it:** `koi config set tool copilot`, `koi config set fallback_tool copilot` or
-  `koi workflow edit --stage ID --tool copilot`; for Docker add it to the image: `koi system image build --tools claude,copilot`.
+- **Use it:** `koi set config tool copilot`, `koi set config fallback_tool copilot` or
+  `koi set workflow --stage ID tool=copilot`; for Docker add it to the image: `koi system image build --tools claude,copilot`.
 - **Models:** without a name Copilot picks its default model (`copilot default` in the run row). Name one per tier with
-  `koi config set models.tools.copilot.small NAME` (also `medium`, `large`). Names are passed as written, `claude-...` too,
+  `koi set config models.tools.copilot.small NAME` (also `medium`, `large`). Names are passed as written, `claude-...` too,
   because Copilot serves Claude models under its own names; only the bare `haiku`, `sonnet`, `opus` and `fable` are left out.
 - **Usage:** billing is `subscription`: runs use the premium requests of your Copilot plan. koi cannot read what is left and records
   cost 0, and only the tokens the CLI reports. Cap the runs with `tool_limits: {copilot: {runs_per_day: 20}}`.
@@ -207,10 +207,10 @@ run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
   `GOOGLE_GENAI_USE_GCA=true`. When both are there, the key is used. The terms of your Google account apply to these runs.
 - **Expired login:** a run cannot save a refreshed Google login. When runs fail at the login, run `gemini` on this machine
   again, or use a key.
-- **Use it:** `koi config set tool gemini`, `koi config set fallback_tool gemini` or
-  `koi workflow edit --stage ID --tool gemini`; for Docker add it to the image: `koi system image build --tools claude,gemini`.
+- **Use it:** `koi set config tool gemini`, `koi set config fallback_tool gemini` or
+  `koi set workflow --stage ID tool=gemini`; for Docker add it to the image: `koi system image build --tools claude,gemini`.
 - **Models:** without a name Gemini picks its default model (`gemini default` in the run row). Name one per tier with
-  `koi config set models.tools.gemini.small NAME` (also `medium`, `large`). Claude names are left out.
+  `koi set config models.tools.gemini.small NAME` (also `medium`, `large`). Claude names are left out.
 - **Usage:** tokens come from the `stats` of the last event; `input_tokens` includes the cached ones. The CLI reports no cost, so
   koi records 0 and a budget in dollars cannot stop these runs, although Google bills a paid key. Cap them with
   `tool_limits: {gemini: {runs_per_day: 20}}`. A quota error holds the tool like any usage limit.
@@ -236,11 +236,11 @@ local:
   wire_api: responses                   # responses | chat (only old Codex versions)
 ```
 
-Set the model first (`koi config set local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
-- **Main tool:** `koi config set tool local-ai`.
+Set the model first (`koi set config local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
+- **Main tool:** `koi set config tool local-ai`.
 - **Fallback while Claude is paused:** `fallback_tool: local-ai`, limited by `fallback_stages` and
   `fallback_max_complexity`; `risk: sensitive` tickets never fall back.
-- **Chosen stages:** `koi workflow edit --stage ID --tool local-ai`.
+- **Chosen stages:** `koi set workflow --stage ID tool=local-ai`.
 
 Good to know:
 - Every local-ai run uses `local.model`, unless `models.tools.local-ai.<tier>` names another model of the same server

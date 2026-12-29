@@ -48,10 +48,10 @@ Look (no permission question):
 Change things, or not pre-approved (Claude Code asks the human first):
 
 - `koi idea "..."` (the same as `koi create ticket "..."`): give the team an idea or, with `--bug`, a bug.
-- `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
-- `koi rule add RULE "TEXT"`, `koi rule edit RULE "TEXT"`, `koi rule rm RULE`: change the house rules.
-- `koi workflow preset PRESET`, `koi mcp assign STAGE SERVER`: pipeline, tools.
-- `koi workflow set --from -`, `koi role set ROLE --from -` (see "Change the workflow" below): replace the workflow or a role's prompt with the text on
+- `koi set config KEY VALUE`, `koi set config KEY --default`: change a setting.
+- `koi create rule RULE "TEXT"`, `koi set rule RULE "TEXT"`, `koi delete rule RULE`: change the house rules.
+- `koi set workflow PRESET`, `koi mcp assign STAGE SERVER`: pipeline, tools.
+- `koi set workflow --from -`, `koi set role ROLE --from -` (see "Change the workflow" below): replace the workflow or a role's prompt with the text on
   standard input. Start from `koi get workflow -o yaml` or `koi get role ROLE` and keep what is not changed.
 - `koi skill add PATH|ADDRESS`, `koi skill assign ROLE NAME...`, `koi skill rm NAME`: the skills, see below.
 - `koi approve T-3 [ITEM]`, `koi answer T-3 "..."`: only the human gives the OK and the answers. Show them the item first
@@ -72,7 +72,7 @@ Only the human can run these, on their computer (here koi refuses and prints the
 - `koi init` in the repository's folder: set up an existing or empty repository, then a chat with you.
 - `koi project new NAME --idea "..."`, `koi project add PATH`: a new project, an existing repository without a chat.
 - `koi mcp test`, `koi job run NAME`, setting a secret, and `edit` commands that open an editor
-  (use `koi config set`, `koi workflow set`, `koi role set` or `koi workflow edit --stage ID --tool NAME` instead).
+  (use `koi set config`, `koi set workflow`, `koi set role` or `koi set workflow --stage ID tool=NAME` instead).
 
 ## Where things are
 
@@ -99,16 +99,16 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - Setup: read the settings (`koi -p NAME get config -a`) and the repository (CLAUDE.md or AGENTS.md, package.json,
   pyproject.toml, Makefile, CI files, deploy/ scripts, .env.example), go through the places, show every change
   as a list, and make them after the human's yes. End with `koi -p NAME get config` and a short summary.
-- Commands: `koi -p NAME config set commands.verify VALUE`.
+- Commands: `koi -p NAME set config commands.verify VALUE`.
 - Data koi found: `koi -p NAME describe todo DATA A1`, then `koi -p NAME approve DATA A1 --yes` or
   `koi -p NAME delete todo DATA A1` (no data).
 - Notes outside the repository (a vault, a style guide):
-  `koi -p NAME config set knowledge.sources "[{path: ~/vault, read_first: [Brief.md]}, ~/notes/style.md]"` sets the
+  `koi -p NAME set config knowledge.sources "[{path: ~/vault, read_first: [Brief.md]}, ~/notes/style.md]"` sets the
   whole list, so keep the entries that are there. Each agent run gets a copy of the text notes and reads the
   `read_first` files before it works; the originals never change. You cannot see these folders: ask the human for the
   path and the file names, and let them run `koi -p NAME doctor` on their computer to check. See `/opt/koi/docs/knowledge.md`.
 - "Add a rule": look at `koi -p NAME get rules`, propose a short name (lower case letters, digits, `-`) and one clear
-  sentence, and after the human's yes run `koi -p NAME rule add RULE "TEXT"` (`rule edit RULE "TEXT"`, `rule rm RULE`).
+  sentence, and after the human's yes run `koi -p NAME create rule RULE "TEXT"` (`rule edit RULE "TEXT"`, `rule rm RULE`).
   At most 20 rules, because every agent run reads them all: only rules that hold for the whole project. A rule for
   one part of the code belongs in the repository's CLAUDE.md or AGENTS.md. Rules apply from the next run.
 - "Which skills do I have and who uses them?": run `koi get skills` and answer with a short table: skill, who uses it, runs
@@ -134,9 +134,9 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   (`koi -p NAME describe todo RULES RULE`). After their yes run `koi -p NAME approve RULES RULE --yes`; after their no
   `koi -p NAME delete todo RULES RULE`, and no agent can propose that name again. Never decide this yourself.
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
-  the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
+  the human's computer. Propose the text; the human adds it with `koi -p NAME edit config` on their computer.
 - Data on another machine (for example over ssh): the sources are settings (`data.remote`, see
-  `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
+  `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME edit config` on their computer.
   koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
   copy may hold personal data: propose a command that exports only what agents need.
   Each source is the job `data-SOURCE` (`koi -p NAME describe job data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
@@ -152,18 +152,18 @@ before and after, and says yes, before anything is saved:
    between needs the `on_pass` of the stage before it pointed at it, and its own `on_pass` at the next one.
 2. A new role comes first, because `workflow set` refuses a role that does not exist. Pick a name that is not in
    `koi -p NAME get roles`, write its text (examples: "Your own stages and roles" in `/opt/koi/docs/workflow.md`), show it,
-   and after the human's yes save it with `koi -p NAME role set ROLE --from -`. No stage uses it yet.
-3. Preview the new list: `koi -p NAME workflow set --from - --dry-run`. It runs every check and saves nothing.
+   and after the human's yes save it with `koi -p NAME set role ROLE --from -`. No stage uses it yet.
+3. Preview the new list: `koi -p NAME set workflow --from - --dry-run`. It runs every check and saves nothing.
 4. Show the human the steps before and after from that output, also what is under "also changed", and ask.
 5. Only after their yes run the same command with the same text, without `--dry-run`.
 
-Back to the workflow koi ships: `koi -p NAME workflow preset default --dry-run`, show before and after, ask, then
-`koi -p NAME workflow preset default`. Role files stay; they do nothing without a stage.
+Back to the workflow koi ships: `koi -p NAME set workflow default --dry-run`, show before and after, ask, then
+`koi -p NAME set workflow default`. Role files stay; they do nothing without a stage.
 When tickets sit in a stage that goes away koi refuses: ask where they go and add `--move-to STAGE` to both commands.
 
 "Your OK" for design changes: tickets of the role `uiux`, and tickets whose agent marked them as a
 design change, wait after the review until the human says OK. Screenshots alone do not count.
-On: `koi -p NAME workflow preset design`; off: `koi -p NAME workflow preset default`; preview, show and ask first, as above.
+On: `koi -p NAME set workflow design`; off: `koi -p NAME set workflow default`; preview, show and ask first, as above.
 Both replace the whole workflow. If `koi -p NAME get workflow` says `custom`, add or remove only the approve stage in the
 human's own list (steps 1 to 5; example: "Approval gates" in `/opt/koi/docs/workflow.md`). Only the human gives the OK.
 

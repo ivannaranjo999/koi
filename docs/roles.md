@@ -8,10 +8,10 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`u
 
 - `koi get roles`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
 - `koi get role NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
-- `koi role set NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
-- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi describe role NAME` shows that gap.
+- `koi set role NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
+- `koi edit role NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi describe role NAME` shows that gap.
 - `koi describe role NAME`: where the text comes from, the stages that use it, and how the project's file differs from the built-in.
-- `koi role reset NAME`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
+- `koi set role NAME --default`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
 
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
@@ -42,10 +42,10 @@ koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`).
 House rules are a project's own short list of rules that cut across the code, for example "one function builds each user-facing text; views only render it". Every agent run reads them, and the reviewer checks each diff against them.
 
 ```sh
-koi rule add one-text-builder "One function builds each user-facing text; views only render it."
+koi create rule one-text-builder "One function builds each user-facing text; views only render it."
 koi get rules
-koi rule edit one-text-builder "One function builds each text a person reads."
-koi rule rm one-text-builder
+koi set rule one-text-builder "One function builds each text a person reads."
+koi delete rule one-text-builder
 ```
 
 - **The list** is `~/.koi/projects/<n>/house-rules.md`, one rule per line as `- name: text`. You can edit it by hand and add headings or notes: koi keeps those lines and does not show them to agents. A `- ` line that is not a good rule is skipped, never stops a run, and `koi get rules` names it (on stderr).
@@ -143,7 +143,7 @@ A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no A
 - its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
 - it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
 
-To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
+To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi set config skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
 
 ### Who gets a skill, and is it used: `koi get skills`
 
@@ -182,7 +182,7 @@ Every ticket records who asked for it as `requested_by: "Name <email>"` in its f
 
 `git.commit_identity` (`human-author` default, `koi-author`, `off`) decides who authors commits: `human-author` makes the requester the author (or `git.co_author`, or the repo's git user, when a ticket has none) with `Co-authored-by: koi <koi@localhost>`; `koi-author` keeps koi as author and credits the requester as co-author (the pre-0.3.3 behaviour); `off` adds no credit. It applies to agent commits (the container gets `GIT_AUTHOR_*` = the human, `GIT_COMMITTER_*` stay koi), merge commits, hotfix merges and merge-back. The `Release vX` commit is authored by the project human (the repo's git identity, i.e. whoever runs `koi release`) with koi and every requester of the released tickets as co-authors, once each. Without any git identity koi stays the author, nothing is invented. Old tickets without `requested_by` use the repo's git identity; history is never rewritten. The only emails that appear are from git config, settings, or `koi@localhost`. Helpers live in `coauthor.py`.
 
-`git.co_author` is also the project's human, used when a ticket has no requester, and overrides the credit, machine-wide (`koi config set git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. 
+`git.co_author` is also the project's human, used when a ticket has no requester, and overrides the credit, machine-wide (`koi set config git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. 
 
 Every commit koi makes for a ticket (agent commits, leftovers, merge commits, conflict resolutions) ends with a blank line and `Co-authored-by: Name <email>`; a release commit lists every requester of the released tickets once. koi is always the committer (`koi <koi@localhost>`); who authors depends on `git.commit_identity`. It works through a `prepare-commit-msg` hook in each scratch workspace using `git interpret-trailers`; a failure there never blocks a commit, and an agent that commits with `--no-verify` skips it (koi's own commits still carry it).
 

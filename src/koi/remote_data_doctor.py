@@ -30,7 +30,7 @@ def _check_source(cfg: Config, store: Store, src: RemoteData) -> list[Check]:
     failure = remote_data.failure(state)
     if failure:
         out.append(_warn(src, f"the last fetch failed: {failure.get('result') or 'no reason recorded'}",
-                         f"fix the command with `koi config edit`, then `koi job run {PREFIX}{src.name}`"))
+                         f"fix the command with `koi edit config`, then `koi job run {PREFIX}{src.name}`"))
     if state.get("fetched") and remote_data.seconds_since(state["fetched"]) > 2 * src.every_hours * 3600:
         out.append(_warn(src, f"the copy is older than {2 * src.every_hours} h (every_hours is {src.every_hours})",
                          f"koi fetches only while it runs (`koi up`); see `koi describe job {PREFIX}{src.name}`"))

@@ -36,7 +36,7 @@ First give koi the AI you use; you need only one of them:
 | **Codex** | run `codex login`, or add `OPENAI_API_KEY=...` to `~/.koi/config/secrets.env` |
 | **GitHub Copilot** | add `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`: a fine-grained GitHub token with the permission "Copilot Requests" ([details](docs/executors.md#copilot-specifics)) |
 | **Gemini** | add `GEMINI_API_KEY=...` to `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google ([details](docs/executors.md#gemini-specifics)) |
-| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi config set local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
+| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi set config local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
 
 Then, whichever you chose:
 
@@ -60,7 +60,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 - **The builder is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits ([when an agent asks you](docs/workflow.md#when-an-agent-asks-you)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once the review and the tests of the merged code pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the builder) and releases are tagged for you ([merging](docs/merging.md)).
-- **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi config set architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
+- **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi set config architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
 - **No AI in the coordinator.** Plain code does the scheduling, git work and budgets.
 
 ## Documentation

@@ -3,7 +3,7 @@
 Servers live in `mcp.servers` of the project file (`-p NAME`) or, without -p, under `defaults:` in config/koi.yaml
 (machine-wide). Edits go through koi.yamledit so comments survive. Secret VALUES go only to `secrets.env`
 (machine-wide) or `projects/<n>.env`, mode 600; they are asked with a hidden prompt (or `--secret-from-env`)
-and never printed or put in yaml. Assigning a `writes_outside_repo` server to a stage needs human approval.
+and never printed or put in yaml. A stage gets its servers with `koi set workflow --stage ID mcp=A,B` (`commands/stage_set.py`).
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from koi import (
 )
 from koi.kai import inside
 
-ACTIONS = ("add", "edit", "remove", "enable", "disable", "assign", "import", "test")
+ACTIONS = ("add", "edit", "remove", "enable", "disable", "import", "test")
 
 
 def _path(scope: str) -> list[str]:
@@ -255,7 +255,7 @@ def cmd_remove(args) -> int:
         used = _users(name, p)
         if used:
             raise cli_scope.fail(f"{name} is assigned to stage(s) {', '.join(used)} of project {p}; unassign first "
-                        f"(`koi mcp assign STAGE ... -p {p}` without {name})")
+                        f"(`koi set workflow --stage STAGE mcp=... -p {p}` without {name})")
     _write(scope, pname, [*_path(scope), name], delete=True)
     print(f"removed {name}. Secret values in the .env files are left as they are.")
     return 0
@@ -295,8 +295,8 @@ def run(args) -> int:
         cli._missing(getattr(args, "cmd", None) or "mcp", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
     if args.action == "test":
         return mcp_health_cli.cmd_test(args)
-    if args.action in ("assign", "import"):
-        from koi import mcp_assign_cli, mcp_import_cli  # they import this module
+    if args.action == "import":
+        from koi import mcp_import_cli  # it imports this module
 
-        return (mcp_assign_cli.cmd_assign if args.action == "assign" else mcp_import_cli.cmd_import)(args)
+        return mcp_import_cli.cmd_import(args)
     return globals()[f"cmd_{args.action}"](args)
