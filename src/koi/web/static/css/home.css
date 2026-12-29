@@ -1,4 +1,4 @@
-/* ---------- Summary (T-478, T-564): Needs you, Next, Done today; the idea box of the Pond; new project ---------- */
+/* ---------- Summary: Needs you, Next, Done today; the idea box of the Pond; new project ---------- */
 .home{display:flex;flex-direction:column;gap:20px;min-width:0}
 .home h2{font-size:var(--fs-xl);margin:0 0 10px}
 .home .card{margin:0;min-width:0}

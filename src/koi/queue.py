@@ -1,4 +1,4 @@
-"""The queue reason contract (T-329): why a ticket is not started now, and the per-tick queue snapshot.
+"""The queue reason contract: why a ticket is not started now, and the per-tick queue snapshot.
 
 Pure, stdlib only, no AI. Every rule that orders, holds, skips or limits a start records a `Reason` for the
 tick it applies (`Engine._hold`); the engine then builds `snapshot(...)` and saves it under store key `queue`.
@@ -264,7 +264,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     changes = limits.get("changes_at")
     if main and main["code"] == "ai_outage" and not top:
         changes = min((str(r.data["until"]) for r in reasons.all() if r.code == "ai_outage"), default=changes)
-    if main:  # T-377: `text` is the short headline of koi status, `detail` keeps the numbers and the setting
+    if main:  # `text` is the short headline of koi status, `detail` keeps the numbers and the setting
         limit = limit or {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
         n, cap = slots, mx
         if main["code"] in ("no_slot", "agents_total"):  # these count their own scope (all projects of one budget)

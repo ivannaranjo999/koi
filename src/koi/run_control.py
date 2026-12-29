@@ -1,4 +1,4 @@
-"""Restart one running agent for a person (T-525): the dashboard asks, the supervisor calls `restart`.
+"""Restart one running agent for a person: the dashboard asks, the supervisor calls `restart`.
 
 Stopping one is no action of its own: it is pausing its ticket (`ops.pause`, `koi.person_stop`)."""
 

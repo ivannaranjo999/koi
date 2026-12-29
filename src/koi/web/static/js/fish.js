@@ -1,4 +1,4 @@
-// ---- The pond's koi (T-563): where they swim and how they are drawn on a 2D canvas. One fish per running agent;
+// ---- The pond's koi: where they swim and how they are drawn on a 2D canvas. One fish per running agent;
 // the look and the first place come from its key, so they stay. Nothing here runs by itself (pondloop.js).
 const FISH_SHAPE = [.42,.74,.93,1,1,.96,.88,.77,.65,.53,.42,.32,.24,.18];  // half width along the spine, nose to tail
 const FISH_LOOKS = [

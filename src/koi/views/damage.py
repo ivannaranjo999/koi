@@ -1,4 +1,4 @@
-"""The damage tables of `koi cost` (per ticket and per model) and `koi models` (per model), T-390."""
+"""The damage tables of `koi cost` (per ticket and per model) and `koi models` (per model)."""
 from __future__ import annotations
 
 from koi.textfmt import section, table, width

@@ -1,4 +1,4 @@
-"""The check of a new agent image before koi uses it: every CLI starts in its new version and every model answers (T-434).
+"""The check of a new agent image before koi uses it: every CLI starts in its new version and every model answers.
 
 The prompts run through the executor's own command line (`ctx/run.sh`), so an update that drops a flag koi needs
 fails here and not in a ticket."""

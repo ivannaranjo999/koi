@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import Any
 from koi import agent_output, arch_review, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders, run_recovery, skill_runs
+from koi import (
+    executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders,
+    run_recovery, skill_runs, gitcore, gitworkspace,
+)
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -68,11 +71,11 @@ class RunsMixin:
             self.store.event("mcp_usage_error", f"run {run['id']}: {e}", run["ticket_id"])
 
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
-        """Process an ended run. Its repo copy and home are removed on every ending, also after an error (T-399)."""
+        """Process an ended run. Its repo copy and home are removed on every ending, also after an error."""
         try:
             with self._holding_person():  # a person may close the ticket while its run is processed
                 self._process_run(run, interrupted, timed_out, lost)
-        except Exception as e:  # T-376: a finished run is never dropped
+        except Exception as e:  # a finished run is never dropped
             self._finish_error(run, e)
         finally:
             self._finishing = self.board.handoff_twin = None
@@ -229,7 +232,7 @@ class RunsMixin:
         try:
             return gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", cwd=self.cfg.repo, check=False).strip() \
                 or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
-        except gitops.GitError:
+        except gitcore.GitError:
             return ""
 
     def _record_extras(self, run, t: Ticket, result: dict) -> None:
@@ -243,9 +246,9 @@ class RunsMixin:
         """Commit what the agent left and copy its branch into the host repo."""
         repo, tid = Path(run["workdir"]) / "repo", run["ticket_id"]
         try:
-            gitops.commit_leftovers(repo, f"{tid}: work in progress ({run['role']}, run {run['id']})")
-            gitops.harvest(self.cfg.repo, repo, branch)
-        except gitops.GitError as e:
+            gitworkspace.commit_leftovers(repo, f"{tid}: work in progress ({run['role']}, run {run['id']})")
+            gitworkspace.harvest(self.cfg.repo, repo, branch)
+        except gitcore.GitError as e:
             self.notify(f"{tid}: could not save branch {branch}: {e}", tid, kind="error")
 
     def _finish_error(self, run, e: Exception) -> None:
@@ -368,7 +371,7 @@ class RunsMixin:
             self.runner.cleanup(run["handle"] or "")
         except Exception as e:  # e.g. Docker is gone: the copies are removed all the same
             self.store.event("cleanup_error", f"run {run['id']}: {type(e).__name__}: {e}", run["ticket_id"])
-        if run["workdir"]:  # `data` and `repo` hold copies of real data (T-419)
+        if run["workdir"]:  # `data` and `repo` hold copies of real data
             mount_copy.remove_run_copies(Path(run["workdir"]), RUN_COPIES)
 
     def sweep_run_copies(self) -> None:

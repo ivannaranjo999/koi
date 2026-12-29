@@ -1,4 +1,4 @@
-// ---- Glance look (docs/glance.md, T-491): the usage bar, the wait word and the short agent line. Pure DOM and CSS.
+// ---- Glance look (docs/glance.md): the usage bar, the wait word and the short agent line. Pure DOM and CSS.
 // The words come from the server fields `short`, `state`, `word` and `why`; this file holds no word list. An older
 // snapshot without them falls back to the title. The symbols are decoration: a word or number is always beside them.
 function mark(sym){ return el("span",{class:"gsym","aria-hidden":"true"}, sym); }

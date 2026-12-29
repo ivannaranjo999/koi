@@ -1,6 +1,6 @@
 """Terminal output for the koi CLI: docker-style tables, one time format, plain ASCII wherever output is not a terminal.
 
-Rules (T-383, T-486): pipes, non-UTF-8 terminals and `TERM=dumb` get plain ASCII: no icons, emoji, arrows, middle dots
+Rules: pipes, non-UTF-8 terminals and `TERM=dumb` get plain ASCII: no icons, emoji, arrows, middle dots
 or typographic dashes. On a UTF-8 terminal (`symbols()`) the symbols and bars of docs/glance.md are allowed, always next
 to their word or number. Lists are tables with UPPERCASE headers, columns two spaces apart, numbers right-aligned, long
 text cut with "..." or wrapped so a line fits the width, ids and numbers whole, no trailing spaces; times are local

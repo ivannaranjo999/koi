@@ -1,4 +1,4 @@
-"""`koi mcp assign`: set a stage's MCP servers (split from mcp_cli.py, T-371). Shared helpers are called as `mcp_cli._x`."""
+"""`koi mcp assign`: set a stage's MCP servers (split from mcp_cli.py). Shared helpers are called as `mcp_cli._x`."""
 from __future__ import annotations
 
 import copy
@@ -24,12 +24,13 @@ def _materialize(wf: w.Workflow, raw) -> list[dict]:
 
 
 def cmd_assign(args) -> int:
-    from koi import cli, mcp_cli
+    from koi import mcp_cli
+    from koi.commands import config_cmd
 
     pname = getattr(args, "project", None)
     if not pname:
         try:
-            pname = cli._project_name(args)
+            pname = config_cmd._project_name(args)
         except Exception:
             raise mcp_cli._fail("koi mcp assign STAGE [SERVER ...]: needs a project (-p NAME or run inside its repo): "
                         "stages belong to the project's workflow")
@@ -83,5 +84,5 @@ def cmd_assign(args) -> int:
     if text == target.read_text():
         print("unchanged (already that assignment)")
         return 0
-    cli._changed(settings.write_file("project", pname, text), None, "project")
+    config_cmd._changed(settings.write_file("project", pname, text), None, "project")
     return 0

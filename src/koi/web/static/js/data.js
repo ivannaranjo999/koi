@@ -1,11 +1,11 @@
-// ---- Data for agents (T-422): DATA rows in Needs you.
+// ---- Data for agents: DATA rows in Needs you.
 // Paths and reasons come from agents: they only ever go in through el() as text nodes, never innerHTML.
 const dataUrl = (project, verb) => `/api/data/${encodeURIComponent(project)}/${verb}`;
 
 // Needs you. Ticks and the open list of a proposal survive the 4 s refresh in DATA_OPEN.
 const DATA_OPEN = new Map();
 const FETCH_OPEN = new Set();
-// A failed fetch of data.remote (T-498). Fetch again queues a request; the running koi fetches.
+// A failed fetch of data.remote. Fetch again queues a request; the running koi fetches.
 function fetchNeedRow(a){
   const key = a.project+" "+a.id, name = `${a.source} of ${a.project}`, busy = a.fetching ? "fetching" : a.queued ? "queued" : "";
   const post = async verb => {

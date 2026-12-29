@@ -1,4 +1,4 @@
-"""What an item of "Needs you" blocks (T-188): other tickets, a split parent, the next release, or nothing.
+"""What an item of "Needs you" blocks: other tickets, a split parent, the next release, or nothing.
 
 Pure: it reads the tickets and koi's last release check, never git, so the dashboard container (which has no
 repository) gives the same answer as the CLI.

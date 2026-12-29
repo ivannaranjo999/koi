@@ -63,7 +63,7 @@ def _short(rep: dict) -> str:
 
 
 def _effort(rep: dict, all_rows: bool) -> list[str]:
-    """Success, sent-back runs, cost and tokens per thinking effort level (T-393)."""
+    """Success, sent-back runs, cost and tokens per thinking effort level."""
     shown = [r for r in rep["rows"] if all_rows or r["judged"]]
     if not shown:
         return []
@@ -85,7 +85,7 @@ def _usd(v, sign: bool = False) -> str:
 
 
 def _quality_bias(rep: dict) -> str:
-    """The setting and what it is expected to cost compared with `quality_bias: cost` (T-388)."""
+    """The setting and what it is expected to cost compared with `quality_bias: cost`."""
     title = f"Quality bias: {rep['bias']} (models.quality_bias)"
     if rep["bias"] == "cost":
         return section(title, "quality_bias is cost: cheapest good-enough models (no change)")
@@ -114,7 +114,7 @@ def _build_result(b: dict) -> str:
 
 
 def _builds(rep: dict) -> list[str]:
-    """Per tool: medium builds by the model that started them, cost of the whole ticket (T-582)."""
+    """Per tool: medium builds by the model that started them, cost of the whole ticket."""
     out = []
     for b in rep.get("builds") or []:
         groups = b["groups"]

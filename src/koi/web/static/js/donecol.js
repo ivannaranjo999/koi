@@ -1,4 +1,4 @@
-// ---- Board, Done column (T-180): done and dropped tickets, newest closed first, more as you scroll down.
+// ---- Board, Done column: done and dropped tickets, newest closed first, more as you scroll down.
 // The column stays in the page across the board's refreshes. A refresh only brings the counts and `rev`; the cards are
 // asked for again only when `rev` changed (a ticket was closed, put back or edited), and unchanged cards stay as they are.
 const DONE_PAGE = 20, DONE_MAX = 100;  // DONE_MAX: the most the server sends at once (api_closed.MAX_PAGE)

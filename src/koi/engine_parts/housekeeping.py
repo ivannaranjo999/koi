@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from koi import overhead
-from koi import brain as brain_mod
+from koi import brain_log
 from koi import brainmaint, data_requests, datadetect, skeleton
 from koi import gitops, routines
 from koi.background import BackgroundPool
@@ -18,7 +18,7 @@ class HousekeepingMixin:
     _data_pool: BackgroundPool | None = None  # own worker: walking a huge folder must not hold a merge check
     _data_day = ""  # the day data_tick last looked for the project's data
 
-    # ------------------------------------------------------------ data for agents (T-421)
+    # ------------------------------------------------------------ data for agents
     def _data_submit(self, key: str, fn) -> None:
         if self._data_pool is None:
             self._data_pool = BackgroundPool(1)
@@ -62,7 +62,7 @@ class HousekeepingMixin:
 
     def build_digest(self, now: dt.datetime | None = None):
         from koi import digest
-        from koi.cli import _digest_usage
+        from koi.commands.reports import _digest_usage
         try:
             usage = _digest_usage()
         except Exception:
@@ -116,7 +116,7 @@ class HousekeepingMixin:
         since = (now - dt.timedelta(days=7)).isoformat()
         line = overhead.weekly_line(overhead.report(self.store, self.board, since, repo=self.cfg.repo))
         if line:
-            brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
+            brain_log.record_note(self.cfg.brain_dir, line, now.date().isoformat())
         self.store.set("overhead_weekly_at", now.isoformat())  # after the write: a failed write retries
         routines.report(self, "weekly_overhead", True, "overhead line written" if line else "nothing to report")
         return bool(line)

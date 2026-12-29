@@ -1,4 +1,4 @@
-// ---- Gates and failed deploys (T-466): "waits for your OK" rows with screenshots, and deploys to try again.
+// ---- Gates and failed deploys: "waits for your OK" rows with screenshots, and deploys to try again.
 // Titles, checklists, file names and logs come from agents: they only go in through el() as text nodes.
 // What the person typed per gate survives the 4 s refresh and is shared by Needs you and the ticket view.
 const GATE_DRAFTS = new Map(), DEPLOY_OPEN = new Set();

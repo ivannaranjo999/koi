@@ -1,4 +1,4 @@
-"""Does a thinking effort level pay off (T-393)? Success, sent-back runs, cost and tokens per level, no AI.
+"""Does a thinking effort level pay off? Success, sent-back runs, cost and tokens per level, no AI.
 
 Levels are compared with `default` for the same role, size, risk and model only. koi suggests, a person decides."""
 

@@ -1,4 +1,4 @@
-"""`koi skill add`: copy a skill from a local folder or from GitHub into config/skills/ (T-243, T-534).
+"""`koi skill add`: copy a skill from a local folder or from GitHub into config/skills/.
 
 A skill from GitHub steers the agents with its text, so a person sees it first: in a terminal koi shows it and asks.
 Without a terminal (kAI) it shows it, copies nothing, and names the command for after the yes; that command holds the

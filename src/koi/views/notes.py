@@ -1,4 +1,4 @@
-"""What each ticket does or waits for, as one symbol and one short word, for `koi status` and `koi ls` (T-487).
+"""What each ticket does or waits for, as one symbol and one short word, for `koi status` and `koi ls`.
 
 The words come from `koi.glance`. The long sentences stay in `koi ls --json` (`commands.tickets._queue_notes`)."""
 from __future__ import annotations

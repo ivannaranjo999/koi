@@ -1,11 +1,11 @@
-"""`koi mcp usage [NAME] [--period ...] [--json]` (T-373)."""
+"""`koi mcp usage [NAME] [--period ...] [--json]`."""
 
 from __future__ import annotations
 
 import json
 import sys
 
-from koi import mcp_report, ops
+from koi import mcp_report, ops_cost
 from koi.store import Store
 
 
@@ -18,7 +18,7 @@ def cmd_usage(args) -> int:
         return 2
     name = names[0] if names else None
     period = getattr(args, "period", None) or "week"
-    since = ops.period_start(period).isoformat()
+    since = ops_cost.period_start(period).isoformat()
     cfg = cli._cfg(args)
     store = Store(cfg.db_path)
     rep = mcp_report.report(store, since, server=name)

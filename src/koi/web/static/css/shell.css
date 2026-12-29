@@ -1,4 +1,4 @@
-/* ---------- top bar, footer and Phone dialog (T-477) ---------- */
+/* ---------- top bar, footer and Phone dialog ---------- */
 header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px)}
 .brand{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-family:var(--serif);font-weight:400;font-size:var(--fs-2xl);color:var(--text);text-decoration:none}
 .brand .koi-logo svg{display:block;width:28px;height:28px}

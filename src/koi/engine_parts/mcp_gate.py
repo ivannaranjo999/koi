@@ -1,4 +1,4 @@
-"""MCP gate of Engine (T-369): no run starts against a down MCP server; background health checks; notices.
+"""MCP gate of Engine: no run starts against a down MCP server; background health checks; notices.
 
 Probes run only in `self.background` (key `mcp:<server>`), never in the engine thread.
 """

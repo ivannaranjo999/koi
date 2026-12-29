@@ -63,7 +63,7 @@ class StateMixin:
             return None
 
     def speed_facts(self) -> dict:
-        """What `ops.speed_sentence` needs besides the gate (T-299): agents running, the ceiling, pause, file cap."""
+        """What `ops.speed_sentence` needs besides the gate: agents running, the ceiling, pause, file cap."""
         engines = list(self.engines.values())
         return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
                 "uncapped": self.ceiling(clamp=False),
@@ -91,7 +91,7 @@ class StateMixin:
         return cap if isinstance(cap, int) and cap > 0 else None
 
     def ceiling(self, clamp: bool = True) -> int:
-        """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
+        """Most agents koi may run at once across every project: each project's max_parallel, summed;
         the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all
         (skipped with clamp=False)."""
         sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]

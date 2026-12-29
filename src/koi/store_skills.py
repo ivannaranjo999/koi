@@ -1,4 +1,4 @@
-"""SQLite table and methods for the skills each run got (T-534); mixed into `Store`."""
+"""SQLite table and methods for the skills each run got; mixed into `Store`."""
 
 from __future__ import annotations
 

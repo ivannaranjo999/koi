@@ -1,4 +1,4 @@
-"""`data.remote`: how koi fetches a copy of data that lives on another machine (T-496). Pure, no AI, runs nothing.
+"""`data.remote`: how koi fetches a copy of data that lives on another machine. Pure, no AI, runs nothing.
 
 The commands run on the host with the user's own keys, so only a person sets them, in the project's own file:
 agents, one-click actions and the dashboard are refused (`REFUSAL`) and machine-wide defaults are ignored.

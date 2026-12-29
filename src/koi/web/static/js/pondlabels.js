@@ -1,4 +1,4 @@
-// ---- Where the pond's labels go (T-563). Pure: boxes in, places out. Labels never cover each other or the text.
+// ---- Where the pond's labels go. Pure: boxes in, places out. Labels never cover each other or the text.
 const LABEL_GAP = 4;
 function labelFree(x, y, w, h, taken){
   const e = .01;

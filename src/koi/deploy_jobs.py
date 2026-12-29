@@ -1,4 +1,4 @@
-"""Deploys seen as jobs (`deploy-<env>`): list rows, history, "deploy it" requests and open failures (T-462).
+"""Deploys seen as jobs (`deploy-<env>`): list rows, history, "deploy it" requests and open failures.
 
 Only reads the state `koi.deploys` keeps and queues requests: the running koi does the deploying, so nothing here
 starts a process. A dismissed failure has its own store key, because only the running koi may write the state.

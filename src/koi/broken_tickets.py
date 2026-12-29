@@ -1,4 +1,4 @@
-"""Ticket files koi cannot use: why, where and how to fix them (T-397). Pure, no board import."""
+"""Ticket files koi cannot use: why, where and how to fix them. Pure, no board import."""
 from __future__ import annotations
 
 from dataclasses import dataclass

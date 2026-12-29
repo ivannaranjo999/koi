@@ -1,4 +1,4 @@
-"""Names and ownership of the containers koi starts (T-458): which container belongs to which job, project and koi
+"""Names and ownership of the containers koi starts: which container belongs to which job, project and koi
 install, and which one an earlier koi process left behind. No engine import.
 
 Ticket ids and run ids repeat between projects, so a name carries a scope (project + a hash of KOI_HOME and the
@@ -133,7 +133,7 @@ def remove_run(own: str, job: str) -> list[str]:
     return names
 
 
-# --- CPU and memory of running containers (T-524) --------------------------------------------------------------
+# --- CPU and memory of running containers --------------------------------------------------------------
 
 _UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4,
           "kib": 1024, "mib": 1024**2, "gib": 1024**3, "tib": 1024**4}

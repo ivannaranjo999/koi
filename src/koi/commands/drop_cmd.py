@@ -1,9 +1,10 @@
-"""`koi drop` and `koi undrop`: say that a ticket will not be done, and take it back (T-201)."""
+"""`koi drop` and `koi undrop`: say that a ticket will not be done, and take it back."""
 from __future__ import annotations
 
 import sys
 
 from koi import cli, drop_ops, dropped, prompt
+from koi.commands import tickets
 from koi.board import CLOSED
 
 
@@ -39,7 +40,7 @@ def cmd_drop(args) -> int:
         msg, ids = drop_ops.drop(store, board, t.id, reason, bool(parts))
     except ValueError as e:
         return _fail(e)
-    print(msg + next((s for i in ids if (s := cli._stops(cfg, board, i))), ""))
+    print(msg + next((s for i in ids if (s := tickets._stops(cfg, board, i))), ""))
     return 0
 
 

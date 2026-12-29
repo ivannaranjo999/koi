@@ -1,4 +1,4 @@
-"""SQLite table and methods for the damage of coding runs (T-390); mixed into `Store`."""
+"""SQLite table and methods for the damage of coding runs; mixed into `Store`."""
 
 from __future__ import annotations
 

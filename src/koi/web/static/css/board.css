@@ -1,9 +1,9 @@
-/* ---------- Board place (T-481): Board, Dependencies and Queue tabs. Layout is pure CSS. ---------- */
-body[data-place=board]{--page-bg:var(--bg2)}  /* T-565: the quiet side of the water, so cards stand out without boxes around them */
+/* ---------- Board place: Board, Dependencies and Queue tabs. Layout is pure CSS. ---------- */
+body[data-place=board]{--page-bg:var(--bg2)}  /* the quiet side of the water, so cards stand out without boxes around them */
 body[data-place=board] main{gap:8px;padding-top:16px}
 body[data-place=board] .placeh{font-size:clamp(32px,4vw,44px);line-height:1.1}
 body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;padding:0;margin-top:0!important}
-#projPanel *,#projPanel *::before,#projPanel *::after{animation:none!important;transition:none!important}  /* T-565: nothing on this place moves */
+#projPanel *,#projPanel *::before,#projPanel *::after{animation:none!important;transition:none!important}  /* nothing on this place moves */
 .tabs{border-bottom:1px solid var(--line)}
 .tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 14px;min-height:var(--tap);color:var(--muted)}
 .tabs button.on{border-color:var(--koi);color:var(--text);font-weight:600}
@@ -22,10 +22,10 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .health li{line-height:1.4;overflow-wrap:anywhere}
 
 /* columns share the width; only the board scrolls sideways, each column scrolls inside itself.
-   A column contains only vertical scrolling: a sideways swipe or shift+wheel over it goes on to the board (T-125) */
+   A column contains only vertical scrolling: a sideways swipe or shift+wheel over it goes on to the board */
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(216px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:24px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .board{background:linear-gradient(90deg,var(--page-bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--line-soft),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
-/* T-565: no box around a column; its serif title and the space beside it hold it together */
+/* no box around a column; its serif title and the space beside it hold it together */
 .col{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .col h3{flex:none;margin:8px 0 12px;font-size:22px;line-height:1.25;color:var(--text);display:flex;justify-content:space-between;align-items:baseline;gap:8px;overflow-wrap:anywhere}
 .col h3>span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -46,12 +46,12 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .tk .needs{font-size:var(--fs-sm);color:var(--muted);margin-top:8px}
 .tk.blk{box-shadow:inset 3px 0 0 var(--bad)}
 .tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
-.tk.done{color:var(--done-text)}  /* T-276: a token colour, not opacity, so done text stays AA */
-/* finished work steps back: titles on the water, a ground only under the pointer (T-565) */
+.tk.done{color:var(--done-text)}  /* a token colour, not opacity, so done text stays AA */
+/* finished work steps back: titles on the water, a ground only under the pointer */
 .col[data-st=done] .tk{background-color:transparent;padding:8px 10px;margin-bottom:2px;color:var(--done-text)}
 .col[data-st=done] .tk:hover{background-color:var(--card2)}
 
-/* tags (T-565): soft tints of their own colour, no outlines. --tint = what the tag means; tests/test_dashboard_design.py
+/* tags: soft tints of their own colour, no outlines. --tint = what the tag means; tests/test_dashboard_design.py
    checks every tint on the card in both themes. */
 #projPanel .tag{--tint:var(--muted);display:inline-block;padding:2px 8px;border:0;border-radius:6px;font-size:var(--fs-sm);line-height:1.5;color:var(--text);background-color:color-mix(in srgb,var(--tint) 8%,var(--card2))}
 #projPanel .tag.auto{font-weight:600;margin-right:2px;white-space:nowrap}
@@ -71,7 +71,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px 24px;align-items:start}
 .dg .col{overflow:visible}
 
-/* board (T-258): the Stage selector shows only on phones */
+/* board: the Stage selector shows only on phones */
 .stagebar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
 .stagebar[hidden]{display:none}
 .stagebar label{font-size:var(--fs-sm);color:var(--muted)}
@@ -96,7 +96,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
   .stagebar select{flex:1;min-width:0}
 }
 
-/* queue tab and Summary card (T-332): palette tokens only; no motion */
+/* queue tab and Summary card: palette tokens only; no motion */
 .qnow{margin:0 0 10px;font-weight:600}
 .qwork{color:var(--info);font-weight:400}
 .qstrip{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:8px}

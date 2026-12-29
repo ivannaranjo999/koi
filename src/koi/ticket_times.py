@@ -1,4 +1,4 @@
-"""Where a ticket's time went: its runs, merges and the waits between them as one list of steps (T-520).
+"""Where a ticket's time went: its runs, merges and the waits between them as one list of steps.
 
 Pure apart from `read`, which only reads the store (no git, so the dashboard's container can use it). The reason of a
 past wait is not stored, so a waiting step says only that nothing ran. `koi show --full` and the ticket view of the

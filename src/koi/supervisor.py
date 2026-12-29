@@ -33,10 +33,10 @@ from koi import budget as budget_mod, config as config_mod, lifecycle, projects 
 from koi import gone, parity, run_control, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
-from koi.supervisor_parts.restart import RESTART_WAIT_MIN, SMOKE_TIMEOUT, RestartMixin, _redact, _run_smoke  # noqa: F401  (re-exported)
+from koi.supervisor_parts.restart import RestartMixin, _run_smoke
 from koi.supervisor_parts.fairness import FairnessMixin, StartOrder
 from koi.supervisor_parts.scheduling import SchedulingMixin
-from koi.supervisor_parts.state_file import StateMixin, pid_path, requests_dir, state_path, submit_request  # noqa: F401  (re-exported)
+from koi.supervisor_parts.state_file import StateMixin, pid_path, requests_dir, state_path
 
 RESTART_EXIT = 75
 # A request file of an older dashboard may still wait: it is answered with the command and changes nothing.
@@ -63,7 +63,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
         self.last_gate_info: dict | None = None  # structured gate for state.json (`gate_info`)
-        self.start_order = StartOrder()  # which project started last: the fair share of free slots (T-519)
+        self.start_order = StartOrder()  # which project started last: the fair share of free slots
         self._known_projects: set[str] = set()
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
@@ -185,7 +185,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         for e in self.engines.values():
             for step, what in e.tick_steps("after"):
                 self._guard(e, step, what)
-            self._guard(e, e.save_queue_snapshot, None)  # last: it describes the tick as it ended (T-329)
+            self._guard(e, e.save_queue_snapshot, None)  # last: it describes the tick as it ended
 
     def _guard(self, e: Engine, fn, activity: str | None = None) -> None:
         name = getattr(getattr(e, "cfg", None), "name", None)

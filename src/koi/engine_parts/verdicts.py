@@ -12,7 +12,7 @@ from koi.engine_parts.common import BUILD_ROLES, MAX_INFRA_FAILURES, run_role
 
 class VerdictsMixin:
     def _decay_floor(self, t: Ticket, role: str) -> None:
-        """A run of `role` succeeded: its kept floor steps one tier down (never stays on inertia, T-290)."""
+        """A run of `role` succeeded: its kept floor steps one tier down (never stays on inertia)."""
         kept = self._floor(t, role)
         if kept is None:
             return
@@ -56,7 +56,7 @@ class VerdictsMixin:
 
     def _count_to_limit(self, t: Ticket, log: str, **count: Any) -> Ticket:
         """Write a count that reached its limit. A later write moves the ticket, so the run being finished notes the new
-        count as its own: after a kill in between koi goes on from there (T-517)."""
+        count as its own: after a kill in between koi goes on from there."""
         def write() -> None:
             self.board.update(t.id, log=log, **count)
             if self._finishing:

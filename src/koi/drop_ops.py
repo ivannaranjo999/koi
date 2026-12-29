@@ -1,4 +1,4 @@
-"""Drop a ticket, put it back, or let a ticket go on without another one (T-201). Shared by the CLI and the dashboard.
+"""Drop a ticket, put it back, or let a ticket go on without another one. Shared by the CLI and the dashboard.
 
 Only the board and the store change here. The coordinator then stops what runs (`engine_parts/person_stops.py`) and puts
 the branch away (`engine_parts/drops.py`). A command that cannot be done raises ValueError and changes nothing."""

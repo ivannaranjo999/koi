@@ -1,4 +1,4 @@
-"""What waits for a person: the one list behind `koi todo`, `koi status`, the digest and the dashboard (T-499).
+"""What waits for a person: the one list behind `koi todo`, `koi status`, the digest and the dashboard.
 
 `items` gives every open item of a project with a short text and the exact command that deals with it. A new kind of
 item is added here, never in one of the places that show the list, so their lists and counts cannot disagree.

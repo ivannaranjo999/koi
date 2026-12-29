@@ -1,4 +1,4 @@
-"""`koi cost` and `koi cost --overhead` as tables (T-383). The top 10 rows by default, `-a` for all."""
+"""`koi cost` and `koi cost --overhead` as tables. The top 10 rows by default, `-a` for all."""
 from __future__ import annotations
 
 from koi.views import damage as damage_view
@@ -12,10 +12,10 @@ def _more(n: int, shown: int, flag: str = "-a") -> str:
 
 
 def data(cfg, store, board, period: str) -> dict:
-    from koi import damage_report, escalation, mcp_report, ops
+    from koi import damage_report, escalation, mcp_report, ops_cost
     from koi import overhead as overhead_mod  # `overhead` is a view here
 
-    since = ops.period_start(period)
+    since = ops_cost.period_start(period)
     iso = since.isoformat()
     roles = [dict(r) for r in store.cost_by_role(iso)]
     brain = {}
@@ -30,7 +30,7 @@ def data(cfg, store, board, period: str) -> dict:
             "opus_causes": escalation.opus_causes(overhead_mod._runs(store, iso)),
             "runs": [dict(r) for r in store.top_runs(iso, 5)],
             "avg_done": (sum(per) / len(per)) if per else None, "done": len(done),
-            "merges": ops.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso),
+            "merges": ops_cost.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso),
             "damage": damage_report.report(cfg, store, tickets, {r["ticket_id"] for r in by_ticket})}
 
 

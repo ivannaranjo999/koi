@@ -1,4 +1,4 @@
-"""`koi show T-x`: the short card of docs/glance.md (T-488): where the ticket is, why it waits, what to do. The whole
+"""`koi show T-x`: the short card of docs/glance.md: where the ticket is, why it waits, what to do. The whole
 ticket is `views/ticket.py` (`--full`), the full reason `views/why.py` (`koi why`)."""
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class State:
 
 def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
     """The one answer to "what does this ticket do now" for the card and `koi why`. What runs comes only from the
-    `running` list of the queue snapshot, as everywhere in the CLI (T-441)."""
+    `running` list of the queue snapshot, as everywhere in the CLI."""
     mine = sorted(needs.ticket_items(cfg, store, [t]), key=lambda n: not n.waits)
     if t.status == "done":
         return State("done", "ok", "done", needs=mine)

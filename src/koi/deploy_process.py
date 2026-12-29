@@ -1,4 +1,4 @@
-"""One command with the user's keys as a detached process on the host (T-461). No Engine, no store, no AI.
+"""One command with the user's keys as a detached process on the host. No Engine, no store, no AI.
 
 Used by deploys and health checks (`koi.deploys`) and by fetches of remote data (`koi.remote_data`).
 Never through a runner: with Docker that would be the agent image, and agents never get the keys these commands use.
@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
-from koi.config import SECRET_NAMES
+from koi.config_secrets import SECRET_NAMES
 
 HEALTH_EVERY_S = 5
 STOP_WAIT_S = 5.0  # between SIGTERM and SIGKILL
@@ -130,7 +130,7 @@ def look(folder: Path, step: str, elapsed_s: float) -> Look:
     """The one answer to what a command does, `elapsed_s` seconds after its start.
 
     The script writes its files while koi looks, so the pid is read once and everything is decided from that value:
-    read twice, a command that writes its pid in between looks like one that was killed (T-521).
+    read twice, a command that writes its pid in between looks like one that was killed.
     """
     code = exit_code(folder, step)
     if code is not None:

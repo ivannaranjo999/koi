@@ -274,7 +274,7 @@ def _gate_info():
 
 
 def _speed_facts():
-    """`speed` facts (T-299) from the supervisor's state.json while it runs; None otherwise."""
+    """`speed` facts from the supervisor's state.json while it runs; None otherwise."""
     import json
 
     try:

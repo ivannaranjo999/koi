@@ -1,4 +1,4 @@
-// ---- The living pond (T-563): when it moves, how fast and how sharp, and its labels. The one file of the page
+// ---- The living pond: when it moves, how fast and how sharp, and its labels. The one file of the page
 // that asks for animation frames: none while another place is open, the tab is hidden, the pond is scrolled
 // away, or motion is reduced (then one still picture, redrawn when agents, size or theme change).
 const POND_LEVELS = [{sharp:1, fps:60}, {sharp:.75, fps:60}, {sharp:.5, fps:60}, {sharp:.5, fps:30}];

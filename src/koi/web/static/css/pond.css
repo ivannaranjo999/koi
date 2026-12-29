@@ -1,5 +1,5 @@
-/* ---------- the living pond (T-563, js/pondloop.js): water seen from above, one koi per running agent. It fills the
-   window under the top bar; the state sentence and the idea box float on it (T-564). ---------- */
+/* ---------- the living pond (js/pondloop.js): water seen from above, one koi per running agent. It fills the
+   window under the top bar; the state sentence and the idea box float on it. ---------- */
 .pond{min-width:0}
 body[data-place=pond] main{padding:0;gap:0;max-width:none}
 body[data-place=pond] .newproj{padding:24px 14px}  /* main has no padding here: the form must not touch the edges */

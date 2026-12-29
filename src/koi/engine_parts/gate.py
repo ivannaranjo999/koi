@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import times
-from koi import executors, ops, outage, pause_check, quiet_events, runner_health, tool_hold
+from koi import executors, outage, quiet_events, runner_health, speed, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -136,7 +136,7 @@ class GateMixin:
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if quiet_events.event(self.store, "budget", f"{gate.allowed}: {quiet_events.without_numbers(gate.reason)}",
                               gate.reason):
-            text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
+            text = speed.gate_text(speed.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
                                  with_resume=False, with_setting=False, raw=True)
             self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
         self._note_timing()
@@ -193,14 +193,14 @@ class GateMixin:
             self.send_digest()
 
     def _set_pause(self, resume_at: dt.datetime, gate=None, tool: str | None = None, hit: bool = False) -> None:
-        """Store a usage pause and why (T-365: for every surface), without a word to anyone."""
+        """Store a usage pause and why (for every surface), without a word to anyone."""
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
         info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
         self.store.set("pause_info", json.dumps(info))
 
     def _pause_goes_on(self) -> bool:
         """At the end of a usage pause: is there still no room? The end was an estimate and usage may have moved since,
-        so wait on quietly instead of resuming and pausing again in the same tick (T-326)."""
+        so wait on quietly instead of resuming and pausing again in the same tick."""
         gate = self.budget.gate()
         if gate.allowed > 0 or gate.resume_at is None or gate.resume_at <= dt.datetime.now(dt.timezone.utc):
             return False

@@ -21,7 +21,7 @@ function el(tag, attrs={}, ...kids){
 }
 // Replace a node's children, dropping null/undefined/false (replaceChildren would print them as "null").
 function fill(node, ...kids){ node.replaceChildren(...kids.flat().filter(k=>k!==null && k!==undefined && k!==false)); return node; }
-// Ticket drawer helpers (T-139): never render null/undefined/empty values.
+// Ticket drawer helpers: never render null/undefined/empty values.
 function cleanTicketText(text){
   const lines = String(text==null?"":text).split("\n");
   if (lines[0]!=="---") return lines.join("\n");
@@ -39,12 +39,12 @@ function ticketSummaryItems(t){
   }
   return items;
 }
-// Only http(s) becomes a link: a ticket header could hold a javascript: value (T-315). Anything else is shown as text.
+// Only http(s) becomes a link: a ticket header could hold a javascript: value. Anything else is shown as text.
 function prLink(url, label){
   const u = String(url);
   return /^https?:\/\//i.test(u) ? el("a",{href:u,target:"_blank",rel:"noopener"}, label) : el("span",{class:"tag"}, u);
 }
-// One ticket sheet (T-286): tickets and runs open through openSheet().
+// One ticket sheet: tickets and runs open through openSheet().
 let sheetOpener = null, sheetTicket = null;  // the ticket title that opened the sheet
 function splitFront(text){
   const lines = String(text==null?"":text).split("\n");
@@ -166,7 +166,7 @@ function timeNodes(text){
 }
 function money(v){ return "$"+(v||0).toFixed(2); }
 const SUB_COST_LABEL = "API-equivalent (included in your plan)";
-// "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
+// "Name <email>" -> the name shown, the email as a tooltip. Text nodes only: the name is never parsed as HTML.
 function requestedBy(v){
   if (!v) return null;
   const m = /^(.*?)\s*<([^<>\s]+)>$/.exec(String(v));

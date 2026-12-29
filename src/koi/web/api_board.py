@@ -1,4 +1,4 @@
-"""Dashboard board views: overview, project, ticket cards and detail (T-351, moved verbatim from server.py)."""
+"""Dashboard board views: overview, project, ticket cards and detail (moved verbatim from server.py)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,12 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import releases_log, __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, ticket_times, tool_offer, workflow as workflow_mod
+from koi import (
+    releases_log, __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance,
+    image_tools, lifecycle, needs, overhead, paths, pause as pause_mod, proof, queue, queue_places,
+    split_groups, ticket_times, tool_offer, workflow as workflow_mod, speed as speed_mod, agent_images,
+    same_files, ops_status,
+)
 from koi.disksize import tree_bytes
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
@@ -164,7 +169,7 @@ def overview() -> dict:
                 pass
     gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
     speed = None
-    if (state.get("supervisor") or {}).get("running"):  # T-299: one sentence on speed, always (old state.json too)
+    if (state.get("supervisor") or {}).get("running"):  # one sentence on speed, always (old state.json too)
         sp = state.get("speed") if isinstance(state.get("speed"), dict) else {}
         sup = state.get("supervisor") or {}
         mx = sum(p.get("max_parallel") or 0 for p in projects) or None  # old state.json: every project's ceiling
@@ -172,18 +177,18 @@ def overview() -> dict:
             mx = min(mx, sup["max_agents_total"])
         mx = sp.get("max") or mx or (gi or {}).get("max")
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
-        speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
+        speed = speed_mod.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0,
             uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"),
             held=sp.get("held"), windows=sp.get("windows"), raw=True)
     try:
-        ist = lifecycle.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
+        ist = agent_images.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
     except Exception:
         ist = {"exists": False, "stale": False, "browser": False, "label_missing": False, "browser_unknown": False}
     miss = ist["exists"] and ist.get("missing_tools") or []
     needs_rebuild = ist["exists"] and (ist["stale"] or ist.get("label_missing") or bool(miss))
-    image = {"warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT if ist.get("label_missing")
-                         else image_tools.missing_text(miss, image_tools.configured_tools(lifecycle.image_label(
+    image = {"warning": (agent_images.STALE_IMAGE_TEXT if ist["stale"] else agent_images.STALE_LABEL_TEXT if ist.get("label_missing")
+                         else image_tools.missing_text(miss, image_tools.configured_tools(agent_images.image_label(
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "speed": speed,
@@ -252,18 +257,18 @@ def ticket_detail(name: str, tid: str) -> dict:
                           max_resolver=cfg.limits.max_resolver_runs, work=work.get(t.id), wait=waits.get(t.id)), "text": t.text(), "blocked": blocked_info(t),
             "split_sentence": split_groups.sentence(board.children(t.id, tickets)) if t.status == "split" else "",
             "gate": _part(warnings, "gate", lambda: gate_row(name, t), None),
-            **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
-            "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
+            **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set
+            "shares_with": _part(warnings, "shared-file hints", lambda: same_files.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
             "times": _part(warnings, "times", lambda: ticket_times.read(store, t.id).to_dict(), None),
             "resolutions": _part(warnings, "merge conflicts", lambda: [
                 {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
-                 "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
+                 "ts": _iso_local(r["ts"]), "text": ops_status.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
             "decisions": _part(warnings, "decisions", lambda: [
-                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False, raw=True),
-                 "timing": ops.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
+                {**d, "ts": _iso_local(d["ts"]), "text": ops_status.decision_text(d, ticket=False, raw=True),
+                 "timing": ops_status.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
             "open_parts": [p.id for p in dropped.open_parts(t, tickets)],  # what Drop asks about
             **({"dropped": dropped.sentence(t)} if t.status == dropped.DROPPED else {}),
             "warnings": warnings}

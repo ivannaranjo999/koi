@@ -1,4 +1,4 @@
-// ---- Ticket view (T-480): title, a short description, one sentence on where it is and why it waits,
+// ---- Ticket view: title, a short description, one sentence on where it is and why it waits,
 // what it needs from you, proof and actions. Everything else is built only when "Details" is opened.
 // Ticket text, reasons and questions come from agents: they only go in through el() as text nodes.
 // Shortened text keeps no half of a bold or code mark, so mdInline does not show it as raw text.
@@ -185,7 +185,7 @@ async function loadProof(project, id, box){
   box.replaceChildren(...[none, ...runs].filter(Boolean));
   if (!none && !runs.length) box.append(el("p",{class:"muted small"},"No proof yet."));
 }
-// Decisions of a ticket (T-235): plain sentences. Text nodes only, never innerHTML.
+// Decisions of a ticket: plain sentences. Text nodes only, never innerHTML.
 function decisionList(list){
   return el("ul",{class:"decfeed"}, ...list.map(d=>el("li",{},
     relEl(d.ts), " ",

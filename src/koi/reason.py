@@ -1,4 +1,4 @@
-"""The one-sentence headline of what stops or slows koi, and when it ends (T-377). Pure, no I/O, no imports.
+"""The one-sentence headline of what stops or slows koi, and when it ends. Pure, no I/O, no imports.
 
 Shape: `<what>. <when it ends>.`, e.g. `Paused: week usage over 90%. Resuming Tue 19:00.` or
 `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.` One reason only, never a number that is not

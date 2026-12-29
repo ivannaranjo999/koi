@@ -1,4 +1,4 @@
-"""The `image_refresh` job: slow work on the agent image, done while koi waits for tokens (T-154). No AI.
+"""The `image_refresh` job: slow work on the agent image, done while koi waits for tokens. No AI.
 
 Two steps: rebuild the image when the Dockerfile's base image has an update (same tool versions as before), and build
 the next weekly `tool_update` ahead, so that after the pause only its check and the swap are left. New tool versions

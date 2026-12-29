@@ -1,4 +1,4 @@
-"""Which limit makes a ticket wait: its wording, and the one that matters most (T-410). Pure, no AI.
+"""Which limit makes a ticket wait: its wording, and the one that matters most. Pure, no AI.
 
 `reason` builds the text of every limit hold (always with the config key that changes it) and `summary` picks the main
 limit from a tick's reasons. `koi status`, `koi ls --queue` and the dashboard all read `summary`, so they
@@ -18,7 +18,7 @@ LABEL = {"role_limit": "Role limit", "wip_full": "Merging limit",
 # Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
 _WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
-# Waits that end by themselves when usage or budget is there again: nothing else holds the ticket (T-151).
+# Waits that end by themselves when usage or budget is there again: nothing else holds the ticket.
 WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate"})
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
@@ -99,6 +99,6 @@ def summary(entries: Any) -> dict[str, Any] | None:
     main = groups[order[0]]
     name = label(order[0]) + ("s" if order[0] == "role_limit" and len({e.get("role") for e in main}) > 1 else "")
     return {"code": order[0], "label": name, "text": f"{name}: {_numbers(main)}", "count": count[order[0]],
-            "headline": main[0].get("headline") or "",  # T-377: the short sentence of a budget slow-down
+            "headline": main[0].get("headline") or "",  # the short sentence of a budget slow-down
             "settings": sorted({e["setting"] for e in main if e.get("setting")}),
             "also": [label(c) for c in order[1:] if c in SETTING]}

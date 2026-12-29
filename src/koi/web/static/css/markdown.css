@@ -1,4 +1,4 @@
-/* ---------- markdown reader (T-189): .md holds what mdView() builds; code marks also show in reasons and questions ---------- */
+/* ---------- markdown reader: .md holds what mdView() builds; code marks also show in reasons and questions ---------- */
 .md{line-height:1.55;overflow-wrap:anywhere;min-width:0;max-width:80ch}
 .md>:first-child{margin-top:0}
 .md>:last-child{margin-bottom:0}

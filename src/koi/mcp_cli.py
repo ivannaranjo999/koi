@@ -1,4 +1,4 @@
-"""`koi mcp`: manage the MCP server registry from the terminal (T-192).
+"""`koi mcp`: manage the MCP server registry from the terminal.
 
 Servers live in `mcp.servers` of the project file (`-p NAME`) or, without -p, under `defaults:` in config/koi.yaml
 (machine-wide). Edits go through koi.yamledit so comments survive. Secret VALUES go only to `secrets.env`
@@ -13,7 +13,10 @@ import os
 import sys
 from typing import Any
 
-from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, mcp_usage_cli, prompt, settings, workflow as w, yamledit
+from koi import (
+    config as config_mod, mcp as mcp_mod, mcp_health_cli, mcp_usage_cli, prompt, settings, workflow as w,
+    yamledit, filewrite, envedit, config_secrets,
+)
 from koi.kai import inside
 
 ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status", "usage")
@@ -81,9 +84,9 @@ def _write(scope: str, pname: str | None, path: list[str], value: Any = None, de
         settings.check_text(scope, pname, new)
     except ValueError as e:
         raise _fail(str(e))
-    from koi import cli
+    from koi.commands import config_cmd
 
-    cli._changed(settings.write_file(scope, pname, new), None, scope)
+    config_cmd._changed(settings.write_file(scope, pname, new), None, scope)
 
 
 def _secret_files(scope: str, pname: str | None) -> tuple[str, str | None]:
@@ -93,7 +96,7 @@ def _secret_files(scope: str, pname: str | None) -> tuple[str, str | None]:
 def _secret_is_set(pname: str | None, var: str) -> bool:
     for sc, n in ([("secret_project", pname)] if pname else []) + [("secret_shared", None)]:
         p = settings.file_for(sc, n)
-        if p.exists() and config_mod.parse_dotenv(p.read_text()).get(var):
+        if p.exists() and config_secrets.parse_dotenv(p.read_text()).get(var):
             return True
     return False
 
@@ -136,13 +139,13 @@ def _store_secrets(args, scope: str, pname: str | None, names: list[str]) -> Non
                       f"to be asked (it is shown as 'missing' in `koi mcp list`)", file=sys.stderr)
             continue
         try:
-            text = yamledit.env_set(text, var, value)
+            text = envedit.env_set(text, var, value)
         except ValueError as e:
             raise _fail(f"{var}: {e}")
         changed = True
     if changed:
-        yamledit.backup(settings.file_for(sc, n))
-        yamledit.atomic_write(settings.file_for(sc, n), text, mode=0o600)
+        filewrite.backup(settings.file_for(sc, n))
+        filewrite.atomic_write(settings.file_for(sc, n), text, mode=0o600)
         print(f"saved secret value(s) to {settings.file_for(sc, n)} (mode 600; values are never shown)")
 
 
@@ -335,7 +338,7 @@ def _workflow(pname: str):
     return w.parse_workflow(raw if present else None), (raw if present else None)
 
 
-from koi.mcp_assign_cli import _materialize, cmd_assign  # noqa: E402,F401  (re-export)
+from koi.mcp_assign_cli import cmd_assign
 from koi.mcp_import_cli import cmd_import  # noqa: E402,F401
 
 

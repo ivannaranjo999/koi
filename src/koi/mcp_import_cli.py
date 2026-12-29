@@ -1,10 +1,10 @@
-"""`koi mcp import`: copy servers from personal MCP configs (split from mcp_cli.py, T-371). Shared helpers are called as `mcp_cli._x`."""
+"""`koi mcp import`: copy servers from personal MCP configs (split from mcp_cli.py). Shared helpers are called as `mcp_cli._x`."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from koi import prompt, settings, yamledit
+from koi import envedit, filewrite, prompt, settings
 
 
 def _import_repo(pname: str | None) -> Path:
@@ -112,9 +112,9 @@ def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]
     text = settings._read(sc, n)
     try:
         for k, v in new.items():
-            text = yamledit.env_set(text, k, v)
+            text = envedit.env_set(text, k, v)
     except ValueError as e:
         raise mcp_cli._fail(str(e))
-    yamledit.backup(where)
-    yamledit.atomic_write(where, text, mode=0o600)
+    filewrite.backup(where)
+    filewrite.atomic_write(where, text, mode=0o600)
     print(f"saved {len(new)} secret value(s) to {where} (mode 600; values are never shown)")

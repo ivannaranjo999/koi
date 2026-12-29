@@ -11,11 +11,9 @@ from typing import Any
 
 from koi import autoideas, idea_skips
 from koi import sweep as sweep_mod
-from koi import overhead
-from koi import brain as brain_mod
-from koi import conflicts, gitops, jobs, routines
-from koi.board import Board, Ticket
-from koi.store import Store
+from koi import brain_rules
+from koi import gitcore, gitops, gitworkspace, jobs, routines
+from koi.board import Ticket
 
 
 class IdleMixin:
@@ -35,7 +33,7 @@ class IdleMixin:
             routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
     def _scan_outcomes(self) -> None:
-        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
+        """Every tick, paused or not: refresh the routine-outcome alerts in the stored health scan so
         `koi status` and the dashboard show them without waiting for the paused-only
         doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
         files a koi-repo ticket. Never raises."""
@@ -56,7 +54,7 @@ class IdleMixin:
 
     def _scan_health(self) -> None:
         """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
-        once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
+        once an hour. Only the koi project's own repo gets tickets for them. Never raises."""
         try:
             now = dt.datetime.now(dt.timezone.utc)
             last = self.store.get("health_scan_t")
@@ -104,7 +102,7 @@ class IdleMixin:
                 days = int((now.timestamp() - d.stat().st_mtime) // 86400)
                 if d.is_dir() and days > autoideas.STUCK_DAYS:
                     stale.append((d.name, days))
-        return autoideas.brain_findings(brain_mod.broken_links(self.cfg.brain_dir), stale)
+        return autoideas.brain_findings(brain_rules.broken_links(self.cfg.brain_dir), stale)
 
     def _overhead_signals(self, tickets: list) -> list[autoideas.Finding]:
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).isoformat()
@@ -155,7 +153,7 @@ class IdleMixin:
         for branch in dict.fromkeys([g.work_branch, g.release_branch]):
             if not self.is_paused() or self.store.active_runs():
                 return
-            ref = gitops.base_ref(self.cfg.repo, g.remote, branch)
+            ref = gitcore.base_ref(self.cfg.repo, g.remote, branch)
             if not gitops.ref_exists(self.cfg.repo, ref):
                 continue
             sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
@@ -182,7 +180,7 @@ class IdleMixin:
         ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
         shutil.rmtree(ws, ignore_errors=True)
         try:
-            gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
+            gitworkspace.prepare_workspace(self.cfg.repo, ws, ref, None)
             from koi import detect
             cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
             return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,

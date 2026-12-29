@@ -1,6 +1,6 @@
 """Turn a run's stream.jsonl into a short readable transcript (the agent's "chat").
 
-One line per event, a fixed-width kind first: init, think, say, tool, error, result (plain ASCII, T-383)."""
+One line per event, a fixed-width kind first: init, think, say, tool, error, result (plain ASCII)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The board's Done column: done and dropped tickets together, newest closed first, in pages (T-180). Pure.
+"""The board's Done column: done and dropped tickets together, newest closed first, in pages. Pure.
 
 Only the board mixes them. Everywhere else `dropped` is not `done` (`koi.dropped`)."""
 

@@ -1,4 +1,4 @@
-"""Versions of the agent CLIs in the agent image: which package, which build argument, what is newest (T-434).
+"""Versions of the agent CLIs in the agent image: which package, which build argument, what is newest.
 
 No docker calls here. A new tool in `IMAGE_TOOLS` needs one line in `PACKAGES`; the rest of the update follows from it."""
 from __future__ import annotations

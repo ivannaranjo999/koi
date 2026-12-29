@@ -1,4 +1,4 @@
-"""Proof gate of Engine (T-416): a coding ticket reaches review only with proof or a stated reason (no AI)."""
+"""Proof gate of Engine: a coding ticket reaches review only with proof or a stated reason (no AI)."""
 
 from __future__ import annotations
 

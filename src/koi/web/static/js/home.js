@@ -1,4 +1,4 @@
-// ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question (T-478, T-564).
+// ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question.
 // Now, usage and Released are summary.js.
 const HOME_STAGES_OFF = new Set(["backlog","split","needs_human","paused","done","dropped"]);
 

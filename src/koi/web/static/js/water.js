@@ -1,4 +1,4 @@
-// ---- The pond's water (T-563): a WebGL shader seen from above, with ripples and the fish bent by the waves.
+// ---- The pond's water: a WebGL shader seen from above, with ripples and the fish bent by the waves.
 // The light is calmer behind the words.
 // All places are CSS pixels of the stage. Without WebGL pondWater() answers null and the fish canvas is shown as it is.
 const WATER_FS = `precision highp float;uniform vec2 R;uniform float T,D,S;uniform sampler2D F;uniform vec4 P[10],Q;

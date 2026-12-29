@@ -1,4 +1,4 @@
-"""`koi skill`: list, add, remove and assign skills from the terminal (T-243).
+"""`koi skill`: list, add, remove and assign skills from the terminal.
 
 Works on the user skills folder (`config/skills/`, see `paths.skills_dir`) and on the `skills.roles` setting
 (machine-wide under `defaults:` in koi.yaml, or per project with -p NAME). Edits go through koi.yamledit so
@@ -205,9 +205,9 @@ def cmd_assign(args) -> int:
         settings.check_text(scope, pname, new)
     except ValueError as e:
         raise _fail(str(e))
-    from koi import cli
+    from koi.commands import config_cmd
 
-    cli._changed(settings.write_file(scope, pname, new), settings.find("skills.roles"), scope)
+    config_cmd._changed(settings.write_file(scope, pname, new), settings.find("skills.roles"), scope)
     return 0
 
 

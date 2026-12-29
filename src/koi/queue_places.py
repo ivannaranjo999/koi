@@ -1,4 +1,4 @@
-"""Where the saved queue snapshot puts each ticket: the one reading of it for `koi status` and `koi ls` (T-487).
+"""Where the saved queue snapshot puts each ticket: the one reading of it for `koi status` and `koi ls`.
 
 The snapshot is also the one source for what runs (`koi.activities`). `views.notes` turns a place into a short word,
 `commands.tickets._queue_notes` into the sentence of `koi ls --json`. Pure."""

@@ -1,4 +1,4 @@
-/* ---------- ticket view and its sheet (T-286, T-480) ---------- */
+/* ---------- ticket view and its sheet ---------- */
 .sheet{timeline-scope:--sheet}
 .sheet .hd{position:relative}
 .sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}

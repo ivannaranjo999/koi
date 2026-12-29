@@ -1,4 +1,4 @@
-// ---- Markdown reader (T-189): ticket text, handoffs, .md proof files and questions as formatted text.
+// ---- Markdown reader: ticket text, handoffs, .md proof files and questions as formatted text.
 // The text comes from agents: it only goes in through el() as text nodes, never as HTML. Tags in it stay
 // visible text, only http(s) addresses become links, and images become links so nothing is loaded from outside.
 const MD_DEPTH = 12;  // deeper quotes, lists or marks are shown as plain text

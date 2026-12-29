@@ -1,4 +1,4 @@
-"""Signs that a running agent goes in circles or hangs, found without AI (T-523). koi only warns: it never stops the
+"""Signs that a running agent goes in circles or hangs, found without AI. koi only warns: it never stops the
 agent, because these signs are sometimes right for good work.
 
 Pure: the rules and every sentence about them; the short words are in `koi.glance`. `koi.engine_parts.run_watch` applies

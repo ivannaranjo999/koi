@@ -1,4 +1,4 @@
-"""Checks of files an agent wrote, before koi acts on them (T-376). Pure functions, no engine import."""
+"""Checks of files an agent wrote, before koi acts on them. Pure functions, no engine import."""
 from __future__ import annotations
 
 from pathlib import Path
