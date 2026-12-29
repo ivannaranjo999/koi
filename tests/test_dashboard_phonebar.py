@@ -47,3 +47,8 @@ def test_touch_targets_are_tap_sized_on_phones_and_touch_screens():
                  "summary{min-height:var(--tap)}", ".kaigrip::after", ".pondtext a{padding-block:4px}"):
         assert rule in css
     assert ".places a{padding:0 4px;font-size:14px}" in css
+
+
+def test_narrowest_phones_get_a_tighter_bar_so_the_page_does_not_scroll_sideways():
+    css = (assets.STATIC / "css" / "phonebar.css").read_text()
+    assert "@media (max-width:374px)" in css

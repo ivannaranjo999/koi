@@ -32,3 +32,8 @@
   #moreBtn{display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);padding:0;border-color:transparent;background:none}
   .foot{padding:10px 12px}
 }
+/* 360px phones: the bar is a few pixels too wide with the full spacing */
+@media (max-width:374px){
+  header{gap:0;padding-inline:2px}
+  .places a{padding:0 2px}
+}

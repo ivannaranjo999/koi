@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-567: no sideways scroll on 360px phones, and the Pond no longer says "koi is stopped" while the page is still loading.
 
 - Dashboard on phones and tablets: links, buttons, fields and the kAI width handle that were too small for a finger are now at least 44 px; unused style values are gone (T-567).
 
