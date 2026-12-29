@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.14.17 (2026-12-29)
+
+- Fixed: merge tests could fail by chance, depending on their order, because drawing the status loaded the command line in a circle.
+
 ## v0.14.16 (2026-12-29)
 
 - Pond: a koi that swims in keeps its shape; it was pressed to one point at the edge of its water until its tail had arrived (T-615).

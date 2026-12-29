@@ -215,18 +215,6 @@ def cmd_idea(args) -> int:
     return 0
 
 
-# `koi ls` order: what needs you first, then closest to done; split, paused, done and dropped last.
-_LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
-_LS_LAST = ("split", "paused", "done", "dropped")
-
-
-def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
-    """Status -> sort rank; a workflow's own stages sit by their pipeline position (later = earlier in the list)."""
-    middle = [s for s in reversed(statuses) if s not in _LS_FIRST and s not in _LS_LAST]
-    order = list(_LS_FIRST[:1]) + middle + list(_LS_FIRST[1:]) + list(_LS_LAST)
-    return {s: i for i, s in enumerate(order)}
-
-
 def _queue_notes(snap: dict | None) -> dict[str, str]:
     """Ticket id -> the `note` of `koi ls --json` (its text is an interface): running, next up, or why it waits.
     The tables show the short words of `views.notes` instead."""
@@ -283,7 +271,7 @@ def cmd_ls(args) -> int:
         if parent and str(t.meta.get("parent") or "") != parent:
             continue
         rows.append(t)
-    rank = _ls_rank(board.statuses)
+    rank = notes_view.ls_rank(board.statuses)
     rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     if args.quiet:
         print("\n".join(t.id for t in rows))

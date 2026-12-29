@@ -94,3 +94,15 @@ def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
 
     waits = {t.id: note for t in tickets if not notes.get(t.id, "").startswith("running") and (note := wait(t))}
     return {**notes, **waits}
+
+
+# `koi ls` order: what needs you first, then closest to done; split, paused, done and dropped last.
+_LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
+_LS_LAST = ("split", "paused", "done", "dropped")
+
+
+def ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
+    """Status -> sort rank; a workflow's own stages sit by their pipeline position (later = earlier in the list)."""
+    middle = [s for s in reversed(statuses) if s not in _LS_FIRST and s not in _LS_LAST]
+    order = list(_LS_FIRST[:1]) + middle + list(_LS_FIRST[1:]) + list(_LS_LAST)
+    return {s: i for i, s in enumerate(order)}
