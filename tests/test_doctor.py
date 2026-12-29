@@ -162,7 +162,7 @@ def test_usage_format_not_understood(cfg, monkeypatch):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: (USAGE_FIX / "garbage.txt").read_text())
     [c] = doctor.check_usage(cfg)
     assert c.name == "subscription usage format" and not c.ok and not c.required
-    assert "usage format not understood" in c.detail and "koi usage --full" in c.fix
+    assert "usage format not understood" in c.detail and "koi get usage --full" in c.fix
 
 
 def test_usage_reset_unknown_names_the_window(cfg, monkeypatch):

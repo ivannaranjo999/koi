@@ -114,7 +114,7 @@ def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | Non
         ("ID", t.id),
         ("Title", _wrap(t.title, width() - 14) or None),  # wrapped beside the longest key, never cut
         ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
-        ("Needs you", f"{gates.wait_note(t)} (koi todo show {t.id} {gates.open_gate(t)['id']})"
+        ("Needs you", f"{gates.wait_note(t)} (koi describe todo {t.id} {gates.open_gate(t)['id']})"
          if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
         ("Kind", t.kind),
@@ -174,7 +174,7 @@ def release_info(cfg, store, board) -> dict:
 
 
 def release_waiting(cfg, store, board) -> str:
-    """`koi show release`, first part: the done tickets no release has yet, and what holds the release up."""
+    """`koi get release`, first part: the done tickets no release has yet, and what holds the release up."""
     info = release_info(cfg, store, board)
     last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
     return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),
@@ -184,7 +184,7 @@ def release_waiting(cfg, store, board) -> str:
 
 
 def release_text(store, limit: int) -> str:
-    """`koi show release`: each release decision (time, choice, reason) with its exact input below it."""
+    """`koi get release`: each release decision (time, choice, reason) with its exact input below it."""
     rows = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]
     if not rows:
         return "No release decisions recorded yet."

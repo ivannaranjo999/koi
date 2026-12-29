@@ -1,4 +1,4 @@
-"""`koi todo` for failing tests on the git host: the TESTS row (show, done)."""
+"""Failing tests on the git host: the TESTS row of `koi get todo` (describe, done)."""
 from __future__ import annotations
 
 import sys

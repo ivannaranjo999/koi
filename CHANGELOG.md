@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Everything koi reports answers `koi get` and `koi describe`: `koi get todo|usage|cost|models|digest|release|jobs` and `koi describe todo|usage|cost|release|job`, with `-o json|yaml` for scripts; `koi run digest` starts the next digest from now. They replace `usage`, `cost`, `models`, `digest`, `why`, `show release`, `job ls|show` and `todo` as a list with `todo ls|show`, which are gone ([docs](docs/cli.md#verbs-and-things)) (T-607).
+
 ## v0.14.18 (2026-12-29)
 
 - Pond: the label of a koi flows along under its fish instead of jumping; it swims in and out with its fish and holds still under the pointer or the keyboard focus (T-616).

@@ -206,7 +206,7 @@ def test_reverts_on_either_branch_count_once(env):
     assert sorted(tid for tid, _ in damage_report.reverts(cfg)) == ["T-001", "T-002", "T-003"]
 
 
-# ------------------------------------------------------------ `koi cost` and `koi models`
+# ------------------------------------------------------------ `koi get cost` and `koi get models`
 
 @pytest.fixture
 def proj(repo, monkeypatch):
@@ -230,13 +230,13 @@ def test_cost_and_models_commands_show_the_damage(proj, capsys):
     store.add_damage(rid, t.id, damage.Damage(True, [damage.FileDamage("b.py", 5, 7, outside=True)]), False, False, "")
     revert(proj, t.id)
 
-    assert cli.main(["cost"]) == 0
+    assert cli.main(["get", "cost"]) == 0
     out = capsys.readouterr().out
     row = cells(out, "DAMAGE BY TICKET, WORST FIRST", t.id)
     assert (row["MODEL"], row["REVERTS"], row["LINES OUTSIDE PLAN"]) == ("haiku", "1", "12")
     assert cells(out, "DAMAGE BY MODEL", "haiku")["REVERTS"] == "1"
 
-    assert cli.main(["models", "-a"]) == 0
+    assert cli.main(["get", "models", "-a"]) == 0
     out = capsys.readouterr().out
     row = cells(out, "SCORES", "programmer")
     assert (row["SUCCESS"], row["DAMAGE"]) == ("100%", "100%")
@@ -244,7 +244,7 @@ def test_cost_and_models_commands_show_the_damage(proj, capsys):
     assert "DAMAGE BY TICKET" not in out
 
     for command in ("cost", "models"):
-        assert cli.main([command, "--json"]) == 0
+        assert cli.main(["get", command, "-o", "json"]) == 0
         d = json.loads(capsys.readouterr().out)
         assert [(x["ticket"], x["reverts"]) for x in d["damage"]["tickets"]] == [(t.id, 1)]
         assert d["damage"]["models"]["haiku"]["outside_lines"] == 12

@@ -69,7 +69,7 @@ def unknown(words: list[str]) -> str | None:
 
 
 def lacks_word(words: list[str]) -> bool:
-    """A command that stops before a word it must have: `koi why` alone does nothing. A group of things with
+    """A command that stops before a word it must have: `koi show` alone does nothing. A group of things with
     a list (`koi job`) may stand alone as its name."""
     if len(words) != 1 or words[0] not in (top := _choices(_koi()).choices):
         return False
@@ -100,9 +100,9 @@ def bad(text: str, kind: str = "") -> list[tuple[int, str]]:
 @pytest.mark.parametrize("text", [
     "run `koi nope T-1`", 'f"koi -p {cfg.name} nope {tid}"', "a && koi nope", '"$KOI_BIN" nope build', "fix: koi nope --all",
     "$ koi nope", 'print("koi nope T-3")', "`koi get tikets`", "`koi get nope`", "`koi describe runs`", "`koi show T-3`",
-    "`koi logs --nope`", "`koi system nope`", "`koi todo nope`", '["koi", "nope"]', '[*koi_command(x), "nope", "y"]',
+    "`koi logs --nope`", "`koi system nope`", "`koi todo nope`", "`koi todo ls`", "`koi job show NAME`", "`koi usage`", "`koi why usage`", "`koi show release`", "`koi run usage`", '["koi", "nope"]', '[*koi_command(x), "nope", "y"]',
     '["koi", "-p", "demo", "get", "nope"]', "do       koi nope {t.id}", "more: koi nope T-3 -n 20",
-    "see `koi why`", "`koi show`, then"])
+    "see `koi show`", "`koi show`, then"])
 def test_the_scan_finds_a_command_that_does_not_exist(text):
     assert bad(text, ".py")
 
@@ -110,7 +110,7 @@ def test_the_scan_finds_a_command_that_does_not_exist(text):
 @pytest.mark.parametrize("text", [
     "The koi image has node", '"koi stopped"', "Note: koi will restart", "`koi`", "`koi get`", "`koi get T-3`", "`koi get {tid}`",
     "`koi get tickets -o json`", "`koi describe TICKET`", "`koi -p {name} todo done {tid} G1`", "`koi COMMAND -h`",
-    "`koi idea \"nope\"`", "`koi show release`", "`koi why usage`", "`koi retry`", "`koi job`", "`koi system image build`", "`koi config get|set KEY`", '["koi", "up", "-d"]'])
+    "`koi idea \"nope\"`", "`koi show summary`", "`koi describe usage`", "`koi run digest`", "`koi get release`", "`koi retry`", "`koi job`", "`koi system image build`", "`koi config get|set KEY`", '["koi", "up", "-d"]'])
 def test_the_scan_leaves_prose_and_real_commands_alone(text):
     assert not bad(text, ".py")
 

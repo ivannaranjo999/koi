@@ -1,4 +1,4 @@
-"""`koi job ls` as short rows (docs/glance.md): name, state word, last and next; the long text is in `koi job show`."""
+"""`koi get jobs` as short rows (docs/glance.md): name, state word, last and next; the long text is in `koi describe job NAME`."""
 from __future__ import annotations
 
 import datetime as dt

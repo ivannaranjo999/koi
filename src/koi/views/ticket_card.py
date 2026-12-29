@@ -204,7 +204,7 @@ def render(cfg, board, store, tid: str, alive: bool = True) -> str:
     word = (_blocker(cfg, store, board, st, snap, alive, room, unicode)
             or clip((f"{glance.symbol(st.symbol, unicode)} " if st.symbol != "waits" else "") + st.word, room))
     todo = next_step(t, st, store, alive)
-    more = f"  (+{len(st.needs) - 1} more: koi todo)" if len(st.needs) > 1 and st.kind != "paused" else ""
+    more = f"  (+{len(st.needs) - 1} more: koi get todo)" if len(st.needs) > 1 and st.kind != "paused" else ""
     bad = proof_word(cfg, store, t)
     runs = len(store.runs(t.id, 1000))
     rows = [("now" if st.kind in ("running", "done", "dropped") else "waits", word),

@@ -14,7 +14,7 @@ from test_views_ticket_card import hold, proj, works  # noqa: F401  (fixture)
 @pytest.fixture
 def say(proj, capsys):  # noqa: F811
     def run(*argv, code=0):
-        assert cli.main(["why" if argv == ("usage",) else "describe", *argv]) == code
+        assert cli.main(["describe", *argv]) == code
         return capsys.readouterr().out
     return run
 

@@ -1,6 +1,7 @@
 """The verb table (`koi.things`): one entry makes a command with help and kAI's rules (T-606)."""
 import builtins
 import json
+import re
 import shlex
 import sqlite3
 import sys
@@ -8,7 +9,7 @@ import sys
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, paths, projects
+from koi import cli, config as config_mod, paths, projects, usage
 from koi.board import Board
 from koi.commands import cli_help
 from koi.kai import inside, permissions
@@ -16,14 +17,16 @@ from koi.store import Store
 from koi.things import table, work
 
 SECRET = "sk-very-secret-value"
+USAGE = "Current session: 40% used\nCurrent week (all models): 20% used"
 
 
 @pytest.fixture
 def proj(repo, monkeypatch):
-    """A project with tickets T-1 to T-3, runs, a decision, a queue snapshot and a secret; nobody can be asked."""
+    """A project with tickets T-1 to T-3, runs, a decision, a queue snapshot, a thing to do and a secret; nobody can be asked."""
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     monkeypatch.setattr(builtins, "input", lambda p="": pytest.fail("prompted"))
+    monkeypatch.setattr(usage, "fetch", lambda *a, **k: usage.parse(USAGE))
     projects.init_project(repo, "demo")
     monkeypatch.chdir(repo)
     cfg = config_mod.load("demo")
@@ -33,7 +36,9 @@ def proj(repo, monkeypatch):
     board.create("Größe", "## Goal\nPart\n", status="backlog", parent="T-1")
     for tid, role in (("T-3", "builder"), ("T-2", "builder"), ("T-3", "reviewer")):
         store.update_run(store.add_run(tid, role, "sonnet"), status="finished", outcome="success", cost_usd=0.4)
+    board.update("T-3", human_actions=[{"id": "A1", "what": "Feed the fish", "why": "They wait", "status": "open"}])
     store.decision("start", "go", "ready", "T-3")
+    store.decision("release", "wait", "too small")
     store.set("queue", json.dumps({"next": [{"rank": 1, "id": "T-2"}]}))
     paths.secrets_env().parent.mkdir(parents=True, exist_ok=True)
     paths.secrets_env().write_text(f"ANTHROPIC_API_KEY={SECRET}\n")
@@ -96,11 +101,11 @@ def test_other_commands_stay_as_typed(argv):
 def test_a_verb_alone_lists_its_things(proj, capsys):
     out = koi(capsys, "get")
     for thing in table.with_verb("get"):
-        assert f"  {thing.plural}, " in out and thing.help in out
+        assert re.search(rf"^  {thing.plural}(, .*)?  ", out, re.M) and thing.help in out
     with pytest.raises(SystemExit) as e:
         cli.main(["get", "-h"])
     assert e.value.code == 0 and capsys.readouterr().out == out
-    assert "runs" not in koi(capsys, "describe")
+    assert "run, runs" not in koi(capsys, "describe")
 
 
 def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
@@ -112,7 +117,9 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
     assert "did you mean: koi status" in refused(capsys, "stauts")
 
 
-@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"]])
+@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"], ["usage"], ["cost"],
+                                  ["models"], ["digest"], ["why", "usage"], ["show", "release"], ["job", "ls"], ["job", "show", "x"], ["todo", "ls"],
+                                  ["todo", "show", "T-3", "A1"], ["todo", "--json"], ["get", "cost", "--overhead"], ["get", "digest", "--mark"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
@@ -143,6 +150,60 @@ def test_runs(proj, capsys):
     row = json.loads(koi(capsys, "get", "run", "T-2", "-o", "json"))[0]
     assert (row["id"], row["ticket"], row["role"], row["outcome"], row["cost_usd"]) == (2, "T-2", "builder", "success", 0.4)
     assert "T" in row["started_at"]
+
+
+# ------------------------------------------------------------------ what koi reports
+def test_todo(proj, capsys):
+    row = json.loads(koi(capsys, "get", "todo", "-o", "json"))[0]
+    assert (row["kind"], row["ticket"], row["id"], row["command"]) == ("action", "T-3", "A1", "koi todo done T-3 A1")
+    assert yaml.safe_load(koi(capsys, "get", "todo", "-o", "yaml"))[0] == row
+    assert koi(capsys, "get", "todo", "-o", "id") == "T-3 A1\n"  # what describe takes
+    assert "They wait" in koi(capsys, "get", "todo", "-v")
+    assert "They wait" in koi(capsys, "describe", "todo", "T-3", "a1")
+    assert "usage: koi describe todo" in refused(capsys, "describe", "todo", "T-3")
+
+
+def test_a_group_without_a_verb_says_what_it_can_do(proj, capsys):
+    out = koi(capsys, "todo")
+    assert "koi get todo" in out and all(f"\n  {v} " in out for v in ("done", "apply", "answer"))
+    out = koi(capsys, "job")
+    assert "koi get jobs" in out and "koi job run NAME" in out
+
+
+def test_jobs(proj, capsys):
+    rows = json.loads(koi(capsys, "get", "jobs", "-o", "json"))
+    names = koi(capsys, "get", "jobs", "-o", "id").split()
+    assert names == [r["name"] for r in rows] and "id" not in rows[0]
+    one = json.loads(koi(capsys, "get", "job", "selfcheck", "-o", "json"))
+    assert set(one) == set(rows[0]) and koi(capsys, "get", "job", "selfcheck").count("\n") == 2
+    assert set(json.loads(koi(capsys, "describe", "job", "selfcheck", "-o", "json"))) == {*one, "history"}
+    assert koi(capsys, "get", "job", "nope", code=1) == ""
+
+
+def test_reports_as_data(proj, capsys):
+    assert [w["name"] for w in json.loads(koi(capsys, "get", "usage", "-o", "json"))] == ["session", "week"]
+    assert json.loads(koi(capsys, "get", "digest", "-o", "json"))["needs_you"][0]["id"] == "T-3"
+    data = yaml.safe_load(koi(capsys, "get", "release", "-o", "yaml"))
+    assert data["mode"] == "auto" and [d["choice"] for d in data["decisions"]] == ["wait"]
+    assert "invalid choice" in refused(capsys, "get", "cost", "-o", "id")
+    assert "'run' does not work for usage; use: koi get usage, koi describe usage" in refused(capsys, "run", "usage")
+
+
+def test_usage_needs_no_project_and_no_running_koi(proj, capsys, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(config_mod, "find_project", lambda name: (_ for _ in ()).throw(SystemExit("no project")))
+    assert "session" in koi(capsys, "get", "usage") and "koi is stopped" in koi(capsys, "describe", "usage")
+    monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
+    assert "Could not read" in koi(capsys, "get", "usage", code=1) and koi(capsys, "get", "usage", "-o", "json", code=1) == ""
+
+
+def test_only_run_digest_starts_the_next_one(proj, capsys):
+    store = Store(proj.db_path)
+    koi(capsys, "get", "digest")
+    assert store.get("digest_last") is None
+    assert "Ponds" not in koi(capsys, "run", "digest") and store.get("digest_last")
+    rules = permissions.allow_rules(["demo"])
+    assert not [r for r in rules if "digest" in r or "run" in r.split()]  # kAI needs a yes
 
 
 # ------------------------------------------------------------------ the table
@@ -212,5 +273,5 @@ def test_kai_may_look_at_everything_and_nothing_else_is_new():
         assert f"Bash(koi {verb}:*)" in rules and f"Bash(koi -p demo {verb}:*)" in rules
     assert not [r for r in rules for v in set(table.VERBS) - {"get", "describe"} if r.startswith((f"Bash(koi {v}", f"Bash(koi -p demo {v}"))]
     assert set(permissions.READ_COMMANDS) - set(table.READ_VERBS) == {
-        "status", "show release", "show summary", "logs", "todo ls", "todo show", "workflow show", "role show", "config ls",
-        "config get", "config path", "rule ls", "skill ls", "usage", "cost", "models"}
+        "status", "show summary", "logs", "workflow show", "role show", "config ls",
+        "config get", "config path", "rule ls", "skill ls"}

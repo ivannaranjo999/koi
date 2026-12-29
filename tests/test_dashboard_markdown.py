@@ -135,7 +135,7 @@ def test_a_shortened_text_keeps_no_half_mark():
     clip = ticket[ticket.index("function clip("):ticket.index("// The first paragraph under")]
     cut = lambda text, n: _run(f"(()=>{{ {clip}; return clip({json.dumps(text)}, {n}); }})()")
     assert cut("one `two` **three four five**", 24) == "one `two` three four…"
-    assert cut("run `koi cost --overhead` now", 16) == "run koi cost…"
+    assert cut("run `koi doctor --all` now", 16) == "run koi doctor…"
     assert cut("`a` **b**", 40) == "`a` **b**"
 
 

@@ -25,7 +25,7 @@ STAGES = [("backlog", 14), ("planned", 16), ("in_progress", 3), ("review", 9), (
           ("ready_to_merge", 6), ("needs_human", 3), ("paused", 4), ("done", 12)]
 TITLES = [
     "Run deploys and health checks on the host after every release", "Workflow stage: a ticket waits for approval",
-    "Deploys in koi job ls, koi job show and koi job run", "Show the merge queue with the reason each ticket waits",
+    "Deploys in koi get jobs, koi describe job and koi job run", "Show the merge queue with the reason each ticket waits",
     "Stop every run of a ticket when a person closes or pauses it", "Weekly job that updates the agent CLIs in the image",
     "Count MCP server usage per role and show it in the dashboard", "Explain why koi runs fewer agents than it may",
     "Release projects that have no CHANGELOG.md file yet", "Knowledge sources: agents read an Obsidian vault first",

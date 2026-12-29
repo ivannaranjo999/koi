@@ -1,0 +1,118 @@
+"""The things koi reports: usage, cost, models, the digest, releases, jobs and what waits for a person."""
+from __future__ import annotations
+
+import argparse
+
+from koi.things import output
+from koi.things.table import Entry, Thing
+
+DATA = ("json", "yaml")  # a report is one object: it has no ids
+
+
+def _get_usage(s: argparse.ArgumentParser) -> None:
+    only = s.add_mutually_exclusive_group()
+    only.add_argument("--full", action="store_true", help="also the raw /usage text")
+    output.add_option(only, DATA)
+
+
+def _cost(s: argparse.ArgumentParser) -> None:
+    s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month", help="default: month")
+    s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
+    output.add_option(s, DATA)
+
+
+def _get_models(s: argparse.ArgumentParser) -> None:
+    s.add_argument("role", nargs="?", metavar="ROLE", help="only this role (builder, reviewer, ...)")
+    s.add_argument("-a", "--all", action="store_true",
+                   help="every table (scores, effort, damage, escalations) with all rows")
+    output.add_option(s, DATA)
+
+
+def _get_digest(s: argparse.ArgumentParser) -> None:
+    output.add_option(s, DATA)
+
+
+def _limit(s: argparse.ArgumentParser, default: int) -> None:
+    s.add_argument("-n", "--limit", type=int, default=default, metavar="N", help=f"how many decisions (default {default})")
+
+
+def _get_release(s: argparse.ArgumentParser) -> None:
+    _limit(s, 5)
+    output.add_option(s, DATA)
+
+
+def _describe_release(s: argparse.ArgumentParser) -> None:
+    _limit(s, 10)
+
+
+def _get_jobs(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", nargs="?", metavar="NAME", help="only this one")
+    output.add_option(s)
+
+
+def _describe_job(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", metavar="NAME", help="a name from koi get jobs")
+    output.add_option(s, DATA)
+
+
+def _get_todo(s: argparse.ArgumentParser) -> None:
+    s.add_argument("-v", "--verbose", action="store_true", help="why and how for each item")
+    output.add_option(s)
+
+
+def _describe_todo(s: argparse.ArgumentParser) -> None:
+    s.add_argument("id", metavar="TICKET", help="ticket id, or DATA, DEPLOY, RULES, TESTS or TOOLS")
+    s.add_argument("action_id", nargs="?", metavar="ITEM",
+                   help="item id such as A1, a gate G1, a deploy environment or a rule name")
+
+
+THINGS = (
+    Thing("todo", "todo", "What waits for you: held tickets, questions, approvals, actions (Needs you)", verbs={
+        "get": Entry("What waits for you, what holds up work first, each with the command that deals with it.",
+                     "koi.commands.todo_cmd:get_todo", args=_get_todo,
+                     examples=("koi get todo", "koi get todo -v", "koi get todo -o json")),
+        "describe": Entry("One item in full: an action (T-3 A1), an approval gate (T-3 G1), data for agents (DATA A1), a "
+                          "failed fetch (DATA F-NAME), a failed deploy (DEPLOY dev), a proposed house rule (RULES NAME), "
+                          "failing tests on the git host (TESTS host) or a failed tool update (TOOLS update).",
+                          "koi.commands.todo_cmd:describe_todo", args=_describe_todo,
+                          examples=("koi describe todo T-3 A1",)),
+    }),
+    Thing("usage", "usage", "Your Claude subscription usage, and how many agents koi runs because of it", verbs={
+        "get": Entry("Your Claude subscription usage (free).", "koi.commands.reports:get_usage", args=_get_usage,
+                     examples=("koi get usage", "koi get usage --full")),
+        "describe": Entry("How many agents koi runs now and why, with the settings that change it.",
+                          "koi.commands.reports:describe_usage", examples=("koi describe usage",)),
+    }),
+    Thing("cost", "cost", "What the team spent", verbs={
+        "get": Entry("Spend per role, per ticket and the 5 most expensive runs.", "koi.commands.reports:get_cost", args=_cost,
+                     examples=("koi get cost", "koi get cost week -a", "koi get cost today -o json")),
+        "describe": Entry("What working with several agents costs on top: overhead per ticket and stage, split vs unsplit, "
+                          "parallel overlap (free).", "koi.commands.reports:describe_cost", args=_cost,
+                          examples=("koi describe cost", "koi describe cost week -o json")),
+    }),
+    Thing("model", "models", "Which model koi picks per role, and why", verbs={
+        "get": Entry("What koi would pick now per role, and the learned scores behind it (free).",
+                     "koi.commands.reports:get_models", args=_get_models,
+                     examples=("koi get models", "koi get models reviewer -a", "koi get models -o json")),
+    }),
+    Thing("digest", "digest", "What happened and what comes next", verbs={
+        "get": Entry("What happened since the last digest and what comes next (free).", "koi.commands.reports:get_digest",
+                     args=_get_digest, examples=("koi get digest",)),
+        "run": Entry("Print the digest and start the next one from now.", "koi.commands.reports:run_digest",
+                     examples=("koi run digest",)),
+    }),
+    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), verbs={
+        "get": Entry("What waits for a release, the last release and the latest decisions.", "koi.commands.reports:get_release",
+                     args=_get_release, examples=("koi get release", "koi get release -n 1 -o yaml")),
+        "describe": Entry("The release decisions with their exact input.", "koi.commands.reports:describe_release",
+                          args=_describe_release, examples=("koi describe release -n 3",)),
+    }),
+    Thing("job", "jobs", "Routines (housekeeping, architecture review), deploys and data fetches", verbs={
+        "get": Entry("Every job with its state, last and next run. Deploys are named deploy-ENV, fetches of data.remote "
+                     "data-NAME.", "koi.commands.job_cmd:get_jobs", args=_get_jobs,
+                     examples=("koi get jobs", "koi get job selfcheck", "koi get jobs -o json")),
+        "describe": Entry("One job: what it does, its schedule, its last result and its history.",
+                          "koi.commands.job_cmd:describe_job", args=_describe_job,
+                          examples=("koi describe job selfcheck", "koi describe job selfcheck -o json")),
+    }),
+)

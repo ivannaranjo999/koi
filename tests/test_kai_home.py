@@ -112,7 +112,7 @@ def test_pre_approved_commands_parse_and_change_nothing():
         args = cli.parse(words)
         assert args.fn
         verbs = words[2:] if words[0] == "-p" else words
-        assert not CHANGING & set(verbs[:1] if verbs[0] == "show" else verbs), rule  # `show release` only reads
+        assert not CHANGING & set(verbs[:1] if verbs[0] == "show" else verbs), rule  # `show summary` only reads
 
 
 def test_brief_names_only_commands_that_parse():

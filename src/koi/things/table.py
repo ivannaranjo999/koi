@@ -29,7 +29,7 @@ VERBS = {
 }
 READ_VERBS = ("get", "describe")
 LIST_VERB = "get"  # `koi get tickets`, but `koi describe ticket T-3`
-GROUPS = ("koi.things.work",)  # modules with a tuple THINGS
+GROUPS = ("koi.things.work", "koi.things.reports")  # modules with a tuple THINGS
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class Entry:
 @dataclass(frozen=True)
 class Thing:
     name: str
-    plural: str
+    plural: str  # the name again for a thing there is only one of
     help: str  # one line
     verbs: dict[str, Entry] = field(default_factory=dict)
     short: tuple[str, ...] = ()
@@ -58,7 +58,7 @@ class Thing:
     @property
     def words(self) -> tuple[str, ...]:
         """Everything a person may type for it."""
-        return (self.name, self.plural, *self.short)
+        return tuple(dict.fromkeys((self.name, self.plural, *self.short)))
 
     def word(self, verb: str) -> str:
         """The word help shows after this verb, and the parser knows."""

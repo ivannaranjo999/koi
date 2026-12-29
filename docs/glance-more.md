@@ -16,9 +16,9 @@ whose commits were never merged, each with the command that shows them.
 ✓ ok    12 ok: repo, base branch ... (koi doctor -a lists them)
 ```
 
-## koi job ls
+## koi get jobs
 
-The long text (reason, setting, result, error) is in `koi job show NAME`. `WHAT` is the job, or the start of the error
+The long text (reason, setting, result, error) is in `koi describe job NAME`. `WHAT` is the job, or the start of the error
 of a failed one.
 
 ```text w80

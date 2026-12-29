@@ -1,4 +1,4 @@
-"""The usage windows as bars, for `koi usage` and `koi status` (docs/glance.md): name, bar, pace, state, reset."""
+"""The usage windows as bars, for `koi get usage` and `koi status` (docs/glance.md): name, bar, pace, state, reset."""
 from __future__ import annotations
 
 import datetime as dt

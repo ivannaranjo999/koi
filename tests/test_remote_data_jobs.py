@@ -1,4 +1,4 @@
-"""Fetches of `data.remote` in `koi job`, `koi todo`, `koi status` and `koi doctor`, and their notice (T-498)."""
+"""Fetches of `data.remote` in `koi get jobs`, `koi get todo`, `koi status` and `koi doctor`, and their notice (T-498)."""
 import datetime as dt
 import json
 import subprocess
@@ -52,24 +52,24 @@ def fail(cfg, name="stats", finished=WHEN, fetched=OLD, **extra):
 def test_ls_and_show(proj, capsys):
     fail(proj)
     capsys.readouterr()
-    assert koi("job", "ls", "--json") == 0
+    assert koi("get", "jobs", "-o", "json") == 0
     rows = {r["name"]: r for r in json.loads(capsys.readouterr().out)}
     stats, db = rows["data-stats"], rows["data-db"]
     assert (stats["kind"], stats["chip"], stats["schedule"]) == ("data", "failing", "every 24 hours")
     assert stats["next_run"] == "2026-12-24T10:00:00+00:00"
     assert (db["schedule"], db["last_run"], db["next_run"], db["last_ok"], db["chip"]) == ("every hour", None, None, None, "ok")
     assert set(rows["brain_upkeep"]) == set(stats)
-    assert koi("job", "ls") == 0
+    assert koi("get", "jobs") == 0
     line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("data-stats "))
     assert "x failed" in line
-    assert koi("job", "show", "data-stats") == 0
+    assert koi("describe", "job", "data-stats") == 0
     out = capsys.readouterr().out
     assert "HISTORY" in out and "stats: exit code 3" in out and "boom" not in out
 
 
-@pytest.mark.parametrize("verb", ["show", "run"])
+@pytest.mark.parametrize("verb", [["describe", "job"], ["job", "run"]])
 def test_unknown_source(proj, capsys, verb):
-    assert koi("job", verb, "data-nope") == 1
+    assert koi(*verb, "data-nope") == 1
     assert "unknown data source 'nope' (data sources: stats, db)" in capsys.readouterr().err
 
 
@@ -89,16 +89,16 @@ def test_run_queues_once_and_starts_nothing(proj, capsys, monkeypatch):
 def test_todo_status_show_done(proj, capsys):
     store, board = fail(proj), Board.for_config(proj)
     capsys.readouterr()
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     out = capsys.readouterr().out
     assert out.count("F-stats") == 1 and "fetching stats failed: exit code 3" in out
-    assert koi("todo", "-v") == 0
+    assert koi("get", "todo", "-v") == 0
     out = capsys.readouterr().out
     assert "agents keep using the copy from Sun 09:00" in out and "koi job run data-stats" in out
     assert koi("status") == 0
     out = capsys.readouterr().out
     assert "needs you 1" in out and "fetching stats failed" in out and "koi job run data-stats" in out
-    assert koi("todo", "show", "data", "f-STATS") == 0
+    assert koi("describe", "todo", "data", "f-STATS") == 0
     out = capsys.readouterr().out
     assert "boom here" in out and "2026-12-23 10:00" in out and "2026-12-20 09:00" in out
     assert koi("todo", "apply", "DATA", "F-stats") == 1

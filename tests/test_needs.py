@@ -1,4 +1,4 @@
-"""One list of what waits for a person (T-499): every reason a ticket is in `needs_human` shows in `koi todo`, `koi
+"""One list of what waits for a person (T-499): every reason a ticket is in `needs_human` shows in `koi get todo`, `koi
 status`, the digest and the dashboard, with a command that ends the wait."""
 import json
 import re
@@ -54,10 +54,10 @@ def surfaces(ctx, capsys):
     get = lambda path: json.loads(call(url + path)[1])
     capsys.readouterr()
     out = {}
-    assert koi("todo", "--json") == 0
+    assert koi("get", "todo", "-o", "json") == 0
     rows = json.loads(capsys.readouterr().out)
     out["json"] = [r["ticket"] for r in rows], json.dumps([r["command"] for r in rows])
-    for name, argv in {"todo": ["todo"], "todo ls": ["todo", "ls"], "todo -v": ["todo", "-v"], "status": ["status"]}.items():
+    for name, argv in {"todo": ["get", "todo"], "todo -v": ["get", "todo", "-v"], "status": ["status"]}.items():
         assert koi(*argv) == 0
         text = capsys.readouterr().out
         if name == "status":
@@ -85,7 +85,7 @@ def test_every_reason_shows_everywhere_with_a_command_that_works(cfg7, capsys, m
     command = command.format(t=t.id)
     for place, (ids, text) in surfaces(cfg7, capsys).items():
         assert ids == [t.id], place
-        if place in ("json", "digest"):  # koi status counts and names them, koi todo has the commands
+        if place in ("json", "digest"):  # koi status counts and names them, koi get todo has the commands
             assert command in text.replace('\\"', '"'), place
     [n] = needs.items(cfg, store, board.tickets())
     assert (n.id, n.command, n.waits) == (item, command, True)

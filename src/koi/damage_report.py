@@ -101,7 +101,7 @@ def _author(runs: list, when: str):
 
 def late(cfg, store, tickets) -> tuple[list[tuple[str, str, str, str]], bool]:
     """What showed up after the merge: ((ticket, "revert" | "bug", bug id, when), ...) and whether git could tell the
-    reverts. The one rule for `koi cost`, the model choice and `build_compare`."""
+    reverts. The one rule for `koi get cost`, the model choice and `build_compare`."""
     back = reverts(cfg)
     found = [(tid, "revert", "", ts) for tid, ts in back or []]
     return found + [(tid, "bug", bug, day) for tid, bug, day in bugs(tickets, _merge_times(store))], back is not None

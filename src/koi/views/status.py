@@ -144,7 +144,7 @@ def bars_of(cfg, reading, facts) -> list[dict]:
 
 def usage_bars(bars: list[dict]) -> str:
     if not bars:
-        return "usage ?  koi has no reading yet: koi usage"
+        return "usage ?  koi has no reading yet: koi get usage"
     return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
 
 
@@ -176,7 +176,7 @@ def _you(mine: list, titles: dict, wide: bool, uni: bool) -> list[tuple]:
     asks = [n for n in mine if n.kind not in PROBLEMS]
     rows = [(n.ticket, titles.get(n.ticket) or plain(n.text), n.impact.brief, f"{glance.symbol('you', uni)} {word(n)}")
             for n in asks[:MAX_YOU]]
-    return rows + ([("", f"+{len(asks) - MAX_YOU} more: koi todo", "", "")] if len(asks) > MAX_YOU else [])
+    return rows + ([("", f"+{len(asks) - MAX_YOU} more: koi get todo", "", "")] if len(asks) > MAX_YOU else [])
 
 
 def _next(rows: list, notes: dict, all_open: bool, held: str) -> tuple[list, int]:

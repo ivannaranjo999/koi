@@ -224,7 +224,7 @@ Every decision the engine takes writes one row to the `decisions` table of `stat
 |---|---|---|
 | A run failed or timed out | Haiku | `retry` / `replan` / `needs_human`, plus one sentence why |
 | A ticket has `role: auto` or `model: auto` | Haiku | Role and model choice |
-| Daily summary (`koi digest`) | none | Short lines |
+| Daily summary (`koi get digest`) | none | Short lines |
 | A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **builder**, which plans and builds it, or splits it into tickets only when the parts are independent or one ticket would exceed ~15 turns; each new ticket carries a `split_reason` that is stored in its front matter and in the `split` decision |
 
 The Brain gets small, fixed prompts with only the facts it needs (ticket front matter, last handoff, error tail). It never reads the whole repo.
@@ -401,7 +401,7 @@ These are built into the design, not left as advice:
 6. Fail fast on repeated failure (same error twice → human).
 7. Role prompts are stable for caching. Variable data goes in the user prompt, never the system prompt.
 8. Agents never talk to each other directly. They communicate only through tickets and handoffs.
-9. **Cost per ticket is always visible** (`koi cost`, dashboard). This is how we check that koi really is efficient.
+9. **Cost per ticket is always visible** (`koi get cost`, dashboard). This is how we check that koi really is efficient.
 
 ---
 

@@ -29,8 +29,8 @@ work, it asks the npm registry for the newest version of every tool in the image
    `claude 2.1.355 -> 2.1.400 (haiku ran claude-haiku-...; ...)`; codex does not say which model it ran;
 3. gives it the image's tag. Running agents keep the image they started with; new runs use the new one.
 
-If the build or the check fails, the old image stays and `koi todo` and `koi status` show a `TOOLS` item with the error
-(`koi todo show TOOLS update`, `koi todo done TOOLS update`). koi tries again a week later; `koi job run tool_update` tries at once.
+If the build or the check fails, the old image stays and `koi get todo` and `koi status` show a `TOOLS` item with the error
+(`koi describe todo TOOLS update`, `koi todo done TOOLS update`). koi tries again a week later; `koi job run tool_update` tries at once.
 No network, no Docker or a reached usage limit is not a failure: koi tries again after 24 hours. The job does not start by
 itself while koi is paused. Projects that share an image share the result.
 

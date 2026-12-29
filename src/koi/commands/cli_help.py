@@ -23,7 +23,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("pause", "Pause koi, or one ticket"),
         ("resume", "Resume koi, or one ticket"),
         ("drop", "Say that a ticket will not be done (undrop: take it back)"),
-        ("todo", "What waits for you: steps to do (done), work to OK (done, answer)"),
+        ("todo", "Deal with what waits for you: done, apply, answer"),
     ]),
     ("Management commands", [
         ("project", "Projects: ls, new, add"),
@@ -33,16 +33,11 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("rule", "House rules every change must follow: ls, add, edit, rm"),
         ("mcp", "MCP servers: ls, add, edit, rm, enable, disable, assign, import, test, status, usage"),
         ("skill", "Skills: ls, add, rm, assign"),
-        ("job", "Routines (housekeeping, architecture review): ls, show, run"),
+        ("job", "Run a routine, a deploy or a data fetch now: run"),
         ("dash", "The dashboard and phone access: pair, devices, revoke"),
     ]),
     ("Reports", [
-        ("show", "What waits for a release, or the project summary: release, summary"),
-        ("why", "Why koi runs fewer agents, or the release decisions: usage, release"),
-        ("usage", "Your Claude subscription usage (free)"),
-        ("cost", "Spend per role, ticket and run (--overhead: multi-agent overhead)"),
-        ("models", "Which model koi picks per role, and why"),
-        ("digest", "What happened and what comes next"),
+        ("show", "The project summary agents read: summary"),
     ]),
     ("System", [
         ("init", "Set up koi for a git repository"),

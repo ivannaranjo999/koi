@@ -87,7 +87,7 @@ Runner: docker (isolated) or local [docker]:
 
 **The AI tool.** The default is the setting `new_project_tool` when you set it (`koi config set new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex`, `copilot` or `gemini` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi config set tool NAME`. `new_project_tool` never changes existing projects.
 
-If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi todo show DATA A1`.
+If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi describe todo DATA A1`.
 
 NEXT STEPS, printed at the end, lists what is still missing for the AI tools this project uses, with the exact install and login step of each ([per tool](executors.md#what-koi-doctor-checks-per-tool)). `koi doctor` runs the same checks at any time.
 
