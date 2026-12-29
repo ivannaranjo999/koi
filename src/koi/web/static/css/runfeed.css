@@ -39,6 +39,7 @@
 .runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--muted)}
 .runfeed [hidden]{display:none}
 @media (max-width:700px){
+  .runhead .phase{font-size:var(--fs-xl)}  /* one line beside the buttons */
   .changed summary{min-height:var(--tap)}
   .feed .act,.feed .think{align-items:center}
   .feed .what{flex:1 1 0}
