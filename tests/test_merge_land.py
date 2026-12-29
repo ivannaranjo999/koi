@@ -9,11 +9,11 @@ def _events(e, tid):
 
 
 def test_rejected_push_is_merged_and_tested_again(cfg, tmp_path, monkeypatch):
-    from koi import gitops
+    from koi import gitmerge
     cfg.commands.verify = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(5, "feature\n")})
-    real, calls = gitops.publish_merge, []
+    real, calls = gitmerge.publish_merge, []
 
     def racing(host, ws, sha, rem, branch):
         if not calls:  # someone else pushes first
@@ -22,7 +22,7 @@ def test_rejected_push_is_merged_and_tested_again(cfg, tmp_path, monkeypatch):
             git("push", "-q", "origin", "main", cwd=cfg.repo)
         return real(host, ws, sha, rem, branch)
 
-    monkeypatch.setattr(gitops, "publish_merge", racing)
+    monkeypatch.setattr(gitmerge, "publish_merge", racing)
     e.merge(t)
     for _ in range(6):
         settle(e)
@@ -32,8 +32,8 @@ def test_rejected_push_is_merged_and_tested_again(cfg, tmp_path, monkeypatch):
 
 
 def _race_once(cfg, monkeypatch, change):
-    from koi import gitops
-    real, calls = gitops.publish_merge, []
+    from koi import gitmerge
+    real, calls = gitmerge.publish_merge, []
 
     def racing(host, ws, sha, rem, branch):
         if not calls:
@@ -42,7 +42,7 @@ def _race_once(cfg, monkeypatch, change):
             git("push", "-q", "origin", "main", cwd=cfg.repo)
         return real(host, ws, sha, rem, branch)
 
-    monkeypatch.setattr(gitops, "publish_merge", racing)
+    monkeypatch.setattr(gitmerge, "publish_merge", racing)
 
 
 def test_resolved_merge_is_kept_when_the_base_moves(cfg, tmp_path, monkeypatch):

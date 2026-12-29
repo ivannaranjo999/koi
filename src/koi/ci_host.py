@@ -1,4 +1,4 @@
-"""Read test results from a project's git host: the only module that talks to it for that (T-591).
+"""Read test results from a project's git host: the only module that talks to it for that.
 
 A host has `name`, `runs(sha="")` (the newest test runs, or those of one commit) and `failure(run)` (what a failed run
 says about itself). To support another host, add a class with these and return it from `host_for`.

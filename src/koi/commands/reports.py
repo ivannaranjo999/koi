@@ -6,11 +6,12 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-from koi import ops
+from koi import ops_cost, ops_status
 from koi import prompt
 from koi import textfmt
 from koi.board import Board
 from koi import cli
+from koi.commands import daemon
 from koi.things import output
 
 
@@ -41,7 +42,7 @@ def describe_usage(args) -> int:
         if args.project:
             raise
         name = None
-    print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+    print(why.usage(name, bool(cli._pid_alive()), daemon._gate_info(), daemon._speed_facts()))
     return 0
 
 
@@ -64,7 +65,7 @@ def describe_cost(args) -> int:
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo,
+    rep = overhead.report(store, board, ops_cost.period_start(args.period).isoformat(), repo=cfg.repo,
                           work_branch=cfg.git.work_branch)
     if args.output:
         output.show(args.output, rep)
@@ -130,7 +131,7 @@ def get_release(args) -> int:
     store, board = cli._stores(cfg)
     limit = max(1, args.limit)
     if args.output:
-        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops.kind_decisions(store, "release", limit)})
+        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops_status.kind_decisions(store, "release", limit)})
         return 0
     print(release_waiting(cfg, store, board) + "\n")
     print(release_text(store, limit))
@@ -139,7 +140,7 @@ def get_release(args) -> int:
 
 def describe_release(args) -> int:
     store, _ = cli._stores(cli._cfg(args))
-    print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
+    print(ops_status.decisions_text(store, None, max(1, args.limit), kind="release"))
     return 0
 
 
@@ -163,7 +164,7 @@ def get_models(args) -> int:
                           "suggestions": [s for s in rep["effort"]["suggestions"] if s["key"].split(".")[2] == args.role]}}
     from koi import escalation, overhead
 
-    since = ops.period_start("week").isoformat()
+    since = ops_cost.period_start("week").isoformat()
     runs = [r for r in overhead._runs(store, since) if args.role in (None, r["role"])]
     escalated = escalation.latest(runs)
     if args.output:
@@ -199,7 +200,7 @@ def cmd_release(args) -> int:
     if g.self_update and g.work_branch != g.release_branch and cli._pid_alive():
         tag = text.split()[-1]
         if e.self_updated:
-            from koi.supervisor import submit_request
+            from koi.supervisor_parts.state_file import submit_request
 
             submit_request("self_update", project=cfg.name, tag=tag)
             print(f"koi will restart on {tag} in a few seconds")

@@ -1,4 +1,4 @@
-"""The `models:` section: tiers, the model names of each agent tool, routing and learning (re-exported by config.py).
+"""The `models:` section: tiers, the model names of each agent tool, routing and learning.
 
 koi picks a tier (small, medium, large) for a run; `ModelsConfig.model(tier, tool)` turns it into a name for the
 tool that runs it. `models.small|medium|large` are Claude's names, `models.tools.<tool>.<tier>` those of other tools.

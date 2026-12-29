@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from koi import gitops, release_recover
+from koi import gitcore, gitmerge, gitops, gitremote, release_recover
 from koi.notify import Notifier
 from koi.release import ReleaseLock
 
@@ -49,8 +49,9 @@ def setup(cfg, tmp_path, remote: bool, split: bool):
 
 
 def kill_at(mp, name: str, when, after: bool = False):
-    """Die at the first call of `gitops.<name>` whose arguments `when` accepts, before or `after` it did its work."""
-    real = getattr(gitops, name)
+    """Die at the first call of the git step `name` whose arguments `when` accepts, before or `after` it did its work."""
+    module = next(m for m in (gitops, gitmerge, gitremote) if hasattr(m, name))
+    real = getattr(module, name)
 
     def dying(*a, **k):
         if when(*a):
@@ -58,7 +59,7 @@ def kill_at(mp, name: str, when, after: bool = False):
                 real(*a, **k)
             raise Killed
         return real(*a, **k)
-    mp.setattr(gitops, name, dying)
+    mp.setattr(module, name, dying)
 
 
 def die(e, name, when=lambda *a: True, after=False):
@@ -215,7 +216,7 @@ def test_a_lost_answer_to_the_push_is_a_release(cfg, tmp_path, monkeypatch):
     def lost(*a, **k):
         out = real(*a, **k)
         if pushing(*a):
-            raise gitops.GitError("connection reset")
+            raise gitcore.GitError("connection reset")
         return out
     monkeypatch.setattr(gitops, "git", lost)
     assert e.release_text() == "released v0.1.0"

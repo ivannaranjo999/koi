@@ -132,7 +132,7 @@ def test_split_child_keeps_its_priority_with_reason_and_logs_it(cfg, tmp_path):
 
 
 def test_split_child_priority_helper_edge_cases():
-    from koi.engine import _child_priority
+    from koi.engine_parts.common import _child_priority
     from pathlib import Path
     from koi.board import Ticket
     parent = Ticket(path=Path("T-1.md"), meta={"id": "T-1", "priority": 2}, body="")

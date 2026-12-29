@@ -1,5 +1,5 @@
 """T-487: one reading of the queue snapshot feeds the short words and the sentences of `koi get tickets -o json`."""
-from koi import cli
+from koi.commands import get_cmd
 from koi.queue_places import other_work, places, waits
 from koi.views import notes
 
@@ -23,7 +23,7 @@ def test_the_first_place_counts():
 
 
 def test_sentences_and_words_come_from_the_same_places():
-    assert cli._queue_notes(SNAP) == {
+    assert get_cmd._queue_notes(SNAP) == {
         "T-1": "running: merge_check (no AI)", "T-2": "running: tester", "T-3": "next #2", "T-4": "next #-",
         "T-5": "waits: waits for T-3", "T-6": "waits: new_code"}  # the merge line has no sentence in --json
     words = notes.of(SNAP, [])
@@ -45,7 +45,7 @@ def test_every_ticket_that_does_not_run_has_a_wait_label():
 
 def test_no_snapshot():
     assert waits(None) == {}
-    assert places(None) == places({}) == {} and other_work(None) == [] and cli._queue_notes(None) == {}
+    assert places(None) == places({}) == {} and other_work(None) == [] and get_cmd._queue_notes(None) == {}
 
 
 def test_a_narrow_terminal_leaves_room_for_the_title():

@@ -1,4 +1,4 @@
-"""A release that was cut off while it was published (T-518): its record, and what git says became of it.
+"""A release that was cut off while it was published: its record, and what git says became of it.
 
 The tag has to exist in the host repo before the push, so a kill between the two leaves a tag nobody published. The
 record `release_publishing` is saved before that tag and cleared after the bookkeeping. Whoever holds the release lock
@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from koi import gitops
+from koi import gitcore, gitmerge, gitops, gitremote
 from koi.store import Store
 
 KEY = "release_publishing"
@@ -63,13 +63,13 @@ def complete(repo: Path, rec: dict) -> str:
     release stands all the same, and the next one merges the release branch into the work branch."""
     try:
         if rec.get("remote"):
-            gitops.fetch_remote(repo, rec["remote"])
+            gitremote.fetch_remote(repo, rec["remote"])
             for b in rec["branches"]:
-                gitops.fast_forward_checkout(repo, rec["remote"], b)
+                gitmerge.fast_forward_checkout(repo, rec["remote"], b)
         else:
             for b in rec["branches"][1:]:
-                gitops.advance_local_branch(repo, b, rec["commit"])
-    except gitops.GitError as e:
+                gitmerge.advance_local_branch(repo, b, rec["commit"])
+    except gitcore.GitError as e:
         return str(e)
     return ""
 
@@ -89,6 +89,6 @@ def take_back(store: Store, repo: Path, rec: dict) -> bool:
             return False
         withdraw(repo, rec)
         clear(store, repo, rec)
-    except gitops.GitError:
+    except gitcore.GitError:
         pass
     return True

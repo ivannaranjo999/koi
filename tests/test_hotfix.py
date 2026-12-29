@@ -1,7 +1,7 @@
 import pytest
 
 from conftest import git
-from koi import gitops, release as rel
+from koi import gitmerge, release as rel
 from koi.board import Board
 from koi.config import GitConfig
 
@@ -26,8 +26,8 @@ def test_hotfix_flag_roundtrip(tmp_path):
 
 def test_branch_base():
     g = GitConfig(work_branch="koi/dev", release_branch="main")
-    assert gitops.branch_base(g, True) == "main"
-    assert gitops.branch_base(g) == "koi/dev"
+    assert gitmerge.branch_base(g, True) == "main"
+    assert gitmerge.branch_base(g) == "koi/dev"
 
 
 def _setup(repo):
@@ -43,12 +43,12 @@ def _setup(repo):
 
 def test_hotfix_merge_and_back(repo, tmp_path):
     _setup(repo)
-    ok, sha = gitops.merge_in_workspace(repo, tmp_path / "ws1", "refs/heads/main", "hot", "T-1: hotfix")
+    ok, sha = gitmerge.merge_in_workspace(repo, tmp_path / "ws1", "refs/heads/main", "hot", "T-1: hotfix")
     assert ok
     git("fetch", "-q", str(tmp_path / "ws1"), "+HEAD:refs/heads/main2", cwd=repo)
     git("update-ref", "refs/heads/main", sha, cwd=repo)
     assert (git("show", "main:fix.txt", cwd=repo)) == "fix"
-    ok, sha = gitops.merge_back(repo, tmp_path / "ws2", "main", "koi/dev")
+    ok, sha = gitmerge.merge_back(repo, tmp_path / "ws2", "main", "koi/dev")
     assert ok
     git("fetch", "-q", str(tmp_path / "ws2"), "+HEAD:refs/heads/koi/dev", cwd=repo)
     assert git("show", "koi/dev:fix.txt", cwd=repo) == "fix"
@@ -63,7 +63,7 @@ def test_merge_back_conflict_reported(repo, tmp_path):
     (repo / "README.md").write_text("main side\n")
     git("commit", "-qam", "main", cwd=repo)
     ws = tmp_path / "ws"
-    ok, msg = gitops.merge_back(repo, ws, "main", "koi/dev")
+    ok, msg = gitmerge.merge_back(repo, ws, "main", "koi/dev")
     assert not ok and "README.md" in msg
-    assert not gitops.merging(ws)
+    assert not gitmerge.merging(ws)
     assert git("status", "--porcelain", cwd=ws) == ""

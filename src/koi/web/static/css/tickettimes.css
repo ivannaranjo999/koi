@@ -1,4 +1,4 @@
-/* ---------- where a ticket's time went (T-520), in the Runs section of the ticket view ---------- */
+/* ---------- where a ticket's time went, in the Runs section of the ticket view ---------- */
 .ttimes{margin:0 0 var(--sp-4)}
 .ttimes p{margin:0 0 var(--sp-2);font-weight:600}
 .ttimes ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-3)}

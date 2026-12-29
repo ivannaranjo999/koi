@@ -1,4 +1,4 @@
-"""The variables a project's test command sets for itself (`PYTHONPATH=src pytest`), given to its agent runs (T-572).
+"""The variables a project's test command sets for itself (`PYTHONPATH=src pytest`), given to its agent runs.
 
 Agents that write their own command forget them. `read` finds the fixed `NAME=value` words in front of the commands of
 `commands.verify`, `for_run` leaves out what is koi's or looks secret, and `ctx/run.sh` exports the rest just before the
@@ -12,7 +12,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from koi import package_cache
-from koi.config import SECRET_NAMES
+from koi.config_secrets import SECRET_NAMES
 from koi.run_redact import cleaner
 
 # one shell word as written, quotes and `$(...)` included

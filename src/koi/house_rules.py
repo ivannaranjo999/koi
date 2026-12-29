@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from koi import paths
-from koi.yamledit import atomic_write
+from koi.filewrite import atomic_write
 
 FILE = "house-rules.md"  # the name in a run's ctx/
 MAX_RULES = 20  # every run reads them all

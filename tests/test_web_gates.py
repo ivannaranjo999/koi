@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+from webpage import page_source
 from koi import config as config_mod, deploys, gates, paths, proof
 from koi.board import Board
 from koi.store import Store
@@ -68,7 +69,7 @@ def test_lists_gates_with_screenshots_and_failed_deploys(seeded):
     assert first["changed"] == ""
     seeded.board.update(seeded.bare, gate={**seeded.board.get(seeded.bare).meta["gate"], "changed": f"Changed: {EVIL}"})
     assert view(seeded)["gates"][1]["changed"] == f"Changed: {EVIL}"
-    assert 'g.changed ? el("p",{class:"why"}, g.changed)' in assets.page_source()
+    assert 'g.changed ? el("p",{class:"why"}, g.changed)' in page_source()
     (deploy,) = d["deploys"]
     assert (deploy["env"], deploy["what"], deploy["result"], deploy["queued"]) == ("dev", "abcdef0", "exit code 1", False)
     assert deploy["output"] == EVIL

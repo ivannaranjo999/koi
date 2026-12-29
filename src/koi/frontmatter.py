@@ -1,4 +1,4 @@
-"""Fast, cached parsing of ticket front matter (T-391).
+"""Fast, cached parsing of ticket front matter.
 
 libyaml's C parser reads ticket headers about 8x faster than the pure-Python one (same result); koi lists every
 ticket for most commands and each dashboard refresh, so this is most of their run time. Parsed headers are cached
@@ -27,7 +27,7 @@ def parse_head(head: str, plain: Callable[[Any], Any] = lambda v: v) -> dict[str
             try:
                 meta = yaml.safe_load(head) or {}
             except yaml.YAMLError as e:
-                meta = _load_repaired(head) or e  # T-376: the original error (with its line) if repair fails
+                meta = _load_repaired(head) or e  # the original error (with its line) if repair fails
         if not isinstance(meta, (dict, Exception)):
             meta = ValueError("ticket front matter must be a mapping")
         if isinstance(meta, dict):
@@ -53,7 +53,7 @@ _KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):[ \t]+(\S.*)$")
 
 
 def repair_head(head: str) -> tuple[str, list[str]]:
-    """Quote single-line top-level values that are not valid YAML on their own (an unquoted `a: b` text, T-376).
+    """Quote single-line top-level values that are not valid YAML on their own (an unquoted `a: b` text).
     Returns the new header text and the repaired keys. Block values, lists and nested maps are never touched."""
     lines = head.split("\n")
     fixed: list[str] = []

@@ -1,4 +1,4 @@
-"""CiWatchMixin: the routine `ci_results`: do the tests on the git host keep failing? (T-591)
+"""CiWatchMixin: the routine `ci_results`: do the tests on the git host keep failing?
 
 It reads the results of the commits koi pushed on a worker thread of its own, so no merge, release or loop turn waits
 for the host. What the results mean: `koi.ci_results`; the host itself: `koi.ci_host`.

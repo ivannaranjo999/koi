@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 import yaml
 
-from koi import config as config_mod, config_models, modelstats, projects, settings
+from koi import config as config_mod, modelstats, projects, settings, settings_registry
 from koi.config import ModelsConfig, _build_models
 from koi.executors.codex import CodexExecutor
 from koi.runners import RunSpec, write_script
@@ -76,17 +76,11 @@ def test_bad_tools_are_clear_errors(raw, words):
         _build_models({"tools": raw})
 
 
-def test_old_imports_still_work():
-    for name in ("TIERS", "LearningConfig", "ModelsConfig", "_build_models"):
-        assert getattr(config_mod, name) is getattr(config_models, name)
-    assert config_mod._default_routing()
-
-
 def test_settings_for_each_tool(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
     projects.init_project(repo, "demo")
-    assert {f"models.tools.codex.{t}" for t in config_mod.TIERS} <= set(settings.REGISTRY)
-    assert not any(k.startswith(("models.tools.claude", "models.tools.command")) for k in settings.REGISTRY)
+    assert {f"models.tools.codex.{t}" for t in config_mod.TIERS} <= set(settings_registry.REGISTRY)
+    assert not any(k.startswith(("models.tools.claude", "models.tools.command")) for k in settings_registry.REGISTRY)
     assert settings.get("project", "demo", "models.tools.codex.large")["value"] == ""
     settings.set_value("project", "demo", "models.tools.codex.large", "c")
     settings.set_value("project", "demo", "models.tools.local-ai.small", "q")

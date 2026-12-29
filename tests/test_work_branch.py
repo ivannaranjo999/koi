@@ -3,7 +3,7 @@
 import pytest
 
 from conftest import git
-from koi import config as config_mod, gitops
+from koi import config as config_mod, gitworkspace
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine, run_until_quiet
 
@@ -28,18 +28,18 @@ def test_release_mode_validated(tmp_path):
 
 
 def test_ensure_noop_when_same(repo):
-    gitops.ensure_work_branch(repo, None, "main", "main")
+    gitworkspace.ensure_work_branch(repo, None, "main", "main")
     assert git("branch", "--list", cwd=repo).split() == ["*", "main"]
 
 
 def test_ensure_creates_locally_without_remote(repo):
-    gitops.ensure_work_branch(repo, None, "dev", "main")
+    gitworkspace.ensure_work_branch(repo, None, "dev", "main")
     assert git("rev-parse", "dev", cwd=repo) == git("rev-parse", "main", cwd=repo)
 
 
 def test_ensure_creates_and_pushes_with_remote(cfg, tmp_path):
     remote = _with_remote(cfg, tmp_path)
-    gitops.ensure_work_branch(cfg.repo, "origin", "dev", "main")
+    gitworkspace.ensure_work_branch(cfg.repo, "origin", "dev", "main")
     assert git("rev-parse", "dev", cwd=remote) == git("rev-parse", "main", cwd=remote)
 
 
@@ -52,10 +52,10 @@ def test_ensure_reuses_existing_and_remote_only(cfg, tmp_path):
     git("push", "-q", "origin", "dev", cwd=cfg.repo)
     git("checkout", "-q", "main", cwd=cfg.repo)
     dev = git("rev-parse", "dev", cwd=cfg.repo)
-    gitops.ensure_work_branch(cfg.repo, "origin", "dev", "main")
+    gitworkspace.ensure_work_branch(cfg.repo, "origin", "dev", "main")
     assert git("rev-parse", "dev", cwd=cfg.repo) == dev  # not reset
     git("branch", "-q", "-D", "dev", cwd=cfg.repo)  # remote only
-    gitops.ensure_work_branch(cfg.repo, "origin", "dev", "main")
+    gitworkspace.ensure_work_branch(cfg.repo, "origin", "dev", "main")
     assert git("rev-parse", "dev", cwd=cfg.repo) == dev
 
 

@@ -16,17 +16,16 @@ import yaml
 from koi import deploy_config, executors, local_ai, paths, remote_data_config, skills as skills_mod
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
-from koi.config_builders import (  # noqa: F401  (re-exported)
-    _build_commands, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow, _yaml_off)
-from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
-from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
-    PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
-from koi.config_sections import (  # noqa: F401  (re-exported)
-    PROOF_MODES, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig, CommandsConfig,
-    GitConfig, JobsConfig, KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig,
-    RunnerConfig, SkillsConfig, SweepConfig)
-from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
-from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
+from koi.config_builders import (
+    _build_commands, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
+)
+from koi.config_models import TIERS, ModelsConfig, _build_models
+from koi.config_secrets import load_secrets
+from koi.config_sections import (
+    AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig, CommandsConfig, GitConfig, JobsConfig,
+    KnowledgeConfig, LimitsConfig, McpConfig, ProofConfig, RunnerConfig, SkillsConfig, SweepConfig,
+)
+from koi.role_defaults import DEFAULT_ROLES, RoleConfig
 from koi.run_folders import RunsConfig
 from koi.workflow import Workflow, default_workflow
 

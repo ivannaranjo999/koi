@@ -5,7 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import budget, config as config_mod, executors, image_tools, local_ai, settings
+from koi import (
+    budget, config as config_mod, executors, image_tools, local_ai, settings, config_template,
+    settings_registry,
+)
 from koi.config import RunnerConfig
 from koi.local_ai import LocalConfig
 from koi.runners import RunSpec, write_script
@@ -66,7 +69,7 @@ def test_login_in_the_url_is_refused_without_repeating_it():
 
 def test_template_is_valid_yaml_with_the_local_block():
     import yaml
-    text = config_mod.TEMPLATE
+    text = config_template.TEMPLATE
     assert "#   model: qwen2.5-coder:14b" in text
     block = text[text.index("# local:"):text.index("billing:")]
     assert local_ai.build(yaml.safe_load(block.replace("# ", "", 1).replace("\n# ", "\n"))["local"]).model
@@ -158,6 +161,6 @@ def test_image_tools_maps_to_codex():
 
 
 def test_settings_group():
-    assert {s.key for s in settings.all_settings("local")} == \
+    assert {s.key for s in settings_registry.all_settings("local")} == \
         {"local.base_url", "local.model", "local.wire_api", "KOI_LOCAL_API_KEY"}
     assert settings.find("KOI_LOCAL_API_KEY").secret

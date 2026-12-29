@@ -132,11 +132,7 @@ def _parse(s) -> dt.datetime | None:
 
 
 def load_state(engine, name: str) -> dict:
-    try:
-        d = json.loads(engine.store.get(_key(name)) or "{}")
-    except (json.JSONDecodeError, TypeError):
-        d = {}
-    return d if isinstance(d, dict) else {}
+    return jobs.saved_dict(engine.store, _key(name))
 
 
 BAD_OUTCOMES = ("unverified", "skipped", "failed")
@@ -144,7 +140,7 @@ OUTCOME_PREFIX = "outcome:"  # store key per routine: {"kind", "n" (bad in a row
 
 
 def outcome(engine, name: str, kind: str, why: str = "") -> None:
-    """Streak of bad outcomes (`unverified`/`skipped`/`failed`) per routine, no AI (T-305). A bad outcome adds one;
+    """Streak of bad outcomes (`unverified`/`skipped`/`failed`) per routine, no AI. A bad outcome adds one;
     `ok` resets the streak and drops the routine's health alert. Kind `code` (a failure caused by the
     project's code, not by koi) leaves the streak alone. At `auto_ideas.outcome_streak` in a row the engine's per-tick
     outcome scan (`Engine._scan_outcomes`) raises the alert (`autoideas.outcome_alerts`). Never raises."""

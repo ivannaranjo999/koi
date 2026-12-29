@@ -97,11 +97,7 @@ def update_command(method: str, url: str, ref: str, home: Path | None = None) ->
     raise ValueError(f"unknown install method {method!r}")
 
 
-from koi.agent_images import (  # noqa: E402,F401  (re-exported: callers use lifecycle.<name>)
-    AGENT_IMAGE_REPO, IMAGE_CACHE_SECONDS, PROBE_RETRY_SECONDS, STALE_IMAGE_TEXT, STALE_LABEL_TEXT, _BROWSER_PROBE,
-    _IMAGE_CACHE, _PROBE_FAILED_AT, _missing_tools, _probe_browser, agent_images, docker_ok, image_label, image_state,
-    rebuild_agent_images, rebuild_stale_image,
-)
+from koi.agent_images import AGENT_IMAGE_REPO, docker_ok, rebuild_agent_images
 
 
 # ----------------------------------------------------------------- update

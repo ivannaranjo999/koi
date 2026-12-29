@@ -1,7 +1,7 @@
 """The six places koi adapts to each project (plus how koi itself runs). Pure, no AI."""
 from __future__ import annotations
 
-from koi.config import SECRET_NAMES
+from koi.config_secrets import SECRET_NAMES
 
 # id -> (title, one-line question); the order is the order `koi get config` prints
 PLACES: dict[str, tuple[str, str]] = {

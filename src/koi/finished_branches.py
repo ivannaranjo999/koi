@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import shlex
 
-from koi import gitclean, gitops, paths, run_folders
+from koi import gitclean, gitcore, gitops, gitremote, paths, run_folders
 from koi.board import CLOSED, Board
 from koi.store import Store
 
@@ -38,7 +38,7 @@ def _left(cfg, store) -> tuple[list[tuple[gitclean.TicketBranch, bool]], dict, l
     busy = {r["ticket_id"] for r in store.active_runs()}
     finished = {t.id: t for t in tickets if t.status in FINISHED and t.id not in busy}
     keep = {g.work_branch, g.release_branch} | {t.meta.get("branch") for t in tickets if t.id not in finished}
-    remote = g.remote if gitops.has_remote(repo, g.remote) else None
+    remote = g.remote if gitremote.has_remote(repo, g.remote) else None
     refs = gitclean.kept_refs(repo, remote, [g.work_branch, g.release_branch])
     return [(b, gitclean.contained(repo, b.sha, refs)) for b in gitclean.ticket_branches(repo, remote)
             if b.ticket in finished and b.name not in keep], finished, refs
@@ -63,7 +63,7 @@ def _clean(cfg, store, deadline: dt.datetime) -> list[str]:
     def attempt(what: str, sha: str, fn) -> bool:
         try:
             fn()
-        except (gitops.GitError, OSError) as e:
+        except (gitcore.GitError, OSError) as e:
             failed.append(f"could not remove {what}: {' '.join(str(e).split())}")
             return False
         removed.append(f"{what} {sha[:12]}")
@@ -110,7 +110,7 @@ def doctor_lines(cfg) -> list[str]:
         kept = [r.removeprefix("refs/heads/").removeprefix("refs/remotes/") for r in refs]
         rows = []
         for b, merged in left:
-            if merged or b.remote and b.name in local and gitops.is_ancestor(cfg.repo, b.sha, local[b.name]):
+            if merged or b.remote and b.name in local and gitcore.is_ancestor(cfg.repo, b.sha, local[b.name]):
                 continue
             n = int(gitops.git("rev-list", "--count", b.sha, "--not", *refs, cwd=cfg.repo))
             look = shlex.join(["git", "-C", str(cfg.repo), "log", "--oneline", b.label, "--not", *kept])

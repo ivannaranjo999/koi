@@ -36,11 +36,6 @@ MIXINS = {
     "deploying": "DeployMixin",
     "remote_fetch": "RemoteFetchMixin",
 }
-REEXPORTS = (
-    "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
-    "integrate_statuses _norm_path touches_overlap read_result _coding_roles role_for "
-    "_child_priority _coding_complexity _brain_areas _now _tail _pr_body"
-).split()
 
 
 @pytest.mark.parametrize("mod,cls", MIXINS.items())
@@ -48,11 +43,6 @@ def test_mixin_module_and_base(mod, cls):
     assert (PARTS / f"{mod}.py").is_file()
     m = importlib.import_module(f"koi.engine_parts.{mod}")
     assert issubclass(Engine, getattr(m, cls))
-
-
-@pytest.mark.parametrize("name", REEXPORTS)
-def test_names_importable_from_engine(name):
-    assert hasattr(engine_mod, name)
 
 
 def test_common_exists():

@@ -1,4 +1,4 @@
-"""MCP usage report over the rows `store_mcp` keeps (T-373). Pure functions, no printing."""
+"""MCP usage report over the rows `store_mcp` keeps. Pure functions, no printing."""
 
 from __future__ import annotations
 

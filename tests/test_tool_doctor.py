@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import doctor, lifecycle, tool_doctor
+from koi import agent_images, doctor, tool_doctor
 from koi.config import Config
 
 
@@ -32,7 +32,7 @@ def fake_docker(run_code):
 @pytest.fixture
 def image_without_codex(monkeypatch):
     monkeypatch.setattr(doctor, "_run", fake_docker(1))
-    monkeypatch.setattr(lifecycle, "image_label", lambda *a, **k: "claude")
+    monkeypatch.setattr(agent_images, "image_label", lambda *a, **k: "claude")
 
 
 def named(cfg, name):
@@ -42,7 +42,7 @@ def named(cfg, name):
 
 def test_fallback_is_listed(cfg):
     assert tool_doctor.tools_in_use(cfg)["codex"] == ["fallback"]
-    assert doctor.tools_in_use is tool_doctor.tools_in_use and doctor.check_tools is tool_doctor.check_tools
+    assert tool_doctor.tools_in_use is tool_doctor.tools_in_use and doctor.check_tools is tool_doctor.check_tools
 
 
 def test_binary_missing_in_image_gives_build_command(cfg, image_without_codex):

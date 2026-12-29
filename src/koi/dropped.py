@@ -1,4 +1,4 @@
-"""Rules about dropped tickets ("we will not do this", T-201). Pure: no board writes, no engine import.
+"""Rules about dropped tickets ("we will not do this"). Pure: no board writes, no engine import.
 
 `dropped` is an end like `done`, but nothing was built: left out of lists by default, in no release note and no cost average. What a
 person does with it is in `koi.drop_ops`; the coordinator puts its branch away (`engine_parts/drops.py`)."""

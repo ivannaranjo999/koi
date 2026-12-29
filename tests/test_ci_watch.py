@@ -185,7 +185,7 @@ def test_the_request_limit_is_respected(world):
 
 
 def test_no_access_is_only_said_in_doctor(world, monkeypatch):
-    monkeypatch.setattr("koi.gitops.github_slug", lambda repo, remote: "o/r")
+    monkeypatch.setattr("koi.gitremote.github_slug", lambda repo, remote: "o/r")
     world.host.error = HostError("access", "GitHub refused to show the test results (404)")
     world.push("failed")
     [line] = ci_results_doctor.doctor_lines(world.cfg)

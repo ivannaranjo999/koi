@@ -1,4 +1,4 @@
-"""Helpers shared by the dashboard modules (T-351): errors, clock, state file, project lookup."""
+"""Helpers shared by the dashboard modules: errors, clock, state file, project lookup."""
 
 from __future__ import annotations
 

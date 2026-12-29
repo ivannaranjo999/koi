@@ -1,4 +1,4 @@
-"""House rules that agents propose and a person accepts or dismisses (T-472). No AI.
+"""House rules that agents propose and a person accepts or dismisses. No AI.
 
 An agent lists them in result.json as `house_rules_proposed: [{name, text, why}]`. Each one is a key of its own in the
 project store (`rule_proposal:<name>`), so the supervisor (records) and the CLI or dashboard (decide) never overwrite

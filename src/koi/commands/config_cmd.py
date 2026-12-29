@@ -143,21 +143,21 @@ def _config_edit(args) -> int:
 def _config_menu(args) -> int:
     import getpass
 
-    from koi import settings
+    from koi import settings, settings_registry, settings_schema, settings_text
 
     try:
         project = _project_name(args)
     except SystemExit:
         project = None
     while True:
-        groups = list(settings.GROUPS)
-        g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings.GROUPS.items()])]
-        items = [s for s in settings.all_settings(g) if project or s.scope in ("global", "secret_shared")]
+        groups = list(settings_schema.GROUPS)
+        g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings_schema.GROUPS.items()])]
+        items = [s for s in settings_registry.all_settings(g) if project or s.scope in ("global", "secret_shared")]
         if not items:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
         infos = [settings.get(*_setting_scope(args, s), s.key) for s in items]
-        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings.show(i['value'])}"
+        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings_text.show(i['value'])}"
                   for s, i in zip(items, infos)]
         k = prompt.choose("Which setting?", labels)
         s, info = items[k], infos[k]
@@ -166,8 +166,8 @@ def _config_menu(args) -> int:
         if s.secret:
             print(f"  currently {inside.secret_state(info['set'])} in {settings.file_for(scope, name)}")
         else:
-            print(f"  current: {settings.show(info['value'])}   default: {settings.show(info['default'])}")
-            allowed = settings._allowed(s).replace(" \\|", ",")
+            print(f"  current: {settings_text.show(info['value'])}   default: {settings_text.show(info['default'])}")
+            allowed = settings_text._allowed(s).replace(" \\|", ",")
             if allowed:
                 print(f"  allowed: {allowed}")
         action = prompt.choose("What now?", ["set a new value", "reset to the default", "cancel"])
@@ -183,7 +183,7 @@ def _config_menu(args) -> int:
                     if value:
                         _changed(settings.set_value(scope, name, s.key, value), s)
                 else:
-                    current = "" if info["value"] is None else settings.show(info["value"])
+                    current = "" if info["value"] is None else settings_text.show(info["value"])
                     text = prompt.ask("New value", current)
                     if text != current:
                         _changed(settings.set_value(scope, name, s.key, text), s)
@@ -196,7 +196,7 @@ def _config_menu(args) -> int:
 
 
 def cmd_config(args) -> int:
-    from koi import settings
+    from koi import settings, settings_text
 
     action = args.action
     if action is None:
@@ -226,7 +226,7 @@ def cmd_config(args) -> int:
         elif value is None and args.stdin:
             value = sys.stdin.read().strip()
         elif value is None and prompt.interactive(args):
-            value = prompt.ask(f"{s.key}", settings.show(settings.get(scope, name, s.key)["value"]))
+            value = prompt.ask(f"{s.key}", settings_text.show(settings.get(scope, name, s.key)["value"]))
         if value is None:
             cli._missing("config", "VALUE")
         _changed(settings.set_value(scope, name, s.key, value), s)

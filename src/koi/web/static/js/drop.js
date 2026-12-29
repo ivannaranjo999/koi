@@ -1,4 +1,4 @@
-// ---- Dropped tickets (T-201): "we will not do this". On the board they are in Done (donecol.js); Undrop puts one back.
+// ---- Dropped tickets: "we will not do this". On the board they are in Done (donecol.js); Undrop puts one back.
 // In the ticket view: closed at first, so Drop always takes a second step and a reason.
 function dropForm(t, run){
   const reason = el("input",{id:"dropReason",maxlength:1000,placeholder:"e.g. nobody needs it any more"});

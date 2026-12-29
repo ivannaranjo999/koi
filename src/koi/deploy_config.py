@@ -1,4 +1,4 @@
-"""`commands.deploy`: how koi deploys each environment of a project (T-460). Pure, no AI, runs nothing.
+"""`commands.deploy`: how koi deploys each environment of a project. Pure, no AI, runs nothing.
 
 The commands run on the host with the user's own keys, so only a person sets them, in the project's own file:
 agents, one-click actions and the dashboard are refused (`REFUSAL`) and machine-wide defaults are ignored.

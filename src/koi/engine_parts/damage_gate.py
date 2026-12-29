@@ -1,4 +1,4 @@
-"""Damage gate of Engine (T-390): measures each coding run's diff; one that deletes or rewrites unrelated code
+"""Damage gate of Engine: measures each coding run's diff; one that deletes or rewrites unrelated code
 goes back to the coding role before review, unless the run says why (no AI)."""
 
 from __future__ import annotations

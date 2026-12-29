@@ -2,7 +2,7 @@
 
 `koi get cost` is built by `views/cost.py`.
 
-Every function returns plain text and never prints. `ops.py` re-exports every name; callers use `ops`."""
+Every function returns plain text and never prints."""
 
 from __future__ import annotations
 

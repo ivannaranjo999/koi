@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import gitops
+from koi import gitmerge
 
 from conftest import git, write_result
 from test_engine import make_engine, run_until_quiet
@@ -45,13 +45,13 @@ def agent(shared=False):
 
 def _count_pushes(monkeypatch):
     calls = []
-    real = gitops.publish_merge
+    real = gitmerge.publish_merge
 
     def counting(*a, **k):
         calls.append(a)
         return real(*a, **k)
 
-    monkeypatch.setattr(gitops, "publish_merge", counting)
+    monkeypatch.setattr(gitmerge, "publish_merge", counting)
     return calls
 
 

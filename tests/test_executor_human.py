@@ -2,7 +2,8 @@
 
 import pytest
 
-from koi import cli, executors
+from koi import executors
+from koi.commands import workflow_cmd
 from koi.executors import human
 from koi.workflow import Stage, Workflow, parse_workflow, validate
 
@@ -52,7 +53,7 @@ def test_a_stage_built_with_tool_human_is_rejected_by_validate():
 
 def test_table_shows_tool_human_as_human():
     wf = parse_workflow([{"id": "signoff", "tool": "human"}, {"id": "done", "kind": "automatic"}])
-    lines = cli._workflow_table(wf).splitlines()
+    lines = workflow_cmd._workflow_table(wf).splitlines()
     header = lines[0].split()
     cells = lines[1].split()
     assert cells[header.index("KIND")] == "human"

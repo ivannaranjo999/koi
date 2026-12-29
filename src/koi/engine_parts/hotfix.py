@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitops, human_actions, release_recover
+from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, release_recover
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -26,12 +26,12 @@ class HotfixMixin:
             return True  # it was this hotfix: published before koi died, and finished now
         g, repo = self.cfg.git, self.cfg.repo
         rel, work, branch = g.release_branch, g.work_branch, t.meta["branch"]
-        rel_ref = gitops.base_ref(repo, g.remote, rel)
+        rel_ref = gitcore.base_ref(repo, g.remote, rel)
         if not gitops.ref_exists(repo, rel_ref):
             self._needs_human(t, f"hotfix: release branch {rel} does not exist")
             return False
         author, tr = self._identity([t])
-        ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)", tr, author)
+        ok, res = gitmerge.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)", tr, author)
         if not ok:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
@@ -131,18 +131,18 @@ class HotfixMixin:
         shutil.rmtree(ws, ignore_errors=True)
         try:
             author, tr = self._identity([t])
-            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, work), None, tr, author)
+            gitworkspace.prepare_workspace(repo, ws, gitcore.base_ref(repo, g.remote, work), None, tr, author)
             gitops.git("fetch", "-q", str(repo), f"+refs/tags/{tag}:refs/tags/{tag}", cwd=ws)
-            ok, info = gitops.merge_into_workspace(ws, f"refs/tags/{tag}^{{commit}}", f"Merge {rel} ({tag}) into {work}")
+            ok, info = gitmerge.merge_into_workspace(ws, f"refs/tags/{tag}^{{commit}}", f"Merge {rel} ({tag}) into {work}")
             if ok:
-                gitops.publish_merge(repo, ws, info, remote, work)
+                gitmerge.publish_merge(repo, ws, info, remote, work)
                 if remote:
                     self.note_ci_push("work", info, [work], False)
-                    gitops.fast_forward_checkout(repo, remote, work)
+                    gitmerge.fast_forward_checkout(repo, remote, work)
                 self.store.event("merge_back", f"{rel} ({tag}) merged into {work}", t.id)
                 return
             why = f"merging {rel} ({tag}) into {work} conflicts: {info}"
-        except gitops.GitError as e:
+        except gitcore.GitError as e:
             why = f"merging {rel} ({tag}) into {work} failed: {e}"
         finally:
             shutil.rmtree(ws, ignore_errors=True)

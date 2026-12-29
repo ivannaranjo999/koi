@@ -1,4 +1,4 @@
-"""Fetches of `data.remote` seen as jobs (`data-<source>`): list rows, history, "fetch it" requests and open failures (T-498).
+"""Fetches of `data.remote` seen as jobs (`data-<source>`): list rows, history, "fetch it" requests and open failures.
 
 Only reads the state `koi.remote_data` keeps and queues requests: the running koi does the fetching, so nothing here
 starts a process. An open failure is a row of the pseudo ticket `DATA` with the id `F-<source>`, beside the rows of

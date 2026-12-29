@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from koi import cli, textfmt
+from koi.commands import daemon
 from koi.board import CLOSED
 from koi.store import Store
 from koi.things import output
@@ -139,7 +140,7 @@ def describe_ticket(args) -> int:
     from koi.views import ticket as ticket_view, why
 
     res = overhead.ticket_resolver(store, board.resolve(tid), cfg.limits.max_resolver_runs)
-    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info()) + "\n")
+    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), daemon._gate_info()) + "\n")
     print(ticket_view.render(cfg, board, store, tid, decisions=max(1, args.limit), resolver=res and res["text"]))
     return 0
 

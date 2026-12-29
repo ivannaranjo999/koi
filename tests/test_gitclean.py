@@ -4,7 +4,7 @@ from conftest import git
 from test_engine import happy_agent, make_engine
 from test_integrate_early import _branch, _setup
 
-from koi import gitops
+from koi import gitcore
 
 
 def test_integrate_early_merges_clean_flags_conflict_and_skips_busy(cfg, tmp_path):
@@ -20,7 +20,7 @@ def test_integrate_early_merges_clean_flags_conflict_and_skips_busy(cfg, tmp_pat
     clash_head = git("rev-parse", "koi/clash", cwd=cfg.repo)
     res = e.integrate_early()
     assert res[c.id] == "clean" and res[k.id] == "conflict"
-    assert gitops.is_ancestor(cfg.repo, "main", "koi/clean")
+    assert gitcore.is_ancestor(cfg.repo, "main", "koi/clean")
     assert git("rev-parse", "koi/clash", cwd=cfg.repo) == clash_head
     assert e.board.get(k.id).meta.get("conflict_with_base") is True
 

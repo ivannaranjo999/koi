@@ -6,9 +6,9 @@ import re
 
 import pytest
 
-from koi import cli, config as config_mod, damage, damage_report, modelstats, ops, projects
+from koi import cli, config as config_mod, damage, damage_report, modelstats, ops_cost, projects
 from koi.board import Board
-from koi.config import LearningConfig
+from koi.config_models import LearningConfig
 from koi.store import Store
 from koi.views import damage as view, models as models_view
 
@@ -226,7 +226,7 @@ def cells(out, title, first):
 def test_cost_and_models_commands_show_the_damage(proj, capsys):
     store, board = Store(proj.db_path), Board.for_config(proj)
     t, rid = merged(store, board, "haiku")
-    store.update_run(rid, started_at=ops.period_start("month").isoformat())
+    store.update_run(rid, started_at=ops_cost.period_start("month").isoformat())
     store.add_damage(rid, t.id, damage.Damage(True, [damage.FileDamage("b.py", 5, 7, outside=True)]), False, False, "")
     revert(proj, t.id)
 

@@ -1,4 +1,4 @@
-"""Fallback tool eligibility: a pure decision, no I/O. The engine does not call it yet (T-176)."""
+"""Fallback tool eligibility: a pure decision, no I/O. The engine does not call it yet."""
 from __future__ import annotations
 
 from typing import Any

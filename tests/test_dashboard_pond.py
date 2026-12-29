@@ -1,7 +1,8 @@
 """T-526: the Pond page (js/pond.js, css/pond.css) as the dashboard serves it."""
+from webpage import page_source
 from koi.web import assets, server
 
-HTML = assets.page_source()
+HTML = page_source()
 JS = (assets.JS_DIR / "pond.js").read_text()
 CSS = (assets.CSS_DIR / "pond.css").read_text()
 

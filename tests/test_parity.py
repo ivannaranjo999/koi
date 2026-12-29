@@ -1,3 +1,4 @@
+import subprocess
 import json
 
 from koi import __version__, cli, dashboard, parity, paths, supervisor
@@ -106,7 +107,7 @@ def test_release_and_self_update_schedule_scan(cfg, monkeypatch):
     monkeypatch.setattr(sup, "_checkout_head", lambda u: "h")
     monkeypatch.setattr(sup, "smoke_check", lambda: (True, ""))
     monkeypatch.setattr(supervisor.lifecycle, "read_install", lambda: None)
-    monkeypatch.setattr(supervisor.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 0, "stderr": ""})())
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 0, "stderr": ""})())
     sup.maybe_restart()
     assert calls == [1] and sup.restart_requested
 

@@ -1,4 +1,4 @@
-// ---- Where a ticket's time went (T-520): one row per step of `times` (koi/ticket_times.py) with a plain bar, as long
+// ---- Where a ticket's time went: one row per step of `times` (koi/ticket_times.py) with a plain bar, as long
 // as its share of the longest step. The server words the label; times and durations are formatted here.
 function timeStep(s, longest){
   const share = s.seconds ? Math.max(1, s.seconds/longest*100) : 0;

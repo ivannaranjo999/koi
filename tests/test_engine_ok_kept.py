@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import gates, gitops
+from koi import gates, gitcore, gitmerge
 from koi.commands import gate_todo
 from koi.views import ticket as ticket_view
 from koi.workflow import preset
@@ -111,9 +111,9 @@ def test_work_from_the_work_branch_keeps_the_ok(approved, cfg):
 
 def test_a_failed_comparison_asks_again(approved, monkeypatch):
     def broken(*a):
-        raise gitops.GitError("no such commit")
+        raise gitcore.GitError("no such commit")
 
-    monkeypatch.setattr(gitops, "changed_since", broken)
+    monkeypatch.setattr(gitmerge, "changed_since", broken)
     e, tid = approved([{"tests/test_page.py": "x = 1\n"}])
     run_until_quiet(e, 8)
     assert_asked(e, tid, "koi could not compare the work with your last OK (G1)")

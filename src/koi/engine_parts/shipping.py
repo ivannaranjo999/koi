@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, finished_branches, gitops, ticket_ids
+from koi import coauthor, conflicts, finished_branches, gitcore, gitmerge, gitops, gitremote, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
 
 
 class ShippingMixin:
-    # ------------------------------------------------------------ ping-pong (T-308)
+    # ------------------------------------------------------------ ping-pong
     def _pairs_state(self) -> dict:
         try:
             return json.loads(self.store.get("conflict_pairs") or "{}")
@@ -52,7 +52,7 @@ class ShippingMixin:
         tickets.setdefault(t.id, t)
         seen, missing, todo = {t.id}, set(), [t.id]
         implicit: dict[str, set[str]] = {}
-        for a, b, _ in self._pingpong_pairs():  # ping-pong pairs ship together once both are ready (T-308)
+        for a, b, _ in self._pingpong_pairs():  # ping-pong pairs ship together once both are ready
             if all(i in tickets and tickets[i].status == "ready_to_merge" and tickets[i].meta.get("branch")
                    for i in (a, b)):
                 implicit.setdefault(a, set()).add(b)
@@ -100,21 +100,21 @@ class ShippingMixin:
         branch = t.meta.get("branch")
         g = self.cfg.git
         link = f"branch {branch}"
-        if g.push and branch and gitops.has_remote(self.cfg.repo, g.remote):
+        if g.push and branch and gitremote.has_remote(self.cfg.repo, g.remote):
             try:
-                gitops.push(self.cfg.repo, g.remote, branch)
+                gitremote.push(self.cfg.repo, g.remote, branch)
                 finished_branches.note_pushed(self.store, branch)
-                slug = gitops.github_slug(self.cfg.repo, g.remote)
+                slug = gitremote.github_slug(self.cfg.repo, g.remote)
                 token = self.cfg.secret("GITHUB_TOKEN")
                 if t.meta.get("pr"):
                     link = str(t.meta["pr"])  # already open: the push updated it
                 elif slug and token and g.open_pr:
-                    link = gitops.open_pr(slug, token, g.work_branch, branch, f"{t.id}: {t.title}",
+                    link = gitremote.open_pr(slug, token, g.work_branch, branch, f"{t.id}: {t.title}",
                                           _pr_body(t, self.board))
                     self.board.update(t.id, pr=link, log=f"opened {link}")
                 elif slug:
-                    link = gitops.compare_url(slug, g.work_branch, branch)
-            except gitops.GitError as e:
+                    link = gitremote.compare_url(slug, g.work_branch, branch)
+            except gitcore.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
@@ -128,7 +128,7 @@ class ShippingMixin:
     def _base_ref(self, t: Ticket) -> str:
         """The ref a ticket's branch starts from and is measured against: the release branch for the hotfix lane."""
         g = self.cfg.git
-        return gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, self._hotfix_lane(t)))
+        return gitcore.base_ref(self.cfg.repo, g.remote, gitmerge.branch_base(g, self._hotfix_lane(t)))
 
     def _identity(self, tickets, lead: str | None = None, release: bool = False) -> tuple[str | None, list[str]]:
         """(author "Name <email>" or None, `Co-authored-by` lines) for commits made for these tickets, per

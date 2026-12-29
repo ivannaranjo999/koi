@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from kai_helpers import SECRET, make_home, write
-from koi.kai import container, ensure_home, mounts
+from koi.kai import container, mounts
+from koi.kai.home import ensure_home
 
 # read at import time: the hermetic fixture swaps HOME, and docker finds its context under the real one
 DOCKER_CONFIG = os.environ.get("DOCKER_CONFIG") or str(Path.home() / ".docker")

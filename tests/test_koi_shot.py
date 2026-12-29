@@ -59,11 +59,11 @@ def test_build_image_arg(monkeypatch):
 
 
 def test_cli_no_browser(monkeypatch):
-    from koi import cli
+    from koi.commands import maintenance
     seen = []
     monkeypatch.setattr(docker, "build_image", lambda tag, browser=True: seen.append(browser) or 0)
-    cli.cmd_image(SimpleNamespace(tag="x", no_browser=True))
-    cli.cmd_image(SimpleNamespace(tag="x", no_browser=False))
+    maintenance.cmd_image(SimpleNamespace(tag="x", no_browser=True))
+    maintenance.cmd_image(SimpleNamespace(tag="x", no_browser=False))
     assert seen == [False, True]
 
 

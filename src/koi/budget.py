@@ -17,8 +17,7 @@ from typing import Callable
 from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
-from koi.pacing import (SESSION_SECONDS, WEEK_SECONDS, PaceHold, bands, length_of, pace_of, points,  # noqa: F401
-                        stop_line, week_key)
+from koi.pacing import PaceHold, bands, length_of, pace_of, points, stop_line, week_key
 from koi.store import Store
 
 
@@ -32,12 +31,12 @@ class Gate:
     message: str = ""  # short text with the numbers and the setting to change
     setting: str | None = None  # settings key that limited this gate (e.g. `billing.pace`), None if none
     numbers: str = ""  # the numbers behind a slow-down, comma style ("session 52% used, 41% of the window passed")
-    # T-299: root cause (week_pace | session_pace | usage_line | unknown_usage | api_cap | "" = none) and,
+    # root cause (week_pace | session_pace | usage_line | unknown_usage | api_cap | "" = none) and,
     # for the subscription, one dict per window: name, pct, passed, ahead, full/slow margin points, resets
     cause: str = ""
     windows: list = field(default_factory=list)
     also: str = ""  # numbers of a second window that limits too (the stricter one is this gate)
-    # T-377: the one window that causes this gate ("session" | "week" | "") and the stop line in % (None = unknown)
+    # the one window that causes this gate ("session" | "week" | "") and the stop line in % (None = unknown)
     window: str = ""
     line: int | None = None
 
@@ -139,7 +138,7 @@ class SubscriptionBudget:
             resets = [w.resets for w in over if w.resets]
             # `/usage` may show the old window for a few seconds after it ended: look again soon, not at once
             resume = max(*resets, self.clock() + dt.timedelta(minutes=1)) if resets else None
-            # the window that ends last is the real blocker (T-377)
+            # the window that ends last is the real blocker
             cause_w = max(over, key=lambda w: w.resets.timestamp() if w.resets else float("-inf"))
             stop = Gate(0, f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line", resume, "stop_line",
                         f"Paused: usage {u.summary(raw=True)} reached the {stop_at:.0f}% line "

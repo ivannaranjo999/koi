@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import sys
 
-from koi import config as config_mod, mcp as mcp_mod, mcp_cli, mcp_health, mcp_usage_cli, run_redact, textfmt
+from koi import cli_scope, config as config_mod, mcp as mcp_mod, mcp_cli, mcp_health, mcp_usage_cli, run_redact, textfmt
 from koi.kai import inside
 from koi.mcp_health_cli import ago, problem
 from koi.store import Store
@@ -20,7 +20,7 @@ def _project(args) -> tuple[str | None, config_mod.Config | None]:
     None when it does not load: a server with a mistake must still be shown."""
     name = getattr(args, "project", None) or os.environ.get("KOI_PROJECT")
     if name and not config_mod.exists(name):
-        raise mcp_cli._fail(f"no project named {name!r} (run `koi init`)")
+        raise cli_scope.fail(f"no project named {name!r} (run `koi init`)")
     try:
         cfg = config_mod.load(name) if name else config_mod.find_project(None)
         return cfg.name, cfg

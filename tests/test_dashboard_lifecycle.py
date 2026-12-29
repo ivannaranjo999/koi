@@ -1,8 +1,10 @@
 """The dashboard follows koi, not Docker (T-249): no restart at boot, koi down stops it, old containers migrate."""
 
+import time
 import subprocess
 
 from koi import cli, config as config_mod, dashboard
+from koi.commands import daemon
 
 
 def gcfg():
@@ -92,7 +94,7 @@ def _fake_down(monkeypatch, pids, docker=None):
     seq = list(pids)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: seq.pop(0) if len(seq) > 1 else seq[0])
     monkeypatch.setattr(cli.os, "kill", lambda pid, sig: None)
-    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     stops = []
     if docker is None:
         monkeypatch.setattr(dashboard, "stop", lambda: stops.append(1) or True)
@@ -103,14 +105,14 @@ def _fake_down(monkeypatch, pids, docker=None):
 
 def test_down_stops_dashboard_when_koi_runs(monkeypatch, capsys):
     stops = _fake_down(monkeypatch, [123, None])
-    assert cli.cmd_down(None) == 0
+    assert daemon.cmd_down(None) == 0
     assert stops == [1]
     assert "koi stopped" in capsys.readouterr().out
 
 
 def test_down_stops_dashboard_when_koi_not_running(monkeypatch, capsys):
     stops = _fake_down(monkeypatch, [None])
-    assert cli.cmd_down(None) == 0
+    assert daemon.cmd_down(None) == 0
     assert stops == [1]
     assert "koi is not running" in capsys.readouterr().out
 
@@ -120,7 +122,7 @@ def test_down_docker_error_keeps_exit_code(monkeypatch, capsys):
         raise FileNotFoundError("docker")
 
     _fake_down(monkeypatch, [None], docker=no_docker)
-    assert cli.cmd_down(None) == 0
+    assert daemon.cmd_down(None) == 0
     assert "dashboard not stopped" in capsys.readouterr().err
 
 
@@ -129,7 +131,7 @@ def test_down_with_docker_error_when_koi_runs_still_exits_zero(monkeypatch):
         raise OSError("no docker")
 
     _fake_down(monkeypatch, [123, None], docker=no_docker)
-    assert cli.cmd_down(None) == 0
+    assert daemon.cmd_down(None) == 0
 
 
 def _kai_docker(monkeypatch, reply):
@@ -152,7 +154,7 @@ def test_down_stops_kai_in_every_branch(monkeypatch, capsys):
     for pids, code, stops in (([None], 0, 1), ([123, None], 0, 2), ([123], 1, 1)):
         _fake_down(monkeypatch, pids)
         calls = _kai_docker(monkeypatch, "koi-kai\n")
-        assert cli.cmd_down(None) == code
+        assert daemon.cmd_down(None) == code
         assert calls == [("rm", "-f", "koi-kai")] * stops
         assert "kAI stopped" in capsys.readouterr().out
 
@@ -161,6 +163,6 @@ def test_down_is_quiet_about_kai_without_docker_or_container(monkeypatch, capsys
     for reply in (FileNotFoundError("docker"), ""):  # new docker versions exit 0 when there is no container
         _fake_down(monkeypatch, [None])
         _kai_docker(monkeypatch, reply)
-        assert cli.cmd_down(None) == 0
+        assert daemon.cmd_down(None) == 0
         out = capsys.readouterr()
         assert "kAI" not in out.out + out.err

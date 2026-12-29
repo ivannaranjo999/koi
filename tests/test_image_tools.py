@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import agent_images, cli, image_tools, lifecycle, settings
+from koi import agent_images, cli, image_tools, settings
 from koi.runners import docker as docker_runner
 
 
@@ -47,27 +47,27 @@ def _docker(label_tools):
 
 
 def test_fallback_codex_rebuilds_current_image_with_both(monkeypatch):
-    lifecycle._IMAGE_CACHE.clear()
+    agent_images._IMAGE_CACHE.clear()
     monkeypatch.setattr(image_tools, "load_configs", lambda: [cfg(fallback="codex")])
     built = []
-    out = lifecycle.rebuild_stale_image("koi-agent:latest", _docker("claude"),
+    out = agent_images.rebuild_stale_image("koi-agent:latest", _docker("claude"),
                                         lambda tag, browser, tools=None: built.append(tools) or 0)
     assert built == [["claude", "codex"]]
     assert "added codex" in out
 
 
 def test_label_tool_not_configured_is_kept(monkeypatch):
-    lifecycle._IMAGE_CACHE.clear()
+    agent_images._IMAGE_CACHE.clear()
     monkeypatch.setattr(image_tools, "load_configs", lambda: [cfg()])
     assert image_tools.configured_tools("claude,codex") == ["claude", "codex"]
-    assert lifecycle.rebuild_stale_image("koi-agent:latest", _docker("claude,codex"), None).endswith("up to date")
+    assert agent_images.rebuild_stale_image("koi-agent:latest", _docker("claude,codex"), None).endswith("up to date")
 
 
 def test_no_label_claude_only_is_up_to_date(monkeypatch):
-    lifecycle._IMAGE_CACHE.clear()
+    agent_images._IMAGE_CACHE.clear()
     monkeypatch.setattr(image_tools, "load_configs", lambda: [cfg()])
-    assert lifecycle.rebuild_stale_image("koi-agent:latest", _docker(""), None).endswith("up to date")
-    assert lifecycle.image_state("koi-agent:latest", _docker(""))["missing_tools"] == []
+    assert agent_images.rebuild_stale_image("koi-agent:latest", _docker(""), None).endswith("up to date")
+    assert agent_images.image_state("koi-agent:latest", _docker(""))["missing_tools"] == []
 
 
 @pytest.mark.parametrize("label, chosen, cfgs, tools", [

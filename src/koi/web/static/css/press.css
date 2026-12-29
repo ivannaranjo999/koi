@@ -1,4 +1,4 @@
-/* ---------- the press effect (T-589), loaded last ----------
+/* ---------- the press effect, loaded last ----------
    A tint inside the element's own box: a background layer follows the corner radius, no container can cut it off,
    and nothing moves or changes size. It takes its colour from the text, so it shows on every kind of button, day and night.
    Never an outline, shadow or transform here (tests/test_dashboard_press.py). */

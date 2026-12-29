@@ -1,4 +1,4 @@
-// ---- One run (T-199): what the agent says and does, live while it runs. The sentences come from koi/feed.py.
+// ---- One run: what the agent says and does, live while it runs. The sentences come from koi/feed.py.
 // Everything here was written by agents: it only goes in through el() as text nodes.
 const FEED_EVERY = 3000;  // ms between two looks at a running agent
 

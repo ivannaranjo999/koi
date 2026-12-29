@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from koi import config as config_mod
-from koi import ops, pause as pause_mod, queue as queue_mod, times
+from koi import ops_status, pause as pause_mod, queue as queue_mod, times
 from koi import usage as usage_mod
 from koi.cli import main
 from koi.notify import Notifier
@@ -108,7 +108,7 @@ def test_cli_and_console_show_local_time(web, capsys, monkeypatch, server_tz):  
     assert e.store.events(1)[0]["message"] == f"Resuming at {token}."
 
     e.store.set("paused_until", str(_until()))  # `koi status` says until when
-    outputs = [status(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
+    outputs = [status(cfg, e.store, e.board, running=True), ops_status.decisions_text(e.store),
                ticket_view.render(cfg, e.board, e.store, "T-1", decisions=5)]
     for argv in (["status"], ["get", "tickets", "--queue"], ["get", "tickets"], ["describe", "T-1"]):
         assert main(["-p", cfg.name, *argv]) == 0

@@ -4,7 +4,7 @@ import json
 import textwrap
 
 from koi import config as config_mod
-from koi import conflicts, gitops, paths
+from koi import conflicts, gitmerge, paths
 
 from conftest import git, settle, write_result
 from test_engine import make_engine
@@ -137,7 +137,7 @@ def _conflicted_ws(tmp_path, base_files, ours, theirs):
     _commit(ws, theirs, "theirs")
     git("checkout", "-q", "main", cwd=ws)
     _commit(ws, ours, "ours")
-    ok, files = gitops.merge_keep_conflict(ws, "b", "merge")
+    ok, files = gitmerge.merge_keep_conflict(ws, "b", "merge")
     assert not ok
     return ws, files
 
@@ -147,7 +147,7 @@ def test_rules_skip_missing_tools_and_restore_the_conflict(tmp_path):
     res = conflicts.apply_rules(ws, files, [], lambda ws, c, t: (conflicts.UNAVAILABLE, "no cargo"))
     assert res.remaining == ["Cargo.lock"] and res.applied == []
     assert conflicts.has_markers((ws / "Cargo.lock").read_text())  # still the conflicted version
-    assert gitops.unmerged_files(ws) == ["Cargo.lock"]
+    assert gitmerge.unmerged_files(ws) == ["Cargo.lock"]
 
 
 def test_configured_rule_rebuilds_a_generated_file(tmp_path):
@@ -160,8 +160,8 @@ def test_configured_rule_rebuilds_a_generated_file(tmp_path):
 
     res = conflicts.apply_rules(ws, files, [{"glob": "docs/*.md", "command": "make api-docs"}], run)
     assert res.remaining == [] and res.applied == [("docs/api.md", "rule: make api-docs")]
-    assert gitops.unmerged_files(ws) == []
-    assert gitops.conclude_merge(ws)
+    assert gitmerge.unmerged_files(ws) == []
+    assert gitmerge.conclude_merge(ws)
 
 
 # ---------------------------------------------------------------- resolver
@@ -345,7 +345,7 @@ def test_extra_changes_detects_other_files(tmp_path):
     (ws / "a.txt").write_text("1\nboth\n3\n")
     (ws / "b.txt").write_text("sneaky\n")
     git("add", "-A", cwd=ws)
-    gitops.conclude_merge(ws)
+    gitmerge.conclude_merge(ws)
     assert conflicts.extra_changes(ws, pre) == ["b.txt"]
 
 

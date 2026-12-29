@@ -1,4 +1,4 @@
-"""Approval gates, held tickets and failed deploys in the dashboard (T-466): the Needs you rows and their actions.
+"""Approval gates, held tickets and failed deploys in the dashboard: the Needs you rows and their actions.
 
 A held ticket is answered with the ticket actions `retry` and `done`. Approve and Answer only write gate meta through `koi.gates`; Try again only queues a deploy request and Dismiss only
 marks the failure handled (`koi.deploy_jobs`). The running koi does the rest, so no repository is needed here.

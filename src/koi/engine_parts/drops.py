@@ -1,8 +1,8 @@
-"""Puts away the branch of a dropped ticket: a tag `dropped/T-x` keeps the work, then the branch goes (T-201)."""
+"""Puts away the branch of a dropped ticket: a tag `dropped/T-x` keeps the work, then the branch goes."""
 
 from __future__ import annotations
 
-from koi import dropped, gitclean, gitops
+from koi import dropped, gitclean, gitcore, gitops, gitremote
 
 
 class DropsMixin:
@@ -18,10 +18,10 @@ class DropsMixin:
             if t.id in busy:
                 continue
             branch = str(t.meta["branch"])
-            remote = g.remote if g.push and gitops.has_remote(repo, g.remote) else None
+            remote = g.remote if g.push and gitremote.has_remote(repo, g.remote) else None
             try:
                 tag = gitclean.retire_branch(repo, branch, t.id, remote)
-            except (gitops.GitError, OSError) as e:  # the branch stays; said once, tried again every tick
+            except (gitcore.GitError, OSError) as e:  # the branch stays; said once, tried again every tick
                 if self.store.get(f"drop_error:{t.id}") != str(e):
                     self.store.set(f"drop_error:{t.id}", str(e))
                     self.store.event("error", f"could not put away {branch}: {e}", t.id)

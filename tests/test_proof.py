@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from koi import config as config_mod, paths, proof, settings
+from koi import config as config_mod, config_sections, paths, proof, settings
 
 
 def mk(tmp_path):
@@ -125,7 +125,7 @@ def test_config_proof():
 
 
 def test_settings_registry():
-    assert settings.find("proof.mode").choices == config_mod.PROOF_MODES
+    assert settings.find("proof.mode").choices == config_sections.PROOF_MODES
     assert settings.find("proof.run_command") and settings.find("proof.url")
 
 

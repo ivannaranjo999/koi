@@ -62,11 +62,11 @@ def _paths(args) -> int:
 
 
 def _list(args) -> int:
-    from koi import settings
+    from koi import settings, settings_schema
     from koi.views import config as config_view
 
-    if args.group and args.group not in settings.GROUPS:
-        print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
+    if args.group and args.group not in settings_schema.GROUPS:
+        print(f"koi: unknown group {args.group!r} (one of {', '.join(settings_schema.GROUPS)})", file=sys.stderr)
         return 2
     if args.place and args.place not in places.PLACES:
         print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
@@ -85,7 +85,7 @@ def _list(args) -> int:
 
 
 def _one(args) -> int:
-    from koi import settings
+    from koi import settings, settings_text
     from koi.views import config as config_view
 
     s = settings.find(args.key)
@@ -100,14 +100,14 @@ def _one(args) -> int:
     if args.output:
         output.show(args.output, config_view.entry(s, info), ident=lambda r: r["key"])
         return 0
-    text = inside.secret_state(info["set"]) if s.secret else settings.show(info["value"])
+    text = inside.secret_state(info["set"]) if s.secret else settings_text.show(info["value"])
     print(f"{text}\t{info['origin']}" if args.show_origin else text)
     return 0
 
 
 def describe_config(args) -> int:
     """One setting from the registry: what it does, its default, its value and where that comes from."""
-    from koi import settings, textfmt
+    from koi import settings, textfmt, settings_text
     from koi.views import config as config_view
 
     try:
@@ -117,11 +117,11 @@ def describe_config(args) -> int:
     except ValueError as ex:
         print(f"koi: {ex}", file=sys.stderr)
         return 1
-    allowed = "" if s.secret else settings._allowed(s).replace(" \\|", ",")
+    allowed = "" if s.secret else settings_text._allowed(s).replace(" \\|", ",")
     print(textfmt.kv([
         ("Setting", s.key), ("What it does", s.help), ("Allowed", allowed or None),
-        ("Default", None if s.secret else settings.show(e["default"])),
-        ("Value", e["value"] if s.secret else settings.show(e["value"])), ("From", e["origin"]),
-        ("Applies", "when koi starts again" if s.restart else "live"), ("Set in", settings._where(s)),
+        ("Default", None if s.secret else settings_text.show(e["default"])),
+        ("Value", e["value"] if s.secret else settings_text.show(e["value"])), ("From", e["origin"]),
+        ("Applies", "when koi starts again" if s.restart else "live"), ("Set in", settings_text._where(s)),
         ("File", settings.file_for(scope, name))]))
     return 0

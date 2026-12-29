@@ -1,4 +1,4 @@
-"""The weekly `tool_update` job: newest agent CLIs in the agent image, used only after a check (T-434).
+"""The weekly `tool_update` job: newest agent CLIs in the agent image, used only after a check.
 
 Runs on a worker thread, so nothing here touches the project's store. The new image is built under its own tag and
 takes over the real tag at the end: running agents keep the image they started with. The last result per image is

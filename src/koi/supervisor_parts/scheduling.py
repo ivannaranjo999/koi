@@ -70,7 +70,7 @@ class SchedulingMixin:
                 continue
             self._cands.extend((e, t) for t, _ in cands)
             for k, (t, role) in enumerate(cands):
-                # fair (T-519): at equal bug flag, priority and place, the project whose last start is longest ago goes first
+                # fair: at equal bug flag, priority and place, the project whose last start is longest ago goes first
                 fair = self.start_order.key(e.cfg.name, index[e.cfg.name])
                 pending.append((t.kind != "bug", t.priority, k, fair, e, t, role))
         if not pending:
@@ -105,9 +105,9 @@ class SchedulingMixin:
             return
 
         def fallbacks(engines: list[Engine]) -> None:
-            """Claude is waiting for these engines: start what may run on the fallback tool (T-177)."""
+            """Claude is waiting for these engines: start what may run on the fallback tool."""
             nonlocal free, pending
-            for e in self.start_order.sorted_engines(engines, index):  # fair (T-519) among the waiting projects
+            for e in self.start_order.sorted_engines(engines, index):  # fair among the waiting projects
                 if e in handled:
                     continue
                 handled.add(e)

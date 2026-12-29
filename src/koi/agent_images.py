@@ -1,6 +1,4 @@
-"""The agent image: its state (stale, browser, tools), rebuilds and the tags in use.
-
-Moved out of lifecycle.py, which re-exports every name here."""
+"""The agent image: its state (stale, browser, tools), rebuilds and the tags in use."""
 
 from __future__ import annotations
 

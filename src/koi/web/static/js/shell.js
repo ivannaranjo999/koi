@@ -1,4 +1,4 @@
-// ---- Top bar (T-477): status sentence, usage, pause/resume, stop. Plain API calls: no AI is needed.
+// ---- Top bar: status sentence, usage, pause/resume, stop. Plain API calls: no AI is needed.
 function renderBar(o){
   $("#ver").textContent = "v"+o.version;
   renderSpeed(o);  // also draws the status sentence
@@ -75,7 +75,7 @@ function selectProject(name){
   state.selected=name; localStorage.setItem("koi.project",name); refresh();
 }
 
-// ---- Routing (T-256, T-564): hash routes #/pond, #/summary and #/board[/<tab>].
+// ---- Routing: hash routes #/pond, #/summary and #/board[/<tab>].
 const PLACES = {
   pond:{title:"Pond", head:"Pond", tabs:[]},
   summary:{title:"Summary", head:"Today so far", tabs:[]},

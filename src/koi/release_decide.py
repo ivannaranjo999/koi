@@ -48,7 +48,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     `open_children` maps a parent ticket id to its children that are not done/dropped.
     `commits` counts commits on the work branch not in the last release (0 when unknown).
     `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
-    `only_tokens`: there are open tickets, but each one waits only for usage or budget (T-151).
+    `only_tokens`: there are open tickets, but each one waits only for usage or budget.
     `settled`: the last merge is older than the debounce; the feature and release_every triggers wait until then
     (idle and hotfix release at once).
     """

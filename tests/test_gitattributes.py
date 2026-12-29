@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 from conftest import git
-from koi import gitops, projects
+from koi import gitmerge, projects
 from test_engine import make_engine, happy_agent
 
 LOG = "# Changelog\n\n## Unreleased\n\n- old\n"
@@ -54,8 +54,8 @@ def test_changelog_only_conflict_is_auto_resolved_without_attributes(tmp_path):
     _branch(r, "a", "from a")
     _branch(r, "b", "from b")
     git("merge", "-q", "--no-ff", "-m", "a", "a", cwd=r)
-    assert gitops.merges_cleanly(r, "b", "main") is True
-    ok, sha = gitops.merge_in_workspace(r, tmp_path / "ws", "main", "b", "T-1: b")
+    assert gitmerge.merges_cleanly(r, "b", "main") is True
+    ok, sha = gitmerge.merge_in_workspace(r, tmp_path / "ws", "main", "b", "T-1: b")
     assert ok, sha
     text = git("show", f"{sha}:CHANGELOG.md", cwd=tmp_path / "ws")
     assert "from a" in text and "from b" in text and "<<<<" not in text
@@ -70,8 +70,8 @@ def test_other_conflicts_are_not_auto_resolved(tmp_path):
     _branch(r, "a", "from a", ("f.py", "a\n"))
     _branch(r, "b", "from b", ("f.py", "b\n"))
     git("merge", "-q", "--no-ff", "-m", "a", "a", cwd=r)
-    assert gitops.merges_cleanly(r, "b", "main") is False
-    ok, info = gitops.merge_in_workspace(r, tmp_path / "ws", "main", "b", "T-1: b")
+    assert gitmerge.merges_cleanly(r, "b", "main") is False
+    ok, info = gitmerge.merge_in_workspace(r, tmp_path / "ws", "main", "b", "T-1: b")
     assert not ok and "f.py" in info
 
 

@@ -134,8 +134,8 @@ def _effective(repo, t) -> list[str]:
     """koi's own overlap rule: `touches` without union-merge files (CHANGELOG.md never conflicts)."""
     if repo is None:
         return [p for p in t.touches if (p.strip().lstrip("./") or p) != "CHANGELOG.md"]
-    from koi import ops  # lazy: keep this module free of import cycles
-    return ops.effective_touches(repo, t)
+    from koi import same_files  # lazy: keep this module free of import cycles
+    return same_files.effective_touches(repo, t)
 
 
 def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso: str | None = None,
@@ -171,7 +171,7 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso:
 
 
 def models(rows) -> dict:
-    """Runs and cost per model, the opus share of cost and what escalated runs (T-290) cost. No AI."""
+    """Runs and cost per model, the opus share of cost and what escalated runs cost. No AI."""
     per: dict[str, dict] = {}
     for r in rows:
         m = per.setdefault(r["model"] or "?", {"runs": 0, "cost": 0.0, "escalated_runs": 0, "escalated_cost": 0.0})

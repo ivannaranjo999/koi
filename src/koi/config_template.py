@@ -1,4 +1,4 @@
-"""The commented yaml text a new project's config file starts from (re-exported by config.py)."""
+"""The commented yaml text a new project's config file starts from."""
 
 from __future__ import annotations
 

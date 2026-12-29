@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import gates, gitops, ok_scope
+from koi import gates, gitcore, gitmerge, ok_scope
 
 from conftest import git
 
@@ -68,15 +68,15 @@ def work(tmp_path):
 def test_work_that_came_in_does_not_count(work):
     r, commit, old = work
     commit("main", page="a\nb\nc\nd\ne\nF\n", other="new\n")
-    assert gitops.changed_since(r, old, "t", "main") == []  # not merged into the branch yet
+    assert gitmerge.changed_since(r, old, "t", "main") == []  # not merged into the branch yet
     git("checkout", "-q", "t", cwd=r)
     git("merge", "-q", "--no-edit", "main", cwd=r)
     assert (r / "page.txt").read_text() == "A\nb\nc\nd\ne\nF\n"
-    assert gitops.changed_since(r, old, "t", "main") == []
+    assert gitmerge.changed_since(r, old, "t", "main") == []
     commit("t", own="1\n")
-    assert gitops.changed_since(r, old, "t", "main") == ["own.txt"]
+    assert gitmerge.changed_since(r, old, "t", "main") == ["own.txt"]
     commit("t", other="undone\n")  # a change of what came in is the ticket's own
-    assert gitops.changed_since(r, old, "t", "main") == ["other.txt", "own.txt"]
+    assert gitmerge.changed_since(r, old, "t", "main") == ["other.txt", "own.txt"]
 
 
 def test_a_solved_conflict_counts_as_changed(work):
@@ -85,11 +85,11 @@ def test_a_solved_conflict_counts_as_changed(work):
     git("checkout", "-q", "t", cwd=r)
     git("merge", "-q", "-s", "ours", "--no-edit", "main", cwd=r)
     commit("t", page="AZ\nb\nc\nd\ne\nf\n")
-    assert gitops.changed_since(r, old, "t", "main") == ["page.txt"]
+    assert gitmerge.changed_since(r, old, "t", "main") == ["page.txt"]
 
 
 def test_a_failed_comparison_raises(work):
     r, _, old = work
     for args in (("0" * 40, "t", "main"), (old, "gone", "main"), (old, "t", "gone")):
-        with pytest.raises(gitops.GitError):
-            gitops.changed_since(r, *args)
+        with pytest.raises(gitcore.GitError):
+            gitmerge.changed_since(r, *args)

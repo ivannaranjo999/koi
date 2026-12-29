@@ -8,7 +8,6 @@ from koi import coauthor, dropped
 from koi import ops
 from koi import person_stop
 from koi import prompt
-from koi import textfmt
 from koi.board import Board
 from koi.store import Store
 from koi import cli

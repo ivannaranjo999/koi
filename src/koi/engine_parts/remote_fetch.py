@@ -1,4 +1,4 @@
-"""RemoteFetchMixin: fetch the copies of `data.remote` on the host (T-497).
+"""RemoteFetchMixin: fetch the copies of `data.remote` on the host.
 
 The commands use the owner's keys, so they never run through a runner; agents only get a copy of the result
 (`koi.mounts.for_run`). It needs no AI, so like deploys it goes on while koi is paused or waits for tokens.

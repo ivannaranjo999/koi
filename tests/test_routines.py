@@ -276,11 +276,11 @@ def test_image_hold_reports(cfg, monkeypatch):
 
 
 def test_release_recovers_with_unchanged_inputs(cfg, monkeypatch):
-    from koi import gitops
+    from koi import gitcore
     e = eng(cfg)
     e.auto_release()
     real = e._decide_release
-    monkeypatch.setattr(e, "_decide_release", lambda: (_ for _ in ()).throw(gitops.GitError("boom")))
+    monkeypatch.setattr(e, "_decide_release", lambda: (_ for _ in ()).throw(gitcore.GitError("boom")))
     e.auto_release()
     assert row(e, "auto_release", dt.datetime.now(UTC))["chip"] == "failing"
     monkeypatch.setattr(e, "_decide_release", lambda: (real()[0], False))
@@ -298,7 +298,8 @@ def test_sweep_job_error_reports_failing(cfg):
 
 
 def test_release_failure_stays_failing_while_waiting_to_retry(cfg, monkeypatch):
-    from koi.release import Decision, ReleaseError
+    from koi.release import ReleaseError
+    from koi.release_decide import Decision
     cfg.git.release = "auto"
     e = eng(cfg)
     monkeypatch.setattr(e, "_decide_release", lambda: (Decision("release", "ready"), False))

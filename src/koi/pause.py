@@ -1,4 +1,4 @@
-"""Why koi is paused, as one sentence (T-365). Pure helpers, no engine imports.
+"""Why koi is paused, as one sentence. Pure helpers, no engine imports.
 
 A pause is either manual (`store["paused"] == "1"`) or a usage pause (`store["paused_until"]` in the future, with its
 cause kept in `store["pause_info"]` as JSON). `pause_state` reads both from a store; `pause_text` is the one sentence
@@ -17,7 +17,7 @@ LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_
 YOU_HINT = "resume with koi resume or Resume on the board"
 TOOL_LABEL = {"week_pace": "Paused by {} week pacing", "session_pace": "Paused by {} session pacing",
               "usage_line": "Paused by the {} usage limit", "unknown_usage": "Paused: koi cannot read your {} usage",
-              "usage_pause": "Paused for {} usage"}  # when the pause names the tool whose gate caused it (T-432)
+              "usage_pause": "Paused for {} usage"}  # when the pause names the tool whose gate caused it
 USAGE_CAUSES = tuple(k for k in LABEL if k != "you")
 
 
@@ -76,7 +76,7 @@ def pause_state(store, now: dt.datetime | None = None) -> dict | None:
 
 
 def pause_text(p: dict | None, raw: bool = False) -> str:
-    """`Paused: week usage over 90%. Resuming Tue 19:00.` (T-377: what + when it ends); "" when not paused.
+    """`Paused: week usage over 90%. Resuming Tue 19:00.` (what + when it ends); "" when not paused.
     `raw=True` keeps the time token (stored or dashboard text); the default shows local time."""
     if not isinstance(p, dict):
         return ""
@@ -112,7 +112,7 @@ def earliest(pauses: list[dict | None]) -> dict | None:
 
 
 def overview_pause(sp: dict, projects: list[dict]) -> dict | None:
-    """The shared pause (T-365): the supervisor's own record, else (old state.json) built from every project's
+    """The shared pause: the supervisor's own record, else (old state.json) built from every project's
     `paused_until`; a project paused by you has no `paused_until`, so that case stays with `speed.paused`."""
     if isinstance(sp.get("pause"), dict):
         return sp["pause"]

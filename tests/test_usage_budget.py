@@ -92,7 +92,7 @@ def test_token_mode_output_is_not_mistaken_for_usage():
 # --- billing.pace ---------------------------------------------------------------------------------
 import pytest
 
-from koi.budget import SESSION_SECONDS
+from koi.pacing import SESSION_SECONDS
 
 _END = dt.datetime(2026, 12, 8, 15, 0, tzinfo=MADRID)  # session reset time used below
 
@@ -258,21 +258,22 @@ def test_summary_unchanged_when_every_window_has_a_reset():
 def test_digest_usage_keeps_session_window_without_reset():
     import json
 
-    from koi import cli, paths
+    from koi import paths
+    from koi.commands import reports
 
     state = paths.state_json()
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
         {"name": "session", "pct": 40.0, "resets": None},
         {"name": "week", "pct": 75.0, "resets": "2026-12-08T15:10:00+00:00"}]}}))
-    u = cli._digest_usage()
+    u = reports._digest_usage()
     assert u.session.pct == 40 and u.session.resets is None
     assert [w.pct for w in u.weeks] == [75]
     assert "session 40% (reset time unknown)" in u.summary()
 
 
 # --- weekly pacing (T-209) -------------------------------------------------------------------------
-from koi.budget import WEEK_SECONDS
+from koi.pacing import WEEK_SECONDS
 from screens import status
 
 _WEND = dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)  # week reset time used below
@@ -444,7 +445,7 @@ def test_gate_numbers_for_each_slowdown_kind(cfg, tmp_path):
 
 
 def test_gate_numbers_week_pace_has_ahead(cfg, tmp_path):
-    from koi.budget import WEEK_SECONDS
+    from koi.pacing import WEEK_SECONDS
     resets = _END
     now = resets - dt.timedelta(seconds=WEEK_SECONDS * 0.8)  # 20% of the week passed
     u = usage.Usage(session=usage.Window(1, now + dt.timedelta(hours=4)), weeks=[usage.Window(40, resets)],

@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from koi.web.assets import page_source
+from webpage import page_source
 
 SRC = page_source()
 

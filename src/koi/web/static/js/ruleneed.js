@@ -1,4 +1,4 @@
-// ---- Proposed house rules (T-472): RULES rows in Needs you. Accept adds the rule, Dismiss never asks again.
+// ---- Proposed house rules: RULES rows in Needs you. Accept adds the rule, Dismiss never asks again.
 // Names, texts and reasons come from agents: they only go in through el() as text nodes.
 function ruleNeedRow(a){
   const send = async (verb, msg) => {

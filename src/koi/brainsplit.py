@@ -13,10 +13,7 @@ from pathlib import Path
 
 from koi.brain_log import _write_atomic
 from koi.brain_rules import _WIKILINK, _split_frontmatter, _with_updated, valid_name
-from koi.brainparse import (  # noqa: F401  (re-exported)
-    _DESC_MAX, _NAME_MAX, _SEP_ROW, _clean, _cut, _desc, _leading, _nlines, _sections, _sub_front, _table_header,
-    _tags, sub_name,
-)
+from koi.brainparse import _cut, _desc, _leading, _nlines, _sections, _sub_front, _tags, sub_name
 
 MIN_LINES = 20  # smaller limits are clamped so the recursion always ends
 INDEX_HEADING = "Sub-notes"

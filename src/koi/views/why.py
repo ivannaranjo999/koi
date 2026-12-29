@@ -1,5 +1,5 @@
 """Why something waits (`koi describe T-3`, `koi describe usage`): the one place for the whole
-sentence, the numbers and the setting (docs/glance.md, T-488).
+sentence, the numbers and the setting (docs/glance.md).
 
 `ticket`: why a ticket waits. `usage`: how many agents koi runs now and what changes that."""
 from __future__ import annotations
@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from koi import dropped, glance, limit_reasons, queue, settings, speed, times
+from koi import dropped, glance, limit_reasons, queue, settings, settings_text, speed, times
 from koi.textfmt import plain, symbols, table, when, width
 from koi.views import ticket_card
 
@@ -41,7 +41,7 @@ def setting_lines(project: str | None, keys: list[str]) -> str:
     out = []
     for key in keys:
         try:
-            value = f" ({settings.show(settings.resolve(project, key)['value'])})"
+            value = f" ({settings_text.show(settings.resolve(project, key)['value'])})"
         except (ValueError, OSError):  # unknown to this version, or no project to ask
             value = ""
         out.append(f"{'' if out else 'setting':<9}{key}{value}")

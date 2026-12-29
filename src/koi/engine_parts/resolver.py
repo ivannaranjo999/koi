@@ -8,7 +8,10 @@ from pathlib import Path
 
 from koi import outage, times, verify_env
 from koi import budget as budget_mod
-from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery
+from koi import (
+    conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery,
+    gitmerge, gitcore,
+)
 from koi.executors import Usage, credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -232,11 +235,11 @@ class ResolverMixin:
         if not (ws / ".git").exists():
             return "the merge workspace is gone"
         files = [str(f) for f in state.get("files") or []]
-        if gitops.merging(ws):
-            if gitops.unmerged_files(ws):
-                return "conflicts left unresolved: " + ", ".join(gitops.unmerged_files(ws))
+        if gitmerge.merging(ws):
+            if gitmerge.unmerged_files(ws):
+                return "conflicts left unresolved: " + ", ".join(gitmerge.unmerged_files(ws))
             gitops.git("add", "-u", cwd=ws)
-            gitops.conclude_merge(ws)  # resolved and staged but not committed: finish it
+            gitmerge.conclude_merge(ws)  # resolved and staged but not committed: finish it
         for f in files:
             p = ws / f
             if p.is_file() and conflicts.has_markers(p.read_text(errors="replace")):
@@ -282,7 +285,7 @@ class ResolverMixin:
         if ok and not problem:
             try:
                 problem = self._check_resolution(ws, state)
-            except gitops.GitError as e:
+            except gitcore.GitError as e:
                 problem = f"could not check the resolution: {e}"
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
@@ -312,7 +315,7 @@ class ResolverMixin:
             self._once("resolution", lambda: self._save_resolution(
                 t, ws, "resolver", files, base_ids, f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
                 f"tries={tries + 1} extra={'yes' if extra else 'no'}"))
-        except gitops.GitError as e:
+        except gitcore.GitError as e:
             self.store.set(key, json.dumps({"tries": tries}))
             self.notify(f"{t.id}: could not save the solved conflict, will retry: {e}", t.id, kind="error")
             return

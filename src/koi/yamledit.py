@@ -1,13 +1,13 @@
 """Careful, comment-preserving edits of koi's config files (standard library + PyYAML only).
 
-YAML: a line-based editor for block-mapping files such as `config.TEMPLATE`. It sets a scalar or an inline
+YAML: a line-based editor for block-mapping files such as `config_template.TEMPLATE`. It sets a scalar or an inline
 list at a dotted path, inserts a missing key at the end of its section (creating the section if needed) and
 deletes a key. Every untouched line stays byte-identical; a changed line keeps its trailing `# comment`.
 Shapes it cannot edit safely (flow mappings, multi-line scalars, anchors, tags, several documents) raise
 `UnsupportedYaml`. After every edit the result is parsed again and must equal the expected data, so a
 file is never corrupted.
 
-`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`; both are re-exported here.
+`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`.
 """
 
 from __future__ import annotations
@@ -20,8 +20,6 @@ from typing import Any
 
 import yaml
 
-from koi.envedit import _ENV_LINE, _ENV_PLAIN, env_quote, env_set, env_unset  # noqa: F401  (re-exported)
-from koi.filewrite import KEEP_BACKUPS, _backup_name, atomic_write, backup, prune_backups  # noqa: F401  (re-exported)
 
 EDIT_HINT = "edit the file by hand with `koi config edit`"
 

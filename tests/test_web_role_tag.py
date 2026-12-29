@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from koi.web import api_board
-from koi.web.assets import page_source
+from webpage import page_source
 from koi.workflow import default_workflow
 from workflows import planner_roles
 

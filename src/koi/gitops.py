@@ -1,31 +1,15 @@
 """Git plumbing. The coordinator does all git work that touches the host repo or the remote,
 so agent containers never need GitHub credentials.
 
-Callers import this module only. It owns the history questions (tags, merged tickets, unreleased commits) and
-`delete_branch`, and re-exports the rest: `gitcore` (run git, refs), `gitworkspace` (the scratch repo of a run),
+This module owns the history questions (tags, merged tickets, unreleased commits) and `delete_branch`. The rest is in
+`gitcore` (run git, refs), `gitworkspace` (the scratch repo of a run),
 `gitremote` (fetch, push, pull requests) and `gitmerge` (merges)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from koi.gitcore import (  # noqa: F401  (re-exported)
-    AGENT_IDENTITY, GitError, git, ref_exists, base_ref, is_ancestor,
-    current_branch,
-)
-from koi.gitmerge import (  # noqa: F401  (re-exported)
-    merge_in_workspace, branch_base, merge_back, is_union_file,
-    _resolve_union, save_resolution, publish_merge, merge_into_workspace, merge_keep_conflict,
-    unmerged_files, merging, abort_merge, conclude_merge, advance_local_branch,
-    fast_forward_checkout, update_branch, merges_cleanly, changed_since, is_merged,
-)
-from koi.gitremote import (  # noqa: F401  (re-exported)
-    has_remote, fetch_remote, push, github_slug, compare_url, open_pr,
-)
-from koi.gitworkspace import (  # noqa: F401  (re-exported)
-    ensure_work_branch, set_trailers, set_author, prepare_workspace, commit_leftovers, ahead, diff,
-    harvest,
-)
+from koi.gitcore import git, ref_exists, current_branch
 
 
 def last_tag(repo: Path, ref: str | None = None) -> str | None:

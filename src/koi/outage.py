@@ -1,4 +1,4 @@
-"""A passing outage of a tool's AI service (T-516): tell it from a ticket's own failure and wait it out. No AI.
+"""A passing outage of a tool's AI service: tell it from a ticket's own failure and wait it out. No AI.
 
 `found` reads one ended run. The wait holds the tool, not the ticket: `store["outage:<tool>"]` has the failures in a row,
 the time its runs may start again and the newest run the outage may have hit. It grows like the Docker gate's
