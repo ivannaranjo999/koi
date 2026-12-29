@@ -124,7 +124,7 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `ls`, `show`, `logs`, `usage`, `cost`, `models`, `digest` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
+| `status`, `get`, `describe`, `show`, `why`, `logs`, `usage`, `cost`, `models`, `digest` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
 | `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add` |
 | `project ls`, `job ls`, `job show` | `job run` |
 | `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set; `skill add` of a folder kAI cannot see |
@@ -279,7 +279,7 @@ Chat history and everything else in the folder is never touched.
 
 ## What runs without a question
 
-Only koi commands that read: `status`, `ls`, `show` (also `show summary`), `logs` (also `logs --list`), `todo ls`, `todo show`, `project ls`,
+Only koi commands that read: every `get` and `describe`, `status`, `show release`, `show summary`, `logs`, `todo ls`, `todo show`, `project ls`,
 `workflow show`, `role show`, `config ls`, `config get`, `config path`, `skill ls`, `usage`, `cost`, `models`, `digest` (without
 flags) and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
 something gets Claude Code's permission question, which is your confirmation. `koi doctor` asks too,
@@ -299,3 +299,5 @@ alone and reports a warning.
 koi config set kai.model sonnet
 koi config get kai.model
 ```
+
+The terminal has its own day and night colours, which follow the theme button while the panel is open. Its cursor does not blink.

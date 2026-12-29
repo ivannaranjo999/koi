@@ -72,7 +72,10 @@ function closeDrawer(){
   if (sheetOpener && document.contains(sheetOpener) && sheetOpener.focus) sheetOpener.focus();
   sheetOpener = null;
 }
-function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
+// The stages a ticket works through, from the project's board columns (the Summary's marks and the ticket view's steps).
+const STAGES_OFF = new Set(["backlog","split","needs_human","paused","done","dropped"]);
+function workStages(columns){ return (columns||[]).filter(c=>!STAGES_OFF.has(c.id)); }
+function sec(title, ...kids){ return el("section",{class:"sec"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
 function nextStepText(t){ return NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }

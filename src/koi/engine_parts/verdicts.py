@@ -235,6 +235,6 @@ class VerdictsMixin:
         self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
         command = needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
         how = how or command
-        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi show {t.id}", t.id,
+        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi get {t.id}", t.id,
                     kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

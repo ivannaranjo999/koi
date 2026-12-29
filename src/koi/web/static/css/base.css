@@ -10,7 +10,7 @@ h1,h2,h3,h4,h5,h6{font-family:var(--serif);font-weight:400;letter-spacing:-.01em
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px}
 /* button: default, .primary, .ghost, .danger; the press effect is in press.css */
-button{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 12px;cursor:pointer;transition:border-color var(--dur-1)}
+button{background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 12px;cursor:pointer}
 button:hover{border-color:var(--muted)}
 button.primary{background:var(--text);color:var(--bg2);border-color:var(--text);font-weight:600}
 button.ghost{background:transparent}
@@ -22,34 +22,11 @@ textarea{resize:vertical;min-height:84px}
 ::placeholder{color:var(--muted);opacity:1}  /* the browser's own grey is too faint on the dark theme */
 /* T-427: a native select popup paints its options on the UA's own background; give options the token colours so the text stays readable in both themes */
 option,optgroup{background:var(--inset);color:var(--text)}
-/* T-427: every dialog (speed panel and any future one) follows the theme; .speedpanel keeps its own rules */
-dialog{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r)}
-dialog::backdrop{background:var(--edge)}
 /* segmented tabs, theme toggle */
 .tabs{display:flex;gap:6px;margin-bottom:12px}
 .tabs button.on{border-color:var(--koi);color:var(--koi-ink)}
 .themebtn{min-height:var(--tap);min-width:var(--tap);padding:6px 10px;border-radius:var(--r-pill)}
-/* ---------- motion presets (pure CSS; static fallback = no rule applies) ---------- */
-@keyframes koi-reveal{from{transform:translateY(14px)}to{transform:none}}
-@keyframes koi-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes koi-frost{from{opacity:0}to{opacity:1}}
-@keyframes koi-condense{from{transform:none}to{transform:translateY(-10px)}}
-@keyframes koi-recentre{from{transform:none}to{transform:translateY(5px)}}
-@media (prefers-reduced-motion:no-preference){
-  @supports (animation-timeline:view()){
-    /* reveal-on-view: rise only (content is never hidden), stagger with style="--i:2" */
-    .reveal{animation:koi-reveal var(--dur-3) var(--ease-soft) both;animation-timeline:view();animation-range:entry calc(var(--i,0)*4%) entry calc(60% + var(--i,0)*4%)}
-    /* sticky header: frosted layer fades in and a thin line tracks page scroll */
-    header::before{content:"";position:absolute;inset:0;z-index:-1;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;animation:koi-frost linear both;animation-timeline:scroll(root);animation-range:0 90px;pointer-events:none}
-    header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--muted);transform-origin:left;transform:scaleX(0);animation:koi-progress linear both;animation-timeline:scroll(root);pointer-events:none}
-    /* phones: 10px of the bar slide off the top and its row moves back to the middle of what is left; no layout changes */
-    @media (max-width:640px){
-      header{animation:koi-condense linear both;animation-timeline:scroll(root);animation-range:0 90px}
-      header>*{animation:koi-recentre linear both;animation-timeline:scroll(root);animation-range:0 90px}
-    }
-    .sheetprog{animation:koi-progress linear both;animation-timeline:--sheet}
-  }
-}
+/* ---------- motion: none outside the pond; who asks for less motion gets none there either ---------- */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

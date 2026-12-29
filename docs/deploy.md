@@ -55,7 +55,7 @@ One deploy runs at a time per project. Commits that arrive meanwhile lead to one
 
 ## See and retry deploys
 
-Each environment is a job named `deploy-<env>`. There is no `koi deploy` command.
+Each environment is a job named `deploy-<env>`. koi has no command of its own for deploys.
 
 ```sh
 koi job ls                    # every environment with its last result

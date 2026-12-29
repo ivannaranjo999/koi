@@ -9,9 +9,10 @@ function pondSlower(level, frameMs){
 const pondStage = $("#pondStage"), pondSurface = $("#pondWater"), pondShoal = $("#pondShoal"), pondTags = $("#pondTags");
 const pondReduce = matchMedia("(prefers-reduced-motion: reduce)");
 const pondKois = new Map();  // key -> fish
-const pondMarks = new Map();   // key -> {node, sig, full, short, prev, open}
+const pondMarks = new Map();   // key -> {node, sig, full, short, prev, at, speed, held, gone, open}
+const pondFlow = flowState();
 let pondGl = null, pondFrame = 0, pondLast = 0, pondInView = true, pondLevel = 0, pondSeen = false;
-let pondWidth = 0, pondHeight = 0, pondSharp = 1, pondBox = null, pondNight = null, pondDrops = [], pondSpent = 0, pondCounted = 0;
+let pondSnap = true, pondWidth = 0, pondHeight = 0, pondSharp = 1, pondBox = null, pondNight = null, pondDrops = [], pondSpent = 0, pondCounted = 0;
 
 function pondShown(){ return document.body.dataset.place === "pond" && !document.hidden && pondInView; }
 // Start or stop the loop; without motion, draw the one still picture instead.
@@ -21,6 +22,7 @@ function pondSync(){
   if (!move && pondFrame){ cancelAnimationFrame(pondFrame); pondFrame = 0; }
   if (!move && pondShown()){
     for (const [key, f] of pondKois) if (f.leaving) pondKois.delete(key);
+    for (const [key, mark] of pondMarks) if (mark.gone !== null) pondDrop(key);
     pondDraw(performance.now(), 0);
   }
 }
@@ -72,7 +74,7 @@ function pondResize(){
   pondBox = words;
   if (resized || moved){
     pondHome(resized);
-    if (resized) pondMeasure();
+    if (resized){ pondSnap = true; pondMeasure(); }
   }
   return true;
 }
@@ -93,33 +95,71 @@ function pondHome(move){
     f.bounds = fishBounds(room, f.k);
     f.beside = room[0] > 0;
     if (!move && !f.fresh && (f.entering ? fishInside(f, fishDoor(f.bounds, f.fromLeft)) : fishInside(f, f.bounds))) return;
-    Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false});
+    Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false, jumped:true});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   });
 }
-function pondMeasure(){
-  for (const mark of pondMarks.values()){
+// The size of a label in both forms. Only when its text or the window changes, never in a frame.
+function pondMeasure(marks = pondMarks.values()){
+  for (const mark of marks){
+    const was = mark.node.classList.contains("short");
     for (const size of ["short", "full"]){
       mark.node.classList.toggle("short", size === "short");
       mark[size] = [mark.node.offsetWidth, mark.node.offsetHeight];
     }
+    mark.node.classList.toggle("short", was);
     mark.prev = null;
+    mark.stale = !mark.full[0];
   }
 }
-function pondLabels(){
+function pondPut(mark, x, y, short, hidden){
+  const dot = window.devicePixelRatio || 1, at = v=>Math.round(v * dot) / dot;  // whole device pixels: sharp text
+  mark.node.classList.toggle("short", short);
+  mark.node.style.visibility = hidden ? "hidden" : "";
+  mark.node.style.transform = `translate(${at(x)}px,${at(y)}px)`;
+}
+function pondDrop(key){
+  pondMarks.get(key).node.parentElement.remove();
+  pondMarks.delete(key);
+}
+// Still picture (no frames): every label takes the free place nearest to its fish (pondlabels.js).
+function pondLabelsStill(marks, area){
   const blocked = pondTexts();  // the sentence and the idea box: each is a box no label may cover
-  const marks = [...pondTags.children].map(li=>pondMarks.get(li.dataset.key));
   const items = marks.map(mark=>{
     const f = pondKois.get(mark.key), [x, y] = fishAnchor(f);
     return {x, y, full:mark.full, short:mark.short, prev:mark.prev, body:fishBox(f)};
   });
-  placeLabels(items, {x0:8, y0:8, x1:pondWidth - 8, y1:pondHeight - 8}, blocked).forEach((p, i)=>{
+  placeLabels(items, area, blocked).forEach((p, i)=>{
     const mark = marks[i];
     mark.prev = p.hidden ? null : [p.x, p.y];
-    mark.node.classList.toggle("short", p.short);
-    mark.node.style.visibility = p.hidden ? "hidden" : "";
-    mark.node.style.transform = `translate(${p.x}px,${p.y}px)`;
+    mark.at = mark.prev; mark.speed = [0, 0];
+    pondPut(mark, p.x, p.y, p.short, p.hidden);
   });
+}
+function pondLabels(dt){
+  const area = {x0:8, y0:8, x1:pondWidth - 8, y1:pondHeight - 8};
+  let marks = [...pondTags.children].map(li=>pondMarks.get(li.dataset.key));
+  // the label of an ended agent goes along with its fish for a moment, fading, then it is removed
+  for (const mark of marks) if (mark.gone !== null && ((mark.gone += dt) > 1 || !pondKois.has(mark.key))) pondDrop(mark.key);
+  marks = marks.filter(mark=>pondMarks.has(mark.key) && pondKois.has(mark.key));
+  if (!dt) return pondLabelsStill(marks, area);
+  const words = pondBox;
+  const items = marks.map(mark=>{
+    const f = pondKois.get(mark.key), [ax, ay] = fishAnchor(f), xs = f.sp.map(p=>p[0]);
+    const door = f.leaving ? "both" : f.entering ? (f.fromLeft ? "left" : "right") : null;
+    const side = f.beside ? "right" : words && f.y < (words.y0 + words.y1) / 2 ? "above" : "below";
+    return {key:mark.key, ax, ay, side, door, nose:door === "left" ? Math.max(...xs) : Math.min(...xs),
+            full:mark.full, short:mark.short, shortNow:mark.node.classList.contains("short"),
+            held:mark.held && !!mark.at && !pondSnap, at:mark.at, speed:mark.speed, jumped:f.jumped};
+  });
+  flowStep(pondFlow, items, area, words, dt, pondSnap).forEach((p, i)=>{
+    const mark = marks[i];
+    pondKois.get(mark.key).jumped = false;
+    mark.at = p.hidden ? null : [p.x, p.y];
+    mark.prev = mark.at; mark.speed = p.speed;
+    pondPut(mark, p.x, p.y, p.short, p.hidden);
+  });
+  if (marks.length) pondSnap = false;
 }
 function pondDraw(now, dt){
   if (!pondResize()) return;
@@ -129,39 +169,46 @@ function pondDraw(now, dt){
   g.setTransform(pondSharp, 0, 0, pondSharp, 0, 0);
   g.clearRect(0, 0, pondWidth, pondHeight);
   for (const [key, f] of pondKois){
-    if (dt) fishSwim(f, dt);
+    if (dt) fishSwim(f, dt, pondWidth);
     if (fishGone(f, pondWidth)) pondKois.delete(key); else fishPaint(g, f);
   }
   pondDrops = pondDrops.filter(d=>now - d[2] < 5000);
   if (pondGl) pondGl.draw({fish:pondShoal, width:pondWidth, height:pondHeight, scale:pondSharp, night:pondNight,
                            time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now, words:pondBox});
-  pondLabels();
+  pondLabels(dt);
 }
 // The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}.
 function pondShowAgents(rows){
   const keys = new Set(rows.map(r=>r.key));
-  for (const [key, mark] of pondMarks) if (!keys.has(key)){
-    mark.node.parentElement.remove(); pondMarks.delete(key);
+  for (const [key, mark] of pondMarks) if (!keys.has(key) && mark.gone === null){
+    // Nobody is looking: the label and the fish are just gone, so none is found on its way out later.
+    if (!pondShown()){ pondDrop(key); pondKois.delete(key); continue; }
+    mark.gone = 0; mark.held = false;
+    mark.node.classList.add("gone"); mark.node.disabled = true;
     fishLeave(pondKois.get(key), pondWidth);
   }
-  let changed = false;
   rows.slice().sort((a, b)=>a.order.localeCompare(b.order)).forEach((row, i)=>{
     let mark = pondMarks.get(row.key);
     if (!mark){
+      // under the pointer or with the keyboard focus a label holds still (T-616)
+      let over = false, focused = false;
+      const hold = ()=>{ const m = pondMarks.get(row.key); if (m) m.held = over || focused; };
       const node = el("button", {type:"button", class:"fishtag", "data-fk":"fish " + row.key, "data-ticket":"fish:" + row.key,
-                                 onclick:()=>pondMarks.get(row.key).open()});
+        onclick:()=>pondMarks.get(row.key).open(),
+        onpointerenter:()=>{ over = true; hold(); }, onpointerleave:()=>{ over = false; hold(); },
+        onfocus:()=>{ focused = node.matches(":focus-visible"); hold(); }, onblur:()=>{ focused = false; hold(); }});
       pondTags.insertBefore(el("li", {"data-key":row.key}, node), pondTags.children[i] || null);
-      pondMarks.set(row.key, mark = {key:row.key, node, sig:"", prev:null, full:[0,0], short:[0,0]});
+      pondMarks.set(row.key, mark = {key:row.key, node, sig:"", prev:null, at:null, speed:[0,0], held:false, gone:null, full:[0,0], short:[0,0]});
       const old = pondKois.get(row.key);
       if (old) old.leaving = false;
       else pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {fresh:true}));
-      changed = true;
     }
+    if (mark.gone !== null){ mark.gone = null; mark.node.classList.remove("gone"); mark.node.disabled = false; pondKois.get(row.key).leaving = false; }
     mark.open = row.open;
     pondKois.get(row.key).order = i;
     const sig = JSON.stringify([row.title, row.meta, row.brief, row.warned]);
     if (mark.sig !== sig){
-      mark.sig = sig; changed = true;
+      mark.sig = sig; mark.stale = true;
       mark.node.classList.toggle("warned", row.warned);
       fill(mark.node, el("b", {}, row.title), el("span", {class:"meta"}, row.meta), el("span", {class:"brief"}, row.brief));
     }
@@ -173,7 +220,7 @@ function pondShowAgents(rows){
       if (f.fresh && arriving) fishEnter(f, pondWidth);
       f.fresh = false;
     }
-    if (changed) pondMeasure();
+    pondMeasure([...pondMarks.values()].filter(mark=>mark.stale));
     pondSeen = true;
   }
   pondSync();

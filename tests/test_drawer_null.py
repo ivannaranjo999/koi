@@ -102,8 +102,9 @@ console.log(JSON.stringify(node.kids));
 
 
 def test_opening_sheet_can_take_focus_at_once():
-    # a visibility transition keeps the sheet hidden in the first frame, so Close could not be focused (T-480)
+    # a visibility transition keeps the sheet hidden in the first frame, so Close could not be focused (T-480);
+    # since T-566 the sheet has no transition at all
     from koi.web.assets import css_bundle
 
     css = css_bundle().decode()
-    assert css.rindex(".drawer.open{transition:transform .2s}") > css.index("transition:transform .2s,visibility .2s")
+    assert not re.search(r"\.drawer[^{}]*\{[^}]*transition:", css)

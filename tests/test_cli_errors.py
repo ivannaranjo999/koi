@@ -96,7 +96,7 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
     out = capsys.readouterr().out
     for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out and "\n  why " in out
+    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  why " in out
     assert "\n  smoke " not in out
 
 
@@ -123,10 +123,10 @@ def test_missing_argument_without_choices_still_points_at_help(capsys):
 
 
 def test_unknown_ticket_prints_next_step_and_exits_1(proj, capsys):
-    assert cli.main(["show", "T-999"]) == 1
+    assert cli.main(["get", "T-999"]) == 1
     err = capsys.readouterr().err
     assert "koi: no ticket T-999" in err
-    assert "koi ls -a" in err
+    assert "koi get tickets -a" in err
 
 
 def test_every_choice_has_an_explanation():

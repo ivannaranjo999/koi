@@ -80,7 +80,7 @@ def test_show_on_a_broken_ticket_prints_the_fix(cfg, board, monkeypatch, capsys)
     from koi import cli
     (board.root / "T-387.md").write_text("notes\n")
     monkeypatch.setattr(cli, "_cfg", lambda *a, **k: cfg)
-    assert cli.main(["show", "T-387"]) == 1
+    assert cli.main(["get", "T-387"]) == 1
     err = capsys.readouterr().err
     assert "broken: T-387.md: no header" in err and "fix: add a header" in err
 

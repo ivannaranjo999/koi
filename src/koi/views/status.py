@@ -76,7 +76,7 @@ def fewer_word(alive: bool, paused: dict | None, info: dict, bars: list[dict]) -
 
 
 def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[dict], count: int) -> str:
-    """`koi shop  ● running   agents ■□ 1/2   needs you 3`, and under it how to start or resume. The word after the
+    """The line "koi shop  ● running   agents ■□ 1/2   needs you 3", and under it how to start or resume. The word after the
     agents says why fewer run, unless a usage bar says so."""
     uni = textfmt.symbols()
     state = ", ".join(x for x in ("" if alive else "stopped", pause_word(paused)) if x) or "running"
@@ -229,7 +229,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
         running += [("-", name, "-", notes_view.Note("now", "running").text(uni))
                     for name in queue_places.other_work(snap)]
     groups = [("NOW", running), ("YOU", _you(mine, {t.id: t.title for t in tickets}, wide, uni)),
-              ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi ls", "", "")] if more else [])),
+              ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi get tickets", "", "")] if more else [])),
               ("SPLIT", _split(split, uni))]
     rows = [(label if i == 0 else "", *r) for label, group in groups for i, r in enumerate(group)]
     if not rows:

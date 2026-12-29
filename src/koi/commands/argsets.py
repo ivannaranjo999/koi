@@ -43,31 +43,27 @@ def _args_status(s) -> None:
 
 
 def _args_logs(s) -> None:
-    s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
+    s.add_argument("target", nargs="?", help="run number or ticket id (a list to pick from is shown when missing)")
     only = s.add_mutually_exclusive_group()
-    only.add_argument("--list", action="store_true",
-                      help="only list recent runs (of TARGET when it is a ticket id), without asking")
     only.add_argument("--events", action="store_true",
                       help="every event koi recorded, with its whole text, newest last (of TARGET when it is a ticket id)")
     only.add_argument("--raw", action="store_true",
                       help="every tool call as the agent sent it, instead of plain sentences")
     s.add_argument("--full", action="store_true", help="what the agent thought in full, not one shortened line each")
     s.add_argument("-n", "--limit", type=int, default=15, metavar="N",
-                   help="--list, --events: how many (default 15)")
+                   help="--events: how many (default 15)")
     s.set_defaults(fn=cli.cmd_logs)
 
 
 def _args_show(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket id, release or summary")
-    s.add_argument("--full", action="store_true", help="everything: the ticket's text, decisions, runs, handoff and proof")
-    s.add_argument("-n", "--decisions", dest="limit", type=int, metavar="N",
-                   help="how many decisions (default 5); prints everything, like --full")
+    s.add_argument("id", choices=["release", "summary"])
+    s.add_argument("-n", "--limit", type=int, default=5, metavar="N", help="release: how many decisions (default 5)")
     s.set_defaults(fn=cli.cmd_show)
 
 
 def _args_why(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket id, usage or release")
-    s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
+    s.add_argument("id", choices=["usage", "release"])
+    s.add_argument("--limit", type=int, default=10, help="release: how many decisions (default 10)")
     s.set_defaults(fn=cli.cmd_why)
 
 

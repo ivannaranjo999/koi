@@ -41,11 +41,15 @@ function fishEnter(f, width){
   f.x += dx; f.h = left ? 0 : Math.PI; f.v = 90;
   f.sp = f.sp.map((_, j)=>[f.x - Math.cos(f.h) * j * 13 * f.k, f.y]);
 }
-function fishLeave(f, width){ f.leaving = true; f.tx = fishLeft(f, width) ? -400 : width + 400; f.ty = f.y; f.age = 0; }
-function fishGone(f, width){ return f.leaving && (f.age > 15 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
-function fishSwim(f, dt){
+// A leaving fish keeps the side it chose; its goal moves with the edge (fishSwim), so it stays outside the pond.
+function fishLeave(f, width){ f.leaving = true; f.out = fishLeft(f, width) ? -1 : 1; f.ty = f.y; f.age = 0; }
+// Gone once all of it is outside. The age is only a safety net: the widest pond takes well under it.
+function fishGone(f, width){ return f.leaving && (f.age > 120 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
+// width, the pond's of now, is needed for a leaving fish only.
+function fishSwim(f, dt, width){
   const z = f.zone, hurry = f.leaving;
   f.age += dt;
+  if (hurry) f.tx = f.out < 0 ? -400 : width + 400;
   if (!hurry && (Math.hypot(f.tx - f.x, f.ty - f.y) < 70 * f.k || Math.random() < dt * .04)){
     f.tx = z[0] + Math.random() * (z[2] - z[0]); f.ty = z[1] + Math.random() * (z[3] - z[1]);
   }
@@ -72,8 +76,12 @@ function fishSwim(f, dt){
     if (b) f.sp[j] = fishHold(f.sp[j], b);
   }
 }
-// Where this fish's label wants to be: under its middle.
-function fishAnchor(f){ return [f.sp[6][0], Math.max(...f.sp.map(p=>p[1])) + 30 * f.k]; }
+// Where this fish's label wants to be: under its middle. Taken from the mean of the spine and the heading, not
+// from the lowest point, so the label does not tremble with each stroke of the tail (T-616).
+function fishAnchor(f){
+  const mean = i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length;
+  return [mean(0), mean(1) + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
+}
 // The box a label should leave to the fish itself.
 function fishBox(f){
   const xs = f.sp.map(p=>p[0]), ys = f.sp.map(p=>p[1]), m = 20 * f.k;

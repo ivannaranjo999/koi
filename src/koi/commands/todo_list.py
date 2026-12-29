@@ -41,7 +41,7 @@ def _show_holds(rows: list[needs.Need], verbose: bool) -> None:
     else:
         print(textfmt.table(["TICKET", "BLOCKS", "WHY", "COMMAND"],
                             [(n.ticket, n.impact.short, textfmt.plain(n.text), n.command) for n in rows], flex=2))
-    print("\nThe whole reason: koi todo -v, or koi why TICKET.", file=sys.stderr)
+    print("\nThe whole reason: koi todo -v, or koi describe TICKET.", file=sys.stderr)
 
 
 def _show_actions(rows: list[needs.Need], verbose: bool) -> None:

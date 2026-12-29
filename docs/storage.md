@@ -56,7 +56,7 @@ The daily job `home_cleanup` (no AI) waits until no agent of the project works, 
 - **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
 - **Size limit**: `koi config set home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.
 
-The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi job show home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (`koi home size`). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
+The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi job show home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (check "koi home size"). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
 
 ## Backups
 
