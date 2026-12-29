@@ -5,10 +5,9 @@ from __future__ import annotations
 import sys
 
 from koi import cli, drop_ops, dropped, gates, ops, prompt
-from koi.board import Board, Ticket
+from koi.board import KINDS, Board, Ticket
 from koi.commands import drop_cmd
 
-KINDS = ("feature", "bug", "chore")
 # key: what it takes, for the help and the usage errors
 KEYS = {"priority": "1 (most urgent) to 5, only while the ticket is backlog or planned", "kind": ", ".join(KINDS),
         "title": "the new title", "status": "move it to this status; backlog also puts a dropped ticket back",
@@ -44,7 +43,7 @@ def _pairs(words: list[str]) -> dict[str, str]:
         out[key] = " ".join(value.split())
         if not out[key]:
             _usage(f"{key} must not be empty")
-    if "priority" in out and out["priority"] not in ("1", "2", "3", "4", "5"):
+    if "priority" in out and out["priority"] not in map(str, ops.PRIORITIES):
         _usage("priority takes a number from 1 (most urgent) to 5")
     if "kind" in out and out["kind"] not in KINDS:
         _usage(f"invalid kind: {out['kind']!r} (one of {', '.join(KINDS)})")
