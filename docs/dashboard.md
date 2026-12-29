@@ -61,7 +61,7 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 "Today so far": everything to read or answer.
 
 - **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
-  blocks, and the cards that block something come first ([what it means](cli.md#what-koi-todo-lists)).
+  blocks, and the cards that block something come first ([what it means](cli.md#what-koi-get-todo-lists)).
 - **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
   state and the reset time.
 - **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
@@ -122,7 +122,7 @@ Under Details, **Runs** starts with where the time went: how long the ticket was
 row per step with a bar. The steps are the runs (`try 2` when the same role ran before), the merges, and `waiting` where nothing
 ran for a minute or more between two steps. A full bar is work, an outlined one a wait; the longest step has the longest bar.
 Long waits mean the ticket needed a free slot or an answer, long runs a faster agent. koi does not store the reason of a past
-wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the same steps.
+wait, and shows `-` when a time was not stored. `koi describe T-3` prints the same steps.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
 For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
@@ -186,17 +186,17 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 |---|---|
 | Change a setting or secret | `koi config ls`, `get`, `set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
 | Skills per role | `koi skill ls`, `koi skill assign ROLE NAME…` (`--clear`) |
-| Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi todo` |
+| Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
 | The workflow | `koi workflow show`, `set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
 | Role prompts | `koi role ls`, `show`, `set`, `edit`, `diff`, `reset` |
 | MCP servers | `koi mcp ls`, `add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test`, `status` |
-| How models do | `koi models` (`-a` for every table) |
-| Runs and their logs | `koi logs --list`, `koi logs RUN`, `koi cost --overhead`; the runs of one ticket are under its Details |
+| How models do | `koi get models` (`-a` for every table) |
+| Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
-| Releases | `koi show release`, `koi release` |
-| Routine jobs | `koi job ls`, `show NAME`, `run NAME` |
+| Releases | `koi get release`, `koi release` |
+| Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi job run NAME` |
 | Project summary | `koi show summary` |
-| Summary of what happened | `koi digest` |
+| Summary of what happened | `koi get digest` |
 
 ## Use koi from your phone
 

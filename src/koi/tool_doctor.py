@@ -69,7 +69,7 @@ def _image_label(image: str, key: str) -> str | None:
 
 def check_versions(cfg: Config) -> list[Check]:
     """The version of every agent CLI in the image and whether a newer one exists (T-434). Being behind is no
-    warning: the weekly `tool_update` job handles it, and a failed update is an item in `koi todo`."""
+    warning: the weekly `tool_update` job handles it, and a failed update is an item in `koi get todo`."""
     from koi import doctor
     out = []
     pinned = cfg.runner.tool_versions == "pinned" or image_tools.pinned(cfg.runner.image)

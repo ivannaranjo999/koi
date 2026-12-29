@@ -155,14 +155,14 @@ def test_opus_causes_shown(repo, monkeypatch, capsys):
                                  ("opus", None, False, 1.0), ("sonnet", "default routing: x", False, 9.0)):
         s.update_run(s.add_run("T-1", "uiux", model, model_reason=why, escalated=esc), status="finished", cost_usd=usd)
     want = {"escalation": (1, 3.0), "default": (1, 1.0), "learned": (2, 4.0), "fixed": (1, 1.0), "other": (1, 1.0)}
-    assert cli.main(["cost", "--json"]) == 0
+    assert cli.main(["get", "cost", "-o", "json"]) == 0
     assert {k: (c["runs"], c["cost"]) for k, c in json.loads(capsys.readouterr().out)["opus_causes"].items()} == want
-    for args in (["cost"], ["cost", "--overhead"], ["models", "-a"]):
+    for args in (["get", "cost"], ["describe", "cost"], ["get", "models", "-a"]):
         assert cli.main(args) == 0
         out = capsys.readouterr().out
         assert "OPUS RUNS BY CAUSE" in out.upper()
         assert next(ln.split() for ln in out.splitlines() if ln.startswith("escalation ")) == ["escalation", "1", "$3.00", "30%"]
-    assert cli.main(["models", "-a", "--role", "tester"]) == 0
+    assert cli.main(["get", "models", "-a", "tester"]) == 0
     assert "BY CAUSE" not in capsys.readouterr().out.upper()
     assert escalation.opus_causes([]) == {}
 
@@ -178,17 +178,17 @@ def test_models_shows_the_newest_escalated_run_per_role(repo, monkeypatch, capsy
         s.update_run(rid, status="finished", cost_usd=1.0)
         return rid
 
-    assert cli.main(["models", "-a"]) == 0
+    assert cli.main(["get", "models", "-a"]) == 0
     assert "ESCALATED RUN" not in capsys.readouterr().out
     run("T-1", "uiux", "escalated: sonnet → opus after 2 rejections (last: old one)")
     prog = run("T-2", "uiux", "escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)")
     tester = run("T-3", "tester", "escalated: sonnet → opus after 1 failed attempt (no result, run 9)")
     run("T-4", "uiux", "default routing: uiux medium/normal → opus")  # an escalated run of an older koi
     run("T-5", "uiux", "learned: opus 90%", esc=False)
-    assert cli.main(["models", "--json"]) == 0
+    assert cli.main(["get", "models", "-o", "json"]) == 0
     assert [(r["role"], r["ticket"], r["run"]) for r in json.loads(capsys.readouterr().out)["escalated"]] == [
         ("tester", "T-3", tester), ("uiux", "T-2", prog)]
-    assert cli.main(["models", "-a", "--role", "uiux"]) == 0
+    assert cli.main(["get", "models", "-a", "uiux"]) == 0
     out = capsys.readouterr().out
     section = " ".join(out[out.index("NEWEST ESCALATED RUN PER ROLE"):out.index("OPUS RUNS BY CAUSE")].split())
     assert f"T-2 {prog} escalated: sonnet -> opus after 2 rejections (last: reviewer haiku, run 727)" in section

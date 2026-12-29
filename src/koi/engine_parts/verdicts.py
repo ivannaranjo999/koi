@@ -229,12 +229,12 @@ class VerdictsMixin:
 
     def _needs_human(self, t: Ticket, why: str, return_to: str | None = None,
                      how: str | None = None) -> None:
-        """`how`: what the notification says to do, when the command of `koi todo` (`needs.hold_command`) is not enough."""
+        """`how`: what the notification says to do, when the command of `koi get todo` (`needs.hold_command`) is not enough."""
         if return_to in (None, t.status):
             return_to = t.origin  # started from Ideas: back to Ideas, where it may still be split
         self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
         command = needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
         how = how or command
-        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi show {t.id}", t.id,
+        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi get {t.id}", t.id,
                     kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

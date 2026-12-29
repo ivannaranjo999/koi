@@ -1,4 +1,4 @@
-"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS, RUNS and TIME tables)."""
+"""`koi describe T-3`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS, RUNS and TIME tables)."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import re
 from koi import gates, gitops, needs, paths, proof, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
-from koi.textfmt import duration, human, kv, plain, section, table, usd, when
+from koi.textfmt import _wrap, duration, human, kv, plain, section, table, usd, when, width
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
@@ -101,7 +101,7 @@ def proof_section(cfg, store, ticket) -> str:
     return "PROOF\n" + _CONTROL.sub("", "\n".join(out))
 
 
-def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
+def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | None = None) -> str:
     from koi.ops import shares_with
 
     t = board.get(tid)
@@ -112,9 +112,9 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     held = needs.hold(t, cfg, store)
     head = kv([
         ("ID", t.id),
-        ("Title", t.title),
+        ("Title", _wrap(t.title, width() - 14) or None),  # wrapped beside the longest key, never cut
         ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
-        ("Needs you", f"{gates.wait_note(t)} (koi todo show {t.id} {gates.open_gate(t)['id']})"
+        ("Needs you", f"{gates.wait_note(t)} (koi describe todo {t.id} {gates.open_gate(t)['id']})"
          if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
         ("Kind", t.kind),
@@ -137,7 +137,9 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     parts = [head, _body(t.body)]
     decs = store.decisions(t.id, decisions)
     if decs:
-        parts.append(section(f"Decisions (newest first; more: koi show {t.id} -n 20)", decisions_table(decs)))
+        parts.append(section(f"Decisions (newest first; more: koi describe {t.id} -n 20)", decisions_table(decs)))
+    else:
+        parts.append(f"No decisions recorded for {t.id} yet.")
     if runs:
         parts.append(section("Runs", runs_table(runs)))
     parts.append(times_section(ticket_times.read(store, t.id)))
@@ -172,7 +174,7 @@ def release_info(cfg, store, board) -> dict:
 
 
 def release_waiting(cfg, store, board) -> str:
-    """`koi show release`, first part: the done tickets no release has yet, and what holds the release up."""
+    """`koi get release`, first part: the done tickets no release has yet, and what holds the release up."""
     info = release_info(cfg, store, board)
     last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
     return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),
@@ -182,8 +184,10 @@ def release_waiting(cfg, store, board) -> str:
 
 
 def release_text(store, limit: int) -> str:
-    """`koi show release`: each release decision (time, choice, reason) with its exact input below it."""
-    rows = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]
+    """`koi get release`: each release decision (time, choice, reason) with its exact input below it."""
+    from koi.ops import kind_decisions
+
+    rows = kind_decisions(store, "release", limit)
     if not rows:
         return "No release decisions recorded yet."
     out = []

@@ -11,10 +11,11 @@ from koi import cli
 
 LINE_GUIDE = 400
 COMMANDS = Path(cli.__file__).parent / "commands"
-MODULES = ["daemon", "tickets", "todo_cmd", "reports", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser", "cli_help", "argsets"]
+MODULES = ["daemon", "tickets", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser", "cli_help", "argsets"]
+TABLE_MODULES = ["get_cmd", "reports", "job_cmd", "todo_cmd"]  # the verb table finds their handlers, except `cmd_*`
 
 
-@pytest.mark.parametrize("mod", MODULES)
+@pytest.mark.parametrize("mod", [*MODULES, *TABLE_MODULES])
 def test_module_exists_and_is_small(mod):
     f = COMMANDS / f"{mod}.py"
     assert f.is_file()
@@ -27,6 +28,13 @@ def test_every_moved_handler_is_reexported(mod):
     names = re.findall(r"^def (\w+)", (COMMANDS / f"{mod}.py").read_text(), re.M)
     assert names
     for n in names:
+        assert getattr(cli, n) is getattr(m, n), n
+
+
+@pytest.mark.parametrize("mod", TABLE_MODULES)
+def test_the_other_handlers_of_a_table_module_are_reexported(mod):
+    m = importlib.import_module(f"koi.commands.{mod}")
+    for n in re.findall(r"^def (cmd_\w+)", (COMMANDS / f"{mod}.py").read_text(), re.M):
         assert getattr(cli, n) is getattr(m, n), n
 
 

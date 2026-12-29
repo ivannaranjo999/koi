@@ -36,12 +36,15 @@ def merge_timing_text(d: dict) -> str:
     return "Merge timing: " + ", ".join(parts) + note
 
 
+def kind_decisions(store: Store, kind: str, limit: int, tid: str | None = None) -> list[dict]:
+    """The newest decisions of one kind: the one selection of `koi get release` and `koi describe release`."""
+    return [r for r in store.decisions(tid, 500) if r.get("kind") == kind][:limit]
+
+
 def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: str | None = None,
                    resolver: str | None = None) -> str:
     """`kind="release"`: release decisions only, each followed by its exact input (model prompt, tickets, lines)."""
-    rows = store.decisions(tid, limit if not kind else 500)
-    if kind:
-        rows = [r for r in rows if r.get("kind") == kind][:limit]
+    rows = kind_decisions(store, kind, limit, tid) if kind else store.decisions(tid, limit)
     if not rows:
         return f"no decisions recorded for {tid} yet" if tid else "no decisions recorded yet"
     if not kind:

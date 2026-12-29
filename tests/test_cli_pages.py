@@ -1,5 +1,5 @@
 """The commands that replace the old dashboard pages (T-476), run without a terminal, an editor, or a host:
-`workflow show --yaml|set`, `role show|set`, `logs --list`, `show summary|release`."""
+`workflow show --yaml|set`, `role show|set`, `get runs`, `show summary|release`."""
 import io
 import json
 import sys
@@ -146,18 +146,18 @@ def test_role_set_refuses_empty_and_huge_text(proj, monkeypatch, capsys, text):
 
 # ------------------------------------------------------------------ runs, summary, release
 def test_logs_list(proj, capsys):
-    assert koi("logs", "--list") == 0
+    assert koi("get", "runs") == 0
     out, err = capsys.readouterr()
     assert out == "" and "No runs yet" in err
     store = Store(proj.db_path)
     for tid, role in (("T-1", "builder"), ("T-2", "tester"), ("T-2", "reviewer")):
         store.update_run(store.add_run(tid, role, "sonnet"), status="finished", outcome="success", cost_usd=0.4)
-    assert koi("logs", "--list") == 0
+    assert koi("get", "runs") == 0
     rows = [ln.split() for ln in capsys.readouterr().out.splitlines()]
     assert rows[0] == ["RUN", "TICKET", "ROLE", "STATUS", "COST", "STARTED"]
     assert [r[0] for r in rows[1:]] == ["3", "2", "1"]
     assert rows[1][:6] == ["3", "T-2", "reviewer", "finished,", "success", "$0.40"]
-    assert koi("logs", "--list", "t2", "-n", "1") == 0
+    assert koi("get", "runs", "t2", "-n", "1") == 0
     assert [ln.split()[0] for ln in capsys.readouterr().out.splitlines()] == ["RUN", "3"]
     with pytest.raises(SystemExit) as e:
         koi("logs")
@@ -174,11 +174,11 @@ def test_show_summary(proj, capsys):
 
 
 def test_show_release_lists_what_waits(proj, capsys):
-    assert koi("show", "release") == 0
+    assert koi("get", "release") == 0
     assert "nothing" in capsys.readouterr().out
     t = Board.for_config(proj).create("Dark mode", "", status="done")
     Store(proj.db_path).set("unreleased_tickets", json.dumps([t.id]))
-    assert koi("show", "release") == 0
+    assert koi("get", "release") == 0
     out = capsys.readouterr().out
     assert f"{t.id}  Dark mode" in out and "No release decisions recorded yet." in out
 
@@ -188,7 +188,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 config set runner.mounts []|skill ls|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
 dash pair|dash devices|dash revoke x|workflow show|workflow preset default|workflow edit --stage in_progress --tool codex
 role ls|role diff tester|role reset tester|mcp ls|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
-mcp assign in_progress x --approve|mcp test x|mcp status|models|cost --overhead|digest|release|job ls|job show selfcheck
+mcp assign in_progress x --approve|mcp test x|mcp status|get models|describe cost|get digest|release|get jobs|describe job selfcheck
 job run selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
     assert cli._build_parser().parse_args(command.split()).fn
@@ -196,7 +196,7 @@ def test_the_other_page_actions_have_a_command(command):
 
 def test_help_names_the_new_verbs(capsys):
     for argv, words in ((["workflow", "-h"], ("--from", "--yaml")), (["role", "-h"], ("show", "--from")),
-                        (["logs", "-h"], ("--list",)), (["show", "-h"], ("koi show summary",))):
+                        (["logs", "-h"], ("--events",)), (["show", "-h"], ("summary",))):
         with pytest.raises(SystemExit):
             cli.main(argv)
         out = " ".join(capsys.readouterr().out.split())

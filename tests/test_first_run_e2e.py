@@ -46,11 +46,11 @@ def test_from_install_to_a_done_ticket(tool, tmp_path, monkeypatch, capfd):
     seen = [_seen(r, tool) for r in runs]
     if tool == "claude":
         assert all(s["claude_secrets"] == ["CLAUDE_CODE_OAUTH_TOKEN"] and not s["openai_key_set"] for s in seen)
-        assert re.search(r"session .* 5% ", me.koi("usage"))  # koi read the limits of this login
+        assert re.search(r"session .* 5% ", me.koi("get", "usage"))  # koi read the limits of this login
         return
     assert all(s["auth_readable"] and s["claude_secrets"] == [] and s["model"] is None for s in seen)
     me.koi("status")
-    me.koi("show", ticket_id)
+    me.koi("get", ticket_id)
     events = "\n".join(e["message"] for e in engine.store.events(500))
     printed = capfd.readouterr()
     for text in (me.said, events, printed.out + printed.err):

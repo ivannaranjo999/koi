@@ -2,7 +2,7 @@
 
 Shape: `<what>. <when it ends>.`, e.g. `Paused: week usage over 90%. Resuming Tue 19:00.` or
 `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.` One reason only, never a number that is not
-the cause, never nested parentheses. The details (percentages, both windows, settings) stay in `koi usage`, the
+the cause, never nested parentheses. The details (percentages, both windows, settings) stay in `koi get usage`, the
 dashboard speed panel and its tooltip. `koi status`, the dashboard and the queue all show this string.
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
         return f"{pre}{n} ticket{'s wait' if n != 1 else ' waits'} for files in use."
     if cause == "held":
         n = int(ready or 0)
-        return f"{pre}{n} ready ticket{'s wait' if n != 1 else ' waits'}. See koi ls."
+        return f"{pre}{n} ready ticket{'s wait' if n != 1 else ' waits'}. See koi get tickets."
     if cause == "no_work":
         return f"{pre}no ready work." if pre else "No ready work."
     if cause == "usage_pause" and not window:

@@ -1,4 +1,4 @@
-"""`koi todo` for failed deploys: the DEPLOY rows (show, done)."""
+"""Failed deploys: the DEPLOY rows of `koi get todo` (describe, done)."""
 from __future__ import annotations
 
 import sys

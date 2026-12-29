@@ -22,13 +22,13 @@ REMOVED = ("planner", "programmer", "tester", "security")
 
 
 def _up_until_done(me, ticket_id, timeout=90.0):
-    """`koi up` as a process of its own, watched only through `koi ls`, stopped like Ctrl-C."""
+    """`koi up` as a process of its own, watched only through `koi get tickets`, stopped like Ctrl-C."""
     up = subprocess.Popen(["koi", "up"], cwd=me.repo, env={**me.env, "PYTHONUNBUFFERED": "1"}, text=True,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           start_new_session=True)
     end = time.monotonic() + timeout
     try:
-        while ticket_id not in me.koi("ls", "-s", "done"):
+        while ticket_id not in me.koi("get", "tickets", "-s", "done"):
             assert up.poll() is None and time.monotonic() < end, me.koi("logs", "--events")
             time.sleep(1)
     finally:
@@ -74,8 +74,8 @@ def test_history_of_removed_roles_still_shows(tmp_path, monkeypatch):
         store.set_quality(run, 1)
         board.add_handoff(old, role, f"# {old} · {role}\nold {role} work\n")
 
-    shown = me.koi("show", old, "--full")
-    listed, cost, models = me.koi("logs", "--list"), me.koi("cost"), me.koi("models", "-a")
-    assert "Old ticket" in me.koi("show", old)
+    shown = me.koi("describe", old)
+    listed, cost, models = me.koi("get", "runs"), me.koi("get", "cost"), me.koi("get", "models", "-a")
+    assert "Old ticket" in me.koi("get", old)
     for role in REMOVED:
         assert role in shown and role in listed and role in cost and role in models, role

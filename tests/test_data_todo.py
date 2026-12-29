@@ -1,4 +1,4 @@
-"""`koi todo` with DATA rows: list, show, apply, done."""
+"""`koi get todo` with DATA rows: list, show, apply, done."""
 import sys
 
 import pytest
@@ -36,15 +36,15 @@ def test_list_after_ticket_rows(proj, capsys):
     t = b.create("Job")
     b.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "why": "it is off", "status": "open"}])
     capsys.readouterr()
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     rows = [line.split()[:2] for line in capsys.readouterr().out.splitlines()[1:]]
     assert rows == [[t.id, "A1"], ["DATA", "A1"], ["DATA", "R1"]]
-    assert koi("todo", "-v") == 0 and "T-9 tester: samples" in capsys.readouterr().out
-    assert koi("todo", "show", t.id, "a1") == 0 and "it is off" in capsys.readouterr().out
+    assert koi("get", "todo", "-v") == 0 and "T-9 tester: samples" in capsys.readouterr().out
+    assert koi("describe", "todo", t.id, "a1") == 0 and "it is off" in capsys.readouterr().out
 
 
 def test_show_lists_numbered_paths(proj, capsys):
-    assert koi("todo", "show", "data", "a1") == 0
+    assert koi("describe", "todo", "data", "a1") == 0
     out = capsys.readouterr().out
     assert "app.py:3" in out and "2 KB" in out and "1  data" in out and "2  uploads" in out
 
@@ -77,12 +77,12 @@ def test_apply_asks_first(proj, monkeypatch):
 def test_done_skips(proj, capsys):
     assert koi("todo", "done", "DATA", "A1") == 0 and koi("todo", "done", "DATA", "R1") == 0
     capsys.readouterr()
-    assert koi("todo") == 0 and "Nothing to do" in capsys.readouterr().err
+    assert koi("get", "todo") == 0 and "Nothing to do" in capsys.readouterr().err
     assert mounts() is None
 
 
 def test_unknown_item_and_missing_ids(proj, capsys):
     assert koi("todo", "done", "DATA", "R7") == 1 and "R7" in capsys.readouterr().err
-    assert koi("todo", "show", "T-404", "A1") == 1
+    assert koi("describe", "todo", "T-404", "A1") == 1
     with pytest.raises(SystemExit):
-        koi("todo", "show")
+        koi("describe", "todo")

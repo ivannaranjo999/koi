@@ -1,4 +1,4 @@
-"""Approval gates from the terminal: `koi todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
+"""Approval gates from the terminal: `koi get todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
 import json
 import sys
 
@@ -45,7 +45,7 @@ def test_list_puts_gates_first(board, capsys):
     board.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "status": "open"}])
     tid = mk(board)
     capsys.readouterr()
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     out = capsys.readouterr().out
     assert out.index(tid) < out.index("Flip a switch") and "koi/card" in out
 
@@ -53,11 +53,11 @@ def test_list_puts_gates_first(board, capsys):
 def test_only_a_gate_is_not_nothing_to_do(board, capsys):
     mk(board)
     capsys.readouterr()
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     assert "Nothing to do" not in "".join(capsys.readouterr())
 
 
-@pytest.mark.parametrize("argv", [["todo", "show", "{}", "g1"], ["todo", "-v"]])
+@pytest.mark.parametrize("argv", [["describe", "todo", "{}", "g1"], ["get", "todo", "-v"]])
 def test_details(board, capsys, tmp_path, argv):
     tid = mk(board)
     shot(tid, tmp_path)
@@ -90,7 +90,7 @@ def test_answer_keeps_the_text(board, capsys, monkeypatch):
 @pytest.mark.parametrize("argv, why", [
     (["done", "{plain}", "G1"], "does not wait for your OK"),
     (["answer", "{plain}", "G1", "x"], "does not wait for your OK"),
-    (["show", "{plain}", "G1"], "does not wait for your OK"),
+    (["describe", "{plain}", "G1"], "does not wait for your OK"),
     (["done", "{tid}", "G2"], "no open gate G2"),
     (["answer", "{tid}", "Q1", "x"], "no open gate Q1"),
     (["answer", "DATA", "A1", "x"], "no ticket"),
@@ -99,7 +99,8 @@ def test_answer_keeps_the_text(board, capsys, monkeypatch):
 ])
 def test_errors_change_nothing(board, capsys, argv, why):
     ids = {"tid": mk(board), "plain": board.create("Plain", "", status="planned").id}
-    assert koi("todo", *[a.format(**ids) for a in argv]) == 1
+    before = ["describe", "todo"] if argv[0] == "describe" else ["todo", argv[0]]
+    assert koi(*before, *[a.format(**ids) for a in argv[1:]]) == 1
     assert why in capsys.readouterr().err and gate(board, ids["tid"])["state"] == "open"
 
 
@@ -113,11 +114,11 @@ def test_usage_errors_change_nothing(board, argv):
 
 def test_status_ls_show_say_it_waits(board, capsys):
     tid = mk(board)
-    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid, "--full"]):
+    for argv in (["status"], ["get", "tickets"], ["get", "tickets", "-o", "json"], ["describe", tid]):
         capsys.readouterr()
         assert koi(*argv) == 0
         out = capsys.readouterr().out
-        want = "! you: OK" if argv == ["ls"] else "! OK" if argv == ["status"] else "waits for your OK since"
+        want = "! you: OK" if argv == ["get", "tickets"] else "! OK" if argv == ["status"] else "waits for your OK since"
         assert want in out, argv
         assert "2026-12-23T10:00+00:00" not in out, argv
     capsys.readouterr()

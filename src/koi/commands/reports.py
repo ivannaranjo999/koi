@@ -1,6 +1,8 @@
-"""Command handlers: koi usage/cost/digest/jobs/models/release/brain/logs."""
+"""Command handlers: `koi get|describe` of usage, cost, models, digest and release, and koi release/brain/logs."""
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
 import sys
 from pathlib import Path
 
@@ -9,9 +11,10 @@ from koi import prompt
 from koi import textfmt
 from koi.board import Board
 from koi import cli
+from koi.things import output
 
 
-def cmd_usage(args) -> int:
+def get_usage(args) -> int:
     from koi import live_usage, usage
 
     u = live_usage.corrected(usage.fetch())
@@ -21,32 +24,57 @@ def cmd_usage(args) -> int:
         cfg = None
     from koi.views import usage as usage_view
 
-    print(usage_view.render(u, cfg, args.full))
+    if args.output and u:
+        output.show(args.output, usage_view.windows(u, cfg))
+    else:
+        print(usage_view.render(u, cfg, args.full), file=sys.stderr if args.output else sys.stdout)
     return 0 if u else 1
 
 
-def cmd_cost(args) -> int:
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    import json as _json
+def describe_usage(args) -> int:
+    """Why koi runs fewer agents. It is about the whole koi: no project needed."""
+    from koi.views import why
 
+    try:
+        name = cli._cfg(args).name
+    except SystemExit:
+        if args.project:
+            raise
+        name = None
+    print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+    return 0
+
+
+def get_cost(args) -> int:
     from koi.views import cost as cost_view
 
-    if args.overhead:
-        from koi import overhead
-
-        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo,
-                              work_branch=cfg.git.work_branch)
-        print(_json.dumps(rep, indent=2) if args.json else cost_view.overhead(rep, args.all))
-        return 0
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
     d = cost_view.data(cfg, store, board, args.period)
-    print(_json.dumps(d, indent=2, default=str) if args.json else cost_view.render(d, args.all))
+    if args.output:
+        output.show(args.output, d)
+    else:
+        print(cost_view.render(d, args.all))
+    return 0
+
+
+def describe_cost(args) -> int:
+    from koi import overhead
+    from koi.views import cost as cost_view
+
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo,
+                          work_branch=cfg.git.work_branch)
+    if args.output:
+        output.show(args.output, rep)
+    else:
+        print(cost_view.overhead(rep, args.all))
     return 0
 
 
 def _digest_usage():
     """The supervisor's last usage reading (state file), or None."""
-    import datetime as dt
     import json as _json
 
     from koi.supervisor import state_path
@@ -63,111 +91,59 @@ def _digest_usage():
                  weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
 
 
-def cmd_digest(args) -> int:
-    import datetime as dt
-
+def _digest(args, now):
+    """(the digest of what happened up to now, the store)."""
     from koi import digest
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
+    return digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive())), store
+
+
+def get_digest(args) -> int:
+    """Writes nothing: the next digest still starts where this one does."""
+    from koi import digest
+
+    d, _ = _digest(args, dt.datetime.now(dt.timezone.utc))
+    if args.output:
+        output.show(args.output, dataclasses.asdict(d))
+    else:
+        print(digest.render(d, textfmt.symbols()))
+    return 0
+
+
+def run_digest(args) -> int:
+    """`koi run digest`: print it and make now the start of the next one."""
+    from koi import digest
+
     now = dt.datetime.now(dt.timezone.utc)
-    d = digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive()))
+    d, store = _digest(args, now)
     print(digest.render(d, textfmt.symbols()))
-    if args.mark:
-        store.set("digest_last", now.isoformat())
+    store.set("digest_last", now.isoformat())
     return 0
 
 
-def _jobs_engine(cfg):
-    from koi.engine import Engine
-    from koi.notify import Notifier
-    from koi.store import Store
+def get_release(args) -> int:
+    from koi.views.ticket import release_info, release_text, release_waiting
 
-    store = Store(cfg.db_path)
-    return Engine(cfg, store=store, notifier=Notifier(store, echo=False))
-
-
-def cmd_jobs(args) -> int:
-    import json as _json
-
-    from koi import deploy_jobs, remote_data_jobs, routines
-
-    e = _jobs_engine(cli._cfg(args))
-    if args.action == "run":
-        if not args.name:
-            print("koi job run: which job? (see `koi job ls`)", file=sys.stderr)
-            return 2
-        try:
-            env = e.cfg.deploy.get(args.name.removeprefix(deploy_jobs.PREFIX)) if deploy_jobs.is_deploy(args.name) else None
-            if env and env.after == "release" and not args.yes and prompt.interactive(args) \
-                    and not prompt.confirm(f"Deploy to {env.name} now?", False):
-                print("nothing changed")
-                return 1
-            res = routines.run(e, args.name, running=bool(cli._pid_alive()))
-            print(res)
-            if res.startswith(f"{args.name}: failed"):
-                return 1
-        except ValueError as ex:
-            print(f"koi job run: {ex}", file=sys.stderr)
-            return 1
-        except Exception as ex:  # a failing job
-            print(f"koi job run: {args.name} failed: {ex}", file=sys.stderr)
-            return 1
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    limit = max(1, args.limit)
+    if args.output:
+        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops.kind_decisions(store, "release", limit)})
         return 0
-    rows = routines.overview(e)
-    if args.action == "show":
-        row = next((r for r in rows if r["name"] == args.name), None)
-        if row is None:
-            if deploy_jobs.is_deploy(args.name) or remote_data_jobs.is_fetch(args.name):
-                known = deploy_jobs.environment if deploy_jobs.is_deploy(args.name) else remote_data_jobs.source
-                try:
-                    known(e.cfg, args.name)
-                except ValueError as ex:
-                    print(f"koi job show: {ex}", file=sys.stderr)
-                    return 1
-            print(f"koi job show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi job ls`)", file=sys.stderr)
-            return 2 if not args.name else 1
-        hist = routines.history(e, args.name)
-        if args.json:
-            print(_json.dumps({**row, "history": hist}, indent=2))
-            return 0
-        from koi import textfmt
-
-        def val(k):
-            v = row.get(k)
-            if v is None or v == "":
-                return "-"
-            if k in ("last_run", "next_run"):
-                return textfmt.when(v)
-            if k == "duration_s":
-                return f"{float(v):.0f}s"
-            return textfmt.plain(str(v))
-
-        names = {"chip": "Status", "duration_s": "Took"}
-        print(textfmt.kv([(names.get(k, k.replace("_", " ").capitalize()), val(k))
-                          for k in ("name", "title", "kind", "chip", "schedule", "reason", "last_run", "next_run",
-                                    "last_result", "last_error", "duration_s")]))
-        if hist:
-            print("\n" + textfmt.section("History", textfmt.table(
-                ["TIME", "RESULT"], [(textfmt.when(h["ts"]), textfmt.plain(h["message"])) for h in hist], flex=1)))
-        return 0
-    if args.json:
-        print(_json.dumps(rows, indent=2))
-        return 0
-    from koi import textfmt
-
-    if not rows:
-        return textfmt.empty("No jobs.")
-    from koi.views import jobs as view
-
-    print(view.render(rows))
-    print("\nDetails, schedules and history: koi job show NAME", file=sys.stderr)
+    print(release_waiting(cfg, store, board) + "\n")
+    print(release_text(store, limit))
     return 0
 
 
-def cmd_models(args) -> int:
-    import json as _json
+def describe_release(args) -> int:
+    store, _ = cli._stores(cli._cfg(args))
+    print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
+    return 0
 
+
+def get_models(args) -> int:
     from koi import build_compare, damage_report, modelstats, quality_cost
 
     cfg = cli._cfg(args)
@@ -190,15 +166,15 @@ def cmd_models(args) -> int:
     since = ops.period_start("week").isoformat()
     runs = [r for r in overhead._runs(store, since) if args.role in (None, r["role"])]
     escalated = escalation.latest(runs)
-    if args.json:
+    if args.output:
         oh = overhead.report(store, board, since, repo=cfg.repo, work_branch=cfg.git.work_branch)
-        print(_json.dumps({**rep, "escalated": escalated, "overhead": oh}, indent=2))
+        output.show(args.output, {**rep, "escalated": escalated, "overhead": oh})
     else:
         from koi.views import cost as cost_view
         from koi.views import models as models_view
 
-        hint = " ".join(["koi", *(["-p", args.project] if getattr(args, "project", None) else []), "models",
-                         *(["--role", args.role] if args.role else []), "-a"])
+        hint = " ".join(["koi", *(["-p", args.project] if getattr(args, "project", None) else []), "get", "models",
+                         *([args.role] if args.role else []), "-a"])
         text = [models_view.render(rep, args.all, hint)]
         if args.all:
             text += [models_view.escalated(escalated, "last 7 days"),
@@ -258,19 +234,6 @@ def cmd_brain(args) -> int:
     return 0
 
 
-def _run_list(store, target: str | None, limit: int) -> int:
-    """`koi logs --list`: recent runs, newest first (of one ticket when given)."""
-    from koi import textfmt
-
-    rows = store.runs(target, max(1, limit))
-    if not rows:
-        return textfmt.empty(f"No runs of {target} yet." if target else "No runs yet.")
-    print(textfmt.table(["RUN", "TICKET", "ROLE", "STATUS", "COST", "STARTED"],
-                        [(r["id"], r["ticket_id"], r["role"], f"{r['status']}, {r['outcome'] or '-'}",
-                          textfmt.usd(r["cost_usd"]), textfmt.when(r["started_at"])) for r in rows], right=[0, 4]))
-    return 0
-
-
 def cmd_logs(args) -> int:
     from koi.store import Store
 
@@ -286,8 +249,6 @@ def cmd_logs(args) -> int:
             return textfmt.empty("No events yet.")
         print(text)
         return 0
-    if args.list:
-        return _run_list(store, find(target) if target else None, args.limit)
     if not target:
         if not prompt.interactive(args):
             cli._missing("logs", "target")

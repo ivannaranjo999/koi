@@ -1,15 +1,15 @@
-"""`koi why`: the one place for the whole sentence, the numbers and the setting (docs/glance.md, T-488).
+"""Why something waits (`koi describe T-3`, `koi describe usage`): the one place for the whole
+sentence, the numbers and the setting (docs/glance.md, T-488).
 
-`ticket`: why a ticket waits, then its decisions. `usage`: how many agents koi runs now and what changes that."""
+`ticket`: why a ticket waits. `usage`: how many agents koi runs now and what changes that."""
 from __future__ import annotations
 
 import re
 import textwrap
 
 from koi import dropped, glance, limit_reasons, queue, settings, speed, times
-from koi.textfmt import plain, section, symbols, table, when, width
+from koi.textfmt import plain, symbols, table, when, width
 from koi.views import ticket_card
-from koi.views.ticket import decisions_table
 
 USAGE_CODES = ("usage_slow", "usage_gate")
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")  # agent-written text must not drive the terminal
@@ -84,8 +84,8 @@ def _stopped(more: str = "") -> str:
     return _wrap(f"koi is stopped, so no agent starts (start it: koi up -d). {more}")
 
 
-def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: int = 10,
-           resolver: str | None = None) -> str:
+def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
+    """The first part of `koi describe T-3`: what it does or waits for, in full."""
     t, snap = board.get(tid), queue.load(store)
     st = ticket_card.state(cfg, store, board, t, snap, alive)
     parts = [f"{t.id}  {glance.symbol(st.symbol, symbols())} {st.word}"]
@@ -101,20 +101,15 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: 
         parts.append(_wrap(dropped.sentence(t)) + f"\ndo       koi undrop {t.id}")
     elif st.kind in _PLAIN and (alive or st.kind != "running"):
         parts.append(_wrap(_PLAIN[st.kind]) + (f"\ndo       koi resume {t.id}" if st.kind == "paused" else ""))
-    decs = store.decisions(t.id, decisions)
-    parts.append(section("Decisions (newest first)", decisions_table(decs)) if decs
-                 else f"No decisions recorded for {t.id} yet.")
-    if resolver:
-        parts.append(_wrap(resolver))
     return "\n\n".join(p for p in parts if p)
 
 
 def usage(project: str | None, alive: bool, gate_info, facts) -> str:
     """The whole koi: agents, windows, the long sentence and every setting that changes it."""
     if not alive:
-        return _stopped("Usage now: koi usage.")
+        return _stopped("Usage now: koi get usage.")
     if not (gate_info or facts):
-        return "koi has not saved its speed yet: try again in a moment (usage now: koi usage)."
+        return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
     info = speed.all_projects_info(gate_info, facts)
     head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
     return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),

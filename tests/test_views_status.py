@@ -1,4 +1,4 @@
-"""T-487: `koi status`, `koi ls`, `koi usage` and `koi logs --events` at a glance, in every state koi can be in."""
+"""T-487: `koi status`, `koi get tickets`, `koi get usage` and `koi logs --events` at a glance, in every state koi can be in."""
 import datetime as dt
 import json
 import re
@@ -65,7 +65,7 @@ def test_the_sample_fits_and_names_every_reason_once(sample, capsys, monkeypatch
     for width, unicode in ((80, True), (80, False), (120, True), (120, False)):  # one sample: it is slow to build
         monkeypatch.setattr(textfmt, "width", lambda: width)
         monkeypatch.setattr(textfmt, "symbols", lambda: unicode)
-        for argv in (["status"], ["status", "-a"], ["ls"], ["usage"], ["logs", "--events"]):
+        for argv in (["status"], ["status", "-a"], ["get", "tickets"], ["get", "usage"], ["logs", "--events"]):
             out, at = koi(capsys, *argv), (width, unicode, argv)
             assert max(map(len, out.splitlines())) <= width, at
             assert all(ln == ln.rstrip() for ln in out.splitlines()), at
@@ -75,19 +75,19 @@ def test_the_sample_fits_and_names_every_reason_once(sample, capsys, monkeypatch
                 assert "waits:" not in out and "billing." not in out and "pacing" not in out.lower(), at
         out = koi(capsys, "status")
         assert out.count("slow") == 1 and out.count("T-34") == 2  # it runs, and T-23 or T-24 waits for it
-        assert "koi job run deploy" in out and "more: koi todo" in out and "more: koi ls" in out
+        assert "koi job run deploy" in out and "more: koi get todo" in out and "more: koi get tickets" in out
         assert ("■□ 1/2" if unicode else "#- 1/2") in out.splitlines()[0]
 
 
 def test_status_and_usage_draw_the_same_bar(sample, capsys):
     bar = "[###|####-------------]  36%"
-    assert bar in koi(capsys, "status") and bar in koi(capsys, "usage")
+    assert bar in koi(capsys, "status") and bar in koi(capsys, "get", "usage")
 
 
 def test_all_lists_every_open_ticket(sample, capsys):
     out = koi(capsys, "status", "-a")
     waiting = [t.id for t in Board.for_config(sample).tickets() if t.status not in ("done", "needs_human")]
-    assert all(i in out for i in waiting) and "more: koi ls" not in out
+    assert all(i in out for i in waiting) and "more: koi get tickets" not in out
 
 
 def test_running_names_a_limit_the_bars_do_not_show(one):
@@ -143,7 +143,7 @@ def test_paused_for_usage(one):
 
 def test_no_usage_reading(one):
     out = status.render(*one, True)
-    assert "usage ?" in out and "koi usage" in out and "%" not in out
+    assert "usage ?" in out and "koi get usage" in out and "%" not in out
 
 
 def test_an_old_reading_of_a_window_that_ended_is_unknown():
@@ -213,9 +213,9 @@ def test_the_tables_and_json_agree_on_what_runs(one, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
     store.add_run("T-2", "tester", "opus")  # not in the snapshot: the queue is the one source for what runs
     store.set("queue", json.dumps({"running": [{"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}]}))
-    assert cli.main(["ls", "--json"]) == 0
+    assert cli.main(["get", "tickets", "-o", "json"]) == 0
     noted = {t["id"] for t in json.loads(capsys.readouterr().out) if t["note"].startswith("running")}
-    assert cli.main(["ls"]) == 0
+    assert cli.main(["get", "tickets"]) == 0
     shown = {ln.split()[0] for ln in capsys.readouterr().out.splitlines() if "> running" in ln}
     assert noted == shown == {"T-1"}
     assert "agents #- 1/2" in status.render(cfg, store, board, True)

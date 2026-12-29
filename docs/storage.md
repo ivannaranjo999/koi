@@ -44,7 +44,7 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 | 7 days | `out/stream.jsonl` is compressed to `stream.jsonl.gz`; `koi logs` and the dashboard read it as before | the same |
 | `runs.keep_days` (90) | the whole folder is deleted | every ended run, also of an open ticket |
 
-`koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
+`koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi describe cost` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi describe job run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
 
 ## Cleaning up ~/.koi, Docker and old branches
 
@@ -56,7 +56,7 @@ The daily job `home_cleanup` (no AI) waits until no agent of the project works, 
 - **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
 - **Size limit**: `koi config set home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.
 
-The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi job show home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (`koi home size`). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
+The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi describe job home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (check "koi home size"). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
 
 ## Backups
 

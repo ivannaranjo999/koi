@@ -108,9 +108,9 @@ def test_records_of_roles_that_are_gone_still_show(proj, capsys):
     store = Store(proj.db_path)
     rid = store.add_run(t.id, "security", "opus")
     store.update_run(rid, status="success", cost_usd=1.5, quality=1, ended_at="2026-12-01T10:00:00+00:00")
-    for argv in (["show", t.id], ["show", t.id, "--full"], ["logs", "--list"], ["cost"], ["models"], ["models", "-a"]):
+    for argv in (["get", t.id], ["describe", t.id], ["get", "runs"], ["get", "cost"], ["get", "models"], ["get", "models", "-a"]):
         capsys.readouterr()
         assert cli.main(["-p", "demo", *argv]) == 0, argv
         out = capsys.readouterr().out
-        if argv not in (["show", t.id], ["models"]):  # the card names no role; `models` lists what koi can pick now
+        if argv not in (["get", t.id], ["get", "models"]):  # the card names no role; `models` lists what koi can pick now
             assert "security" in out, argv

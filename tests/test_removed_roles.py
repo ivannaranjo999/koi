@@ -27,10 +27,10 @@ def old(repo, monkeypatch):
 
 
 @pytest.mark.parametrize("argv, words", [
-    (["show", "T-1"], ["Old work"]), (["show", "T-1", "--full"], ["tester", "security"]),
-    (["logs", "--list"], ["tester", "security"]), (["cost"], ["T-1"]), (["cost", "-a"], ["tester", "security"]),
-    (["models", "-a"], ["tester", "security"]), (["why", "T-1"], ["verify reused from koi check 3"]),
-    (["ls"], ["Old work"]), (["status"], ["T-1"])])
+    (["get", "T-1"], ["Old work"]), (["describe", "T-1"], ["tester", "security"]),
+    (["get", "runs"], ["tester", "security"]), (["get", "cost"], ["T-1"]), (["get", "cost", "-a"], ["tester", "security"]),
+    (["get", "models", "-a"], ["tester", "security"]), (["describe", "T-1"], ["verify reused from koi check 3"]),
+    (["get", "tickets"], ["Old work"]), (["status"], ["T-1"])])
 def test_old_records_still_show(old, capsys, argv, words):
     assert old == "T-1" and cli.main(["-p", "demo", *argv]) == 0
     out = capsys.readouterr().out

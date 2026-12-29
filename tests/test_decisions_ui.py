@@ -1,4 +1,4 @@
-"""Decisions visible in koi why/show/status, the dashboard API (T-235)."""
+"""Decisions visible in koi describe/why/status, the dashboard API (T-235)."""
 
 import json
 
@@ -40,7 +40,7 @@ def test_ticket_detail_lists_its_decisions(web, home):
     assert [(d["kind"], d["choice"]) for d in detail["decisions"]] == [("split", "single")]
 
 
-def test_cli_why(home, tmp_path, capsys):
+def test_cli_describe_shows_decisions(home, tmp_path, capsys):
     from koi import cli
     from test_supervisor_web import make_repo
     from koi import projects
@@ -48,13 +48,13 @@ def test_cli_why(home, tmp_path, capsys):
     cfg = load_project("webby")
     from koi.board import Board
     t = Board.for_config(cfg).create("x", "## Goal\nx\n", status="planned")
-    assert cli.main(["-p", "webby", "why", t.id]) == 0
+    assert cli.main(["-p", "webby", "describe", t.id]) == 0
     assert "No decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
-    assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
-    assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
-    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert cli.main(["-p", "webby", "describe", t.id]) == 0
+    assert ["merge", "merged", "checks", "passed"] in [ln.split()[2:] for ln in capsys.readouterr().out.splitlines()]
+    assert cli.main(["-p", "webby", "describe", t.id.lower()]) == 0
+    assert ["merge", "merged", "checks", "passed"] in [ln.split()[2:] for ln in capsys.readouterr().out.splitlines()]
 
 
 def test_cli_why_release_shows_input(home, tmp_path, capsys):
@@ -66,6 +66,6 @@ def test_cli_why_release_shows_input(home, tmp_path, capsys):
     st = Store(cfg.db_path)
     st.decision("release", "wait", "T-1 belongs to T-0", None, {"tickets": ["T-1 x"], "lines": ["- a"], "open_children": {"T-0": ["T-2"]}})
     st.decision("release", "release", "small model: yes, ok", None, {"prompt": "PROMPT line1\nline2"})
-    assert cli.main(["-p", "webby2", "why", "release"]) == 0
+    assert cli.main(["-p", "webby2", "describe", "release"]) == 0
     out = capsys.readouterr().out
     assert "PROMPT line1" in out and "the model was not asked" in out and "T-0" in out

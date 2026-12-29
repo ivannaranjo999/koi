@@ -1,4 +1,4 @@
-"""`koi models`: the picks in short; every table with `--all` (docs/glance.md)."""
+"""`koi get models`: the picks in short; every table with `--all` (docs/glance.md)."""
 from __future__ import annotations
 
 import textwrap
@@ -153,7 +153,7 @@ def escalated(rows: list[dict], period: str) -> str:
         right=[2], wrap=[3])) if rows else ""
 
 
-def render(rep: dict, all_rows: bool = False, hint: str = "koi models -a") -> str:
+def render(rep: dict, all_rows: bool = False, hint: str = "koi get models -a") -> str:
     """`hint`: the command that shows the rest, named at the end of the short view."""
     if not all_rows:
         parts = [_short(rep)] if rep["picks"] else [

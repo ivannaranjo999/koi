@@ -1,6 +1,6 @@
-"""What each ticket does or waits for, as one symbol and one short word, for `koi status` and `koi ls` (T-487).
+"""What each ticket does or waits for, as one symbol and one short word, for `koi status` and `koi get tickets` (T-487).
 
-The words come from `koi.glance`. The long sentences stay in `koi ls --json` (`commands.tickets._queue_notes`)."""
+The words come from `koi.glance`. The long sentences stay in `koi get tickets -o json` (`commands.get_cmd._queue_notes`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -86,7 +86,7 @@ def of(snap: dict | None, tickets, alive: bool = True, warned: dict[str, dict] |
 
 
 def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
-    """`notes` of `koi ls --json` (ticket id -> sentence) where a ticket held for an answer or an OK says so, unless
+    """`notes` of `koi get tickets -o json` (ticket id -> sentence) where a ticket held for an answer or an OK says so, unless
     an agent runs on it."""
     def wait(t) -> str:
         since = needs.answer_since(t)  # the host's local time already
@@ -96,7 +96,7 @@ def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
     return {**notes, **waits}
 
 
-# `koi ls` order: what needs you first, then closest to done; split, paused, done and dropped last.
+# `koi get tickets` order: what needs you first, then closest to done; split, paused, done and dropped last.
 _LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
 _LS_LAST = ("split", "paused", "done", "dropped")
 

@@ -1,7 +1,7 @@
 """The koi argument parser (`koi.cli._build_parser` re-exports it).
 
-The command line is laid out like docker's: a short list of common commands on top, then noun groups
-that use the same verbs everywhere (ls, show, add, edit, rm, ...), then reports and system commands.
+A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then noun
+groups that use the same verbs everywhere (ls, show, add, edit, rm, ...), then system commands.
 `koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text and verb aliases in `cli_help`.
 """
@@ -14,6 +14,7 @@ from koi import __version__
 from koi.board import STATUSES
 from koi import cli
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
+from koi.things import parse
 from koi.commands.argsets import (  # noqa: F401
     _args_brain,
     _args_ci_check, _args_config,
@@ -25,11 +26,11 @@ from koi.commands.argsets import (  # noqa: F401
     _args_role, _args_rule,
     _args_service, _args_show,
     _args_skills,
-    _args_logs, _args_models, _args_status, _args_system_tool,
+    _args_logs, _args_status, _args_system_tool,
     _args_todo,
     _args_undrop,
     _args_uninstall,
-    _args_why, _args_workflow,
+    _args_workflow,
     _BRAIN_DESC,
     _CI_DESC,
     _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
@@ -39,7 +40,7 @@ from koi.commands.argsets import (  # noqa: F401
 def _hint_for(msg: str) -> str:
     """A next step for a runtime error we know about (empty when we don't)."""
     if msg.startswith("no ticket "):
-        return "Try `koi ls -a` to list the ticket ids."
+        return "Try `koi get tickets -a` to list the ticket ids."
     return ""
 
 
@@ -63,7 +64,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---------------------------------------------------------------- common
     _args_status(add("status", "what koi is doing, why, and what needs you",
-                     epilog="`koi` alone does the same. `koi ls` lists every ticket with what it waits for."))
+                     epilog="`koi` alone does the same. `koi get tickets` lists every ticket with what it waits for."))
 
     s = add("up", "start koi for every project (or only -p NAME), plus the dashboard")
     s.add_argument("-d", "--detach", action="store_true", help="run in the background")
@@ -93,29 +94,12 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="hotfix lane: branch from the release branch, merge there and release a patch")
     s.set_defaults(fn=cli.cmd_idea)
 
-    s = add("ls", "list tickets and what each one waits for",
-            epilog="Without filters: every open ticket, the ones closest to done first. "
-                   "Examples: koi ls --bug | koi ls -s backlog -P 1 | koi ls --parent T-311 | koi ls -q")
-    s.add_argument("-a", "--all", action="store_true", help="include done and dropped tickets")
-    s.add_argument("-s", "--status", action="append", metavar="STATUS",
-                   help="only this status (repeat or comma-separate: -s testing,review)")
-    s.add_argument("-P", "--priority", action="append", metavar="N", help="only this priority (repeat or comma-separate)")
-    s.add_argument("--bug", action="store_true", help="only bugs")
-    s.add_argument("--parent", metavar="ID", help="only the parts of this split ticket")
-    s.add_argument("-q", "--quiet", action="store_true", help="only the ids")
-    s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.add_argument("--queue", action="store_true", help="the queue view: running now, next up, and waiting by reason")
-    s.set_defaults(fn=cli.cmd_ls)
+    parse.add_verbs(add, cli._KoiParser, cli._SUBS)
 
-    _args_show(add("show", "where a ticket is, why it waits and what to do (--full: everything about it)",
-                   epilog="`koi show release` shows what waits for a release and the latest release decisions, "
-                          "`koi show summary` the project summary agents read. " + cli.HINT))
-    _args_why(add("why", "why a ticket waits, in full, and its decisions",
-                  epilog="`koi why usage` explains how many agents koi runs now and the settings that change it, "
-                         "`koi why release` the release decisions. " + cli.HINT))
+    _args_show(add("show", "the project summary agents read"))
 
     _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
-                   epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --list | koi logs --events -n 50. " + cli.HINT))
+                   epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --events -n 50. " + cli.HINT))
 
     s = add("edit", "change a ticket's priority, kind, title or status",
             epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "
@@ -146,20 +130,18 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
                    epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
-                          "`koi ls -s dropped` lists dropped tickets. " + cli.HINT))
+                          "`koi get tickets -s dropped` lists dropped tickets. " + cli.HINT))
     _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))
 
-    s = add("todo", "what waits for you: held tickets, questions, approvals, actions (Needs you)",
-            epilog="Examples: koi todo | koi todo --json | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
-                   "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
-                   "| koi todo done DATA R2 (skip, never asked again). "
-                   "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
-                   "koi job run deploy-dev (again). A house rule an agent proposes is a row of ticket RULES: koi todo apply RULES NAME "
+    s = add("todo", "answer what waits for you (koi get todo lists it): done, apply, answer",
+            epilog="Examples: koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
+                   "Approval gates: koi todo done T-12 G1 (OK) | koi todo answer T-12 G1 \"smaller title\" (send back). "
+                   "Data for agents: koi todo apply DATA A1 --only 1,3 | koi todo done DATA R2 (skip, never asked again). "
+                   "A failed deploy or fetch: koi todo done DEPLOY dev | koi todo done DATA F-NAME (dismiss); again: "
+                   "koi job run deploy-dev, koi job run data-NAME. A house rule an agent proposes: koi todo apply RULES NAME "
                    "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
-                   "A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
-                   "Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
-                   "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back). A ticket an agent or koi handed to you is "
-                   "listed with the reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
+                   "Look at one first: koi describe todo T-12 A1. A ticket an agent or koi handed to you is listed with the "
+                   "reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
     _args_todo(s)
 
     # ---------------------------------------------------------------- management
@@ -259,10 +241,10 @@ def _build_parser() -> argparse.ArgumentParser:
                 "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
     _args_skills(s)
 
-    s = add("job", "routines (housekeeping, the weekly architecture review), deploys and data fetches: ls, show NAME, run NAME",
-            epilog="Deploys are jobs named deploy-ENV: koi job show deploy-dev (history) | koi job run deploy-dev "
-                   "(queues one; koi deploys it). Fetches of data.remote are jobs named data-NAME: the same verbs. "
-                   "Only architecture_review leads to an AI run: koi job run architecture_review files its ticket now.")
+    s = add("job", "run a routine, a deploy or a data fetch now (koi get jobs lists them): run NAME",
+            epilog="Deploys are jobs named deploy-ENV: koi job run deploy-dev (queues one; koi deploys it). Fetches of "
+                   "data.remote are jobs named data-NAME. Only architecture_review leads to an AI run: "
+                   "koi job run architecture_review files its ticket now.")
     _args_jobs(s)
 
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
@@ -284,27 +266,6 @@ def _build_parser() -> argparse.ArgumentParser:
     r = ds.add_parser("revoke", help="sign a paired device out")
     r.add_argument("id", nargs="?", help="device ID from `koi dash devices`")
     r.add_argument("--all", action="store_true", help="revoke every device")
-
-    # ---------------------------------------------------------------- reports
-    s = add("usage", "show your Claude subscription usage (free)")
-    s.add_argument("--full", action="store_true", help="also the raw /usage text")
-    s.set_defaults(fn=cli.cmd_usage)
-
-    s = add("cost", "spend per role, per ticket and the 5 most expensive runs")
-    s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
-    s.add_argument("--overhead", action="store_true",
-                   help="multi-agent overhead per ticket and stage, split vs unsplit, parallel overlap (free)")
-    s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
-    s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.set_defaults(fn=cli.cmd_cost)
-
-    s = add("models", "what koi would pick now per role, and the learned scores behind it (free)",
-            epilog="The multi-agent overhead report is `koi cost --overhead`.")
-    _args_models(s)
-
-    s = add("digest", "what happened and what comes next, plain text (free)")
-    s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
-    s.set_defaults(fn=cli.cmd_digest)
 
     # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(

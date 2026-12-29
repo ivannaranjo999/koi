@@ -221,7 +221,7 @@ def default_model(cfg, tool: str, role: str, complexity: str, risk: str) -> str:
 
 def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None,
            bug_ids: set[str] = frozenset()) -> dict:
-    """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
+    """What has been learned, for `koi get models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
     with judged/total runs), `picks` (what `choose` would pick now per role/complexity/risk, no explore roll) and
     `effort` (koi.effortstats).
     `bug_ids`: tickets of kind bug, they have their own effort level."""

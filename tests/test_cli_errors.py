@@ -52,7 +52,7 @@ def test_invalid_choice_explains_choices(capsys):
     (["project"], "  ls   list the projects koi knows", "koi project -h"),
     (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
      "koi system image -h"),
-    (["cost", "year"], "  month  since the 1st of this month (default)", "koi cost -h"),
+    (["get", "cost", "year"], "  month  since the 1st of this month (default)", "koi get cost -h"),
 ])
 def test_other_subcommands_explain_choices(argv, line, more, capsys):
     err = usage_error(argv, capsys)
@@ -96,7 +96,7 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
     out = capsys.readouterr().out
     for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out and "\n  why " in out
+    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " in out
     assert "\n  smoke " not in out
 
 
@@ -123,10 +123,10 @@ def test_missing_argument_without_choices_still_points_at_help(capsys):
 
 
 def test_unknown_ticket_prints_next_step_and_exits_1(proj, capsys):
-    assert cli.main(["show", "T-999"]) == 1
+    assert cli.main(["get", "T-999"]) == 1
     err = capsys.readouterr().err
     assert "koi: no ticket T-999" in err
-    assert "koi ls -a" in err
+    assert "koi get tickets -a" in err
 
 
 def test_every_choice_has_an_explanation():
@@ -152,7 +152,7 @@ def _state(paths_mod, gate):
 
 
 def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
-    """T-221: `koi status` names the limit only while the supervisor lives; `koi digest` does not crash."""
+    """T-221: `koi status` names the limit only while the supervisor lives; `koi get digest` does not crash."""
     from koi import paths
     gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.slow_band",
             "message": "Slowed to 1 of 3 agents: usage is close to your limit"}
@@ -167,7 +167,7 @@ def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # supervisor died without clearing the flag
     cli.main(["status"])
     assert "usage line" not in capsys.readouterr().out
-    assert cli.main(["digest"]) == 0
+    assert cli.main(["get", "digest"]) == 0
 
 
 @pytest.mark.parametrize("argv", [["issues", "sync"], ["system", "issues", "sync"]])

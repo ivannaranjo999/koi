@@ -120,18 +120,18 @@ def test_order_most_blocking_first_everywhere(ctx, capsys):
     dep = board.create("Next", depends_on=[blocker]).id
     order = [blocker, alone, done]
     assert [n.ticket for n in needs.items(cfg, store, board.tickets())] == order
-    assert cli.main(["-p", "webby", "todo", "--json"]) == 0
+    assert cli.main(["-p", "webby", "get", "todo", "-o", "json"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert [r["ticket"] for r in rows] == order
     assert rows[0]["blocks"] == f"blocks {dep}" and rows[0]["blocks_tickets"] == [dep]
     assert rows[0]["blocks_release"] is False and rows[0]["todo"].startswith("retry")
-    assert cli.main(["-p", "webby", "todo"]) == 0
+    assert cli.main(["-p", "webby", "get", "todo"]) == 0
     out = capsys.readouterr().out
     assert "BLOCKS" in out and out.index(dep) < out.index("this ticket") < out.index("nothing")
     assert cli.main(["-p", "webby", "status"]) == 0
     out = capsys.readouterr().out
     assert out.index(f"blocks {dep}") < out.index("blocks itself") < out.index("blocks nothing")
-    assert cli.main(["-p", "webby", "todo", "-v"]) == 0
+    assert cli.main(["-p", "webby", "get", "todo", "-v"]) == 0
     out = capsys.readouterr().out
     assert "nothing: optional" in out and "To do:" in out
     holds = json.loads(call(url + "/api/gates")[1])["holds"]

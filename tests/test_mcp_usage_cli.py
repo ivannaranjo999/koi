@@ -1,4 +1,4 @@
-"""`koi mcp usage` parser wiring and the MCP lines of `koi cost` (T-373)."""
+"""`koi mcp usage` parser wiring and the MCP lines of `koi get cost` (T-373)."""
 
 import pytest
 
@@ -50,7 +50,7 @@ def test_cost_text_has_mcp_lines_only_with_mcp_rows(cfg):
     assert "MCP" not in before
     _seed_mcp(store, rid)
     after = cost_view.render(cost_view.data(cfg, store, board, "month"))
-    assert after.startswith(before.rstrip("\n"))  # the rest of koi cost is unchanged
+    assert after.startswith(before.rstrip("\n"))  # the rest of koi get cost is unchanged
     extra = after[len(before.rstrip("\n")):].strip().splitlines()
     assert extra[0].startswith("MCP, ESTIMATED: 3 CALLS, 1 ERRORS")
     assert "T-1" in extra[-1]

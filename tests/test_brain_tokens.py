@@ -1,4 +1,4 @@
-"""Runs record whether the brain was in context, and `koi cost` compares tokens per run with and without it."""
+"""Runs record whether the brain was in context, and `koi get cost` compares tokens per run with and without it."""
 
 import datetime
 import sqlite3

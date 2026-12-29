@@ -1,4 +1,4 @@
-"""Deploys in `koi job ls|show|run`, `koi todo` and `koi status` (T-462)."""
+"""Deploys in `koi get jobs`, `koi describe job`, `koi job run`, `koi get todo` and `koi status` (T-462)."""
 import json
 import subprocess
 import sys
@@ -45,22 +45,22 @@ def fail(cfg, env="dev", finished="2026-12-23T10:00:00+00:00"):
 def test_ls_and_show(proj, capsys):
     fail(proj)
     capsys.readouterr()
-    assert koi("job", "ls", "--json") == 0
+    assert koi("get", "jobs", "-o", "json") == 0
     rows = {r["name"]: r for r in json.loads(capsys.readouterr().out)}
     assert rows["deploy-dev"]["kind"] == "deploy" and rows["deploy-dev"]["chip"] == "failing"
     assert rows["deploy-prod"]["schedule"] == "after a release" and rows["deploy-prod"]["last_ok"] is None
     assert set(rows["brain_upkeep"]) == set(rows["deploy-dev"])
-    assert koi("job", "ls") == 0
+    assert koi("get", "jobs") == 0
     line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("deploy-dev "))
     assert "x failed" in line
-    assert koi("job", "show", "deploy-dev") == 0
+    assert koi("describe", "job", "deploy-dev") == 0
     out = capsys.readouterr().out
     assert "HISTORY" in out and "deploy-dev: failed: exit code 3" in out
 
 
-@pytest.mark.parametrize("verb", ["show", "run"])
+@pytest.mark.parametrize("verb", [["describe", "job"], ["job", "run"]])
 def test_unknown_environment(proj, capsys, verb):
-    assert koi("job", verb, "deploy-nope") == 1
+    assert koi(*verb, "deploy-nope") == 1
     assert "unknown environment 'nope' (deploy environments: dev, prod)" in capsys.readouterr().err
 
 
@@ -102,14 +102,14 @@ def test_todo_status_show_done(proj, capsys):
     store = fail(proj)
     board = Board.for_config(proj)
     capsys.readouterr()
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     out = capsys.readouterr().out
     assert "DEPLOY" in out and "deploy to dev failed: exit code 3" in out
-    assert koi("todo", "-v") == 0 and "koi job run deploy-dev" in capsys.readouterr().out
+    assert koi("get", "todo", "-v") == 0 and "koi job run deploy-dev" in capsys.readouterr().out
     assert koi("status") == 0
     out = capsys.readouterr().out
     assert "x deploy to dev failed: exit code 3   koi job run deploy-dev" in out and "needs you 1" in out
-    assert koi("todo", "show", "deploy", "dev") == 0
+    assert koi("describe", "todo", "deploy", "dev") == 0
     out = capsys.readouterr().out
     assert "abcdef1" in out and "boom here" in out and "/tmp/x.log" in out
     assert koi("todo", "apply", "DEPLOY", "dev") == 1
@@ -124,7 +124,7 @@ def test_todo_status_show_done(proj, capsys):
 
 
 def test_unknown_todo_environment(proj, capsys):
-    assert koi("todo", "show", "DEPLOY", "nope") == 1
+    assert koi("describe", "todo", "DEPLOY", "nope") == 1
     assert "no failed deploy 'nope'" in capsys.readouterr().err
 
 
