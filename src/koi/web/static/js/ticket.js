@@ -140,7 +140,7 @@ async function openTicket(project, id, {details=false}={}){
   try{
     [t, snap, board] = await Promise.all([api(base),
       api("/api/queue?project="+encodeURIComponent(project)).then(d=>d.queue||null, ()=>null),
-      board || api("/api/projects/"+encodeURIComponent(project)).catch(()=>null)]);
+      board || api(`/api/projects/${encodeURIComponent(project)}`).catch(()=>null)]);
   }catch(e){  // a broken ticket file (422) is explained in the view, with its fix
     fill($("#dBody"), el("p",{class:"why",role:"alert"}, `koi cannot read this ticket: ${e.message}`), el("p",{class:"muted small"}, `${id} · ${project}`));
     openSheet("Ticket not available", opener);
