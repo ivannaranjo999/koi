@@ -40,6 +40,9 @@ reads well.
   opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
+  The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
+  (they may overlap for a moment while two fish pass) and turn short, or full again, only after room has been missing or
+  free for some seconds. Under the pointer or with the keyboard focus a label holds still.
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
   tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
   open; with many agents on a small screen the water grows and the page scrolls.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pond: the label of a koi flows along under its fish instead of jumping; it swims in and out with its fish and holds still under the pointer or the keyboard focus (T-616).
+
 ## v0.14.17 (2026-12-29)
 
 - Fixed: merge tests could fail by chance, depending on their order, because drawing the status loaded the command line in a circle.

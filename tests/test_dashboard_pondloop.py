@@ -9,7 +9,7 @@ import pytest
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js", "pond.js", "summary.js")}
+FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js", "pond.js", "summary.js")}
 
 
 def run_js(code):
@@ -24,7 +24,7 @@ const listeners = {}, on = (name)=>(type, fn)=>{ listeners[name+":"+type] = fn; 
 let asked = 0, cancelled = 0, drawn = 0, seen;
 const ctx = new Proxy({}, {get:(t, k)=>k==="clearRect" ? ()=>drawn++ : k==="createLinearGradient" ? ()=>({addColorStop(){}}) : ()=>{}, set:()=>true});
 const node = (name)=>({clientWidth:800, clientHeight:500, offsetWidth:120, offsetHeight:44, offsetLeft:12, offsetTop:12,
-  dataset:{}, style:{}, children:[], textContent:"", classList:{toggle(){}, add(){}, remove(){}}, addEventListener:on(name),
+  dataset:{}, style:{}, children:[], textContent:"", classList:{toggle(){}, add(){}, remove(){}, contains:()=>false}, addEventListener:on(name),
   getContext:(type)=>type==="webgl" ? null : ctx,
   insertBefore(li){ this.children.push(li); li.parentElement = this; }, append(){},
   remove(){ const p = this.parentElement; if (p) p.children.splice(p.children.indexOf(this), 1); }});
@@ -44,7 +44,7 @@ ROW = "{key:'a/1', order:'x', title:'t', meta:'m', brief:'b', warned:false, open
 
 
 def loop(script):
-    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES["water.js"] + FILES["pondloop.js"]
+    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES.get("pondflow.js", "") + FILES["water.js"] + FILES["pondloop.js"]
     return run_js(code + f"\nconst out = [];\npondShowAgents([{ROW}], 'say');\n{script}\nconsole.log(JSON.stringify(out));")
 
 
@@ -103,7 +103,7 @@ def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS
     assert parts.index("fish.js") < parts.index("pondloop.js") < parts.index("pond.js")
-    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js"):
+    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js"):
         assert "innerHTML" not in FILES[name]
 
 
