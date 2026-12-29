@@ -41,7 +41,7 @@ def swim(room, script):
     width, height, full, boxes = room
     head = f"const WIDTH = {width}, HEIGHT = {height}, FULL = {full}, BOXES = {json.dumps(boxes)};"
     page = PAGE.replace("const el = ", "let el = ")
-    code = head + page + "".join(FILES[n] for n in ("fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "water.js", "pondloop.js"))
+    code = head + page + "".join(FILES[n] for n in ("fishlooks.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "water.js", "pondloop.js"))
     return run_js(code + ROOM + "el = label;\n" + script)
 
 

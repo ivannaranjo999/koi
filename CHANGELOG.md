@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The pond's koi come in 13 colours instead of 3, patches vary from fish to fish, and about 1 agent in 40 is a golden koi with small sparks ([docs](docs/dashboard.md#pond)) (T-593).
 
 ## v0.14.20 (2026-12-29)
 - Everything you set up answers `koi get` and `koi describe`: projects, config, workflow, roles, rules, skills, mcp and devices, with `-o json|yaml|id` for scripts; secrets only say whether they are set. New: `koi describe config KEY`, `koi describe skill NAME`, `koi describe project`. The reading words of the groups (`ls`, `show`, `get`, `path`, `diff`, `status`, `usage`, `devices`) and `koi show` are gone ([docs](docs/cli.md#verbs-and-things)) (T-608).
