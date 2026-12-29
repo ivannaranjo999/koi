@@ -124,3 +124,4 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .qdet p{margin:4px 0}
 .qicon{display:inline-block;min-width:1.4em;text-align:center}
 @media (max-width:700px){.qrow .qt{flex-basis:100%}}
+@media (pointer:coarse),(max-width:640px){.qrow .id{min-width:var(--tap);min-height:var(--tap)}}

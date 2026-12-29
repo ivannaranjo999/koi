@@ -17,7 +17,7 @@ function pondSentence(s){
 function drawSentence(){
   const o = state.overview, box = $("#pondSentence");
   const needs = renderNeeds.error && !showNeedsCount.n ? null : showNeedsCount.n ?? null;
-  const parts = pondSentence({agents: pondData ? pondData.agents.length : null, needs,
+  const parts = pondSentence({agents: pondData && o ? pondData.agents.length : null, needs,  // no overview yet: koi may run, say nothing
     running: !!(o && o.supervisor && o.supervisor.running), paused: !!(o && o.speed && o.speed.paused), offline: pondOffline});
   const key = JSON.stringify(parts);
   if (box.dataset.shown === key) return;

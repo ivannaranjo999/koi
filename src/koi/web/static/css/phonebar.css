@@ -14,7 +14,7 @@
   .places{flex:none}
   .brand{flex:none;width:var(--tap);justify-content:center}
   .brand span:not(.koi-logo){display:none}
-  .places a{padding:0 4px;min-width:0;font-size:14px}
+  .places a{padding:0 4px;font-size:14px}
   /* dot and usage in one button that opens the speed panel; its sentence stays readable for screen readers */
   button.status{flex:none;margin-left:auto;display:flex;align-items:center;padding:0 6px;font-size:12px;line-height:1.3}
   .status::before{flex:none;margin-right:6px}
@@ -31,4 +31,9 @@
   .controls{flex:none;flex-wrap:nowrap;gap:4px}
   #moreBtn{display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);padding:0;border-color:transparent;background:none}
   .foot{padding:10px 12px}
+}
+/* 360px phones: the bar is a few pixels too wide with the full spacing */
+@media (max-width:374px){
+  header{gap:0;padding-inline:2px}
+  .places a{padding:0 2px}
 }
