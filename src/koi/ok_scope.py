@@ -1,7 +1,7 @@
 """Whether an OK at an approval gate still covers a ticket whose agent worked on it again.
 
 Pure rules, no AI and no git: they judge the files that differ from the work the person said OK to
-(`gitops.changed_since`). Only what a person surely cannot see keeps an OK; anything else, also "unknown", asks again.
+(`gitmerge.changed_since`). Only what a person surely cannot see keeps an OK; anything else, also "unknown", asks again.
 Which file is a test, a doc or a UI file is decided by `codesize`, `docmerge` and `ui_work`.
 """
 

@@ -5,7 +5,6 @@ from test_supervisor_web import home, make_repo, supervisor  # noqa: F401 - `hom
 
 from koi import config as config_mod
 from koi import projects
-from koi import supervisor as supervisor_mod
 from koi.supervisor_parts import restart
 
 

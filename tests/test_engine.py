@@ -112,8 +112,9 @@ def test_failed_push_is_retried_on_sync(cfg, tmp_path):
     cfg.git.push = True
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Ship it")
-    real_push = __import__("koi.gitops", fromlist=["push"]).push
     from koi import gitcore, gitremote
+
+    real_push = gitremote.push
 
     def broken_push(*a, **k):
         raise gitcore.GitError("no access yet")

@@ -202,7 +202,7 @@ class AutoReleaseMixin:
 
     def auto_release(self) -> None:
         """Decide after the work branch or the set of merged tickets changed whether to release (see
-        `release.decide`); `git.release: manual` records the decision but never acts. Releasing uses a scratch
+        `release_decide.decide`); `git.release: manual` records the decision but never acts. Releasing uses a scratch
         checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
         once per distinct error."""
         g = self.cfg.git

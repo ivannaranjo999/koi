@@ -12,7 +12,7 @@ Scopes and files (all under KOI_HOME, see paths.py):
     project         config/projects/<n>.yaml        dotted keys, e.g. `billing.max_parallel`
     global_default  config/koi.yaml, under `defaults:`  any project key except PROJECT_ONLY: the machine-wide
                     default every project inherits (a project's own value wins)
-    secret_shared   config/secrets.env              UPPER_CASE names from config.SECRET_NAMES
+    secret_shared   config/secrets.env              UPPER_CASE names from config_secrets.SECRET_NAMES
     secret_project  config/projects/<n>.env         the same names, for one project (overrides the shared file)
 
 Defaults are read from the dataclasses in config.py, never repeated in the tables. Secret values are never returned

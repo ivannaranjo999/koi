@@ -17,7 +17,7 @@ import json, subprocess, sys
 from pathlib import Path
 import koi
 from koi import dashboard, prompts
-from koi.config import ROLES
+from koi.role_defaults import ROLES
 from koi.runners import docker
 from koi.web import server
 
@@ -25,8 +25,8 @@ res = {"file": koi.__file__}
 res["agent_dockerfile"] = (docker.image_dir() / "Dockerfile").is_file()
 res["roles"] = all(len(prompts.system_prompt(r)) > 100 for r in ROLES)
 res["static"] = (server.STATIC / "index.html").is_file()
-from koi import kai
-res["kai"] = [kai.home.BRIEF.is_file(), (kai.docs_dir() / "settings.md").is_file()]
+from koi.kai import home
+res["kai"] = [home.BRIEF.is_file(), (home.docs_dir() / "settings.md").is_file()]
 
 seen = {}
 def fake_run(argv, **kw):

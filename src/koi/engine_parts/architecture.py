@@ -8,7 +8,7 @@ from pathlib import Path
 from koi import arch_review, archscan, gitcore, gitmerge, gitops, routines
 from koi.board import Ticket, render
 
-# The run's own base (`_base_ref`: the work branch, local without a remote) as `gitops.prepare_workspace` names it in
+# The run's own base (`_base_ref`: the work branch, local without a remote) as `gitworkspace.prepare_workspace` names it in
 # every workspace. The host's name for it does not exist there.
 RUN_BASE = "refs/remotes/origin/main"
 

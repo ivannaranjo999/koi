@@ -1,6 +1,6 @@
 """Careful, comment-preserving edits of koi's config files (standard library + PyYAML only).
 
-YAML: a line-based editor for block-mapping files such as `config.TEMPLATE`. It sets a scalar or an inline
+YAML: a line-based editor for block-mapping files such as `config_template.TEMPLATE`. It sets a scalar or an inline
 list at a dotted path, inserts a missing key at the end of its section (creating the section if needed) and
 deletes a key. Every untouched line stays byte-identical; a changed line keeps its trailing `# comment`.
 Shapes it cannot edit safely (flow mappings, multi-line scalars, anchors, tags, several documents) raise

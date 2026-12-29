@@ -183,9 +183,9 @@ def test_edit_no_change_and_editor_failure(proj, capsys, tmp_path, monkeypatch):
 
 def test_interactive_menu(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    groups = list(__import__("koi.settings", fromlist=["GROUPS"]).GROUPS)
-    from koi import settings_registry
+    from koi import settings_registry, settings_schema
 
+    groups = list(settings_schema.GROUPS)
     runner = [s.key for s in settings_registry.all_settings("runner")]
     answers = iter([str(groups.index("runner") + 1), str(runner.index("runner.memory") + 1), "1", "8g", "n"])
     monkeypatch.setattr(builtins, "input", lambda p="": next(answers))

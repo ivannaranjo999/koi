@@ -131,7 +131,7 @@ def describe(a: dict) -> str:
 def check_setting(a: dict) -> tuple[str, Any]:
     """Validate an action's `setting` without writing. Returns (scope, typed value); raises ValueError.
     Secret settings are never applied this way (their values must not travel through tickets), nor are
-    `settings.OWNER_ONLY` ones, whose commands run on the host."""
+    `settings_sections.OWNER_ONLY` ones, whose commands run on the host."""
     from koi import paths, settings, settings_sections
     st = a.get("setting")
     if not isinstance(st, dict) or not st.get("key"):

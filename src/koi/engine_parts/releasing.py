@@ -78,7 +78,7 @@ class ReleaseMixin:
 
         Everything happens in a fresh workspace; nothing is published unless every step succeeded.
                 Only one release runs per project (a lock file); a second caller gets release_mod.ReleaseBusy.
-        Returns the version. Raises release_mod.ReleaseError or gitops.GitError. Waits for the tests; in the loop use
+        Returns the version. Raises release_mod.ReleaseError or gitcore.GitError. Waits for the tests; in the loop use
         `_start_release` (release_auto.py).
         """
         with self._release_lock(by) as lock:  # held until the bookkeeping is done: a record without a lock is a leftover

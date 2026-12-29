@@ -7,7 +7,7 @@ import pytest
 
 from conftest import git, settle, write_result
 from engine_helpers import _planned, happy_agent, make_engine
-from koi import autoideas, gitops, gitworkspace, ops, run_recovery
+from koi import autoideas, gitworkspace, ops, run_recovery
 from koi.engine import Engine
 from koi.runners import RunState, containers
 from test_conflicts import _replace, _scenario, resolving_agent
@@ -74,7 +74,7 @@ def _once_each(e, tid, role):
 def test_killed_while_starting_the_stage_runs_again(cfg, monkeypatch, where):
     e = make_engine(cfg, agent)
     tid = _planned(e).id
-    target, name = (gitops, "prepare_workspace") if where == "workspace" else (e.runner, "start")
+    target, name = (gitworkspace, "prepare_workspace") if where == "workspace" else (e.runner, "start")
     _kill(monkeypatch, target, name, e.tick)
     cut = e.store.active_runs()[0]
     assert cut["workdir"] and not cut["handle"]
@@ -143,7 +143,7 @@ def test_a_half_made_checkout_is_never_saved_to_the_branch(cfg, monkeypatch):
 def test_a_person_took_the_ticket_while_its_start_was_cut(cfg, monkeypatch, status):
     e = make_engine(cfg, agent)
     tid = _planned(e).id
-    _kill(monkeypatch, gitops, "prepare_workspace", e.tick)
+    _kill(monkeypatch, gitworkspace, "prepare_workspace", e.tick)
     ops.set_status(e.board, tid, status, "by hand")
     e = make_engine(cfg, agent)
     e.tick()
@@ -154,7 +154,7 @@ def test_a_person_took_the_ticket_while_its_start_was_cut(cfg, monkeypatch, stat
 def test_koi_stops_while_a_start_is_cut(cfg, monkeypatch):
     e = make_engine(cfg, agent)
     tid = _planned(e).id
-    _kill(monkeypatch, gitops, "prepare_workspace", e.tick)
+    _kill(monkeypatch, gitworkspace, "prepare_workspace", e.tick)
     e.shutdown()  # Ctrl-C: the same process still ends its runs
     assert e.store.runs(tid)[0]["status"] == "interrupted" and e.board.get(tid).status == "planned"
 

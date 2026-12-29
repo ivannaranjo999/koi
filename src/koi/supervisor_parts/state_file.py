@@ -48,7 +48,7 @@ class StateMixin:
         elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
             message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
-                # unclamped by max_agents_total: ops.speed_info scales the gate's scope to whole-koi numbers with them
+                # unclamped by max_agents_total: speed.speed_info scales the gate's scope to whole-koi numbers with them
                 "scope_max": max_parallel, "scope_allowed": min(gate.allowed, max_parallel),
                 "message": message, "reason": gate.reason, "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
@@ -63,7 +63,7 @@ class StateMixin:
             return None
 
     def speed_facts(self) -> dict:
-        """What `ops.speed_sentence` needs besides the gate: agents running, the ceiling, pause, file cap."""
+        """What `speed.speed_sentence` needs besides the gate: agents running, the ceiling, pause, file cap."""
         engines = list(self.engines.values())
         return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
                 "uncapped": self.ceiling(clamp=False),

@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+from koi.commands import config_cmd, daemon, maintenance, reports, role_cmd, workflow_cmd
 from koi import cli, config as config_mod, projects
 from koi.board import Board
 
@@ -195,8 +196,9 @@ def test_show_has_decisions_and_why_still_works(proj, capsys):
 # ------------------------------------------------------------------ groups and verbs
 def test_system_commands_reach_their_handlers(monkeypatch):
     seen = []
-    for name in ("cmd_service", "cmd_image", "cmd_brain", "cmd_uninstall", "cmd_ci_check"):
-        monkeypatch.setattr(cli, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
+    for module, name in ((daemon, "cmd_service"), (maintenance, "cmd_image"), (reports, "cmd_brain"),
+                         (maintenance, "cmd_uninstall"), (maintenance, "cmd_ci_check")):
+        monkeypatch.setattr(module, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
     for argv in (["service", "status"], ["image", "build"], ["brain", "maintain"], ["uninstall", "--dry-run"], ["ci-check"]):
         assert cli.main(["system", *argv]) == 0
     assert seen == [("cmd_service", "service"), ("cmd_image", "image"), ("cmd_brain", "brain"),
@@ -221,8 +223,9 @@ def test_ci_check_passes_cpus_through(monkeypatch):
 ])
 def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):
     seen = []
-    for name in ("cmd_skills", "cmd_mcp", "cmd_jobs", "cmd_role", "cmd_config", "cmd_project"):
-        monkeypatch.setattr(cli, name, lambda a: seen.append(a.action) or 0)
+    for module, name in ((workflow_cmd, "cmd_skills"), (workflow_cmd, "cmd_mcp"), (reports, "cmd_jobs"),
+                         (role_cmd, "cmd_role"), (config_cmd, "cmd_config"), (daemon, "cmd_project")):
+        monkeypatch.setattr(module, name, lambda a: seen.append(a.action) or 0)
     assert cli.main(argv) == 0
     assert seen == [verb]
 

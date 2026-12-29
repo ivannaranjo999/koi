@@ -1,6 +1,6 @@
 """Cheap merge-conflict resolution at merge time (no AI here).
 
-The engine merges a ticket branch in a scratch workspace with `gitops.merge_keep_conflict`. When files
+The engine merges a ticket branch in a scratch workspace with `gitmerge.merge_keep_conflict`. When files
 conflict, `apply_rules` tries the automatic rules first:
 
 - union files (CHANGELOG.md, `merge=union` in .gitattributes): keep both sides' lines;

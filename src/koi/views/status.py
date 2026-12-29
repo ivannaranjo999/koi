@@ -43,7 +43,7 @@ def _bare(rows: list[tuple], **kw) -> str:
 
 # ---------------------------------------------------------------- the top
 def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
-    """`ops.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
+    """`speed.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
     project), like the NOW rows. The supervisor's facts count used slots, which a command stage without AI takes too:
     they only choose the word that says why fewer agents run."""
     sp = facts if isinstance(facts, dict) else {}
