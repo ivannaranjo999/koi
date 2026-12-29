@@ -59,10 +59,10 @@ def test_uiux_ticket_waits_and_merges_after_the_ok(design):
     e, tid = start(design)
     t = e.board.get(tid)
     assert t.status == "approve" and t.meta["gate"]["state"] == "open"
-    assert len(e.asked) == 1 and "☐ Real phone" in e.asked[0] and f"koi todo done {tid} G1" in e.asked[0]
+    assert len(e.asked) == 1 and "☐ Real phone" in e.asked[0] and f"koi approve {tid} G1" in e.asked[0]
     snap = json.loads(e.store.get("queue"))
     reasons = [r for g in snap["waiting"] for x in g["entries"] if x["id"] == tid for r in x["reasons"]]
-    assert reasons[0]["code"] == "approval" and "koi todo done" in reasons[0]["text"] and tid not in snap["unexplained"]
+    assert reasons[0]["code"] == "approval" and "koi approve" in reasons[0]["text"] and tid not in snap["unexplained"]
     assert e.project_state() == ("working", "1 ticket(s) wait for your OK")
     gates.approve(e.board, tid)
     run_until_quiet(e, 6)

@@ -1,4 +1,4 @@
-"""Approval gates from the terminal: `koi get todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
+"""Approval gates from the terminal: `koi get todo`, `approve`, `answer`, `describe todo`, and no skipping (T-465)."""
 import json
 import sys
 
@@ -82,45 +82,43 @@ def test_details_say_when_pictures_are_left_out(board, capsys, tmp_path):
 
 def test_done_approves_once(board, capsys):
     tid = mk(board)
-    assert koi("todo", "done", tid, "G1") == 0 and gate(board, tid)["state"] == "approved"
+    assert koi("approve", tid) == 0 and gate(board, tid)["state"] == "approved"
     assert board.get(tid).status == "approve"  # the engine moves it
-    assert koi("todo", "done", tid, "G1") == 1
+    assert koi("approve", tid, "G1") == 1
     assert "already approved" in capsys.readouterr().err
 
 
 def test_answer_keeps_the_text(board, capsys, monkeypatch):
     tid = mk(board)
-    assert koi("todo", "answer", tid, "G1", "make the", "title smaller") == 0
+    assert koi("answer", tid, "make the", "title smaller") == 0
     assert gate(board, tid)["state"] == "answered" and gate(board, tid)["text"] == "make the title smaller"
     other = mk(board)
-    assert koi("todo", "answer", other, "G1") == 1 and "missing answer" in capsys.readouterr().err
+    assert koi("answer", other) == 1 and "missing answer" in capsys.readouterr().err
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *a: "bigger button")
-    assert koi("todo", "answer", other, "G1") == 0 and gate(board, other)["text"] == "bigger button"
+    assert koi("answer", other) == 0 and gate(board, other)["text"] == "bigger button"
 
 
 @pytest.mark.parametrize("argv, why", [
-    (["done", "{plain}", "G1"], "does not wait for your OK"),
-    (["answer", "{plain}", "G1", "x"], "does not wait for your OK"),
-    (["describe", "{plain}", "G1"], "does not wait for your OK"),
-    (["done", "{tid}", "G2"], "no open gate G2"),
-    (["answer", "{tid}", "Q1", "x"], "no open gate Q1"),
-    (["answer", "DATA", "A1", "x"], "no ticket"),
-    (["apply", "{tid}", "G1"], "approval gate"),
-    (["done", "T-99", "G1"], "T-99"),
+    (["approve", "{plain}", "G1"], "does not wait for your OK"),
+    (["answer", "{plain}", "x"], "does not wait for an answer"),
+    (["describe", "todo", "{plain}", "G1"], "does not wait for your OK"),
+    (["approve", "{tid}", "G2"], "no open gate G2"),
+    (["answer", "DATA", "x"], "no ticket"),
+    (["delete", "todo", "{tid}", "G1"], "approval gate"),
+    (["approve", "T-99", "G1"], "T-99"),
 ])
 def test_errors_change_nothing(board, capsys, argv, why):
     ids = {"tid": mk(board), "plain": board.create("Plain", "", status="planned").id}
-    before = ["describe", "todo"] if argv[0] == "describe" else ["todo", argv[0]]
-    assert koi(*before, *[a.format(**ids) for a in argv[1:]]) == 1
+    assert koi(*[a.format(**ids) for a in argv]) == 1
     assert why in capsys.readouterr().err and gate(board, ids["tid"])["state"] == "open"
 
 
-@pytest.mark.parametrize("argv", [["answer"], ["answer", "{}"], ["answer", "{}", "G1", "--defaults"], ["done", "{}", "G1", "junk"]])
+@pytest.mark.parametrize("argv", [["answer"], ["approve"], ["answer", "{}", "x", "--defaults"], ["approve", "{}", "G1", "junk"], ["approve", "{}", "--only", "1"]])
 def test_usage_errors_change_nothing(board, argv):
     tid = mk(board)
     with pytest.raises(SystemExit) as e:
-        koi("todo", *[a.format(tid) for a in argv])
+        koi(*[a.format(tid) for a in argv])
     assert e.value.code == 2 and gate(board, tid)["state"] == "open"
 
 
@@ -138,11 +136,11 @@ def test_status_ls_show_say_it_waits(board, capsys):
     assert "needs you 1" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv", [["edit", "{}", "--status", "done"], ["edit", "{}", "--status", "done", "--title", "New"]])
+@pytest.mark.parametrize("argv", [["set", "{}", "status=done"], ["set", "{}", "status=done", "title=New"]])
 def test_done_cannot_skip_the_gate(board, capsys, argv):
     tid = mk(board)
     assert koi(*[a.format(tid) for a in argv]) == 1
-    assert f"koi todo done {tid} G1" in capsys.readouterr().err
+    assert f"koi approve {tid} G1" in capsys.readouterr().err
     t = board.get(tid)
     assert t.status == "approve" and t.title == "Card"
     assert koi("pause", tid) == 0 and koi(*[a.format(tid) for a in argv]) == 1  # a paused ticket keeps its gate

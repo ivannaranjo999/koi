@@ -155,7 +155,7 @@ def when_clears(reason: dict) -> str:
 def next_step(t, st: State, store, alive: bool = True) -> str:
     """What happens next: a command when a person is needed, else when the ticket goes on by itself."""
     if st.kind == "dropped":
-        return f"nothing (koi undrop {t.id} puts it back)"
+        return f"nothing ({dropped.undrop_command(t.id)} puts it back)"
     if st.kind == "paused":
         return f"koi resume {t.id}"
     if st.needs:

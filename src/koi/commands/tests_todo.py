@@ -1,13 +1,10 @@
-"""Failing tests on the git host: the TESTS row of `koi get todo` (describe, done)."""
+"""Failing tests on the git host: the TESTS row of `koi get todo` (describe, take off)."""
 from __future__ import annotations
 
 import sys
 
 from koi import ci_results, cli, textfmt, times
-
-
-def handles(args) -> bool:
-    return args.action not in ("list", "answer") and (args.id or "").upper() == ci_results.TICKET
+from koi.commands import todo_texts
 
 
 def run(args) -> int:
@@ -21,9 +18,8 @@ def run(args) -> int:
         print(textfmt.kv([("Ticket", ci_results.TICKET), ("Action", item["id"]), ("What", times.localize(item["what"])),
                           ("Why", item["why"]), ("Failed", tests or None), ("How", item["how"])]))
         return 0
-    if args.action == "resolve":
+    if args.action == "dismiss":
         ci_results.dismiss(store)
         print(ci_results.dismissed_text())
         return 0
-    print("koi: nothing to apply; koi closes this when the tests pass again", file=sys.stderr)
-    return 1
+    return todo_texts.nothing_to_approve(ci_results.TICKET, item["id"], "koi closes this when the tests pass again")

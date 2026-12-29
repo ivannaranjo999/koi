@@ -5,11 +5,8 @@ import sys
 
 from koi import cli, data_requests, human_actions, prompt, remote_data_jobs, textfmt
 from koi.board import Board
+from koi.commands import todo_texts
 from koi.commands.data_init import picked
-
-
-def handles(args) -> bool:
-    return args.action == "show" or (args.action != "list" and (args.id or "").upper() == data_requests.TICKET)
 
 
 def _show(ticket_id: str, a: dict) -> None:
@@ -43,7 +40,7 @@ def _find(cfg, ticket_id: str, action_id: str) -> tuple[str, dict]:
     raise KeyError(f"no action {action_id!r} on {tid}")
 
 
-def _apply(cfg, store, item: dict, args) -> int:
+def _allow(cfg, store, item: dict, args) -> int:
     chosen = [p["path"] for p in item["paths"]]
     only = getattr(args, "only", None)
     if only is not None:
@@ -64,9 +61,8 @@ def _apply(cfg, store, item: dict, args) -> int:
 
 
 def _failed_fetch(cfg, store, item: dict, args) -> int:
-    if args.action == "apply":
-        print(f"koi: nothing to apply; to fetch again: {item['how']}", file=sys.stderr)
-        return 1
+    if args.action == "approve":
+        return todo_texts.nothing_to_approve(remote_data_jobs.TICKET, item["id"], f"to fetch again: {item['how']}")
     remote_data_jobs.dismiss(cfg, store, item["id"])
     print(f"{item['id']} dismissed; nothing was fetched.")
     return 0
@@ -84,8 +80,8 @@ def run(args) -> int:
         store, _ = cli._stores(cfg)
         if tid == data_requests.TICKET and item["kind"] == "fetch":
             return _failed_fetch(cfg, store, item, args)
-        if args.action == "apply":
-            return _apply(cfg, store, item, args)
+        if args.action == "approve":
+            return _allow(cfg, store, item, args)
         data_requests.skip(cfg, store, item["id"])
         print(f"{item['id']} skipped; koi will not ask for {', '.join(p['path'] for p in item['paths'])} again.")
         return 0

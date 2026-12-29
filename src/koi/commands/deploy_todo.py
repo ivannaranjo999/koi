@@ -1,13 +1,10 @@
-"""Failed deploys: the DEPLOY rows of `koi get todo` (describe, done)."""
+"""Failed deploys: the DEPLOY rows of `koi get todo` (describe, take off)."""
 from __future__ import annotations
 
 import sys
 
 from koi import cli, deploy_jobs, deploys, textfmt
-
-
-def handles(args) -> bool:
-    return args.action not in ("list", "answer") and (args.id or "").upper() == deploy_jobs.TICKET
+from koi.commands import todo_texts
 
 
 def _show(store, env: str, item: dict) -> None:
@@ -21,23 +18,23 @@ def _show(store, env: str, item: dict) -> None:
 
 
 def run(args) -> int:
-    if not args.action_id:
+    if not args.action_id and args.action != "approve":
         cli._missing(args.cmd, "environment")
     cfg = cli._cfg(args)
     store, _ = cli._stores(cfg)
-    env = args.action_id.lower()
+    failed = deploy_jobs.failures(cfg, store)
+    env = (args.action_id or (failed[0]["id"] if failed else "")).lower()
     try:
-        item = next((f for f in deploy_jobs.failures(cfg, store) if f["id"] == env), None)
+        item = next((f for f in failed if f["id"] == env), None)
         if item is None:
-            raise KeyError(f"no failed deploy {env!r} on {deploy_jobs.TICKET}")
+            raise KeyError(f"no failed deploy {repr(env) if env else ''}".rstrip() + f" on {deploy_jobs.TICKET}")
         if args.action == "show":
             _show(store, env, item)
-        elif args.action == "resolve":
+        elif args.action == "dismiss":
             deploy_jobs.dismiss(cfg, store, env)
             print(f"{env} dismissed; nothing was deployed.")
         else:
-            print(f"koi: nothing to apply; to deploy again: {item['how']}", file=sys.stderr)
-            return 1
+            return todo_texts.nothing_to_approve(deploy_jobs.TICKET, env, f"to deploy again: {item['how']}")
         return 0
     except KeyError as e:
         print(f"koi: {e.args[0]}", file=sys.stderr)

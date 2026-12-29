@@ -38,13 +38,18 @@ def reason(t: Ticket) -> str:
     return one_line(t.meta.get(REASON))
 
 
+def undrop_command(tid: str) -> str:
+    """The command that puts a dropped ticket back."""
+    return f"koi set {tid} status=backlog"
+
+
 class StillDropped(ValueError):
-    """A command would move a dropped ticket on; only undrop does that."""
+    """A command would move a dropped ticket on; only putting it back does that (`undrop_command`)."""
 
 
 def leave_refusal(t: Ticket) -> str:
     """Why this ticket cannot get another status now; "" when it can."""
-    return f"{t.id} is dropped: put it back first with `koi undrop {t.id}`" if t.status == DROPPED else ""
+    return f"{t.id} is dropped: put it back first with `{undrop_command(t.id)}`" if t.status == DROPPED else ""
 
 
 def movable(t: Ticket) -> Ticket:

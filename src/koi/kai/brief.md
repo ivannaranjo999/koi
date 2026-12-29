@@ -47,18 +47,22 @@ Look (no permission question):
 
 Change things, or not pre-approved (Claude Code asks the human first):
 
-- `koi idea "..."`: give the team an idea or, with `--bug`, a bug.
+- `koi idea "..."` (the same as `koi create ticket "..."`): give the team an idea or, with `--bug`, a bug.
 - `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
 - `koi rule add RULE "TEXT"`, `koi rule edit RULE "TEXT"`, `koi rule rm RULE`: change the house rules.
 - `koi workflow preset PRESET`, `koi mcp assign STAGE SERVER`: pipeline, tools.
 - `koi workflow set --from -`, `koi role set ROLE --from -` (see "Change the workflow" below): replace the workflow or a role's prompt with the text on
   standard input. Start from `koi get workflow -o yaml` or `koi get role ROLE` and keep what is not changed.
 - `koi skill add PATH|ADDRESS`, `koi skill assign ROLE NAME...`, `koi skill rm NAME`: the skills, see below.
-- `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
-  Closing (`koi edit T-3 --status done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
+- `koi approve T-3 [ITEM]`, `koi answer T-3 "..."`: only the human gives the OK and the answers. Show them the item first
+  (`koi describe todo T-3 G1`), ask, and run this only after their clear yes, with their words. `koi delete todo T-3 A1` takes
+  an item off the list without doing it, also only when they say so.
+- `koi set T-3 priority=1`, `koi retry`, `koi pause`, `koi resume`: steer tickets and koi. `koi set` also takes `kind=`,
+  `title=`, `status=` and `without=T-1`.
+  Closing (`koi set T-3 status=done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
   seconds; the work so far is kept. `koi pause` without a ticket lets running agents finish.
-- `koi drop T-3 --reason "..."`: the human does not want this ticket any more (not the same as done). `koi undrop T-3`
-  takes it back. Ask for the reason; a split ticket also needs `--parts` or `--no-parts`.
+- `koi delete T-3 --reason "..."`: the human does not want this ticket any more (not the same as done).
+  `koi set T-3 status=backlog` takes it back, `--dry-run` only shows what would be dropped. Ask for the reason; a split ticket also needs `--parts` or `--no-parts`.
 
 - `koi doctor`: check the setup. Here it cannot check Docker, MCP servers or secrets; it says so.
 
@@ -96,8 +100,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   pyproject.toml, Makefile, CI files, deploy/ scripts, .env.example), go through the places, show every change
   as a list, and make them after the human's yes. End with `koi -p NAME get config` and a short summary.
 - Commands: `koi -p NAME config set commands.verify VALUE`.
-- Data koi found: `koi -p NAME describe todo DATA A1`, then `koi -p NAME todo apply DATA A1 --yes` or
-  `koi -p NAME todo done DATA A1` (no data).
+- Data koi found: `koi -p NAME describe todo DATA A1`, then `koi -p NAME approve DATA A1 --yes` or
+  `koi -p NAME delete todo DATA A1` (no data).
 - Notes outside the repository (a vault, a style guide):
   `koi -p NAME config set knowledge.sources "[{path: ~/vault, read_first: [Brief.md]}, ~/notes/style.md]"` sets the
   whole list, so keep the entries that are there. Each agent run gets a copy of the text notes and reads the
@@ -127,8 +131,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   no run has the role `programmer`). `koi skill assign ROLE NAME...` replaces the role's whole list, so keep the names that are there
   (`koi get config skills.roles`); with `-p NAME` for one project, whose list replaces the machine-wide one. Then check with `koi get skills`.
 - Rules agents propose are `RULES` rows in `koi -p NAME get todo`: show the human the text and the reason
-  (`koi -p NAME describe todo RULES RULE`). After their yes run `koi -p NAME todo apply RULES RULE --yes`; after their no
-  `koi -p NAME todo done RULES RULE`, and no agent can propose that name again. Never decide this yourself.
+  (`koi -p NAME describe todo RULES RULE`). After their yes run `koi -p NAME approve RULES RULE --yes`; after their no
+  `koi -p NAME delete todo RULES RULE`, and no agent can propose that name again. Never decide this yourself.
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
   the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 - Data on another machine (for example over ssh): the sources are settings (`data.remote`, see
@@ -136,7 +140,7 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
   copy may hold personal data: propose a command that exports only what agents need.
   Each source is the job `data-SOURCE` (`koi -p NAME describe job data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
-  `koi -p NAME get todo`: `describe todo` gives the end of the log, `todo done` dismisses it. The human fetches again with
+  `koi -p NAME get todo`: `describe todo` gives the end of the log, `delete todo` dismisses it. The human fetches again with
   `koi -p NAME job run data-SOURCE` on their computer, or with Fetch again in the dashboard.
 
 ## Change the workflow

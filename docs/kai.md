@@ -125,7 +125,7 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
 | `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
-| `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add`, `job run` |
+| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `project new`, `project add`, `job run` |
 | `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set; `skill add` of a folder kAI cannot see |
 | `mcp`, without the health check after `add` and `edit` | `mcp test` |
 | `doctor`, for what can be checked there | setting a secret, `config edit secrets` |

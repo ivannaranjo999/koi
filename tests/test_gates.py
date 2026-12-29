@@ -127,7 +127,7 @@ def test_question_and_description_have_the_commands(waiting):
     _, t = waiting
     text = gates.question(t, t.meta["gate"])
     assert "“Card” waits for your OK (G1)\n☐ Real phone\n" in text
-    for cmd in ("koi todo done T-1 G1", 'koi todo answer T-1 G1 "what to change"'):
+    for cmd in ("koi approve T-1 G1", 'koi answer T-1 "what to change"'):
         assert cmd in text and cmd in gates.describe(t)
 
 

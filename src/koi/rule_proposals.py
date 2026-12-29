@@ -68,7 +68,7 @@ def open_items(store) -> list[dict]:
 
 def commands(name: str) -> tuple[str, str]:
     """(accept, dismiss) as commands."""
-    return f"koi todo apply {TICKET} {name}", f"koi todo done {TICKET} {name}"
+    return f"koi approve {TICKET} {name}", f"koi delete todo {TICKET} {name}"
 
 
 def todo_rows(cfg, store) -> list[dict]:

@@ -119,7 +119,7 @@ def test_tickets(proj, capsys):
     assert cli.main(["-p", "demo", "idea", "Dark mode", "--details", "please"]) == 0
     board = Board.for_config(proj)
     assert board.get("T-001").title == "Dark mode"
-    for argv in (["edit", "T-1", "-P", "1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
+    for argv in (["set", "T-1", "priority=1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
                  ["pause"], ["resume"], ["get", "tickets"], ["get", "T-1"], ["get", "jobs"], ["get", "projects"], ["get", "digest"]):
         assert cli.main(argv) == 0, argv
     assert board.get("T-001").priority == 1
@@ -131,7 +131,7 @@ def test_todo(proj, capsys):
     board.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "status": "open"}])
     assert cli.main(["get", "todo"]) == 0
     assert "Flip a switch" in capsys.readouterr().out
-    assert cli.main(["todo", "done", t.id, "A1"]) == 0
+    assert cli.main(["approve", t.id, "A1"]) == 0
     assert "resolved" in capsys.readouterr().out
 
 
@@ -141,8 +141,8 @@ def test_gates(proj, capsys):
     ids = [board.create("Card", "", status="approve").id for _ in range(2)]
     for tid in ids:
         board.update(tid, gate=gates.new_gate(None, "approve", [], None, "2026-12-23T10:00:00+00:00"))
-    for argv in (["get", "todo"], ["describe", "todo", ids[0], "G1"], ["todo", "done", ids[0], "G1"],
-                 ["todo", "answer", ids[1], "G1", "smaller"]):
+    for argv in (["get", "todo"], ["describe", "todo", ids[0], "G1"], ["approve", ids[0], "G1"],
+                 ["answer", ids[1], "smaller"]):
         assert cli.main(["-p", "demo", *argv]) == 0, argv
     assert [board.get(i).meta["gate"]["state"] for i in ids] == ["approved", "answered"]
 

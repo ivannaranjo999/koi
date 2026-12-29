@@ -5,7 +5,7 @@ The `koi` command reference and interactive mode.
 ## Commands
 
 Look at things with `koi VERB THING [NAME]`, like kubectl ([below](#verbs-and-things)). Next to it there are a few common
-commands and groups that use the same verbs everywhere (`ls`, `show`, `add`, `edit`, `rm`; `list`, `remove` and `delete` work too). `koi -h` lists
+commands and groups that use the same verbs everywhere (`add`, `edit`, `rm`; `remove` and `delete` work too). `koi -h` lists
 them grouped; `koi COMMAND -h` explains one. `koi` alone shows the status. Global flags work with every
 command: `-p NAME` (the project; default: the one whose repo you are in), `--no-input` (never ask). Ticket
 ids can be written `T-143`, `t143` or `143`.
@@ -16,7 +16,7 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 
 ### Verbs and things
 
-`koi get THING` lists things, `koi get THING NAME` shows one in short, `koi describe THING NAME` shows everything about it.
+`koi get THING` lists things, `koi get THING NAME` shows one in short, `koi describe THING NAME` shows everything about it. Tickets also have `create`, `set` and `delete`, and `koi delete todo` takes an item off your list.
 
 | Thing | Also | `get` | `describe` |
 |---|---|---|---|
@@ -39,7 +39,7 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `devices` | `device` | phones and browsers paired with the dashboard | |
 
 - A ticket id alone means that ticket: `koi get T-3` and `koi get 3` are `koi get ticket T-3`.
-- `koi get` alone lists the things it knows, and so does `koi describe`; `koi get tickets -h` explains the options.
+- `koi get` alone lists the things it knows, and so does every other verb; `koi get tickets -h` explains the options.
 - `koi get ... -o json|yaml|id` prints data for scripts, or only the ids (of a todo item: ticket and item, `T-3 A1`; of a job, project, role, rule, skill or server: its name; of a setting: its key; of the workflow: its stages). One ticket is one object, a list is a list. Reports (`usage`, `cost`, `models`, `digest`, `release`) have no ids: `-o json|yaml`. `describe cost` and `describe job` take `-o json|yaml` too.
 - `-p NAME` may also stand after the verb: `koi get tickets -p shop`.
 - `get` and `describe` only read: they never change anything and never print a secret.
@@ -52,7 +52,7 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-get-tickets): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, how far each split idea is, the latest events (`-a` lists every open ticket instead of the first ones) |
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one) plus the dashboard. `koi down` also stops [kAI](kai.md). Stopping keeps the work. |
 | `koi chat` | Talk to [kAI](kai.md), the assistant for using koi, in this terminal. Starts its container when needed (Docker and your Claude login). Ctrl-b, then d leaves without stopping it. Inside that container, commands that need this machine (`up`, `init`, `project new`, …) refuse and print what to run here ([list](kai.md#koi-commands-inside-the-container)). |
-| `koi idea "…" [--bug] [-P 1-5] [--details "…"]` | Give a project an idea; the builder takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` says the ticket is already planned: it is built and never split; `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
+| `koi idea "…" [--bug] [-P 1-5] [--details "…"]` · `koi create ticket "…"` (the same) | Give a project an idea; the builder takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` says the ticket is already planned: it is built and never split; `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
 | `koi get tickets [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-o FORMAT]` | Tickets as a table (ID, priority, stage, NOW, title; from 100 columns on also kind and cost). NOW is [one short word](#koi-status-and-koi-get-tickets) or the ticket it waits for. Open tickets only, the ones closest to done first; `-a` adds done and dropped ones, `-s dropped` lists only the dropped ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`; status names as in `-o json`). `-o id` prints only the ids (for scripts), `-o json` or `-o yaml` every field, with the whole sentence in `note` (`waits: Same-file cap`, `waits for your answer since 2026-12-23 10:00`). `--queue` prints the grouped queue view instead (running now, the merge queue with each ticket's position, stage and what it waits for, next up, waiting by reason; with `-o json` the raw snapshot; see [queue](queue.md)). |
 | `koi get T-3` | A short card, at most 12 lines: title, the stages of the project's workflow with the current one marked, why the ticket waits (one short word, or the ticket it waits for), cost and runs, and the next step: a command when it needs you, else when it goes on by itself. `proof  missing` or `broken` appears only when the proof of the last coding round is not there. The look: [glance.md](glance.md#koi-get-t-3). |
 | `koi describe T-3 [-n N]` | First why it waits, in full: the sentence from the last [queue](queue.md) snapshot, when it ends, the setting that changes it with its value (usage waits also show the usage bars), or what you are asked and the command for it. Then everything about the ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 10) in plain words with merge timing and resolver cost, and its runs with the model reason. **TIME** lists the steps in order (each run, with `try 2` when the role ran before, each merge, and `waiting` where nothing ran for a minute or more between two steps) with start, duration, outcome and cost, then the sums: `working` counts steps that overlap once, a running step counts up to now, and `-` means the time was not stored. koi does not store why a past wait happened, so it does not say. It ends with a **Proof** section: for the newest 3 runs that left proof, `run <id> <role> <time>`, then each file (text files as their first 20 lines, images as the full path to open), and `No proof: <reason>` when the latest coding round gave a reason instead; `Proof: none yet` when there is neither. `-n N` alone also prints everything. |
@@ -63,12 +63,12 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `koi logs RUN --raw` | The same run with every tool call as the agent sent it (`think` lines are shortened; `--raw --full` prints them whole) |
 | `koi get runs [T-3] [-n N]` | Recent runs (number, ticket, role, status, cost, start), newest first; default 15. `-o json` has also the model, the turns and the end |
 | `koi logs --events [T-3] [-n N]` | Every event koi recorded (time, ticket, kind, whole text), also the internal ones `koi status` leaves out; newest last, default 15. A pacing or budget message that only changes its numbers, and the summary of skipped ideas, come at most once an hour |
-| `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--without T-1] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). `--without T-1` takes T-1 out of what the ticket waits for and merges with. |
-| `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question. |
+| `koi set T-3 [priority=N] [kind=bug\|feature\|chore] [title="…"] [without=T-1] [status=S]` | Change a ticket (in full: `koi set ticket T-3 …`), like the dashboard's ticket actions. Every pair is checked first: one wrong pair changes nothing. The priority changes only while the ticket is backlog or planned. `status=done` closes it, `status=backlog` also puts a dropped ticket back; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). `without=T-1` takes T-1 out of what the ticket waits for and merges with. |
+| `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` adds something for the agent; to a question, answer with `koi answer`. |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. Pausing a project starts no new runs and lets the running ones finish; pausing a ticket [stops its agent](#closing-or-pausing-a-ticket). `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
-| `koi drop T-3 [--reason "…"] [--parts\|--no-parts]` · `koi undrop T-3` | Say that a ticket [will not be done](#dropping-a-ticket), or put it back in Ideas. |
-| `koi get todo [-v] [-o FORMAT]` · `koi describe todo T-3 A1` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: [everything that waits for you](#what-koi-get-todo-lists). For what an agent asked a person to do (`A1`), `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi describe todo T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-get-todo)): `koi describe todo DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. Rows of `RULES` are house rules agents propose: `koi todo apply RULES NAME [-y]` accepts one, `koi todo done RULES NAME` dismisses it for good ([house rules](roles.md#house-rules)). |
-| `koi describe todo T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
+| `koi delete T-3 [-r "…"] [--parts\|--no-parts] [--dry-run]` · `koi set T-3 status=backlog` | Say that a ticket [will not be done](#dropping-a-ticket) (`--dry-run` only shows what would be dropped), or put it back in Ideas. |
+| `koi get todo [-v] [-o FORMAT]` · `koi describe todo T-3 A1` · `koi approve T-3 [A1] [-y]` · `koi delete todo T-3 A1` | Needs you: [everything that waits for you](#what-koi-get-todo-lists). For what an agent asked a person to do (`A1`), `approve` marks one done; when it asks for a setting, koi shows it, asks, writes it and then marks it done. `delete todo` only takes it off the list and writes nothing: use it when you changed the setting yourself. Without an item id `approve` works only when exactly one thing on the ticket waits; otherwise it lists them and changes nothing. `koi describe todo T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-get-todo)): `koi describe todo DATA A1` lists them numbered, `koi approve DATA A1 [--only 1,3]` allows them, `koi delete todo DATA A1` skips them for good. Rows of `RULES` are house rules agents propose: `koi approve RULES NAME [-y]` accepts one, `koi delete todo RULES NAME` dismisses it for good ([house rules](roles.md#house-rules)). |
+| `koi describe todo T-3 G1` · `koi approve T-3 [G1]` · `koi answer T-3 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. `koi answer` also answers an agent's question. See [approval gates](#approval-gates). |
 
 #### What koi get todo lists
 
@@ -87,7 +87,7 @@ The kinds:
 - tickets that depend on a [dropped](#dropping-a-ticket) one, with the command that lets them go on without it;
 - actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `DATA` (data for agents), `TESTS` ([tests on GitHub](merging.md#tests-on-github) that keep failing) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes).
 
-The command for a held ticket depends on the reason. It is `koi retry T-3 --note "your answer"` when an agent asked something and `koi retry T-3` after a failure (a note is welcome there too). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
+The command for a held ticket depends on the reason. It is `koi answer T-3 "your answer"` when an agent asked something and `koi retry T-3` after a failure (`koi answer T-3 "…"` retries with a note). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
 
 `-v` prints each item in full, with one line on what to do. `-o json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how}`; `kind` is `gate`, `hold`, `dropped`, `action`, `deploy`, `tools`, `data`, `fetch`, `tests` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
@@ -97,14 +97,14 @@ The command for a held ticket depends on the reason. It is `koi retry T-3 --note
 
 A ticket in an approve stage waits for your OK. `koi get todo` lists these gates first: ticket, gate id, since when, branch and title. `-v` and `koi describe todo T-3 G1` print what changed since your last OK (when koi asks again), the checklist, the branch and the paths of the latest screenshots.
 
-- `koi todo done T-3 G1` says OK.
-- `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`.
+- `koi approve T-3 G1` says OK; `koi approve T-3` does too when nothing else on the ticket waits.
+- `koi answer T-3 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`.
 
-A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi edit --status done` refuses while a gate is open. See [approval gates](workflow.md#approval-gates).
+A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi set T-3 status=done` refuses while a gate is open. See [approval gates](workflow.md#approval-gates).
 
 ### Closing or pausing a ticket
 
-When you close a ticket (`koi edit T-3 --status done`), pause it (`koi pause T-3`) or move it to
+When you close a ticket (`koi set T-3 status=done`), pause it (`koi pause T-3`) or move it to
 another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
 tick or two: its agent (any AI tool, any runner), its command stage and its merge tests. The same
 holds for the dashboard and kAI. The answer says so when something was running.
@@ -118,17 +118,17 @@ holds for the dashboard and kAI. The answer says so when something was running.
 
 ### Dropping a ticket
 
-`koi drop T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `koi edit T-3 --status done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails.
+`koi delete T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `koi set T-3 status=done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails. `--dry-run` shows what would be dropped, with its parts and who depends on it, and changes nothing.
 
 - What works on the ticket stops first, as [above](#closing-or-pausing-a-ticket).
 - The ticket leaves `koi get tickets` and `koi status`, moves to the Done column of the board with the tag `dropped` and its reason, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi get tickets -s dropped`.
 - Its branch becomes the tag `dropped/T-3` in your local repository, then koi deletes the branch, also on the remote when `git.push` is on. The tag is not pushed. `git branch NAME dropped/T-3` brings the work back.
 - A split ticket: koi asks whether to drop its open parts too. Without a terminal say `--parts` or `--no-parts`. When every part was dropped, the parent is dropped as well; when some were done, it is done.
-- Tickets that name it in `depends_on` or `ships_with` would wait forever, so they show in Needs you as `depends on dropped T-3`. Go on without it (`koi edit T-5 --without T-3`), undrop it, or drop that ticket too.
+- Tickets that name it in `depends_on` or `ships_with` would wait forever, so they show in Needs you as `depends on dropped T-3`. Go on without it (`koi set T-5 without=T-3`), put it back, or drop that ticket too.
 - An idea koi filed itself (`koi-autogenerated`) is not filed again after you dropped it.
 - A ticket that is done or merged cannot be dropped.
 
-`koi undrop T-3` puts it back in Ideas, where it starts fresh; a split ticket whose parts were not all dropped goes back to Split. It is the only way back: `retry`, `resume`, `pause`, `move`, `edit --status` and `done` refuse a dropped ticket and change nothing.
+`koi set T-3 status=backlog` puts it back in Ideas, where it starts fresh; a split ticket whose parts were not all dropped goes back to Split. It is the only way back: `retry`, `resume`, `pause` and every other `koi set` refuse a dropped ticket and change nothing.
 
 ### Management commands
 
@@ -149,7 +149,7 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | `koi mcp test [NAME]` | Probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi get skills [NAME]` · `koi describe skill NAME` | Skills a role's runs get: who gets each and how many runs opened it, with koi's built-in design guide; one skill with its roles, runs and files |
 | `koi skill add PATH\|ADDRESS [--force] [--yes]` · `rm NAME` · `assign ROLE NAME… [--clear]` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
-| `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi job run NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi todo done DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
+| `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi job run NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi delete todo DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
 | `koi dash [--lan\|--no-lan\|--local\|--stop]` · `pair` · `devices` · `revoke ID\|--all` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
 
 ### Reports (free, no AI)
@@ -221,7 +221,7 @@ Run a command in a terminal **without** its required arguments and koi asks for 
 
 - `koi idea`: project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), then a summary to confirm. `--bug` creates the ticket with `kind: bug`; the default is `feature`.
 - **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "It is a bug" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The builder classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
-- `koi describe ticket`, `koi retry`, `koi edit`: pick a ticket from a numbered list (`edit` without a flag then asks for the status; `retry` lists needs_human tickets first).
+- `koi describe ticket`, `koi retry`, `koi set ticket`, `koi delete ticket`: pick a ticket from a numbered list (`set ticket` without a pair then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.
 - `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo). Without a terminal, with `--no-input` or with `--yes`, `koi project add` uses the current folder without asking, as before.
 

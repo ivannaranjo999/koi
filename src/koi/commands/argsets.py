@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 
 from koi import cli, executors, workflow as w
-from koi.commands.cli_help import _Choices, _verbs, _with_verbs
+from koi.commands.cli_help import _verbs, _with_verbs
 
 
 def _args_tool(s) -> None:
@@ -60,27 +60,13 @@ def _args_doctor(s) -> None:
     s.set_defaults(fn=cli.cmd_doctor)
 
 
-def _args_drop(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
-    s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
-                   help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
-    s.set_defaults(fn=cli.cmd_drop)
-
-
-def _args_undrop(s) -> None:
-    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
-    s.set_defaults(fn=cli.cmd_undrop)
-
-
-def _args_todo(s) -> None:
-    s.add_argument("action", nargs="?", choices=_Choices(["done", "apply", "answer"], ["resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (done, apply), DEPLOY, TOOLS or TESTS (done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (done, apply), or gate G1 (also answer)")
-    s.add_argument("text", nargs="*", help="answer: what to change (asked for when missing, in a terminal)")
-    s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
-    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"done": "resolve"}), cmd="todo")
+def _args_approve(s) -> None:
+    s.add_argument("id", metavar="TICKET", help="ticket, DATA or RULES")
+    s.add_argument("action_id", nargs="?", metavar="ITEM",
+                   help="item id such as G1, A1 or a rule name (not needed when only one thing on the ticket waits)")
+    s.add_argument("--only", metavar="N,N", help="DATA A1: only these numbers of its list (or none)")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask before a setting, data or a rule is saved")
+    s.set_defaults(fn=cli.cmd_approve)
 
 
 def _args_brain(s) -> None:

@@ -21,6 +21,30 @@ def _suppress_idea(store: Store, t: Ticket, on: bool) -> None:
             store.set(f"idea_suppressed:{key}", t.id if on else None)
 
 
+def _names_dropped(tickets: list[Ticket], gone: list[Ticket]) -> list[Ticket]:
+    """The open tickets that would wait forever once `gone` is dropped."""
+    names = {x.id for x in gone}
+    status = {x.id: dropped.DROPPED if x.id in names else x.status for x in tickets}
+    return [x for x in tickets if x.id not in names and names & set(dropped.blockers(x, status))]
+
+
+def preview(board: Board, tid: str, parts: bool | None = None) -> str:
+    """What `drop` would do, without doing it; `parts` None: not decided yet. ValueError as in `drop`."""
+    t, tickets = board.get(tid), board.tickets()
+    if why := dropped.refusal(t):
+        raise ValueError(why)
+    kids = dropped.open_parts(t, tickets)
+    gone = [t, *(kids if parts else [])]
+    msg = f"would drop {_ids(gone)}"
+    if kids and parts is None:
+        msg += f"; it has open parts ({_ids(kids)}): --parts drops them too, --no-parts keeps them"
+    elif kids and not parts:
+        msg += f"; {_ids(kids)} would stay open"
+    if left := _names_dropped(tickets, gone):
+        msg += f"; {_ids(left)} would depend on a dropped ticket"
+    return msg + ". Nothing changed."
+
+
 def drop(store: Store, board: Board, tid: str, reason: str, parts: bool = False) -> tuple[str, list[str]]:
     """Drop a ticket, with `parts` also its open parts. Returns (answer, the ids that were dropped)."""
     t, reason = board.get(tid), dropped.one_line(reason)
@@ -38,10 +62,7 @@ def drop(store: Store, board: Board, tid: str, reason: str, parts: bool = False)
     msg = f"{_ids(gone)} dropped"
     if kids and not parts:
         msg += f"; {_ids(kids)} stay open"
-    tickets = board.tickets()
-    status = {x.id: x.status for x in tickets}
-    names = {x.id for x in gone}
-    if left := [x for x in tickets if names & set(dropped.blockers(x, status))]:
+    if left := _names_dropped(board.tickets(), gone):
         msg += f"; {_ids(left)} depended on it: decide in Needs you (koi get todo)"
     return msg, [x.id for x in gone]
 
@@ -68,15 +89,28 @@ def undrop(store: Store, board: Board, tid: str) -> str:
     return msg
 
 
-def without(board: Board, tid: str, other: str) -> str:
-    """Take `other` out of what the ticket waits for (`depends_on`) and merges with (`ships_with`)."""
-    t, gone = board.get(tid), board.resolve(other)
-    changes = {}
+def _without_changes(board: Board, t: Ticket, other: str) -> dict:
+    """The new `depends_on` and `ships_with` of a ticket that goes on without `other`; ValueError when it names it nowhere."""
+    gone, changes = board.resolve(other), {}
     for key, ids in (("depends_on", t.depends_on), ("ships_with", t.ships_with)):
         kept = [i for i in ids if normalize_id(i) != gone]
         if len(kept) != len(ids):
             changes[key] = kept
     if not changes:
         raise ValueError(f"{t.id} does not depend on {gone}")
-    board.update(t.id, log=f"human: goes on without {gone}", **changes)
+    return changes
+
+
+def check_without(board: Board, tid: str, others: list[str]) -> list[str]:
+    """The ids of `others`, each once, when the ticket can go on without all of them; else ValueError."""
+    t = board.get(tid)
+    for other in others:
+        _without_changes(board, t, other)
+    return list(dict.fromkeys(board.resolve(o) for o in others))
+
+
+def without(board: Board, tid: str, other: str) -> str:
+    """Take `other` out of what the ticket waits for (`depends_on`) and merges with (`ships_with`)."""
+    t, gone = board.get(tid), board.resolve(other)
+    board.update(t.id, log=f"human: goes on without {gone}", **_without_changes(board, t, gone))
     return f"{t.id} goes on without {gone}"

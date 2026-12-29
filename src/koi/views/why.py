@@ -98,7 +98,7 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
     elif st.kind in ("waits", "stopped") and st.reasons:
         parts += _reasons(cfg, st, gate_info)
     elif st.kind == "dropped":
-        parts.append(_wrap(dropped.sentence(t)) + f"\ndo       koi undrop {t.id}")
+        parts.append(_wrap(dropped.sentence(t)) + f"\ndo       {dropped.undrop_command(t.id)}")
     elif st.kind in _PLAIN and (alive or st.kind != "running"):
         parts.append(_wrap(_PLAIN[st.kind]) + (f"\ndo       koi resume {t.id}" if st.kind == "paused" else ""))
     return "\n\n".join(p for p in parts if p)

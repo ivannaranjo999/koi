@@ -61,19 +61,19 @@ def test_other_subcommands_explain_choices(argv, line, more, capsys):
     assert err.rstrip().endswith(f"More: {more}")
 
 
-def test_edit_without_options_says_what_to_change(proj, monkeypatch, capsys):
+def test_set_without_pairs_says_what_to_change(proj, monkeypatch, capsys):
     no_prompts(monkeypatch)
-    err = usage_error(["edit", "T-1"], capsys)
-    assert "say what to change: --priority N" in err and "--status S" in err
+    err = usage_error(["set", "T-1"], capsys)
+    assert "say what to change: priority=" in err and "status=" in err
 
 
-def test_edit_invalid_status_lists_statuses(proj, monkeypatch, capsys):
-    """`koi edit T-1 --status bogus` is a usage error with the status legend, not a traceback (T-347)."""
+def test_set_invalid_status_lists_statuses(proj, monkeypatch, capsys):
+    """`koi set T-1 status=bogus` is a usage error with the status legend, not a traceback (T-347)."""
     no_prompts(monkeypatch)
     from koi.board import Board
 
     Board(proj.board_dir).create("t", "", status="backlog")
-    err = usage_error(["edit", "T-001", "--status", "bogus"], capsys)
+    err = usage_error(["set", "T-001", "status=bogus"], capsys)
     assert "invalid status: 'bogus'" in err
     assert "status is one of:" in err
     for status in cli.STATUSES:
@@ -96,7 +96,7 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
     out = capsys.readouterr().out
     for head in ("Common commands:", "Verbs (koi VERB THING", "Management commands:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " not in out
+    assert all(f"\n  {c} " in out for c in ("approve", "answer", "get", "set", "delete")) and "\n  show " not in out
     assert "\n  smoke " not in out
 
 
