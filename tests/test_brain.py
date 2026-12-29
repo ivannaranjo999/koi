@@ -310,7 +310,7 @@ def test_check_note_append_only_needs_no_frontmatter_or_link_and_limits_addition
     assert brain_rules.check_note("Decisions.md", "- one\n", 60) is None
     assert brain_rules.check_note("Decisions.md", "- x\n" * 61, 60)
     assert brain_rules.check_note("Decisions.md", "- TOKEN=abc\n", 60)
-    assert brain_rules.check_note("Decisions.md", "- one\n", 60, append_only=()) 
+    assert brain_rules.check_note("Decisions.md", "- one\n", 60, append_only=())
 
 
 def test_stage_merges_append_only_additions_across_runs(tmp_path):
