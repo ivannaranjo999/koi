@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Proof shows the pictures that matter: when a run leaves more than 12 files, koi keeps the ones the agent named first (`show_first` in `result.json`) and a fair mix of the rest (phone and desktop, day and night) instead of the first 12 names, keeps the same picture once, and says "12 of 72 pictures" in the ticket view, `koi describe todo` and `koi describe T-3` (T-620).
+
+## v0.14.19 (2026-12-29)
 - T-567: no sideways scroll on 360px phones, and the Pond no longer says "koi is stopped" while the page is still loading.
 
 - Dashboard on phones and tablets: links, buttons, fields and the kAI width handle that were too small for a finger are now at least 44 px; unused style values are gone (T-567).
