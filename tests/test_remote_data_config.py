@@ -113,7 +113,7 @@ def test_the_examples_in_the_template_and_the_docs_are_valid():
 # ------------------------------------------------------------------ show
 def test_config_ls_shows_one_row_per_source_and_the_mounts(proj, capsys):  # noqa: F811
     write(proj, {"remote": RAW})
-    assert cli.main(["-p", proj, "config", "ls", "--place", "data"]) == 0
+    assert cli.main(["-p", proj, "get", "config", "--place", "data"]) == 0
     rows = capsys.readouterr().out.splitlines()
     remote = [r for r in rows if r.startswith("data.remote ")]
     assert len(remote) == 2 and "stats: every 6 h: ssh" in remote[0] and "photos: every 24 h: scp" in remote[1]

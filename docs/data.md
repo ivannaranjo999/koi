@@ -139,14 +139,14 @@ Each run gets its own copy at `data/<name>` (`/work/data/<name>` in Docker), del
 
 ### Mistakes and safety
 
-A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME config ls --place data` shows one line per source; `koi -p NAME config get data.remote` prints everything as JSON.
+A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME get config --place data` shows one line per source; `koi -p NAME get config data.remote` prints everything as JSON.
 
 The commands are for your machine, with your own SSH keys and logins; agents never get those keys. So only you set them:
 - A setting an agent proposes for `data.remote` is never applied.
 - [kAI](kai.md) proposes the text and you add it.
 - `data.remote` under `defaults:` in `config/koi.yaml` is ignored: only the project's own file counts.
 - A script from the repository would run with your keys too, and agents can change it. Prefer a command that is complete in the setting.
-- Never write a password or token into a command: `koi config ls` shows the settings.
+- Never write a password or token into a command: `koi get config` shows the settings.
 
 ## In a run
 Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` and `data.remote` runs as before.

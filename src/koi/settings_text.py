@@ -1,4 +1,4 @@
-"""Settings as text for people: one value (`koi config get`), the table of docs/settings.md and the help of
+"""Settings as text for people: one value (`koi get config KEY`), the table of docs/settings.md and the help of
 `koi config -h`. Reads no files."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from koi.settings_values import machine_wide_ok
 
 
 def show(value: Any) -> str:
-    """A value as YAML text (what `koi config get` prints)."""
+    """A value as YAML text (what `koi get config KEY` prints)."""
     if value is None:
         return "null"
     if isinstance(value, dict):
@@ -83,7 +83,7 @@ def markdown() -> str:
             elif s.family.startswith("roles."):
                 default = ", ".join(f"{m.key.split('.')[1]} `{show(m.default)}`" for m in members)
             else:
-                default = "per role (`koi config list`)"
+                default = "per role (`koi get config -a`)"
         typ = "secret" if s.secret else s.type
         restart = "yes" if s.restart else "no"
         lines.append(f"| `{key}` | {typ} | {default} | {_allowed(s)} | {restart} | {_where(s)} | {help_} |")
@@ -92,7 +92,7 @@ def markdown() -> str:
 
 def epilog() -> str:
     """The settings per group, for `koi config -h`."""
-    out = ["settings by group (koi config list --group G shows values):"]
+    out = ["settings by group (koi get config --group G shows values):"]
     for group, about in GROUPS.items():
         keys = []
         for s in all_settings(group):

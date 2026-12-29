@@ -214,14 +214,12 @@ def test_ci_check_passes_cpus_through(monkeypatch):
 
 
 @pytest.mark.parametrize("argv, verb", [
-    (["skill", "ls"], "list"), (["skill", "list"], "list"), (["skill", "rm", "x"], "remove"),
-    (["mcp", "ls"], "list"), (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"),
-    (["job", "run", "x"], "run"), (["role", "ls"], "list"), (["config", "ls"], "list"),
-    (["project", "ls"], "list"), (["project", "list"], "list"),
+    (["skill", "rm", "x"], "remove"), (["rule", "rm", "x"], "remove"), (["rule", "delete", "x"], "remove"),
+    (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"), (["job", "run", "x"], "run"),
 ])
 def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):
     seen = []
-    for name in ("cmd_skills", "cmd_mcp", "cmd_jobs", "cmd_role", "cmd_config", "cmd_project"):
+    for name in ("cmd_skills", "cmd_mcp", "cmd_jobs", "cmd_rule"):
         monkeypatch.setattr(cli, name, lambda a: seen.append(a.action) or 0)
     assert cli.main(argv) == 0
     assert seen == [verb]
@@ -231,7 +229,7 @@ def test_group_usage_error_lists_the_short_verbs(capsys):
     with pytest.raises(SystemExit):
         cli.main(["skill", "nope"])
     err = capsys.readouterr().err
-    assert "  ls      every skill with the roles" in err
+    assert "  ls " not in err and "  add     copy a folder" in err
     assert "  rm      delete one of your own skills: koi skill rm NAME" in err
     assert "More: koi skill -h" in err
 

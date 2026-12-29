@@ -1,4 +1,4 @@
-"""Command handlers: koi config."""
+"""Command handlers: koi config (change settings). Reading them is in `config_get`."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from koi import config as config_mod
 from koi import paths
-from koi import places
 from koi import prompt
 from koi import cli
 from koi.kai import inside
@@ -95,28 +94,6 @@ def _secret_input(args, s) -> str | None:
         except (EOFError, KeyboardInterrupt):
             prompt._cancel()
     return None
-
-
-def _config_list(args) -> int:
-    from koi import settings
-    from koi.views import config as config_view
-
-    if args.group and args.group not in settings.GROUPS:
-        print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
-        return 2
-    if args.place and args.place not in places.PLACES:
-        print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
-        return 2
-    try:
-        project = _project_name(args)
-    except SystemExit:
-        project = None
-    out, skipped = config_view.render(project, args.group, args.place, args.all, getattr(args, "project", None))
-    if out:
-        print(out)
-    if skipped:
-        print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
-    return 0
 
 
 def _config_edit(args) -> int:
@@ -227,42 +204,12 @@ def cmd_config(args) -> int:
             return _config_menu(args)
         cli._missing("config", "action")
     try:
-        if action == "path":
-            if args.key:
-                s = settings.find(args.key)
-                print(settings.file_for(*_setting_scope(args, s)))
-                return 0
-            print(f"global:          {paths.global_config()}")
-            print(f"secrets:         {paths.secrets_env()}")
-            try:
-                name = _project_name(args)
-                print(f"project:         {paths.project_config(name)}")
-                print(f"project secrets: {paths.project_env(name)}")
-            except SystemExit:
-                pass
-            print(f"backups:         {paths.config_backups_dir()}")
-            return 0
-        if action == "list":
-            return _config_list(args)
         if action == "edit":
             return _config_edit(args)
         if not args.key:
             cli._missing("config", "KEY")
         s = settings.find(args.key)
         scope, name = _setting_scope(args, s)
-        if action == "get":
-            if scope in ("global_default", "secret_shared") and getattr(args, "glob", False):
-                info = settings.get(scope, name, s.key)  # --global: just the machine-wide level
-                origin = "machine-wide" if info["set"] else ("not set" if s.secret else "built-in default")
-            elif s.secret and not args.show_origin:
-                info = settings.get(scope, name, s.key)  # the level this flag selects (as before)
-                origin = ""
-            else:
-                info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
-                origin = info["origin"]
-            text = inside.secret_state(info["set"]) if s.secret else settings.show(info["value"])
-            print(f"{text}\t{origin}" if args.show_origin else text)
-            return 0
         if s.secret:
             inside.check_secret(s.key, name)
         if action == "unset":

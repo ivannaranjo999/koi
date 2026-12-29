@@ -1,4 +1,4 @@
-"""`koi workflow show|edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
+"""`koi get workflow`, `koi workflow edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
 import subprocess
 from pathlib import Path
 
@@ -62,7 +62,7 @@ def short_file(tmp_path):
 
 
 def test_show_without_a_workflow_key_is_default(proj, capsys):
-    assert _wf("show") == 0
+    assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     out = capsys.readouterr().out
     assert "workflow is default (the file has no workflow: key)" in out and "validation: ok" in out
     assert "in_progress" in out and "ROLES" in out
@@ -73,14 +73,14 @@ def test_show_calls_a_stage_list_custom(proj, tmp_path, capsys):
     f.write_text("- {id: in_progress, roles: [builder]}\n- {id: done, kind: automatic}\n")
     assert _wf("set", "--from", str(f)) == 0
     capsys.readouterr()
-    assert _wf("show") == 0
+    assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     assert "workflow is custom (a list of stages in the project file)" in capsys.readouterr().out
 
 
 def test_show_names_a_preset_and_lists_stages(proj, capsys):
     assert _wf("preset", "design") == 0
     capsys.readouterr()
-    assert _wf("show") == 0
+    assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     out = capsys.readouterr().out
     assert "the preset design" in out
     assert out.count("\n") >= 8  # header + 7 stages + verdict
@@ -89,7 +89,7 @@ def test_show_names_a_preset_and_lists_stages(proj, capsys):
 def test_show_invalid_workflow_exits_1(proj, capsys):
     proj_text = _text(proj) + "workflow:\n  - id: a\n    on_pass: nowhere\n"
     _project_file(proj).write_text(proj_text)
-    assert _wf("show") == 1
+    assert cli.main(["-p", "demo", "get", "workflow"]) == 1
     err = capsys.readouterr().err
     assert "validation: invalid" in err and "nowhere" in err
     assert _text(proj) == proj_text
@@ -256,7 +256,7 @@ def test_edit_without_action_is_a_usage_error(proj):
 
 def test_show_takes_no_name(proj):
     with pytest.raises(SystemExit) as e:
-        _wf("show", "design")
+        cli.main(["-p", "demo", "get", "workflow", "design"])
     assert e.value.code == 2
 
 

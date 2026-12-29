@@ -50,7 +50,7 @@ def project():
 
 
 def listing(capsys, *extra):
-    assert run("list", "--json", *extra) == 0
+    assert cli.main(["get", "skills", "-o", "json", *extra]) == 0
     return {r["name"]: r for r in json.loads(capsys.readouterr().out)}
 
 
@@ -69,13 +69,13 @@ def test_add_then_list_json_shows_roles_and_size(proj, tmp_path, capsys):
 
 
 def test_list_is_empty_only_without_a_project(folder, capsys):
-    assert run("list") == 0
+    assert cli.main(["get", "skills"]) == 0
     assert "No skills" in capsys.readouterr().err
 
 
 def test_list_text_of_own_skill(proj, folder, capsys):
     mk(folder, "mine", desc="Own one")
-    assert run("list") == 0
+    assert cli.main(["get", "skills"]) == 0
     out = capsys.readouterr().out
     assert "mine" in out and "Own one" in out and "TOKENS" in out and "SOURCE" not in out
 
@@ -168,7 +168,7 @@ def test_no_action_is_usage_error(proj):
 def test_list_warns_about_invalid_user_folder(proj, capsys):
     bad = paths.skills_dir() / "broken"
     bad.mkdir(parents=True)
-    assert run("list") == 0
+    assert cli.main(["get", "skills"]) == 0
     assert "skipped user skill" in capsys.readouterr().err
 
 
@@ -199,7 +199,7 @@ def test_doctor_shows_each_role_and_flags_broken(cfg, folder):
     rev = checks["skills reviewer"]
     assert not rev.ok and not rev.required
     assert "scripts/run.sh not found" in rev.detail and "gone (not found)" in rev.detail
-    assert "koi skill ls" in rev.fix
+    assert "koi get skills" in rev.fix
 
 
 def test_doctor_link_inside_folder_loads(cfg, folder):

@@ -51,12 +51,12 @@ class McpGateMixin:
                 ready = False
             elif e.get("status") == "down":
                 if self.cfg.mcp.health_on_down == "fail":
-                    hint = HINTS.get(e.get("error_kind") or "", "see `koi mcp status`")
+                    hint = HINTS.get(e.get("error_kind") or "", "see `koi describe mcp`")
                     self._needs_human(t, f"{name} is down: {e.get('error', '')}. Fix: {hint}. "
                                          "Then move the ticket back.")
                     return False
                 self._mcp_once("mcp_down", t, name, f"MCP server {name} is down; the run waits")
-                self._hold("mcp_wait", f"the MCP server {name} is down (koi mcp status)", t.id,
+                self._hold("mcp_wait", f"the MCP server {name} is down (koi describe mcp)", t.id,
                            clears_when="when the server answers")
                 ready = False
         return ready
@@ -88,7 +88,7 @@ class McpGateMixin:
                 if name not in used:
                     continue
                 if kind == "down":
-                    hint = HINTS.get(e.get("error_kind") or "", "see `koi mcp status`")
+                    hint = HINTS.get(e.get("error_kind") or "", "see `koi describe mcp`")
                     self.notify(f"MCP server {name} is down ({e.get('error_kind')}): stages "
                                 f"{', '.join(used[name])} wait. Fix: {hint}", kind="error")
                 else:

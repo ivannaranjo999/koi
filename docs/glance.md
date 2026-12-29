@@ -334,7 +334,7 @@ week     █░░|░░░░░░░░░░░░░░░░░   3%     
 | = even pace, ends at your stop line
 ```
 
-### koi config ls
+### koi get config
 
 Changed settings first; defaults are counted, `-a` lists them.
 
@@ -347,7 +347,7 @@ limits.max_same_file  1            3
 git.work_branch       koi/dev      null
 git.release_branch    main         null
 
-224 more at default: koi -p shop config ls -a
+224 more at default: koi -p shop get config -a
 ```
 
 ```text w120
@@ -359,7 +359,7 @@ limits.max_same_file  1            3           project  most in-flight tickets t
 git.work_branch       koi/dev      null        project  agents branch from here and auto-merge lands here...
 git.release_branch    main         null        project  where releases live (null: main)
 
-224 more at default: koi -p shop config ls -a
+224 more at default: koi -p shop get config -a
 ```
 
 ### koi get models
@@ -391,7 +391,7 @@ sentence under the table says which tickets cost less, with the command when tha
 ## For contributors
 
 `tests/test_glance_output.py` guards these rules for `status`, `get tickets` (also `--queue`), `get T-3`, `describe T-3`, `describe usage`, `get usage`,
-`config ls`, `get models`, `doctor` and `get jobs`, at 80 and 120 columns and as a pipe: no line wider than the terminal
+`get config`, `get models`, `doctor` and `get jobs`, at 80 and 120 columns and as a pipe: no line wider than the terminal
 (in columns), no reason or line of 4 or more words twice (table headings may), no setting name in `status` and
 `get`, every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
 agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status

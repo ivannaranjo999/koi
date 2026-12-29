@@ -1,4 +1,4 @@
-"""Command handlers: koi idea, edit, retry, pause and resume, and what is left of show and why."""
+"""Command handlers: koi idea, edit, retry, pause and resume."""
 from __future__ import annotations
 
 import sys
@@ -57,16 +57,6 @@ def cmd_goal(args) -> int:
     title, details, priority = made
     print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature",
                           requested_by=coauthor.local_identity(cfg.repo)))
-    return 0
-
-
-def cmd_show(args) -> int:
-    """`koi show summary`: the project summary agents read."""
-    board = Board.for_config(cli._cfg(args))
-    if not board.summary_path.is_file():
-        return textfmt.empty(f"No project summary yet: an agent writes {board.summary_path} during its first runs.")
-    text = board.summary_path.read_text()
-    print(text, end="" if text.endswith("\n") else "\n")
     return 0
 
 

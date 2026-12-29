@@ -184,18 +184,18 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 
 | You want | Command |
 |---|---|
-| Change a setting or secret | `koi config ls`, `get`, `set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
-| Skills per role | `koi skill ls`, `koi skill assign ROLE NAME…` (`--clear`) |
+| Change a setting or secret | `koi get config`, `koi config set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
+| Skills per role | `koi get skills`, `koi skill assign ROLE NAME…` (`--clear`) |
 | Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
-| The workflow | `koi workflow show`, `set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
-| Role prompts | `koi role ls`, `show`, `set`, `edit`, `diff`, `reset` |
-| MCP servers | `koi mcp ls`, `add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test`, `status` |
+| The workflow | `koi get workflow`, `koi workflow set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
+| Role prompts | `koi get roles`, `koi describe role NAME`, `koi role set`, `edit`, `reset` |
+| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test` |
 | How models do | `koi get models` (`-a` for every table) |
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
 | Releases | `koi get release`, `koi release` |
 | Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi job run NAME` |
-| Project summary | `koi show summary` |
+| Project summary | `koi describe project` |
 | Summary of what happened | `koi get digest` |
 
 ## Use koi from your phone
@@ -206,7 +206,7 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
 Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 

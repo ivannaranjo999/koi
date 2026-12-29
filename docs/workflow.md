@@ -53,7 +53,7 @@ Idle jobs are free housekeeping (no AI tokens) that koi runs when nothing better
 
 ## Workflow presets: default and design
 
-Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages and calls a list of your own `custom`. For other steps, write [your own stages and roles](#your-own-stages-and-roles).
+Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi get workflow` lists the stages and calls a list of your own `custom`. For other steps, write [your own stages and roles](#your-own-stages-and-roles).
 
 - `default` (also used when a project has no `workflow:`): one `builder` session takes a ticket from idea to a checked branch (it plans, builds, runs the product and checks its own work), a cheap diff-only review on the small model follows (turn cap learned from past reviews), then merge. An idea that is too big is split by the builder; split parts are built by the builder, or by `uiux` when the part says so (those parts follow the `uiux` role, without the builder). A rejected review sends the ticket back to the builder on the same branch, where it is not split again. No separate test step runs: `commands.verify` on the merged code guards the merge.
 - `design`: `default`, and design work waits for your OK after the review, before it merges (an [approval gate](#approval-gates) with `when: design`). Other tickets merge as in `default`.
@@ -128,7 +128,7 @@ koi workflow set --from wf.yaml
 ```
 
 - **By talking:** tell kAI "add a tester after the review"; it shows the steps before and after and [asks before it saves](kai.md#change-the-workflow).
-- **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi workflow show --yaml` prints the stages in use as a start for your own, and `koi workflow edit` opens them in your editor.
+- **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi get workflow -o yaml` prints the stages in use as a start for your own, and `koi workflow edit` opens them in your editor.
 - **Result:** a run of your own role passes, unless its `result.json` has a `verdict` other than `pass` or `approve`: then the ticket goes to `on_fail`. Its `out/handoff.md` goes to the next agent.
 - **Code:** only `builder` and `uiux` write code, so a stage that writes code uses one of them, with your own prompt if you like (`koi role set builder --from my-builder.md`). koi drops what a role of your own changes in the repository; a role you call `programmer` is such a role too.
 - **Role of a ticket:** `role:` on a ticket picks who runs in the stages that write code: `uiux`, or `programmer` for the builder (so does `auto`, when nobody chose).
@@ -172,7 +172,7 @@ You can also approve or answer in the dashboard, under **Needs you** or in the t
 
 ## Stage names
 
-Stage names are one set everywhere (board, `koi status`, `koi workflow show`): Ideas (`backlog`, waiting for the builder), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Your OK (`approve`, only in workflows with an [approval gate](workflow.md#approval-gates)), Merging (`ready_to_merge`), Done (merged); side lanes Needs you, Paused and Dropped (`dropped`: [will not be done](cli.md#dropping-a-ticket), hidden unless asked for). A ticket the builder splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status` and the board's Split column show each split idea with `1 of 2 done`, the drawer also names its parts, and koi moves it to `done`, once, when every child is `done` or `dropped` (to `dropped` when all of them were; a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `koi workflow show` prints the stages of a project.
+Stage names are one set everywhere (board, `koi status`, `koi get workflow`): Ideas (`backlog`, waiting for the builder), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Your OK (`approve`, only in workflows with an [approval gate](workflow.md#approval-gates)), Merging (`ready_to_merge`), Done (merged); side lanes Needs you, Paused and Dropped (`dropped`: [will not be done](cli.md#dropping-a-ticket), hidden unless asked for). A ticket the builder splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status` and the board's Split column show each split idea with `1 of 2 done`, the drawer also names its parts, and koi moves it to `done`, once, when every child is `done` or `dropped` (to `dropped` when all of them were; a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `koi get workflow` prints the stages of a project.
 
 ## Pacing the usage windows
 

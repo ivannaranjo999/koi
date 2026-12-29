@@ -25,7 +25,7 @@ def test_place_mapping():
     assert not [s for s in settings.all_settings() if places.place_of(s.key, s.group) == "rules"]
 
 
-# ------------------------------------------------------------------ koi config ls
+# ------------------------------------------------------------------ koi get config
 @pytest.fixture
 def demo(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
@@ -35,7 +35,7 @@ def demo(repo, monkeypatch):
 
 
 def listed(capsys, *args):
-    assert cli.main(["config", "ls", *args]) == 0
+    assert cli.main(["get", "config", *args]) == 0
     return capsys.readouterr().out
 
 
@@ -48,7 +48,7 @@ def test_fresh_project_shows_a_handful_and_counts_the_rest(demo, capsys):
     assert keys(out) == {"project.repo", "limits.max_same_file", "git.work_branch", "git.release_branch"}
     assert "Data:" not in out and "Knowledge:" not in out  # empty places are left out
     hidden = int(out.splitlines()[-1].split()[0])
-    assert out.splitlines()[-1].endswith("more at default: koi config ls -a")
+    assert out.splitlines()[-1].endswith("more at default: koi get config -a")
     assert hidden + len(keys(out)) == len(settings.all_settings(None))
 
 

@@ -1,4 +1,4 @@
-"""`koi config ls`: the settings that differ from their default; every one with `--all` (docs/glance.md)."""
+"""`koi get config`: the settings that differ from their default; every one with `--all` (docs/glance.md)."""
 from __future__ import annotations
 
 import textwrap
@@ -21,6 +21,7 @@ class Row(NamedTuple):
     origin: str
     what: str
     changed: bool  # part of the short view
+    entry: dict  # the setting for -o json, the same in every line of it
 
 
 def _init_keys() -> set[str]:
@@ -38,6 +39,14 @@ def _init_keys() -> set[str]:
                 yield from walk(v, f"{prefix}{k}.")
 
     return set(walk(yaml.safe_load(config_mod.TEMPLATE.format_map(Blank()))))
+
+
+def entry(s, info: dict) -> dict:
+    """One setting as plain data; `info` as `settings.resolve` gives it. A secret only says whether it is set."""
+    return {"key": s.key, "value": inside.secret_state(info["set"]) if s.secret else info["value"],
+            "default": None if s.secret else info["default"], "origin": info["origin"], "secret": s.secret,
+            "place": places.place_of(s.key, s.group), "group": s.group, "applies": "restart" if s.restart else "live",
+            "help": s.help}
 
 
 def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, object]:
@@ -67,12 +76,12 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
         # one row per deploy environment or remote data source, so each is readable
         lines = settings.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings.OWNER_ONLY else []
         out += [Row(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live",
-                    "missing" if missing else origin, s.help, changed) for v in lines or [value]]
+                    "missing" if missing else origin, s.help, changed, entry(s, info)) for v in lines or [value]]
     return out, skipped, cfg
 
 
 def full_table(own: list[Row]) -> str:
-    # long values are cut to fit; `koi config get KEY` prints one whole
+    # long values are cut to fit; `koi get config KEY` prints one whole
     cut = [(r.key, textfmt.clip(r.value, 48), textfmt.clip(r.default, 24), r.applies, r.origin) for r in own]
     return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[], shrink=[1, 2])
 
@@ -115,21 +124,34 @@ def _block(place: str, own: list[Row], cfg, short: bool) -> str:
     return f"{_wrapped(places.heading(place), '')}\n{body}" if body else ""
 
 
-def render(project: str | None, group: str | None, place: str | None, all_rows: bool,
-           named: str | None = None) -> tuple[str, bool]:
-    """(the text, whether project settings were left out). A group or a place is a precise question: all its rows.
-    `named`: the project given with -p, repeated in the hint."""
+def _select(project: str | None, group: str | None, place: str | None, all_rows: bool) -> tuple[list[Row], list[Row], bool, object]:
+    """(rows of the group and place, those to show, whether project settings were left out, the project's config).
+    A group or a place is a precise question: all its rows."""
     every, skipped, cfg = rows(project, group)
     if place:
         every = [r for r in every if r.place == place]
+    shown = every if all_rows or place or group else [r for r in every if r.changed]
+    return every, shown, skipped, cfg
+
+
+def entries(project: str | None, group: str | None, place: str | None, all_rows: bool) -> tuple[list[dict], bool]:
+    """The settings `render` shows as plain data, and whether project settings were left out."""
+    _, shown, skipped, _ = _select(project, group, place, all_rows)
+    return list({r.key: r.entry for r in shown}.values()), skipped
+
+
+def render(project: str | None, group: str | None, place: str | None, all_rows: bool,
+           named: str | None = None) -> tuple[str, bool]:
+    """(the text, whether project settings were left out).
+    `named`: the project given with -p, repeated in the hint."""
+    every, shown, skipped, cfg = _select(project, group, place, all_rows)
     if group:  # one group is a plain table, without place headings
         return full_table(every), skipped
     short = not (all_rows or place)
-    shown = [r for r in every if r.changed] if short else every
     blocks = [_block(p, [r for r in shown if r.place == p], cfg, short)
               for p in ([place] if place else places.PLACES)]
     hidden = len(every) - len(shown)
     if hidden:
         flag = f"-p {named} " if named else ""
-        blocks.append(f"{hidden} more at default: koi {flag}config ls -a")
+        blocks.append(f"{hidden} more at default: koi {flag}get config -a")
     return "\n\n".join(b for b in blocks if b), skipped

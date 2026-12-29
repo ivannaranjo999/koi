@@ -129,7 +129,7 @@ def test_config_edit_checks_it_and_the_template_example_is_valid(proj, monkeypat
 # ------------------------------------------------------------------ show
 def test_config_ls_shows_the_environments_under_commands(proj, capsys):
     write(proj, {"deploy": RAW})
-    assert cli.main(["-p", proj, "config", "ls"]) == 0
+    assert cli.main(["-p", proj, "get", "config"]) == 0
     commands = capsys.readouterr().out.split("\n\n")[0]
     assert commands.startswith("Commands:")
     assert "dev: after merge: ssh nortega deploy.sh dev" in commands
@@ -148,8 +148,7 @@ def test_human_action_is_refused(proj, scope):
 
 def test_kai_is_asked_before_changing_settings():
     rules = permissions.allow_rules(["demo"])
-    config_rules = {r for r in rules if " config" in r}
-    assert config_rules == {f"Bash(koi {p}config {c}:*)" for p in ("", "-p demo ") for c in ("ls", "get", "path")}
+    assert not [r for r in rules if " config" in r] and "Bash(koi -p demo get:*)" in rules
     assert all(r.startswith("Bash(koi ") for r in rules)  # no Edit or Write rule
     assert not {"Bash(koi:*)", "Bash(koi -p demo:*)"} & set(rules)
 

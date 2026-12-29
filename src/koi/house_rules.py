@@ -103,10 +103,14 @@ def _at(lines: list[str], name: str) -> list[int]:
     return [i for i, line in enumerate(lines) if (parts := _split(line)) and parts[0] == name]
 
 
+def unknown(name: str) -> str:
+    return f"no rule {name!r} (see `koi get rules`)"
+
+
 def _existing(lines: list[str], name: str) -> list[int]:
     at = _at(lines, name)
     if not at:
-        raise ValueError(f"no rule {name!r} (see `koi rule ls`)")
+        raise ValueError(unknown(name))
     return at
 
 

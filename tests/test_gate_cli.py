@@ -150,7 +150,7 @@ def test_done_cannot_skip_the_gate(board, capsys, argv):
 
 def test_config_ls_and_doctor(board, capsys):
     capsys.readouterr()
-    assert koi("config", "ls", "--place", "gates") == 0
+    assert koi("get", "config", "--place", "gates") == 0
     out = capsys.readouterr().out
     assert "approve: asks for your OK about design work" in out and "git.auto_merge" in out
     cfg = config.load("p")

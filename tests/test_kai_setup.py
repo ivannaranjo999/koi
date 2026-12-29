@@ -319,7 +319,7 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
         if argv[-1] == "--dry-run":
             assert config_mod.load("demo").workflow == default_workflow()
         ran.append(argv[2:4])
-    assert ["config", "set"] in ran and ["config", "ls"] in ran and ["todo", "apply"] in ran
+    assert ["config", "set"] in ran and ["get", "config"] in ran and ["todo", "apply"] in ran
     cfg = config_mod.load("demo")
     assert cfg.workflow == preset("design")
     assert cfg.commands.verify == "npm test" and cfg.git.push is False

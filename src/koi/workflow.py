@@ -24,7 +24,7 @@ PRESETS = ("default", "design")
 
 
 # The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
-# the workflow API, `koi status`, `koi workflow show`, notifications and docs. Ids never change.
+# the workflow API, `koi status`, `koi get workflow`, notifications and docs. Ids never change.
 LANES: dict[str, tuple[str, str]] = {
     "backlog": ("Ideas", "waiting for the builder"),
     "planned": ("Ready", "planned, waiting for a free agent slot"),

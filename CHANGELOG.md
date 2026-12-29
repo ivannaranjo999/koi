@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Everything you set up answers `koi get` and `koi describe`: projects, config, workflow, roles, rules, skills, mcp and devices, with `-o json|yaml|id` for scripts; secrets only say whether they are set. New: `koi describe config KEY`, `koi describe skill NAME`, `koi describe project`. The reading words of the groups (`ls`, `show`, `get`, `path`, `diff`, `status`, `usage`, `devices`) and `koi show` are gone ([docs](docs/cli.md#verbs-and-things)) (T-608).
 - Proof shows the pictures that matter: when a run leaves more than 12 files, koi keeps the ones the agent named first (`show_first` in `result.json`) and a fair mix of the rest (phone and desktop, day and night) instead of the first 12 names, keeps the same picture once, and says "12 of 72 pictures" in the ticket view, `koi describe todo` and `koi describe T-3` (T-620).
 
 ## v0.14.19 (2026-12-29)

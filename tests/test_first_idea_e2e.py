@@ -47,7 +47,7 @@ def test_a_small_idea_is_built_reviewed_and_merged(tmp_path, monkeypatch):
     me.install("claude")
     me.koi("init", "--yes", "--tool", "claude", "--runner", "local", "--auto-merge")
     me.log_in("claude")
-    assert "default" in me.koi("workflow", "show")
+    assert "default" in me.koi("get", "workflow")
     ticket_id = re.search(r"T-\d+", me.koi("idea", "Print a greeting"))[0]
 
     log = _up_until_done(me, ticket_id)
