@@ -73,7 +73,7 @@ def body() -> str:
     return ("## Goal\nLook at the whole code once for what single tickets do not see: the same thing built in two places, "
             "patterns that differ without a reason, a rule applied in one path but not in its twin, and files that keep "
             "growing. File at most one cleanup ticket. Finding nothing is a good result.\n\n"
-            "koi filed this ticket (`koi job show architecture_review`). `architecture_review.enabled: false` turns it "
+            "koi filed this ticket (`koi describe job architecture_review`). `architecture_review.enabled: false` turns it "
             "off.\n")
 
 

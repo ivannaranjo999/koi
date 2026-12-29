@@ -1,4 +1,4 @@
-"""`koi todo` for the house rules agents propose: the RULES rows (show, apply = accept, done = dismiss)."""
+"""House rules agents propose: the RULES rows of `koi get todo` (describe, apply = accept, done = dismiss)."""
 from __future__ import annotations
 
 import sys

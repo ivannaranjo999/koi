@@ -177,7 +177,7 @@ def items(cfg, state: dict) -> list[dict[str, Any]]:
         out.append({"ticket": TICKET, "id": PROPOSAL, "kind": "proposal", "blocking": False, "status": "open",
                     "what": f"Choose data for agents ({n} path{'s' if n > 1 else ''} found)",
                     "why": "this project seems to use this data; agents work without it until you choose",
-                    "how": f"koi todo show {TICKET} {PROPOSAL}, then koi todo apply {TICKET} {PROPOSAL} [--only 1,3] "
+                    "how": f"koi describe todo {TICKET} {PROPOSAL}, then koi todo apply {TICKET} {PROPOSAL} [--only 1,3] "
                            f"or koi todo done {TICKET} {PROPOSAL} (never ask again)",
                     "paths": state["proposal"]})
     for r in state["requests"]:

@@ -66,6 +66,6 @@ def test_cli_why_release_shows_input(home, tmp_path, capsys):
     st = Store(cfg.db_path)
     st.decision("release", "wait", "T-1 belongs to T-0", None, {"tickets": ["T-1 x"], "lines": ["- a"], "open_children": {"T-0": ["T-2"]}})
     st.decision("release", "release", "small model: yes, ok", None, {"prompt": "PROMPT line1\nline2"})
-    assert cli.main(["-p", "webby2", "why", "release"]) == 0
+    assert cli.main(["-p", "webby2", "describe", "release"]) == 0
     out = capsys.readouterr().out
     assert "PROMPT line1" in out and "the model was not asked" in out and "T-0" in out

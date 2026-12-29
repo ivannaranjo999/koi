@@ -19,7 +19,7 @@ Relative paths are relative to the project repo; `~` is your home.
 - `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide, and a hand-written `defaults:` entry is ignored); otherwise it becomes `ro`.
 
 ## Detection at `koi init`
-When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi todo show DATA A1`), and kAI goes through it with you.
+When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi describe todo DATA A1`), and kAI goes through it with you.
 
 `koi init` (and `koi project add`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
 - untracked and ignored files: SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, checked by their header) and folders named `data`, `var`, `instance`, `storage`, `uploads` or `media` (at most 2000 files looked at);
@@ -29,15 +29,15 @@ It prints a numbered list with size and why (`file:line`, never the line itself)
 
 Never proposed, besides the list below: `.env*` files (never even read), the repo itself or a folder above it, paths git tracks completely, dependency and build folders (`node_modules`, `.venv`, `vendor`, `dist`, ...), system folders (`/usr`, `/etc`, ...), top-level folders such as `/tmp`, koi's own folder, and a path inside an already proposed folder.
 
-## Choosing later (`koi todo`)
+## Choosing later (`koi get todo`)
 A project where `runner.mounts` was never set gets one item in Needs you, `DATA A1` "Choose data for agents". koi looks with the same detection at the first tick after it starts and then once a day until it finds something; nothing found means no item. The list stays as it is until you answer. Agents work without the data meanwhile: nothing waits for your answer.
 
 ```sh
-koi todo                               # DATA rows come after the ticket rows
-koi todo show DATA A1                  # the paths, numbered, with size and where koi saw them
-koi todo apply DATA A1                 # allow all (asks first; --yes skips the question)
-koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
-koi todo done DATA A1                  # no, and never ask again
+koi get todo                       # DATA rows come after the ticket rows
+koi describe todo DATA A1          # the paths, numbered, with size and where koi saw them
+koi todo apply DATA A1             # allow all (asks first; --yes skips the question)
+koi todo apply DATA A1 --only 1,3  # allow only these (`none` = no data)
+koi todo done DATA A1              # no, and never ask again
 ```
 
 The dashboard has the same: Allow and Skip in Needs you ([dashboard](dashboard.md#summary)).
@@ -118,19 +118,19 @@ ssh -o BatchMode=yes myserver "sqlite3 /srv/app/bot.db '.backup /tmp/koi-bot.db'
 Each source is a [job](routines.md) named `data-<name>`:
 
 ```sh
-koi job ls                       # last and next fetch, last result
-koi job show data-stats          # the same with the history
-koi job run data-stats           # queue a fetch now; the running koi does it
+koi get jobs                 # last and next fetch, last result
+koi describe job data-stats  # the same with the history
+koi job run data-stats       # queue a fetch now; the running koi does it
 ```
 
-A failed fetch is a row in Needs you (`koi todo`, `koi status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
+A failed fetch is a row in Needs you (`koi get todo`, `koi status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
 
 ```sh
-koi todo show DATA F-stats       # what failed, which copy agents use, the end of the log (koi's secrets hidden)
-koi todo done DATA F-stats       # dismiss it; a later failure shows again
+koi describe todo DATA F-stats  # what failed, which copy agents use, the end of the log (koi's secrets hidden)
+koi todo done DATA F-stats      # dismiss it; a later failure shows again
 ```
 
-The dashboard row has **Fetch again** and **Dismiss**; `koi job ls` shows when each source was last fetched.
+The dashboard row has **Fetch again** and **Dismiss**; `koi get jobs` shows when each source was last fetched.
 
 ### Where the copy is
 `~/.koi/state/projects/<n>/remote-data/<name>/current/`, only readable by you (mode 700); `run/fetch.log` beside it is the output of the last fetch. Removing a source from the settings deletes its folder.

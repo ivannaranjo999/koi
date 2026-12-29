@@ -81,7 +81,7 @@ def test_render_worst_case_line_limit(cfg):
     d.usage_known, d.week_pct, d.week_projected = True, 40.0, 140.0
     out = digest.render(d)
     assert len(out.splitlines()) <= 25
-    assert "week 40%" in out and "+9 more: koi todo" in out
+    assert "week 40%" in out and "+9 more: koi get todo" in out
     assert all(len(ln) <= 62 for ln in out.splitlines())
 
 

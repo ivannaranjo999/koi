@@ -75,7 +75,7 @@ def test_history_of_removed_roles_still_shows(tmp_path, monkeypatch):
         board.add_handoff(old, role, f"# {old} · {role}\nold {role} work\n")
 
     shown = me.koi("describe", old)
-    listed, cost, models = me.koi("get", "runs"), me.koi("cost"), me.koi("models", "-a")
+    listed, cost, models = me.koi("get", "runs"), me.koi("get", "cost"), me.koi("get", "models", "-a")
     assert "Old ticket" in me.koi("get", old)
     for role in REMOVED:
         assert role in shown and role in listed and role in cost and role in models, role

@@ -1,4 +1,4 @@
-"""`koi todo` for a failed update of the agent tools: the TOOLS row (show, done)."""
+"""A failed update of the agent tools: the TOOLS row of `koi get todo` (describe, done)."""
 from __future__ import annotations
 
 import sys

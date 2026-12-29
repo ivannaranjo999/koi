@@ -37,7 +37,7 @@ def _check(e):
     api = queue.load(e.store)["now"]["limit"]["text"]
     assert "Paused: week usage ahead of pace. Resuming " in api and "No ready work" not in api
     assert "paused: week pace until " in st and "fewer agents" not in st
-    # the CLI queue says the cause and the end time only (T-383); `koi usage` has the numbers
+    # the CLI queue says the cause and the end time only (T-383); `koi get usage` has the numbers
     assert q.splitlines()[0].startswith("agents -- 0/") and "  paused: week pace, until " in q.splitlines()[0]
     assert "No ready work" not in q
     assert "waiting for tokens" not in q.lower()

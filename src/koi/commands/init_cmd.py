@@ -82,7 +82,7 @@ def _why_no_kai(tool: str) -> str | None:
 
 # ------------------------------------------------------------------ with kAI
 def _save_data_proposal(cfg) -> int:
-    """Store what koi found, so `koi todo show DATA A1` works in the chat before koi ever ran."""
+    """Store what koi found, so `koi describe todo DATA A1` works in the chat before koi ever ran."""
     from koi import cli
 
     found = datadetect.detect(cfg.repo)

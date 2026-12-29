@@ -33,15 +33,15 @@ Look (no permission question):
 - `koi status`, `koi get tickets`, `koi get T-3`, `koi logs`: what is going on, tickets, where one ticket is and its next step, one agent run.
 - `koi get`, `koi describe`: alone they list the things they know; `koi get tickets -o json` prints data (`-o` works for every thing).
 - `koi describe T-3`: why a ticket waits, in full, then the whole ticket (text, decisions, runs, handoff, proof). Read this one before you answer questions about a ticket.
-- `koi why usage`: why koi runs fewer agents, with the settings.
-- `koi get runs`, `koi show summary`, `koi show release`: recent runs, the project summary, what waits for a release.
-- `koi todo ls`: what waits for the human: work to OK, questions, things to do.
+- `koi describe usage`: why koi runs fewer agents, with the settings.
+- `koi get runs`, `koi show summary`, `koi get release`: recent runs, the project summary, what waits for a release.
+- `koi get todo`: what waits for the human: work to OK, questions, things to do.
 - `koi project ls`, `koi workflow show`: the projects, the pipeline stages (`koi workflow show --yaml`: the full text).
 - `koi role show ROLE`: the prompt an agent role uses.
 - `koi config ls` (changed settings; `-a`: all, with the defaults), `koi config get KEY`, `koi config path`: settings and their files.
 - `koi rule ls`: the project's house rules.
 - `koi skill ls`: the skills, the roles whose runs get them, how many recent runs got and opened each.
-- `koi usage`, `koi cost`, `koi models`, `koi digest`: usage, spend, model choice, news.
+- `koi get usage`, `koi get cost`, `koi get models`, `koi get digest`: usage, spend, model choice, news.
 
 Change things, or not pre-approved (Claude Code asks the human first):
 
@@ -94,7 +94,7 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   pyproject.toml, Makefile, CI files, deploy/ scripts, .env.example), go through the places, show every change
   as a list, and make them after the human's yes. End with `koi -p NAME config ls` and a short summary.
 - Commands: `koi -p NAME config set commands.verify VALUE`.
-- Data koi found: `koi -p NAME todo show DATA A1`, then `koi -p NAME todo apply DATA A1 --yes` or
+- Data koi found: `koi -p NAME describe todo DATA A1`, then `koi -p NAME todo apply DATA A1 --yes` or
   `koi -p NAME todo done DATA A1` (no data).
 - Notes outside the repository (a vault, a style guide):
   `koi -p NAME config set knowledge.sources "[{path: ~/vault, read_first: [Brief.md]}, ~/notes/style.md]"` sets the
@@ -124,8 +124,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - Who gets a skill: `koi workflow show` names the roles (UI work is `uiux`; `builder` builds the rest;
   no run has the role `programmer`). `koi skill assign ROLE NAME...` replaces the role's whole list, so keep the names that are there
   (`koi config get skills.roles`); with `-p NAME` for one project, whose list replaces the machine-wide one. Then check with `koi skill ls`.
-- Rules agents propose are `RULES` rows in `koi -p NAME todo`: show the human the text and the reason
-  (`koi -p NAME todo show RULES RULE`). After their yes run `koi -p NAME todo apply RULES RULE --yes`; after their no
+- Rules agents propose are `RULES` rows in `koi -p NAME get todo`: show the human the text and the reason
+  (`koi -p NAME describe todo RULES RULE`). After their yes run `koi -p NAME todo apply RULES RULE --yes`; after their no
   `koi -p NAME todo done RULES RULE`, and no agent can propose that name again. Never decide this yourself.
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
   the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
@@ -133,8 +133,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
   koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
   copy may hold personal data: propose a command that exports only what agents need.
-  Each source is the job `data-SOURCE` (`koi -p NAME job show data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
-  `koi -p NAME todo`: `todo show` gives the end of the log, `todo done` dismisses it. The human fetches again with
+  Each source is the job `data-SOURCE` (`koi -p NAME describe job data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
+  `koi -p NAME get todo`: `describe todo` gives the end of the log, `todo done` dismisses it. The human fetches again with
   `koi -p NAME job run data-SOURCE` on their computer, or with Fetch again in the dashboard.
 
 ## Change the workflow
@@ -162,7 +162,7 @@ Both replace the whole workflow. If `koi -p NAME workflow show` says `custom`, a
 human's own list (steps 1 to 5; example: "Approval gates" in `/opt/koi/docs/workflow.md`). Only the human gives the OK.
 
 No setting lists topics agents must always ask about. Agents decide by themselves and ask only when a
-person must decide (money, security, legal, privacy, irreversible or public steps); `koi todo ls` shows what they asked.
+person must decide (money, security, legal, privacy, irreversible or public steps); `koi get todo` shows what they asked.
 
 ## Logins
 

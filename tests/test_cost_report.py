@@ -1,4 +1,4 @@
-"""`koi cost`: cost per ticket and the 5 most expensive runs, on a seeded store (old rows show `-`)."""
+"""`koi get cost`: cost per ticket and the 5 most expensive runs, on a seeded store (old rows show `-`)."""
 
 import datetime
 import sqlite3
@@ -120,7 +120,7 @@ def proj(repo, monkeypatch):
 def test_koi_cost_command_prints_tables(proj, capsys):
     store = Store(proj.db_path)
     seed(store)
-    assert cli.main(["cost"]) == 0
+    assert cli.main(["get", "cost"]) == 0
     out = capsys.readouterr().out
     assert "TICKETS, MOST EXPENSIVE FIRST" in out and "MOST EXPENSIVE RUNS" in out
     assert "RUN  TICKET  ROLE" in out

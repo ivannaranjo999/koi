@@ -174,11 +174,11 @@ def test_show_summary(proj, capsys):
 
 
 def test_show_release_lists_what_waits(proj, capsys):
-    assert koi("show", "release") == 0
+    assert koi("get", "release") == 0
     assert "nothing" in capsys.readouterr().out
     t = Board.for_config(proj).create("Dark mode", "", status="done")
     Store(proj.db_path).set("unreleased_tickets", json.dumps([t.id]))
-    assert koi("show", "release") == 0
+    assert koi("get", "release") == 0
     out = capsys.readouterr().out
     assert f"{t.id}  Dark mode" in out and "No release decisions recorded yet." in out
 
@@ -188,7 +188,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 config set runner.mounts []|skill ls|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
 dash pair|dash devices|dash revoke x|workflow show|workflow preset default|workflow edit --stage in_progress --tool codex
 role ls|role diff tester|role reset tester|mcp ls|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
-mcp assign in_progress x --approve|mcp test x|mcp status|models|cost --overhead|digest|release|job ls|job show selfcheck
+mcp assign in_progress x --approve|mcp test x|mcp status|get models|describe cost|get digest|release|get jobs|describe job selfcheck
 job run selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
     assert cli._build_parser().parse_args(command.split()).fn

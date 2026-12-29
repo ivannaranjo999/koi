@@ -33,7 +33,7 @@ def _check_source(cfg: Config, store: Store, src: RemoteData) -> list[Check]:
                          f"fix the command with `koi config edit`, then `koi job run {PREFIX}{src.name}`"))
     if state.get("fetched") and remote_data.seconds_since(state["fetched"]) > 2 * src.every_hours * 3600:
         out.append(_warn(src, f"the copy is older than {2 * src.every_hours} h (every_hours is {src.every_hours})",
-                         f"koi fetches only while it runs (`koi up`); see `koi job show {PREFIX}{src.name}`"))
+                         f"koi fetches only while it runs (`koi up`); see `koi describe job {PREFIX}{src.name}`"))
     if may_ask(src.run):
         out.append(_warn(src, "an ssh command without BatchMode=yes could wait for a password until the timeout",
                          "add `-o BatchMode=yes` to every ssh, scp and sftp in the command (docs/data.md)"))
@@ -55,5 +55,5 @@ def check_remote_data(cfg: Config) -> list[Check]:
         try:
             out += _check_source(cfg, store, src)
         except Exception as e:  # noqa: BLE001  doctor must not crash on one source
-            out.append(_warn(src, f"could not be checked ({type(e).__name__})", f"see `koi job show {PREFIX}{src.name}`"))
+            out.append(_warn(src, f"could not be checked ({type(e).__name__})", f"see `koi describe job {PREFIX}{src.name}`"))
     return out

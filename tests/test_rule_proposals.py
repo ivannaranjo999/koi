@@ -1,4 +1,4 @@
-"""House rules that agents propose (T-472): checks, the store, runs, `koi todo`, the dashboard."""
+"""House rules that agents propose (T-472): checks, the store, runs, `koi get todo`, the dashboard."""
 import json
 
 import pytest
@@ -104,13 +104,13 @@ def proposed(cfg7):  # noqa: F811
 
 def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     cfg, store, board, _ = proposed
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     out = capsys.readouterr()
     assert "RULES" in out.out and "one-text" in out.out and "koi todo apply RULES NAME accepts" in out.err
-    assert koi("todo", "-v") == koi("status") == 0
+    assert koi("get", "todo", "-v") == koi("status") == 0
     out = capsys.readouterr().out
     assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi todo apply RULES one-text" in out
-    assert koi("todo", "show", "RULES", "one-text") == 0
+    assert koi("describe", "todo", "RULES", "one-text") == 0
     assert ONE["text"] in capsys.readouterr().out
     monkeypatch.setattr("koi.prompt.confirm", lambda *a: False)
     assert koi("todo", "apply", "RULES", "one-text") == 1 and house_rules.load(cfg)[0] == []

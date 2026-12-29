@@ -168,10 +168,10 @@ def _with_action(proj):
 @pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["todo", "resolve", "T-1", "A1"]])
 def test_todo_done_and_its_long_form(proj, argv, capsys):
     _with_action(proj)
-    assert koi("todo") == 0
+    assert koi("get", "todo") == 0
     assert ["T-1", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
     assert koi(*argv) == 0
-    assert koi("todo", "ls") == 0
+    assert koi("get", "todo") == 0
     assert "T-1 A1" not in capsys.readouterr().out
 
 
@@ -188,7 +188,7 @@ def test_describe_shows_as_many_decisions_as_asked(proj, capsys):
     assert out.count("reason ") == 3
     assert koi("describe", "T-1") == 0
     assert capsys.readouterr().out.count("reason ") == 8
-    assert koi("show", "release") == 0
+    assert koi("get", "release") == 0
     assert "No release decisions recorded yet." in capsys.readouterr().out
 
 
@@ -216,7 +216,7 @@ def test_ci_check_passes_cpus_through(monkeypatch):
 @pytest.mark.parametrize("argv, verb", [
     (["skill", "ls"], "list"), (["skill", "list"], "list"), (["skill", "rm", "x"], "remove"),
     (["mcp", "ls"], "list"), (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"),
-    (["job", "ls"], "list"), (["job", "list"], "list"), (["role", "ls"], "list"), (["config", "ls"], "list"),
+    (["job", "run", "x"], "run"), (["role", "ls"], "list"), (["config", "ls"], "list"),
     (["project", "ls"], "list"), (["project", "list"], "list"),
 ])
 def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):

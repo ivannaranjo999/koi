@@ -58,17 +58,17 @@ One deploy runs at a time per project. Commits that arrive meanwhile lead to one
 Each environment is a job named `deploy-<env>`. koi has no command of its own for deploys.
 
 ```sh
-koi job ls                    # every environment with its last result
-koi job show deploy-dev       # details and history
-koi job run deploy-dev        # deploy the newest commit (or release) again
+koi get jobs                 # every environment with its last result
+koi describe job deploy-dev  # details and history
+koi job run deploy-dev       # deploy the newest commit (or release) again
 ```
 
 `job run` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container.
 
-A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi todo` and `koi status`:
+A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi get todo` and `koi status`:
 
 ```sh
-koi todo show DEPLOY dev      # commit, times and the end of the output
+koi describe todo DEPLOY dev  # commit, times and the end of the output
 koi todo done DEPLOY dev      # dismiss it without deploying
 ```
 

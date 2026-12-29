@@ -12,7 +12,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
-| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi models` |
+| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi get models` |
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
 | `ticket_ids.py` | how a ticket id is written and sorted: plain numbers for new tickets, padded ids of older boards; `Board.resolve` finds the real id from any spelling |
@@ -69,7 +69,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
-| `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi models` (reads only, changes no setting) |
+| `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi get models` (reads only, changes no setting) |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
 | `ok_scope.py` | which changes after an OK keep it (tests, docs) and the sentences about it; the files come from `gitops.changed_since` (pure) |
 | `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
@@ -90,7 +90,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `web/` | the dashboard: `server.py` (host check, pairing gate, routing), one `api_*.py` per area (`api_board`, `api_closed`, `api_home`, `api_activity`, `api_proof`, `api_gates`, `api_data`, `api_actions`, `api_kai`), `phone_login.py` (pairing, sign-in again and the cookie of the LAN port), `common.py`, `assets.py` and `static/`. It has only the endpoints the page uses; settings, workflow, MCP, models, jobs and releases are `koi` commands, see [dashboard](dashboard.md) |
 | `split_groups.py` | split ideas as groups: parts, progress text, order; the board's Split column, the ticket view, the SPLIT rows of `koi status` and the card of `koi get T-3` |
 | `house_rules.py` | the project's house rules: read, add, edit, remove, the copy for one run (`ctx/house-rules.md`), the names a review may report (`koi rule` is `commands/rule_cmd.py`) |
-| `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi todo` |
+| `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi get todo` |
 | `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |
 | `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
 | `mcp_cli.py`, `mcp_assign_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `assign`; `import` (the last two call the shared helpers as `mcp_cli._x`) |

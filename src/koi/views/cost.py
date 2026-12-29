@@ -1,4 +1,4 @@
-"""`koi cost` and `koi cost --overhead` as tables (T-383). The top 10 rows by default, `-a` for all."""
+"""`koi get cost` and `koi describe cost` as tables (T-383). The top 10 rows by default, `-a` for all."""
 from __future__ import annotations
 
 from koi.views import damage as damage_view

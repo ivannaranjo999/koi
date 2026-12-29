@@ -1,7 +1,7 @@
 # At a glance: how koi looks
 
-The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi get T-3` and `koi describe T-3` (T-488) and `koi status`, `koi get tickets` and `koi usage` (T-487) look like this; later tickets build the rest from this page.
-`koi doctor`, `koi job ls`, and the dashboard: [glance-more.md](glance-more.md).
+The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi get T-3` and `koi describe T-3` (T-488) and `koi status`, `koi get tickets` and `koi get usage` (T-487) look like this; later tickets build the rest from this page.
+`koi doctor`, `koi get jobs`, and the dashboard: [glance-more.md](glance-more.md).
 A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
 
 ## Rules
@@ -9,13 +9,13 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
 2. At most about 8 words per cell (ticket titles are cut with `...`).
 3. One reason in one place. Never the same sentence twice on a screen.
-4. A setting's name appears only in the detail (`koi describe`, `koi why usage`, a closed "why").
+4. A setting's name appears only in the detail (`koi describe`, `koi describe usage`, a closed "why").
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
 7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
    usage, running, the tickets that need you, waiting.
 8. Symbols only on a UTF-8 terminal. A pipe, a non-UTF-8 locale or `TERM=dumb` gets ASCII.
-   `--json` output and exit codes do not change.
+   JSON output and exit codes do not change.
 
 ## Symbols
 
@@ -133,7 +133,7 @@ NOW   T-048  Retry a full check once when the m...  merge          ▸ verifying
 YOU   T-054  Weekly job that updates the agent ...  blocks itself  ! answer
       T-055  Count MCP server usage per role an...  blocks itself  ! answer
       T-056  Explain why koi runs fewer agents ...  blocks itself  ! answer
-             +1 more: koi todo
+             +1 more: koi get todo
 NEXT  T-035  Keep the dashboard usable on a pho...  review         · usage
       T-036  Retry a full check once when the m...  review         · usage
       T-049  Run deploys and health checks on t...  merge          · merge queue
@@ -164,7 +164,7 @@ NOW   T-048  Retry a full check once when the machine was busy              merg
 YOU   T-054  Weekly job that updates the agent CLIs in the image            blocks itself  ! answer
       T-055  Count MCP server usage per role and show it in the dashboard   blocks itself  ! answer
       T-056  Explain why koi runs fewer agents than it may                  blocks itself  ! answer
-             +1 more: koi todo
+             +1 more: koi get todo
 NEXT  T-035  Keep the dashboard usable on a phone screen at 390 pixels      review         · usage
       T-036  Retry a full check once when the machine was busy              review         · usage
       T-049  Run deploys and health checks on the host after every release  merge          · merge queue
@@ -187,7 +187,7 @@ SPLIT  T-077  Knowledge sources for every agent          2 of 3 done  -
        T-073  Dashboard redesign for phones and tablets  1 of 3 done  ! you: T-075
 ```
 
-`YOU` shows at most 3 rows, then `+N more: koi todo`. What blocks most comes first; in place of a stage each row says
+`YOU` shows at most 3 rows, then `+N more: koi get todo`. What blocks most comes first; in place of a stage each row says
 what it blocks: `blocks T-023 +2` (other tickets or split parents), `blocks release +1` (the next release and one
 more), `blocks itself` or `blocks nothing` (T-188). A line without items is left out.
 
@@ -318,7 +318,7 @@ setting  billing.pace (even)
 change   koi config set billing.pace VALUE
 ```
 
-### koi usage
+### koi get usage
 
 ```text w80
          USED                        PACE  NOW    RESETS
@@ -362,7 +362,7 @@ git.release_branch    main         null        project  where releases live (nul
 224 more at default: koi -p shop config ls -a
 ```
 
-### koi models
+### koi get models
 
 ```text w80
 PICKS NOW
@@ -371,7 +371,7 @@ builder   medium  opus   default  quality bias  100%     3
 reviewer  medium  opus   default  quality bias  100%     3
 uiux      small   haiku  low      too few runs  50%      2
 
-Scores, effort, damage and reasons: koi -p shop models -a
+Scores, effort, damage and reasons: koi -p shop get models -a
 ```
 
 ```text w120
@@ -381,17 +381,17 @@ builder   medium  opus   default  quality bias  ██████████�
 reviewer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
 uiux      small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
 
-Scores, effort, damage and reasons: koi -p shop models -a
+Scores, effort, damage and reasons: koi -p shop get models -a
 ```
 
-One row per model koi picks now. `OK` has a bar from 100 columns on; a score bar has no mark. `koi models -a` has the
+One row per model koi picks now. `OK` has a bar from 100 columns on; a score bar has no mark. `koi get models -a` has the
 scores, effort, damage and reasons. Once enough medium builds started on the medium and on the strongest tier, one
 sentence under the table says which tickets cost less, with the command when that is the medium tier.
 
 ## For contributors
 
-`tests/test_glance_output.py` guards these rules for `status`, `get tickets` (also `--queue`), `get T-3`, `describe T-3`, `why usage`, `usage`,
-`config ls`, `models`, `doctor` and `job ls`, at 80 and 120 columns and as a pipe: no line wider than the terminal
+`tests/test_glance_output.py` guards these rules for `status`, `get tickets` (also `--queue`), `get T-3`, `describe T-3`, `describe usage`, `get usage`,
+`config ls`, `get models`, `doctor` and `get jobs`, at 80 and 120 columns and as a pipe: no line wider than the terminal
 (in columns), no reason or line of 4 or more words twice (table headings may), no setting name in `status` and
 `get`, every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
 agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status

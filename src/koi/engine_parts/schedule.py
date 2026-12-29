@@ -101,7 +101,7 @@ class ScheduleMixin:
                 open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
                 gone = dropped.blockers(t, status_of)  # it would wait forever: Needs you has it too
                 self._hold("depends_on", dropped.depends_text(gone) if gone else "waits for " + ", ".join(open_deps), t.id,
-                           clears_when="when you decide (koi todo)" if gone else "when " + ", ".join(open_deps) + " is done",
+                           clears_when="when you decide (koi get todo)" if gone else "when " + ", ".join(open_deps) + " is done",
                            data={"deps": open_deps})
             elif t.status in self.approve_stages:
                 self._hold("approval", gates.describe(t), t.id, clears_when="when you say OK or answer", stage=t.status)

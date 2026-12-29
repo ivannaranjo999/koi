@@ -1,6 +1,6 @@
 """Multi-agent overhead report (no AI): what each stage costs, split vs unsplit tickets, parallel overlap.
 
-Pure functions over the run store and the board; `koi cost --overhead` and `koi models` print it."""
+Pure functions over the run store and the board; `koi describe cost` and `koi get models` print it."""
 
 from __future__ import annotations
 

@@ -274,7 +274,7 @@ def test_cli_asks_in_a_terminal(cli, monkeypatch):
 def test_cli_edit_without(cli, capsys):
     x = cli.create("X", status="dropped")
     y = cli.create("Y", status="planned", depends_on=[x.id])
-    main(["todo"])
+    main(["get", "todo"])
     assert f"koi edit {y.id} --without {x.id}" in capsys.readouterr().out
     assert main(["edit", y.id, "--without", x.id]) == 0 and cli.get(y.id).depends_on == []
     assert main(["edit", y.id, "--without", x.id]) == 1

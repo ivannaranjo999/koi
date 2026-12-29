@@ -77,7 +77,7 @@ class RunStartMixin:
             return ""
 
     def _label_pipeline(self, t: Ticket) -> None:
-        """Record the workflow a ticket started in (`koi cost --overhead` compares them); written once."""
+        """Record the workflow a ticket started in (`koi describe cost` compares them); written once."""
         label = self.board.get(t.id).meta.get("pipeline")
         if not label:
             label = self.cfg.workflow.name
@@ -140,7 +140,7 @@ class RunStartMixin:
                 shutil.copy(self.board.summary_path, ctx / "project-summary.md")
             has_diff = role == "reviewer"
             has_brain = False
-            brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
+            brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi get cost`)
             has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
                 try:
