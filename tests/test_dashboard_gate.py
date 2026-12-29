@@ -242,7 +242,7 @@ def test_speed_panel_backdrop_only_closes():
     html = page_source()
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
     css = assets.css_bundle().decode()
-    assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css
+    assert ".speedpanel .speedbody{padding:24px 28px}" in css and "gate-compact" not in css
 
 
 # --- T-299 review 3: max_agents_total caps the sum, not the gate's scope ------------------------------------

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Dashboard: the ticket view, run view, picture viewer, speed panel, Phone dialog, ⋯ sheet, toast, kAI panel and pairing page have the new look, the ticket view shows stage steps under its title, and nothing outside the Pond animates.
 - Dashboard: Board, Dependencies and Queue have the new, quieter look: serif column titles, space instead of boxes, flat cards and tinted tags that meet contrast day and night, and nothing on them moves. All data stays ([docs](docs/dashboard.md#board)) (T-565).
 
 ## v0.14.14 (2026-12-28)

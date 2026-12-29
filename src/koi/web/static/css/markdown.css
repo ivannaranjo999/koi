@@ -3,12 +3,12 @@
 .md>:first-child{margin-top:0}
 .md>:last-child{margin-bottom:0}
 .md p,.md ul,.md ol,.md blockquote,.md .mdtable,.md pre{margin:0 0 var(--sp-3)}
-.md h3,.md h4,.md h5,.md h6,.sheet .sec .md h3{margin:var(--sp-5) 0 var(--sp-2);line-height:1.3;font-weight:500;color:var(--text)}
+.md h3,.md h4,.md h5,.md h6,.sheet .sec .md h3{margin:var(--sp-5) 0 var(--sp-2);line-height:1.3;font-weight:400;color:var(--text)}
 .sheet .sec .md>:first-child{margin-top:0}
-.sheet .sec .md .mdh1{font-size:19px}
-.md .mdh2{font-size:var(--fs-lg);padding-bottom:var(--sp-1);border-bottom:1px solid var(--line-soft)}
-.md .mdh3{font-size:15px}
-.md .mdh4,.md .mdh5,.md .mdh6{font-size:var(--fs-md);color:var(--muted)}
+.sheet .sec .md .mdh1{font-size:22px}
+.md .mdh2,.sheet .sec .md .mdh2{font-size:20px;padding-bottom:var(--sp-1);border-bottom:1px solid var(--line-soft)}
+.md .mdh3,.sheet .sec .md .mdh3{font-size:18px}
+.md .mdh4,.md .mdh5,.md .mdh6,.sheet .sec .md :is(.mdh4,.mdh5,.mdh6){font-size:var(--fs-lg);color:var(--muted)}
 .md ul,.md ol{padding-left:22px}
 .md li{margin:var(--sp-1) 0}
 .md li p,.md li ul,.md li ol{margin:0 0 var(--sp-1)}

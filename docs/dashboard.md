@@ -237,3 +237,7 @@ At most 8 terminals can be open at once. Tokens, cookies and terminal content ar
 ## Security
 
 The dashboard listens on this computer only unless you turn on phone access. It refuses requests under any other host name, and every action needs the token of the page.
+
+## What opens over a place
+
+The ticket view, run view, picture viewer, speed panel, Phone dialog, ⋯ sheet and messages share one look: a serif title, a soft backdrop behind the dialogs and the ticket view, and no animation. Under a ticket's title, stage steps show the workflow's stages and where the ticket is (green: done, red: now). On a phone only the current stage is named. A ticket in the backlog, paused or waiting for you has no steps; the sentence below says why.

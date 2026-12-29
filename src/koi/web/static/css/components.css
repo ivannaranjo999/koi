@@ -58,14 +58,12 @@ h2{font-size:var(--fs-xl);line-height:1.2;color:var(--navy);margin:0 0 12px}
 .blocked h2{margin:0 0 6px;color:var(--bad)}
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:var(--warn);border-color:var(--warn-line)}
-.tag.live{color:var(--ok);border-color:var(--ok-line);animation:pulse 1.6s infinite}
+.tag.live{color:var(--ok);border-color:var(--ok-line);font-weight:600}
 .tag.work{color:var(--info);border-color:var(--info)}
-@keyframes pulse{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.tag.live{animation:none}}
 .koi-logo .w{fill:var(--logo-water)}.koi-logo .f{fill:var(--koi)}.koi-logo .l{stroke:var(--logo-line)}.lilysvg .leaf{fill:var(--ok-line)}.lilysvg .st{stroke:var(--logo-water)}.lilysvg .p{fill:var(--cream)}.lilysvg .c{fill:var(--koi)}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}
 .decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);color:var(--text);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);color:var(--text);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
 .shots{display:flex;flex-wrap:wrap;gap:8px}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -76,16 +74,40 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .prooffile pre{margin-top:0}
 .prooffile pre:focus-visible,.proofname a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .drawer.open{transform:none;visibility:visible}
-.drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.drawer .hd{padding:24px var(--sheet-pad) 8px;display:flex;gap:16px;align-items:flex-start}
 .drawer .hd strong{min-width:0;overflow-wrap:anywhere}
-.drawer .hd strong{font-family:var(--serif);font-weight:400;font-size:var(--fs-2xl);line-height:1.2;letter-spacing:-.01em}
+.drawer .hd strong{flex:1;font-family:var(--serif);font-weight:400;font-size:var(--fs-title);line-height:1.15;letter-spacing:-.01em}
 .drawer .hd button{flex:none}
-.drawer .bd{padding:16px 18px;overflow:auto;flex:1}
+.drawer .hd button,.dlghd button,#speedClose,.kaihd button{min-width:var(--tap);min-height:var(--tap);border-color:transparent;background:none;font-size:var(--fs-xl);line-height:1;padding:0}
+.drawer .bd{padding:16px var(--sheet-pad) 32px;overflow:auto;flex:1}
 details{border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--panel)}
 summary{cursor:pointer;color:var(--koi2)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 td,th{padding:6px 6px;border-bottom:1px solid var(--line-soft);text-align:left}
 th{color:var(--muted);font-weight:500}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:30;box-shadow:var(--shadow);display:none;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:14px;z-index:30;box-shadow:var(--shadow-dialog);display:none;max-width:90vw}
 .empty{color:var(--muted);text-align:center;padding:24px 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- what opens over a place (T-566): dialogs and the ticket sheet share these ---------- */
+:root{--fs-title:34px;--sheet-pad:32px}
+dialog{background:var(--bg2);color:var(--text);border:0;border-radius:var(--r-dlg);box-shadow:var(--shadow-dialog)}
+dialog::backdrop{background:var(--backdrop)}
+dialog h2{font-size:var(--fs-title);line-height:1.15;margin:0}
+.dlghd{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+.drawer{border-left:0;border-radius:var(--r-dlg) 0 0 var(--r-dlg)}
+/* the soft backdrop of the sheet; clicks pass through, so another ticket can still be picked */
+body:has(.drawer.open)::after{content:"";position:fixed;inset:0;z-index:19;background:var(--backdrop);pointer-events:none}
+/* stage steps under a ticket's title: the line colour and the bold word say where it is */
+.stagesteps{display:flex;gap:6px;list-style:none;margin:0 0 24px;padding:0;font-size:13px;color:var(--muted)}
+.stagesteps li{flex:1;min-width:0;border-top:4px solid var(--line);padding-top:7px;overflow-wrap:anywhere}
+.stagesteps .d{border-color:var(--ok)}
+.stagesteps .n{border-color:var(--koi);color:var(--text);font-weight:600}
+.stagesteps .n.d{border-color:var(--ok)}
+@media (max-width:700px){
+  :root{--fs-title:26px;--sheet-pad:18px}
+  .drawer{border-radius:0}
+  /* no room for every name: the bars stay, the current stage keeps its word */
+  .stagesteps li:not(.n){font-size:0}
+  .stagesteps li.n{flex:0 0 auto}
+}
