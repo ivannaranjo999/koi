@@ -27,6 +27,10 @@ def run(*argv):
         return e.code
 
 
+def shown(*argv):
+    return cli.main(["get", "mcp", *argv])
+
+
 def machine():
     d = yaml.safe_load(paths.global_config().read_text()) or {}
     return d.get("defaults", {}).get("mcp", {}).get("servers", {})
@@ -40,7 +44,7 @@ def test_add_list_machine_wide(proj, capsys):
     assert run("add", "fs", "--command", "npx", "--arg=-y", "--arg", "srv", "--description", "files") == 0
     assert machine()["fs"] == {"command": "npx", "args": ["-y", "srv"], "description": "files"}
     capsys.readouterr()
-    assert run("list") == 0
+    assert shown() == 0
     out = capsys.readouterr().out
     assert "fs" in out and "machine-wide" in out and "enabled" in out
 
@@ -96,7 +100,7 @@ def test_secret_from_env_machine_and_project(proj, monkeypatch, capsys):
     assert "PR_KEY=s3cr3t-value" in paths.project_env("demo").read_text()
     assert stat.S_IMODE(paths.project_env("demo").stat().st_mode) == 0o600
     capsys.readouterr()
-    run("list", "-p", "demo")
+    shown("-p", "demo")
     out = capsys.readouterr().out
     assert "s3cr3t-value" not in out and "API_TOKEN: set" in out and "PR_KEY: set" in out
 
@@ -104,7 +108,7 @@ def test_secret_from_env_machine_and_project(proj, monkeypatch, capsys):
 def test_secret_missing_shown_missing(proj, capsys):
     run("add", "api", "--command", "x", "--secret-env", "NOPE_KEY")
     capsys.readouterr()
-    run("list")
+    shown()
     assert "NOPE_KEY: missing" in capsys.readouterr().out
 
 

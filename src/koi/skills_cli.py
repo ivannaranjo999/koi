@@ -1,4 +1,4 @@
-"""`koi skill`: list, add, remove and assign skills from the terminal (T-243).
+"""`koi skill` (add, remove, assign), `koi get skills` and `koi describe skill`: skills from the terminal (T-243).
 
 Works on the user skills folder (`config/skills/`, see `paths.skills_dir`) and on the `skills.roles` setting
 (machine-wide under `defaults:` in koi.yaml, or per project with -p NAME). Edits go through koi.yamledit so
@@ -7,14 +7,15 @@ comments survive and the file is checked by the config loader before it is writt
 """
 from __future__ import annotations
 
-import json
 import shutil
 import sys
+from pathlib import Path
 
 from koi import config as config_mod, paths, prompts, settings, skill_users, skills as sk, textfmt, ui_work, workflow as w, yamledit
+from koi.things import output
 from koi.skills_add import cmd_add, fail as _fail  # noqa: F401 (cmd_add: called by name in `run`)
 
-ACTIONS = ("list", "add", "remove", "assign")
+ACTIONS = ("add", "remove", "assign")
 
 
 def _scope(args) -> tuple[str, str | None]:
@@ -37,9 +38,8 @@ def _own_roles(scope: str, pname: str | None) -> dict:
     return dict(v) if ok and isinstance(v, dict) else {}
 
 
-def cmd_list(args) -> int:
-    if args.names:
-        raise _fail("koi skill ls takes no arguments")
+def _load(args) -> list[dict]:
+    """The rows of all skills, or of `args.name`; what is wrong with folders and projects goes to stderr."""
     _, pname = _scope(args)
     for folder in sorted(sk.user_dir().glob("*")):  # invalid user folders are skipped by discovery: say why
         if folder.name.startswith(".") or not folder.is_dir():
@@ -50,27 +50,61 @@ def cmd_list(args) -> int:
     for problem in bad:
         print(f"koi: {problem}", file=sys.stderr)
     rows = _rows({cfg.name: skill_users.of_project(cfg) for cfg in cfgs}, skill_users.recent(cfgs))
-    if args.json:
-        print(json.dumps(rows, indent=2))
+    if args.name:
+        rows = [r for r in rows if r["name"] == args.name]
+        if not rows:
+            raise _fail(f"no skill {args.name!r} (see `koi get skills`)")
+    return rows
+
+
+def _notes(rows: list[dict]) -> list[str]:
+    notes = [_guide_note(r) for r in rows if r["design_guide"]]
+    notes += [f"{r['name']}: assigned to {', '.join(roles)}, but no run in {project} gives it to that role "
+              f"(koi -p {project} get workflow)" for r in rows for project, roles in r["idle"].items()]
+    return notes + [f"{r['name']}: from {r['from']}" for r in rows if r["from"]]
+
+
+def get_skills(args) -> int:
+    rows = _load(args)
+    if args.output:
+        output.show(args.output, rows[0] if args.name else rows, ident=lambda r: r["name"])
         return 0
     if not rows:
         return textfmt.empty("No skills (add one with koi skill add PATH or a GitHub address).")
     print(textfmt.table(["NAME", "FROM", "USED BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"],
-                        [(r["name"], "built in" if r["built_in"] else "yours", skill_users.words(_used_by(r)), *_counts(r),
+                        [(r["name"], _from(r), skill_users.words(_used_by(r)), *_counts(r),
                           textfmt.human(r["approx_tokens"]), textfmt.human(r["folder_bytes"], "B"),
                           textfmt.plain(r["description"])) for r in rows],
                         flex=7, right=[3, 4, 5, 6], wrap=[2]))
-    notes = [_guide_note(r) for r in rows if r["design_guide"]]
-    notes += [f"{r['name']}: assigned to {', '.join(roles)}, but no run in {project} gives it to that role "
-             f"(koi -p {project} workflow show)" for r in rows for project, roles in r["idle"].items()]
-    notes += [f"{r['name']}: from {r['from']}" for r in rows if r["from"]]
-    if notes:
+    if notes := _notes(rows):
         print("\n" + "\n".join(notes))
+    pname = getattr(args, "project", None)
     where = f"project {pname}" if pname else "all projects (-p NAME for one)"
     print(f"\nUSED BY: the roles whose runs get it, in {where}; every UI ticket: in the prompt of its coding runs. "
           f"RUNS: runs that got it in the last {skill_users.RECENT_DAYS} days; OPENED: those that read it (? = not known). "
           "TOKENS: SKILL.md size / 4, loaded when a run opens it.", file=sys.stderr)
     return 0
+
+
+def describe_skill(args) -> int:
+    """One skill: who gets it, how many runs opened it, and its files."""
+    [r] = _load(args)
+    folder = Path(r["path"])
+    runs, opened = _counts(r)
+    print(textfmt.kv([
+        ("Name", r["name"]), ("Description", textfmt.plain(r["description"])), ("From", _from(r)), ("Folder", folder),
+        ("Used by", skill_users.words(_used_by(r))),
+        ("Runs", f"{runs} got it in the last {skill_users.RECENT_DAYS} days, {opened} opened it"),
+        ("Size", f"{textfmt.human(r['folder_bytes'], 'B')}, SKILL.md about {textfmt.human(r['approx_tokens'])} tokens")]))
+    if notes := _notes([r]):
+        print("\n" + "\n".join(notes))
+    print("\n" + textfmt.section("Files", textfmt.table(
+        ["FILE", "SIZE"], [(p.relative_to(folder), textfmt.human(p.stat().st_size, "B")) for p in sorted(sk.files(folder))], right=[1])))
+    return 0
+
+
+def _from(row: dict) -> str:
+    return "built in" if row["built_in"] else "yours"
 
 
 def _used_by(row: dict) -> dict[str, list[str]]:
@@ -140,7 +174,7 @@ def _references(name: str) -> list[str]:
             try:
                 present, raw = settings.read_path("project", pname, ["workflow"])
                 stages = w.parse_workflow(raw if present else None).stages
-            except Exception:  # noqa: BLE001 - a broken workflow is reported by `koi workflow show`
+            except Exception:  # noqa: BLE001 - a broken workflow is reported by `koi get workflow`
                 continue
             out += [f"stage {st.id} ({label})" for st in stages if name in (st.skills or [])]
     return out
@@ -148,7 +182,7 @@ def _references(name: str) -> list[str]:
 
 def cmd_remove(args) -> int:
     if len(args.names) != 1:
-        raise _fail("koi skill rm NAME: give one user skill's name (see `koi skill ls`)")
+        raise _fail("koi skill rm NAME: give one user skill's name (see `koi get skills`)")
     name = args.names[0]
     if not sk.NAME_RE.match(name):
         raise _fail(f"skill name {name!r} must match [a-z0-9-]+")
@@ -179,7 +213,7 @@ def cmd_assign(args) -> int:
     if args.clear and wanted:
         raise _fail("koi skill assign --clear takes only ROLE (it removes the role's list)")
     if not args.clear and not wanted:
-        raise _fail(f"koi skill assign {role}: give skill names (see `koi skill ls`), or --clear to remove the list")
+        raise _fail(f"koi skill assign {role}: give skill names (see `koi get skills`), or --clear to remove the list")
     if ui_work.GUIDE in wanted and ui_work.GUIDE not in sk.discover():
         raise _fail(ui_work.BUILT_IN)
     errs = sk.check_names(f"skills.roles.{role}", wanted) if wanted else []
@@ -215,6 +249,6 @@ def run(args) -> int:
     if args.action is None:
         from koi import cli
 
-        short = {"list": "ls", "remove": "rm"}
+        short = {"remove": "rm"}
         cli._missing("skill", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
     return globals()[f"cmd_{args.action}"](args)

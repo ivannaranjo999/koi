@@ -33,7 +33,7 @@ def _bytes():
 
 def _stages(capsys):
     capsys.readouterr()
-    assert _wf("show", "--yaml") == 0
+    assert cli.main(["-p", "demo", "get", "workflow", "-o", "yaml"]) == 0
     return yaml.safe_load(capsys.readouterr().out)
 
 
@@ -96,7 +96,7 @@ def test_preview_of_a_removed_stage_with_tickets(proj, monkeypatch, capsys):
     assert board.get(t.id).status == "review" and _bytes() == before
 
 
-@pytest.mark.parametrize("action", ["show", "edit"])
+@pytest.mark.parametrize("action", ["edit"])
 def test_dry_run_only_goes_with_set_and_preset(proj, capsys, action):
     with pytest.raises(SystemExit) as e:
         _wf(action, "--dry-run")

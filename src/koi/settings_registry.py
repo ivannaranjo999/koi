@@ -81,5 +81,5 @@ def find(key: str) -> Setting:
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)
-    hint = f" Did you mean: {', '.join(close)}?" if close else " See `koi config list`."
+    hint = f" Did you mean: {', '.join(close)}?" if close else " See `koi get config -a`."
     raise ValueError(f"unknown setting {key!r}.{hint}")

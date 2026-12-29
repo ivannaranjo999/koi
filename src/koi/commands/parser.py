@@ -1,7 +1,7 @@
 """The koi argument parser (`koi.cli._build_parser` re-exports it).
 
 A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then noun
-groups that use the same verbs everywhere (ls, show, add, edit, rm, ...), then system commands.
+groups that use the same verbs everywhere (add, edit, rm, ...), then system commands.
 `koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text and verb aliases in `cli_help`.
 """
@@ -24,7 +24,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_init, _args_tool,
     _args_jobs,
     _args_role, _args_rule,
-    _args_service, _args_show,
+    _args_service,
     _args_skills,
     _args_logs, _args_status, _args_system_tool,
     _args_todo,
@@ -96,8 +96,6 @@ def _build_parser() -> argparse.ArgumentParser:
 
     parse.add_verbs(add, cli._KoiParser, cli._SUBS)
 
-    _args_show(add("show", "the project summary agents read"))
-
     _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
                    epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --events -n 50. " + cli.HINT))
 
@@ -145,9 +143,9 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_todo(s)
 
     # ---------------------------------------------------------------- management
-    s = add("project", "list projects, create a new one from an idea, or add a repository",
+    s = add("project", "create a project from an idea, or add a repository",
             epilog="`new` and `add` without a name/path: " + cli.HINT)
-    s.add_argument("action", choices=_verbs(["ls", "new", "add"], {"ls": "list"}))
+    s.add_argument("action", choices=["new", "add"])
     s.add_argument("target", nargs="?", help="new: project name; add: path to a git repository")
     s.add_argument("--idea", help="new: the first idea for the builder")
     s.add_argument("--name", help="add: project name (default: the folder name)")
@@ -159,30 +157,30 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_tool(s)
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription", help=argparse.SUPPRESS)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
-    s.set_defaults(fn=_with_verbs(cli.cmd_project, {"ls": "list"}))
+    s.set_defaults(fn=cli.cmd_project)
 
     from koi import settings as settings_mod
 
     s = add(
-        "config", "show and change settings (interactive menu without arguments)",
+        "config", "change settings (interactive menu without arguments)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in cli.CONFIG_FILES.items()) + "\n"
                + settings_mod.epilog())
     s.description = textwrap.fill(
-        "Read and change koi's settings. Keys without a dot live in config/koi.yaml (all projects), "
+        "Change koi's settings; `koi get config` shows them. Keys without a dot live in config/koi.yaml (all projects), "
         "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
         "(with -p NAME: config/projects/<n>.env). Changes keep comments, are validated, backed up to "
         "state/config-backups/ and apply the next time koi starts. Avoid secrets on the command "
         "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
-        "(`defaults:` in koi.yaml, `set --global`) > built-in default; `get --show-origin` and `ls` show which. "
+        "(`defaults:` in koi.yaml, `set --global`) > built-in default; `koi get config` shows which. "
         "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100)
     _args_config(s)
 
-    s = add("workflow", "show, set, edit or switch the project's pipeline (stages)",
-            epilog="The workflow lives in the project file (`workflow:`); see `koi config path`.")
+    s = add("workflow", "set, edit or switch the project's pipeline (stages)",
+            epilog="The workflow lives in the project file (`workflow:`); see `koi get config --path`.")
     _args_workflow(s)
 
-    s = add("role", "list, show and override agent role prompts for this project",
+    s = add("role", "override agent role prompts for this project",
             epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
                    "Agents of a role read the file on their next run.")
     _args_role(s)
@@ -190,18 +188,18 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
                    epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
 
-    mcp_verbs = ["ls", "add", "edit", "rm", "enable", "disable", "assign", "import", "test", "status", "usage"]
+    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "assign", "import", "test"]
     s = add("mcp", "manage the MCP servers agents may use",
             epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
-                   "koi mcp assign build docs -p demo | koi mcp ls -p demo | koi mcp test docs -p demo | "
-                   "koi mcp status -p demo | koi mcp usage docs --period month")
+                   "koi mcp assign build docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
+                   "koi describe mcp docs -p demo --period month")
     s.description = ("The MCP server registry. Without -p the server is defined machine-wide "
                      "(`defaults:` in koi.yaml); with -p NAME in that project. `assign` sets the "
                      "servers one workflow stage may use (needs a project). Secret values are asked "
                      "with a hidden prompt (or --secret-from-env) and stored only in secrets.env / "
                      "projects/<n>.env (mode 600); they are never shown. A server marked "
                      "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).")
-    s.add_argument("action", nargs="?", choices=_verbs(mcp_verbs, {"ls": "list", "rm": "remove"}))
+    s.add_argument("action", nargs="?", choices=_verbs(mcp_verbs, {"rm": "remove"}))
     s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled; assign: STAGE then SERVER names)")
     s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
     s.add_argument("--command", help="add/edit: the program of a stdio server")
@@ -221,22 +219,19 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--store-secrets", action="store_true",
                    help="import: copy secret values found in the source into the .env file without asking")
     s.add_argument("--no-test", dest="no_test", action="store_true", help="add/edit: skip the health check afterwards")
-    s.add_argument("--period", choices=["today", "week", "month"], default="week", help="usage: the period to report (default week)")
-    s.add_argument("--json", action="store_true", help="usage: print the report as JSON")
     s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_mcp, {"ls": "list", "rm": "remove"}))
+    s.set_defaults(fn=_with_verbs(cli.cmd_mcp, {"rm": "remove"}))
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
-                     "`ls` shows each skill, the roles whose runs get it, how many recent runs got and opened it, koi's built-in design guide, and its "
-                     "token cost. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
+                     "`koi get skills` shows each skill and the roles whose runs get it. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
                      "koi shows its text, licence, files and scripts, asks, and keeps the commit. `rm NAME` "
                      "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
                      "machine-wide, or with -p NAME for one project (--clear removes it). "
                      "`koi doctor` shows what each role gets and flags broken skills.")
-    s.epilog = ("Examples: koi skill ls --json | koi skill add ~/src/my-skill | "
+    s.epilog = ("Examples: koi skill add ~/src/my-skill | "
                 "koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill | "
                 "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
     _args_skills(s)
@@ -248,7 +243,7 @@ def _build_parser() -> argparse.ArgumentParser:
     _args_jobs(s)
 
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
-            epilog="phone use: `koi dash --lan`, `koi dash pair` (new code), `koi dash devices`, "
+            epilog="phone use: `koi dash --lan`, `koi dash pair` (new code), `koi get devices`, "
                    "`koi dash revoke ID|--all`")
     s.description = ("Start the dashboard. --lan also serves it on this machine's private network "
                      "(plain HTTP, device pairing needed) and prints a pairing code; --no-lan turns that off.")
@@ -260,11 +255,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=cli.cmd_dash)
-    ds = s.add_subparsers(dest="dash_cmd", metavar="{pair,devices,revoke}")
+    ds = s.add_subparsers(dest="dash_cmd", metavar="{pair,revoke}")
     ds.add_parser("pair", help="print a one-time pairing code and the pairing URL")
-    ds.add_parser("devices", help="list paired devices")
     r = ds.add_parser("revoke", help="sign a paired device out")
-    r.add_argument("id", nargs="?", help="device ID from `koi dash devices`")
+    r.add_argument("id", nargs="?", help="device ID from `koi get devices`")
     r.add_argument("--all", action="store_true", help="revoke every device")
 
     # ---------------------------------------------------------------- system

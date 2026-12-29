@@ -2,7 +2,7 @@
 
 Pure rules, no AI. The guide is the text of the skill `frontend-design`: the user's own one from `config/skills/`,
 else the copy koi ships in `src/koi/skills/frontend-design/`. It goes into the prompt itself because agents did
-not open a file they were only told about. `koi skill ls` lists it, but nobody needs to assign it to a role.
+not open a file they were only told about. `koi get skills` lists it, but nobody needs to assign it to a role.
 """
 
 from __future__ import annotations

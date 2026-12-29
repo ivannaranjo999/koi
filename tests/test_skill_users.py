@@ -126,12 +126,12 @@ def test_ls_names_projects_idle_roles_and_counts(repo, monkeypatch, capsys):
     store.set_skills_opened(1, ["pond"])
     store.set_skills_opened(2, [])
     capsys.readouterr()
-    assert cli.main(["skill", "ls"]) == 0
+    assert cli.main(["get", "skills"]) == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0].split() == ["NAME", "FROM", "USED", "BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"]
     assert out.splitlines()[2].split()[:5] == ["pond", "yours", "uiux", "3", "1"]
     assert "pond: assigned to programmer, but no run in demo" in out
-    assert cli.main(["skill", "ls", "--json", "-p", "demo"]) == 0
+    assert cli.main(["get", "skills", "-o", "json", "-p", "demo"]) == 0
     guide, row = json.loads(capsys.readouterr().out)
     assert guide["built_in"] and not row["built_in"] and row["design_guide"] == {}
     assert (row["runs"], row["opened"], row["unknown"], row["roles"]) == (3, 1, 1, ["uiux"])

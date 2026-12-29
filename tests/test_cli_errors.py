@@ -49,7 +49,7 @@ def test_invalid_choice_explains_choices(capsys):
 
 
 @pytest.mark.parametrize("argv, line, more", [
-    (["project"], "  ls   list the projects koi knows", "koi project -h"),
+    (["project"], "  add  add an existing git repository: `koi project add PATH`", "koi project -h"),
     (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
      "koi system image -h"),
     (["get", "cost", "year"], "  month  since the 1st of this month (default)", "koi get cost -h"),
@@ -94,9 +94,9 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
         cli.main(["-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
+    for head in ("Common commands:", "Verbs (koi VERB THING", "Management commands:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " in out
+    assert "\n  todo " in out and "\n  get " in out and "\n  edit " in out and "\n  show " not in out
     assert "\n  smoke " not in out
 
 

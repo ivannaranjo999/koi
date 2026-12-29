@@ -116,7 +116,7 @@ def test_later_damage_still_finds_the_programmer_run(old_project):
 
 
 def test_role_ls_lists_the_built_in_roles(old_project, capsys):
-    assert cli.main(["role", "ls"]) == 0
+    assert cli.main(["get", "roles"]) == 0
     rows = [ln.split(None, 1) for ln in capsys.readouterr().out.splitlines()[1:]]
     built_in = {r[0] for r in rows if "built-in" in r[1]}
     assert built_in == {"builder", "uiux", "reviewer", "diffreview", "resolver", "architect"}

@@ -20,7 +20,7 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_show, _refused, _stops, cmd_retry,
+    _idea_flow, cmd_goal, _refused, _stops, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, cmd_edit,
 )
 from koi.commands.get_cmd import _queue_notes  # noqa: E402,F401
@@ -36,20 +36,20 @@ from koi.commands.maintenance import (  # noqa: E402,F401
 
 from koi.commands.config_cmd import (  # noqa: E402,F401
     CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input,
-    _config_list, _config_edit, _config_menu, cmd_config,
+    _config_edit, _config_menu, cmd_config,
 )
-from koi.commands.role_cmd import _role_file, _role_set, _role_show, cmd_role  # noqa: E402,F401
+from koi.commands.role_cmd import _role_file, _role_set, cmd_role  # noqa: E402,F401
 from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
-    _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
+    _workflow_problems, _workflow_table, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
+    cmd_skills, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, sections, command_names, top_help, commands_hint,
 )
 from koi.commands.argsets import (  # noqa: E402,F401
-    _args_config, _args_init, _args_service, _args_show, _args_status, _args_doctor, _args_todo,
+    _args_config, _args_init, _args_service, _args_status, _args_doctor, _args_todo,
     _args_brain, _args_jobs, _args_rule, _args_ci_check, _args_skills, _args_image,
     _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
 )
@@ -214,35 +214,26 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "status": "show whether the service is installed and running",
     }},
     "project": {"action": {
-        "list": "list the projects koi knows",
         "new": 'create a project from an idea: `koi project new NAME --idea "..."`',
         "add": "add an existing git repository: `koi project add PATH`",
     }},
     "config": {"action": {
-        "get": "print a setting (secrets: only `set` or `not set`)",
         "set": "change a setting: `koi config set KEY VALUE` (secrets: --stdin or asked, hidden)",
         "unset": "reset a setting to its default (removes it from the file)",
-        "list": "every setting with its value and default (`--group G`)",
         "edit": "open a config file in $VISUAL/$EDITOR, validated before it is saved",
-        "path": "where the config files are (or the file of one KEY)",
     }},
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
     "role": {"action": {
-        "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
-        "show": "print the text in use; whether it is built-in or the project's goes to stderr",
         "set": "save a file (or standard input, `--from -`) as the project's text, without an editor; a new name makes a custom role",
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
-        "diff": "show how the project's file differs from the built-in",
     }},
     "rule": {"action": {
-        "list": "the project's house rules; skipped lines of a hand-edited file are named",
         "add": 'add a rule: koi rule add NAME "TEXT" (at most 20 rules)',
         "edit": 'change the text of a rule: koi rule edit NAME "TEXT"',
         "remove": "delete a rule: koi rule rm NAME",
     }},
     "mcp": {"action": {
-        "list": "show the servers, where each is defined, and whether its secrets are set",
         "add": "define a server: koi mcp add NAME --command CMD [--arg A] | --url URL [--secret-env VAR]",
         "edit": "change a server defined at this level: koi mcp edit NAME --url URL ...",
         "remove": "delete a server (refused while a stage uses it)",
@@ -250,19 +241,15 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "disable": "keep the definition but leave the server out of every run",
         "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
         "test": "probe a server (or every enabled one) without any AI call and record the result",
-        "status": "show the stored health of each server (no probing)",
-        "usage": "MCP calls, errors and estimated token cost per server and tool, plus unused-server hints: koi mcp usage [NAME] [--period today|week|month] [--json]",
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "skill": {"action": {
-        "list": "every skill with the roles whose runs get it, recent runs that got and opened it, token cost, size (`--json`; `-p NAME`: one project)",
         "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
         "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
         "assign": "set the skills a role gets: koi skill assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
     }},
     "workflow": {
         "action": {
-            "show": "print the project's stages and whether the workflow is valid (`--yaml`: the full text for `set`)",
             "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
             "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
             "preset": "switch to a preset: `koi workflow preset NAME` (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
@@ -285,9 +272,6 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "paused": "set aside until `koi resume T-3` puts it back",
         "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
     }},
-    "show": {"id": {
-        "summary": "the project summary agents read",
-    }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
         "week": "the last 7 days",
@@ -297,7 +281,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 
 
 # Short verbs share the explanations of the long ones.
-_LONG_VERB = {"ls": "list", "rm": "remove", "done": "resolve"}
+_LONG_VERB = {"rm": "remove", "done": "resolve"}
 
 
 def choice_help(cmd: str, dest: str, choice: str) -> str:

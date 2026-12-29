@@ -13,15 +13,14 @@ from koi.things.table import READ_VERBS
 # Commands whose handlers change no setting, ticket or koi state, whatever arguments follow.
 # The first ones are verbs of the table: its docstring has the rule that makes them safe.
 # Left out on purpose: `doctor` (calls Claude for the usage check).
-READ_COMMANDS = (*READ_VERBS, "status", "show summary", "logs", "workflow show", "role show", "config ls", "config get", "config path", "rule ls", "skill ls")
-MACHINE_COMMANDS = ("project ls",)  # no per-project form
+READ_COMMANDS = (*READ_VERBS, "status", "logs")
 EXACT_COMMANDS = ("-h",)  # only as written
 _PROJECT_NAME = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def allow_rules(projects: list[str]) -> list[str]:
     """`koi CMD` rules, plus `koi -p NAME CMD` per project (no wildcard: it could cover a changing command)."""
-    rules = [f"Bash(koi {c}:*)" for c in READ_COMMANDS + MACHINE_COMMANDS]
+    rules = [f"Bash(koi {c}:*)" for c in READ_COMMANDS]
     rules += [f"Bash(koi {c})" for c in EXACT_COMMANDS]
     for name in projects:
         if _PROJECT_NAME.fullmatch(name):

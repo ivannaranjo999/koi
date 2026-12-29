@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from koi.config import SECRET_NAMES
 
-# id -> (title, one-line question); the order is the order `koi config ls` prints
+# id -> (title, one-line question); the order is the order `koi get config` prints
 PLACES: dict[str, tuple[str, str]] = {
     "commands": ("Commands", "how to test, run and deploy the project"),
     "gates": ("Gates", "where a human must say OK"),
@@ -16,7 +16,7 @@ PLACES: dict[str, tuple[str, str]] = {
 
 # shown when a place has no rows, so every place always appears
 EMPTY_NOTE = {
-    "rules": "house rules, no settings (koi rule ls; add one: koi rule add NAME TEXT)",
+    "rules": "house rules, no settings (koi get rules; add one: koi rule add NAME TEXT)",
     "gates": "none shown (project settings: pass -p NAME)",
 }
 

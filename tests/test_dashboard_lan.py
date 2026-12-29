@@ -119,7 +119,7 @@ def test_lan_flag_sets_setting_and_prints_code(monkeypatch, capsys):
 def test_devices_and_revoke(capsys):
     code = devices.new_pairing_code()
     did, tok = devices.redeem(code, "my phone")
-    assert cli.cmd_dash(ns(dash_cmd="devices")) == 0
+    assert cli.main(["get", "devices"]) == 0
     assert "my phone" in capsys.readouterr().out
     assert cli.cmd_dash(ns(dash_cmd="revoke", id="nope")) == 1
     assert cli.cmd_dash(ns(dash_cmd="revoke", id=did)) == 0

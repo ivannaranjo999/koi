@@ -125,22 +125,12 @@ def cmd_dash(args) -> int:
 
     sub = getattr(args, "dash_cmd", None)
     gcfg = config_mod.load_global()
-    if sub == "devices":
-        from koi import textfmt
-
-        rows = devices.list_devices()
-        if not rows:
-            return textfmt.empty("No paired devices.")
-        print(textfmt.table(["ID", "NAME", "EXPIRES"],
-                            [(d.get("id"), d.get("label") or "-",
-                              time.strftime("%Y-%m-%d", time.localtime(d.get("expires") or 0))) for d in rows]))
-        return 0
     if sub == "revoke":
         if args.all:
             print(f"revoked {devices.revoke_all()} device(s)")
             return 0
         if not args.id:
-            print("koi: give a device ID or --all (see `koi dash devices`)", file=sys.stderr)
+            print("koi: give a device ID or --all (see `koi get devices`)", file=sys.stderr)
             return 2
         if devices.revoke(args.id):
             print(f"revoked {args.id}")
@@ -200,31 +190,6 @@ def _dash_pair(gcfg) -> int:
 def cmd_project(args) -> int:
     from koi import projects
 
-    if args.action == "list":
-        import json
-
-        from koi.supervisor import state_path
-
-        try:
-            states = json.loads(state_path().read_text()).get("projects", {}) if cli._pid_alive() else {}
-        except (OSError, ValueError):
-            states = {}
-        rows = config_mod.projects()
-        from koi import textfmt
-
-        if not rows:
-            return textfmt.empty("No projects yet: koi project new NAME --idea \"...\", or koi init in a repo.")
-        out = []
-        for name in rows:
-            try:
-                cfg = config_mod.load(name)
-                st = states.get(cfg.name, {})
-                out.append((cfg.name, st.get("state", "stopped" if not cli._pid_alive() else "?"), cfg.billing.mode,
-                            "koi" if cfg.git.auto_merge else "you", str(cfg.repo)))
-            except Exception as e:
-                out.append((name, "error", "-", "-", textfmt.plain(str(e))))
-        print(textfmt.table(["NAME", "STATE", "BILLING", "MERGES", "REPO"], out))
-        return 0
     try:
         if args.action == "new":
             if args.target is None:

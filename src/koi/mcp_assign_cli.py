@@ -44,7 +44,7 @@ def cmd_assign(args) -> int:
     eff = mcp_cli._effective(pname)
     unknown = [n for n in wanted if n not in eff]
     if unknown:
-        raise mcp_cli._fail(f"unknown server(s): {', '.join(unknown)} (see `koi mcp list`)")
+        raise mcp_cli._fail(f"unknown server(s): {', '.join(unknown)} (see `koi get mcp`)")
     # approval gate: writes_outside_repo servers need a human yes for this stage
     need = []
     for n in wanted:

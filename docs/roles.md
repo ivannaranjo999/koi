@@ -6,11 +6,11 @@ Agent roles (override and custom), the project brain, skills and how commits are
 
 Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`uiux`, `reviewer`, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `default` workflow; your own stage list can name any of them, or [roles you write](workflow.md#your-own-stages-and-roles)). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
-- `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
-- `koi role show NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
+- `koi get roles`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
+- `koi get role NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
 - `koi role set NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
-- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi role diff NAME` shows that gap.
-- `koi role diff NAME`: how the project's file differs from the built-in.
+- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi describe role NAME` shows that gap.
+- `koi describe role NAME`: where the text comes from, the stages that use it, and how the project's file differs from the built-in.
 - `koi role reset NAME`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
 
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
@@ -43,12 +43,12 @@ House rules are a project's own short list of rules that cut across the code, fo
 
 ```sh
 koi rule add one-text-builder "One function builds each user-facing text; views only render it."
-koi rule ls
+koi get rules
 koi rule edit one-text-builder "One function builds each text a person reads."
 koi rule rm one-text-builder
 ```
 
-- **The list** is `~/.koi/projects/<n>/house-rules.md`, one rule per line as `- name: text`. You can edit it by hand and add headings or notes: koi keeps those lines and does not show them to agents. A `- ` line that is not a good rule is skipped, never stops a run, and `koi rule ls` names it (on stderr).
+- **The list** is `~/.koi/projects/<n>/house-rules.md`, one rule per line as `- name: text`. You can edit it by hand and add headings or notes: koi keeps those lines and does not show them to agents. A `- ` line that is not a good rule is skipped, never stops a run, and `koi get rules` names it (on stderr).
 - **Limits:** a name has lower case letters, digits and `-` (at most 40 characters) and is there once; a text is one line of at most 300 characters; a project has at most 20 rules, because every run reads them all.
 - **Runs:** when there are rules, each AI run and the conflict resolver get them as `ctx/house-rules.md` and their prompt names the file. A change applies to the next run, without a restart. Without rules nothing is added to the prompt. An agent that has to break a rule names it and the reason in its handoff.
 - **Review:** the reviewer requests changes when lines the diff adds or changes break a rule, and lists the names as `house_rules` in `result.json`. The ticket goes back with `reviewer requested changes (house rule: one-text-builder)` in its log, always as a code problem. Names that are not rules are ignored; older violations the diff did not touch are not a reason.
@@ -143,9 +143,9 @@ A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no A
 - its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
 - it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
 
-To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all. `koi skill ls` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
+To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `rm` and `assign` of the built-in one only say how to switch it off or replace it.
 
-### Who gets a skill, and is it used: `koi skill ls`
+### Who gets a skill, and is it used: `koi get skills`
 
 | Column | Meaning |
 |---|---|
@@ -157,7 +157,7 @@ To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`
 
 Many RUNS and no OPENED means the skill is not used: its `description:` may not say when it helps. `koi doctor` warns (`skill use NAME`) when none of at least 10 runs of a project opened it in the last 30 days. Below the table koi names roles that have a skill
 in their list but never get it (no stage of the workflow runs that role, or every such stage has its own `skills:`), and the
-address of skills from GitHub. Without `-p` it covers all projects; `--json` has the same per project.
+address of skills from GitHub. Without `-p` it covers all projects; `-o json` has the same per project. `koi describe skill NAME` shows one skill with its files.
 
 ### Add one: `koi skill add`
 

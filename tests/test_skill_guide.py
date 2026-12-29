@@ -29,10 +29,10 @@ def run(*argv):
 def guide(capsys):
     """(its line of the table, the whole output, its --json row)"""
     capsys.readouterr()
-    assert run("skill", "ls") == 0
+    assert run("get", "skills") == 0
     out = capsys.readouterr().out
     [line] = [ln for ln in out.splitlines() if ln.startswith("frontend-design  ")]
-    assert run("skill", "ls", "--json") == 0
+    assert run("get", "skills", "-o", "json") == 0
     [row] = [r for r in json.loads(capsys.readouterr().out) if r["name"] == ui_work.GUIDE]
     return " ".join(line.split()), out, row
 

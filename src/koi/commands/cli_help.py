@@ -1,5 +1,5 @@
-"""koi's help layout: the grouped command list (`koi -h`) and the verb aliases (list -> ls, remove -> rm) every
-noun group accepts."""
+"""koi's help layout: the grouped command list (`koi -h`) and the verb aliases (remove -> rm) every noun
+group accepts."""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +7,7 @@ import argparse
 from koi.things import table
 
 # Verb aliases accepted by every noun group: the long word -> the verb help shows.
-VERB_ALIASES = {"list": "ls", "remove": "rm", "delete": "rm"}
+VERB_ALIASES = {"remove": "rm", "delete": "rm"}
 
 # The commands `koi -h` shows, in order, per section (name, one line); `sections` adds the verbs of the table.
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
@@ -26,18 +26,15 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("todo", "Deal with what waits for you: done, apply, answer"),
     ]),
     ("Management commands", [
-        ("project", "Projects: ls, new, add"),
-        ("config", "Settings: get, set, unset, ls, edit, path"),
-        ("workflow", "The pipeline stages: show, set, edit, preset"),
-        ("role", "Agent prompts: ls, show, set, edit, diff, reset"),
-        ("rule", "House rules every change must follow: ls, add, edit, rm"),
-        ("mcp", "MCP servers: ls, add, edit, rm, enable, disable, assign, import, test, status, usage"),
-        ("skill", "Skills: ls, add, rm, assign"),
+        ("project", "Projects: new, add"),
+        ("config", "Settings: set, unset, edit"),
+        ("workflow", "The pipeline stages: set, edit, preset"),
+        ("role", "Agent prompts: set, edit, reset"),
+        ("rule", "House rules every change must follow: add, edit, rm"),
+        ("mcp", "MCP servers: add, edit, rm, enable, disable, assign, import, test"),
+        ("skill", "Skills: add, rm, assign"),
         ("job", "Run a routine, a deploy or a data fetch now: run"),
-        ("dash", "The dashboard and phone access: pair, devices, revoke"),
-    ]),
-    ("Reports", [
-        ("show", "The project summary agents read: summary"),
+        ("dash", "The dashboard and phone access: pair, revoke"),
     ]),
     ("System", [
         ("init", "Set up koi for a git repository"),
@@ -73,14 +70,14 @@ class _Choices(tuple):
 
 
 def _verbs(shown: list[str], handler_names: dict[str, str] | None = None) -> _Choices:
-    """`shown` verbs plus their long aliases (list, remove, delete) when the short one is shown."""
+    """`shown` verbs plus their long aliases (remove, delete) when the short one is shown."""
     hidden = [k for k, v in VERB_ALIASES.items() if v in shown]
     hidden += [v for v in (handler_names or {}).values() if v not in shown]
     return _Choices(shown, hidden)
 
 
 def _with_verbs(fn, to_handler: dict[str, str], field: str = "action"):
-    """Wrap a handler written for long verbs (list, remove): map the verb the user typed to the handler's."""
+    """Wrap a handler written for long verbs (remove): map the verb the user typed to the handler's."""
     def run(args):
         v = getattr(args, field, None)
         v = VERB_ALIASES.get(v, v)

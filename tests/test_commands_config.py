@@ -125,5 +125,5 @@ def test_a_top_level_max_parallel_is_an_unknown_key(demo):
 def test_koi_config_does_not_know_an_old_name(demo, capsys, key):
     with pytest.raises(ValueError, match="unknown setting"):
         settings.find(key)
-    assert cli.main(["-p", demo, "config", "get", key]) != 0
+    assert cli.main(["-p", demo, "get", "config", key]) != 0
     assert f"unknown setting '{key}'" in capsys.readouterr().err

@@ -1,4 +1,4 @@
-"""`koi mcp`: manage the MCP server registry from the terminal (T-192).
+"""`koi mcp`: change the MCP server registry from the terminal (T-192); `mcp_get` shows it.
 
 Servers live in `mcp.servers` of the project file (`-p NAME`) or, without -p, under `defaults:` in config/koi.yaml
 (machine-wide). Edits go through koi.yamledit so comments survive. Secret VALUES go only to `secrets.env`
@@ -13,10 +13,10 @@ import os
 import sys
 from typing import Any
 
-from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, mcp_usage_cli, prompt, settings, workflow as w, yamledit
+from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w, yamledit
 from koi.kai import inside
 
-ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status", "usage")
+ACTIONS = ("add", "edit", "remove", "enable", "disable", "assign", "import", "test")
 
 
 def _fail(msg: str) -> "SystemExit":
@@ -133,7 +133,7 @@ def _store_secrets(args, scope: str, pname: str | None, names: list[str]) -> Non
         if value is None:
             if not _secret_is_set(pname, var):
                 print(f"note: {var} has no value yet; use --secret-from-env VAR or run in a terminal "
-                      f"to be asked (it is shown as 'missing' in `koi mcp list`)", file=sys.stderr)
+                      f"to be asked (it is shown as 'missing' in `koi get mcp`)", file=sys.stderr)
             continue
         try:
             text = yamledit.env_set(text, var, value)
@@ -161,7 +161,7 @@ def _need_name(args, action: str) -> str:
     if not names:
         if prompt.interactive(args):
             return prompt.ask("Server name")
-        raise _fail(f"koi mcp {action}: missing NAME (the server's name; see `koi mcp list`)")
+        raise _fail(f"koi mcp {action}: missing NAME (the server's name; see `koi get mcp`)")
     if len(names) > 1:
         raise _fail(f"koi mcp {action} takes one NAME (got {len(names)})")
     return names[0]
@@ -210,42 +210,6 @@ def _validated(name: str, d: dict) -> dict:
 
 
 # ------------------------------------------------------------------ subcommands
-def cmd_list(args) -> int:
-    scope, pname = _scope(args)
-    mine = {"machine-wide": _own("global_default", None)}
-    if pname:
-        mine["project"] = _own("project", pname)
-    eff = _effective(pname)
-    from koi import textfmt
-
-    if not eff:
-        return textfmt.empty("No MCP servers defined (add one with koi mcp add NAME ...).")
-    stages: dict[str, list[str]] = {}
-    if pname:
-        wf, _ = _workflow(pname)
-        for st in wf.stages:
-            for u in mcp_mod.parse_uses(st.id, st.mcp) if st.mcp else []:
-                stages.setdefault(u.server, []).append(st.id)
-    rows = []
-    for name in sorted(eff):
-        origin = ", ".join(k for k, v in mine.items() if name in v) or "-"
-        try:
-            s = mcp_mod.validate_server(name, eff[name])
-        except ValueError as e:
-            rows.append((name, origin, "-", "invalid", "-", "-", textfmt.plain(str(e))))
-            continue
-        what = s.command + (" " + " ".join(s.args) if s.args else "") if s.transport == "stdio" else s.url
-        secrets = [v for v in s.secret_env] + list(s.secret_headers.values())
-        state = "enabled" if s.enabled else "disabled"
-        if s.writes_outside_repo:
-            state += ", writes outside repo"
-        rows.append((name, origin, s.transport, state, ", ".join(stages.get(name, [])) or "-",
-                     ", ".join(f"{v}: {inside.secret_state(_secret_is_set(pname, v), 'missing')}" for v in secrets) or "-",
-                     what))
-    print(textfmt.table(["NAME", "SCOPE", "TRANSPORT", "STATE", "STAGES", "SECRETS", "COMMAND"], rows, flex=6))
-    return 0
-
-
 def cmd_add(args) -> int:
     scope, pname = _scope(args)
     name = _need_name(args, "add")
@@ -272,7 +236,7 @@ def cmd_edit(args) -> int:
     name = _need_name(args, "edit")
     own = _own(scope, pname)
     if name not in own:
-        raise _fail(f"no server {name!r} at this level (see `koi mcp list`" + ("" if pname else "; use -p NAME for a project's")
+        raise _fail(f"no server {name!r} at this level (see `koi get mcp`" + ("" if pname else "; use -p NAME for a project's")
                     + ")")
     d = _definition_from_args(args, own[name])
     if d == own[name] and not args.secret_from_env:
@@ -295,7 +259,7 @@ def cmd_remove(args) -> int:
     scope, pname = _scope(args)
     name = _need_name(args, "remove")
     if name not in _own(scope, pname):
-        raise _fail(f"no server {name!r} at this level (see `koi mcp list`)")
+        raise _fail(f"no server {name!r} at this level (see `koi get mcp`)")
     projs = [pname] if pname else config_mod.projects()
     for p in projs:
         if pname is None and name in _own("project", p):
@@ -317,7 +281,7 @@ def _set_enabled(args, on: bool) -> int:
         if pname and name in _own("global_default", None):  # override only the flag for this project
             _write(scope, pname, [*_path(scope), name, "enabled"], on)
             return 0
-        raise _fail(f"no server {name!r} (see `koi mcp list`)")
+        raise _fail(f"no server {name!r} (see `koi get mcp`)")
     _write(scope, pname, [*_path(scope), name, "enabled"], on)
     return 0
 
@@ -343,12 +307,8 @@ def run(args) -> int:
     if args.action is None:
         from koi import cli
 
-        short = {"list": "ls", "remove": "rm"}
+        short = {"remove": "rm"}
         cli._missing(getattr(args, "cmd", None) or "mcp", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
-    if args.action in ("list",) and args.names:
-        raise _fail("koi mcp ls takes no arguments")
-    if args.action in ("test", "status"):
-        return getattr(mcp_health_cli, f"cmd_{args.action}")(args)
-    if args.action == "usage":
-        return mcp_usage_cli.cmd_usage(args)
+    if args.action == "test":
+        return mcp_health_cli.cmd_test(args)
     return globals()[f"cmd_{args.action}"](args)

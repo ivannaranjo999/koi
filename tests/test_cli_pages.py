@@ -1,5 +1,5 @@
 """The commands that replace the old dashboard pages (T-476), run without a terminal, an editor, or a host:
-`workflow show --yaml|set`, `role show|set`, `get runs`, `show summary|release`."""
+`get workflow --yaml|set`, `role show|set`, `get runs`, `describe project|release`."""
 import io
 import json
 import sys
@@ -85,20 +85,20 @@ def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, ca
     assert koi("workflow", "preset", preset) in (0, None)
     want = config_mod.load("demo").workflow
     capsys.readouterr()
-    assert koi("workflow", "show", "--yaml") == 0
+    assert koi("get", "workflow", "-o", "yaml") == 0
     out, err = capsys.readouterr()
     assert isinstance(yaml.safe_load(out), list) and preset in err
     pipe(monkeypatch, out)
     assert koi("workflow", "set", "--from", "-") == 0
     assert config_mod.load("demo").workflow.stages == want.stages
     capsys.readouterr()
-    assert koi("workflow", "show", "--yaml") == 0 and capsys.readouterr().out == out
+    assert koi("get", "workflow", "-o", "yaml") == 0 and capsys.readouterr().out == out
 
 
 @pytest.mark.parametrize("argv", [
-    ["workflow", "set"], ["workflow", "show", "--from", "x"], ["workflow", "set", "--from", "x", "--yaml"],
-    ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "show"],
-    ["role", "show", "reviewer", "--from", "x"]])
+    ["workflow", "set"], ["workflow", "preset", "default", "--from", "x"], ["get", "workflow", "--from", "x"],
+    ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "reset"],
+    ["role", "reset", "reviewer", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):
     with pytest.raises(SystemExit) as e:
         koi(*argv)
@@ -115,16 +115,16 @@ def test_a_file_that_cannot_be_read(proj, tmp_path):
 
 # ------------------------------------------------------------------ roles
 def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
-    assert koi("role", "show", "reviewer") == 0
+    assert koi("get", "role", "reviewer") == 0
     out, err = capsys.readouterr()
     assert out == prompts.builtin_text("reviewer") and "built-in" in err
     pipe(monkeypatch, "Test it.")
     assert koi("role", "set", "reviewer", "--from", "-") == 0
     capsys.readouterr()
-    assert koi("role", "show", "reviewer") == 0
+    assert koi("get", "role", "reviewer") == 0
     out, err = capsys.readouterr()
     assert out == "Test it.\n" and "project's own" in err
-    assert koi("role", "show", "ghost") == 1 and "no role 'ghost'" in capsys.readouterr().err
+    assert koi("get", "role", "ghost") == 1 and "no role 'ghost'" in capsys.readouterr().err
 
 
 def test_role_set_makes_a_custom_role(proj, tmp_path):
@@ -164,13 +164,13 @@ def test_logs_list(proj, capsys):
     assert e.value.code == 2
 
 
-def test_show_summary(proj, capsys):
-    assert koi("show", "summary") == 0
+def test_describe_project_ends_with_the_summary(proj, capsys):
+    assert koi("describe", "project") == 0
     out, err = capsys.readouterr()
-    assert out == "" and err.count("\n") == 1 and "No project summary yet" in err
+    assert "Name: " in out and "SUMMARY" not in out and err.count("\n") == 1 and "No project summary yet" in err
     Board.for_config(proj).summary_path.write_text("# demo\nA fish pond.")
-    assert koi("show", "summary") == 0
-    assert capsys.readouterr().out == "# demo\nA fish pond.\n"
+    assert koi("describe", "project", "demo") == 0
+    assert capsys.readouterr().out.endswith("\n\nSUMMARY (what agents read)\n# demo\nA fish pond.\n")
 
 
 def test_show_release_lists_what_waits(proj, capsys):
@@ -184,19 +184,19 @@ def test_show_release_lists_what_waits(proj, capsys):
 
 
 # ------------------------------------------------------------------ the whole table
-@pytest.mark.parametrize("command", """config ls|config get tick_seconds|config set tick_seconds 5|config unset tick_seconds
-config set runner.mounts []|skill ls|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
-dash pair|dash devices|dash revoke x|workflow show|workflow preset default|workflow edit --stage in_progress --tool codex
-role ls|role diff tester|role reset tester|mcp ls|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
-mcp assign in_progress x --approve|mcp test x|mcp status|get models|describe cost|get digest|release|get jobs|describe job selfcheck
+@pytest.mark.parametrize("command", """get config|get config tick_seconds|config set tick_seconds 5|config unset tick_seconds
+config set runner.mounts []|get skills|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
+dash pair|get devices|dash revoke x|get workflow|workflow preset default|workflow edit --stage in_progress --tool codex
+get roles|describe role tester|role reset tester|get mcp|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
+mcp assign in_progress x --approve|mcp test x|describe mcp x|get models|describe cost|get digest|release|get jobs|describe job selfcheck
 job run selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
-    assert cli._build_parser().parse_args(command.split()).fn
+    assert cli.parse(command.split()).fn
 
 
 def test_help_names_the_new_verbs(capsys):
-    for argv, words in ((["workflow", "-h"], ("--from", "--yaml")), (["role", "-h"], ("show", "--from")),
-                        (["logs", "-h"], ("--events",)), (["show", "-h"], ("summary",))):
+    for argv, words in ((["workflow", "-h"], ("--from", "koi get workflow")), (["role", "-h"], ("set", "--from")),
+                        (["logs", "-h"], ("--events",)), (["get", "config", "-h"], ("--path", "--show-origin"))):
         with pytest.raises(SystemExit):
             cli.main(argv)
         out = " ".join(capsys.readouterr().out.split())
