@@ -101,12 +101,12 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("describe", "todo", "data", "f-STATS") == 0
     out = capsys.readouterr().out
     assert "boom here" in out and "2026-12-23 10:00" in out and "2026-12-20 09:00" in out
-    assert koi("todo", "apply", "DATA", "F-stats") == 1
-    assert "nothing to apply; to fetch again: koi job run data-stats" in capsys.readouterr().err
-    assert koi("todo", "done", "DATA", "F-stats") == 0
+    assert koi("approve", "DATA", "F-stats") == 1
+    assert "nothing to approve; to fetch again: koi job run data-stats; to take it off the list: koi delete todo DATA F-stats" in capsys.readouterr().err
+    assert koi("delete", "todo", "DATA", "F-stats") == 0
     assert remote_data_jobs.failures(proj, store) == []
     assert remote_data.pending_request(store, "stats", {}) is None
-    assert koi("todo", "done", "DATA", "F-stats") == 1
+    assert koi("delete", "todo", "DATA", "F-stats") == 1
     fail(proj, finished="2026-12-23T11:00:00+00:00")  # a later failure shows again
     assert len(remote_data_jobs.failures(proj, store)) == 1
 

@@ -163,9 +163,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "job": {"action": {"run": "run one now, ignoring its schedule: koi job run NAME"}},
-    "todo": {"action": {"resolve": "mark one done, or say OK: koi todo done T-12 A1 (gate: G1)",
-                        "answer": 'send a gate back with what to change: koi todo answer T-12 G1 "smaller title"',
-                        "apply": "write the setting it asks for, then mark it done: koi todo apply T-12 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
         "uninstall": "stop and remove the login service",
@@ -217,19 +214,6 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
             "design": "default, and design work waits for your OK before it merges",
         },
     },
-    "edit": {"status": {
-        "backlog": "an idea (the builder picks it up)",
-        "planned": "plan ready, waiting for the builder",
-        "in_progress": "the builder or uiux is working, or rework after review or tests",
-        "review": "waiting for the reviewer",
-        "testing": "waiting for the test step of your own workflow",
-        "ready_to_merge": "reviewed and tested; you merge the branch",
-        "split": "split into children; becomes done when they all are (set by koi)",
-        "done": "finished",
-        "needs_human": 'an agent needs your answer (`koi describe T-3`, then `koi retry T-3 --note "your answer"`)',
-        "paused": "set aside until `koi resume T-3` puts it back",
-        "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
-    }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
         "week": "the last 7 days",
@@ -239,7 +223,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 
 
 # Short verbs share the explanations of the long ones.
-_LONG_VERB = {"rm": "remove", "done": "resolve"}
+_LONG_VERB = {"rm": "remove"}
 
 
 def choice_help(cmd: str, dest: str, choice: str) -> str:

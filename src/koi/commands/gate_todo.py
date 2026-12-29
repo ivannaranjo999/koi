@@ -1,23 +1,20 @@
-"""Approval gates: their part of `koi get todo`, and `koi describe todo`, `koi todo done` (OK) and `koi todo answer` (send back)
-for an item `G1`.
+"""Approval gates: their part of `koi get todo`, and `koi describe todo` and `koi approve` for an item `G1`; `koi answer`
+(send back) is in `answer_cmd`.
 `koi.gates` records the decision; the engine moves the ticket at its next tick."""
 from __future__ import annotations
 
 import re
 import sys
 
-from koi import cli, gates, paths, prompt, proof, textfmt, times
+from koi import cli, gates, paths, proof, textfmt, times
 from koi.board import Board, Ticket
 
 _ID = re.compile(r"g\d+", re.IGNORECASE)
-_VERBS = ("show", "resolve", "apply")  # `done` arrives as resolve
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # names of agent-written files must not drive the terminal
 
 
-def handles(args) -> bool:
-    """True for `koi todo answer`, which only a gate takes, and for the other verbs on an item `G<n>`."""
-    item = (getattr(args, "action_id", None) or "").strip()
-    return args.action == "answer" or (args.action in _VERBS and bool(_ID.fullmatch(item)))
+def is_gate(item: str | None) -> bool:
+    return bool(_ID.fullmatch((item or "").strip()))
 
 
 def screenshots(cfg, tid: str) -> list[str]:
@@ -51,35 +48,22 @@ def show_open(cfg, items, verbose: bool) -> None:
         print(textfmt.table(["TICKET", "GATE", "BLOCKS", "WAITS", "BRANCH", "TITLE"],
                             [(t.id, g["id"], n.impact.short, times.local(g.get("asked_at")) or "-", t.meta.get("branch") or "-", t.title)
                              for n in items for t, g in [(n.obj, n.raw)]], flex=5))
-    print('\nOK: koi todo done TICKET G1. Change: koi todo answer TICKET G1 "text". '
+    print('\nOK: koi approve TICKET G1. Change: koi answer TICKET "text". '
           "Look: koi describe todo TICKET G1.", file=sys.stderr)
 
 
-def _ask(g: dict, args) -> str:
-    if not prompt.interactive(args):
-        raise ValueError("missing answer")
-    text = prompt.ask(f"{g['id']}: what to change")
-    if not text:
-        raise ValueError("missing answer")
-    return text
-
-
 def run(args) -> int:
-    if not args.id or not args.action_id:  # only `answer` comes without an id
-        cli._missing(args.cmd, "ticket, gate id")
+    """`koi describe todo T-3 G1`, `koi approve T-3 G1`, and why `koi delete todo` does not take a gate off the list."""
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
     try:
         t, g = gates.waiting(board, args.id, args.action_id)
         if args.action == "show":
             print(details(cfg, t, g))
-        elif args.action == "resolve":
+        elif args.action == "approve":
             print(gates.approve(board, t.id, g["id"]))
-        elif args.action == "answer":
-            text = " ".join(args.text).strip() or _ask(g, args)
-            print(gates.answer(board, t.id, text, g["id"]))
         else:
-            raise ValueError(f"{g['id']} is an approval gate: say OK with {gates.commands(t, g)[0]}")
+            raise ValueError("{} is an approval gate: say OK with {}, or send it back with {}".format(g["id"], *gates.commands(t, g)))
         return 0
     except (KeyError, ValueError) as e:  # KeyError: no such ticket; BrokenTicketError keeps its own hint
         if hasattr(e, "hint"):

@@ -152,7 +152,7 @@ def test_dependents_are_flagged_until_a_person_decides(cfg, e, link):
     assert y.id in drop(e, x.id)[0]
     n = next(n for n in needs.items(cfg, e.store, e.board.tickets()) if n.kind == "dropped")
     assert (n.ticket, n.id, n.text, n.waits) == (y.id, x.id, f"depends on dropped {x.id}", True)
-    assert n.command == f"koi edit {y.id} --without {x.id}"
+    assert n.command == f"koi set {y.id} without={x.id}"
     # the ticket card asks about one ticket only: same answer
     assert [i.kind for i in needs.ticket_items(cfg, e.store, [e.board.get(y.id)])] == ["dropped"]
     # "work waits" is true for both links: the ticket cannot start, or cannot merge
@@ -224,7 +224,7 @@ def cli(cfg, monkeypatch):
 
 def test_cli_drop_ls_and_undrop(cli, capsys):
     t, other = cli.create("Kubernetes runner"), cli.create("Other")
-    assert main(["drop", t.id, "--reason", "not needed"]) == 0
+    assert main(["delete", t.id, "--reason", "not needed"]) == 0
     assert main(["get", "tickets", "-o", "id"]) == 0
     assert capsys.readouterr().out.split("\n")[1:] == [other.id, ""]
     main(["get", "tickets", "-o", "id", "-s", "dropped"])
@@ -232,31 +232,30 @@ def test_cli_drop_ls_and_undrop(cli, capsys):
     assert capsys.readouterr().out.split() == [t.id, other.id, t.id]
     main(["get", t.id])
     assert "not needed" in capsys.readouterr().out
-    assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
-    assert main(["undrop", t.id]) == 1
+    assert main(["set", t.id, "status=backlog"]) == 0 and cli.get(t.id).status == "backlog"
 
 
-@pytest.mark.parametrize("args", [["retry"], ["retry", "--to", "planned"], ["resume"], ["pause"], ["edit", "--status", "done"],
-                                  ["edit", "--status", "backlog"], ["edit", "--title", "New", "--status", "backlog"]])
+@pytest.mark.parametrize("args", [["retry"], ["retry", "--to", "planned"], ["resume"], ["pause"], ["set", "status=done"],
+                                  ["set", "status=planned"], ["set", "title=New"], ["set", "title=New", "status=backlog"]])
 def test_cli_only_undrop_takes_a_ticket_out_of_dropped(cli, capsys, args):
     t = cli.create("X")
-    main(["drop", t.id, "-r", "no"])
+    main(["delete", t.id, "-r", "no"])
     before = cli.get(t.id).path.read_text()
     assert main([args[0], t.id, *args[1:]]) == 1
-    assert f"koi undrop {t.id}" in capsys.readouterr().err and cli.get(t.id).path.read_text() == before
-    assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
+    assert f"koi set {t.id} status=backlog" in capsys.readouterr().err and cli.get(t.id).path.read_text() == before
+    assert main(["set", t.id, "status=backlog"]) == 0 and cli.get(t.id).status == "backlog"
 
 
 def test_cli_needs_a_reason_and_a_word_about_parts(cli, capsys):
     p = cli.create("Parent", status="split")
     k = cli.create("Part", status="planned", parent=p.id)
-    for args in (["drop", p.id], ["edit", p.id, "--status", "dropped"]):
+    for args in (["delete", p.id], ["delete", "ticket", p.id]):
         with pytest.raises(SystemExit):
             main(args)
         assert "--reason" in capsys.readouterr().err
-    assert main(["drop", p.id, "-r", "no"]) == 1
+    assert main(["delete", p.id, "-r", "no"]) == 1
     assert "--parts" in capsys.readouterr().err and cli.get(p.id).status == "split"
-    assert main(["drop", p.id, "-r", "no", "--parts"]) == 0
+    assert main(["delete", p.id, "-r", "no", "--parts"]) == 0
     assert cli.get(k.id).status == "dropped"
 
 
@@ -266,18 +265,18 @@ def test_cli_asks_in_a_terminal(cli, monkeypatch):
     monkeypatch.setattr("koi.prompt.interactive", lambda args=None: True)
     monkeypatch.setattr("koi.prompt.ask", lambda *a, **k: "too much work")
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: False)
-    assert main(["drop", p.id]) == 0
+    assert main(["delete", p.id]) == 0
     assert (cli.get(p.id).status, cli.get(k.id).status) == ("dropped", "planned")
     assert cli.get(p.id).meta[dropped.REASON] == "too much work"
 
 
-def test_cli_edit_without(cli, capsys):
+def test_cli_set_without(cli, capsys):
     x = cli.create("X", status="dropped")
     y = cli.create("Y", status="planned", depends_on=[x.id])
     main(["get", "todo"])
-    assert f"koi edit {y.id} --without {x.id}" in capsys.readouterr().out
-    assert main(["edit", y.id, "--without", x.id]) == 0 and cli.get(y.id).depends_on == []
-    assert main(["edit", y.id, "--without", x.id]) == 1
+    assert f"koi set {y.id} without={x.id}" in capsys.readouterr().out
+    assert main(["set", y.id, f"without={x.id}"]) == 0 and cli.get(y.id).depends_on == []
+    assert main(["set", y.id, f"without={x.id}"]) == 1
 
 
 # ---------------------------------------------------------------- the dashboard
@@ -295,7 +294,7 @@ def test_dashboard_drop_needs_you_and_undrop(cfg, cli, monkeypatch):
     d = project_detail(cfg.name)
     assert d["columns"][-1]["id"] == "done" and d["closed"]["total"] == 1 and x.id not in d["deps"]["critical_path"]
     for action in ("retry", "resume", "pause", "done"):
-        with pytest.raises(ApiError, match="koi undrop"):
+        with pytest.raises(ApiError, match="koi set T-1 status=backlog"):
             post_action(f"{url}/{x.id}/{action}", {})
     assert cli.get(x.id).status == "dropped"
     row = next(a for a in actions_view()["actions"] if a["kind"] == "dropped")

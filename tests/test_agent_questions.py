@@ -47,7 +47,7 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     t = e.board.create("Expensive")
     run_until_quiet(e, 6)
     [n] = needs.items(cfg, e.store, e.board.tickets())
-    command = f'koi retry {t.id} --note "your answer"'
+    command = f'koi answer {t.id} "your answer"'
     assert (n.kind, n.text, n.command, n.waits) == ("hold", f"{asker} has questions: Spend $500?", command, True)
     [msg] = pushed
     assert "Spend $500?" in msg and command in msg

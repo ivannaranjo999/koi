@@ -319,7 +319,7 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
         if argv[-1] == "--dry-run":
             assert config_mod.load("demo").workflow == default_workflow()
         ran.append(argv[2:4])
-    assert ["config", "set"] in ran and ["get", "config"] in ran and ["todo", "apply"] in ran
+    assert ["config", "set"] in ran and ["get", "config"] in ran and ["approve", "DATA"] in ran
     cfg = config_mod.load("demo")
     assert cfg.workflow == preset("design")
     assert cfg.commands.verify == "npm test" and cfg.git.push is False
@@ -357,7 +357,7 @@ def test_the_data_commands_work_in_the_container(blank, monkeypatch, capsys):
     (blank / "data").mkdir()
     (blank / "data/a.csv").write_text("1")
     assert init_cmd._save_data_proposal(config_mod.load("demo")) == 1
-    assert cli.main(["-p", "demo", "todo", "apply", "DATA", "A1", "--yes", "--only", "1"]) == 0
+    assert cli.main(["-p", "demo", "approve", "DATA", "A1", "--yes", "--only", "1"]) == 0
     assert config_mod.load("demo").runner.mounts == ["data"]
 
 

@@ -112,10 +112,10 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("describe", "todo", "deploy", "dev") == 0
     out = capsys.readouterr().out
     assert "abcdef1" in out and "boom here" in out and "/tmp/x.log" in out
-    assert koi("todo", "apply", "DEPLOY", "dev") == 1
-    assert koi("todo", "done", "DEPLOY", "dev") == 0
+    assert koi("approve", "DEPLOY", "dev") == 1
+    assert koi("delete", "todo", "DEPLOY", "dev") == 0
     assert deploy_jobs.failures(proj, store) == [] and store.get("deploy_request:dev") is None
-    assert koi("todo", "done", "DEPLOY", "dev") == 1
+    assert koi("delete", "todo", "DEPLOY", "dev") == 1
     assert "no failed deploy 'dev'" in capsys.readouterr().err
     fail(proj, finished="2026-12-23T11:00:00+00:00")  # a new failure shows again
     assert [f["id"] for f in deploy_jobs.failures(proj, store)] == ["dev"]

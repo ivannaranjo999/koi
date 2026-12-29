@@ -1,13 +1,10 @@
-"""A failed update of the agent tools: the TOOLS row of `koi get todo` (describe, done)."""
+"""A failed update of the agent tools: the TOOLS row of `koi get todo` (describe, take off)."""
 from __future__ import annotations
 
 import sys
 
 from koi import cli, textfmt, tool_update, tool_versions
-
-
-def handles(args) -> bool:
-    return args.action not in ("list", "answer") and (args.id or "").upper() == tool_update.TICKET
+from koi.commands import todo_texts
 
 
 def run(args) -> int:
@@ -22,9 +19,8 @@ def run(args) -> int:
                           ("Why", item["why"]), ("How", item["how"]), ("Image", cfg.runner.image),
                           ("Tried", tool_versions.text(rec.get("versions") or {})), ("When", textfmt.when(rec["at"]))]))
         return 0
-    if args.action == "resolve":
+    if args.action == "dismiss":
         tool_update.dismiss(cfg)
         print("dismissed; the image was not changed.")
         return 0
-    print(f"koi: nothing to apply; to try again: {item['how']}", file=sys.stderr)
-    return 1
+    return todo_texts.nothing_to_approve(tool_update.TICKET, item["id"], f"to try again: {item['how']}")

@@ -15,7 +15,7 @@ from koi.things import table
 
 # Work on ~/.koi (tickets, settings, history), or only read. Every verb of `workflow` and `role` does; only their
 # `edit` needs an editor (`_needs_editor`), and `workflow set` / `role set --from -` do the same without one.
-WORKS = frozenset("""status idea logs edit retry pause resume drop undrop todo config workflow role rule skill
+WORKS = frozenset("""status idea logs retry pause resume approve answer config workflow role rule skill
     doctor smoke""".split())
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
 # AI tools of the machine it runs on; in the container `koi config set new_project_tool NAME` does the rest.
