@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Everything you set up answers `koi get` and `koi describe`: projects, config, workflow, roles, rules, skills, mcp and devices, with `-o json|yaml|id` for scripts; secrets only say whether they are set. New: `koi describe config KEY`, `koi describe skill NAME`, `koi describe project`. The reading words of the groups (`ls`, `show`, `get`, `path`, `diff`, `status`, `usage`, `devices`) and `koi show` are gone ([docs](docs/cli.md#verbs-and-things)) (T-608).
 - T-567: no sideways scroll on 360px phones, and the Pond no longer says "koi is stopped" while the page is still loading.
 
 - Dashboard on phones and tablets: links, buttons, fields and the kAI width handle that were too small for a finger are now at least 44 px; unused style values are gone (T-567).

@@ -1,4 +1,4 @@
-"""`koi get workflow|edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
+"""`koi get workflow`, `koi workflow edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
 import subprocess
 from pathlib import Path
 

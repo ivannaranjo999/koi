@@ -39,7 +39,7 @@ def test_role_lists_and_stage_overrides(cfg):
 
 
 def test_run_stage_keeps_the_default_stage_for_a_role_out_of_place():
-    """The rule `skill ls` and the engine share: a role the ticket's stage does not run gets the default's stage."""
+    """The rule `koi get skills` and the engine share: a role the ticket's stage does not run gets the default's stage."""
     wf = default_workflow()
     ticket = lambda status: Ticket(Path(), {"status": status, "role": "programmer"}, "")  # noqa: E731
     assert run_stage(ticket("backlog"), wf, "reviewer").id == "review"

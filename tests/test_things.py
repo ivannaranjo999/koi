@@ -270,5 +270,4 @@ def test_kai_may_look_at_everything_and_nothing_else_is_new():
     for verb in table.READ_VERBS:
         assert f"Bash(koi {verb}:*)" in rules and f"Bash(koi -p demo {verb}:*)" in rules
     assert not [r for r in rules for v in set(table.VERBS) - {"get", "describe"} if r.startswith((f"Bash(koi {v}", f"Bash(koi -p demo {v}"))]
-    assert set(permissions.READ_COMMANDS) - set(table.READ_VERBS) == {
-"status", "logs"}
+    assert set(permissions.READ_COMMANDS) - set(table.READ_VERBS) == {"status", "logs"}

@@ -94,7 +94,8 @@ def describe_skill(args) -> int:
     print(textfmt.kv([
         ("Name", r["name"]), ("Description", textfmt.plain(r["description"])), ("From", _from(r)), ("Folder", folder),
         ("Used by", skill_users.words(_used_by(r))),
-        ("Runs", f"{runs} got it in the last {skill_users.RECENT_DAYS} days, {opened} opened it"),
+        ("Runs", f"none recorded in the last {skill_users.RECENT_DAYS} days" if runs == "-" else
+         f"{runs} got it in the last {skill_users.RECENT_DAYS} days, {opened} opened it"),
         ("Size", f"{textfmt.human(r['folder_bytes'], 'B')}, SKILL.md about {textfmt.human(r['approx_tokens'])} tokens")]))
     if notes := _notes([r]):
         print("\n" + "\n".join(notes))

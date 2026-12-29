@@ -1,4 +1,4 @@
-"""`koi get roles|edit|reset|diff` (T-088): per project, no real editor, traversal rejected."""
+"""`koi get roles`, `koi describe role` and `koi role edit|reset` (T-088): per project, no real editor, traversal rejected."""
 import subprocess
 
 import pytest

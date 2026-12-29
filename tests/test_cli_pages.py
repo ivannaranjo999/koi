@@ -1,5 +1,5 @@
 """The commands that replace the old dashboard pages (T-476), run without a terminal, an editor, or a host:
-`get workflow --yaml|set`, `role show|set`, `get runs`, `describe project|release`."""
+`get workflow -o yaml`, `workflow set`, `get role`, `role set`, `get runs`, `describe project`, `get release`."""
 import io
 import json
 import sys
