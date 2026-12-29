@@ -45,7 +45,7 @@ With `models.quality_bias: quality` every medium build runs on the strongest mod
 
 Agents decide by themselves and write down why. An agent stops with a question only when a person must decide: money, security, legal, privacy, irreversible or public actions. Only that ticket goes to Needs you (`needs_human`, one notification, no timeout); all other tickets go on. Any other question of an agent goes back to planning, not to you.
 
-**How to answer:** write in the card in **Needs you** or on the ticket ([dashboard.md](dashboard.md)), or run `koi retry T-123 --note "yes, delete it"`. The ticket goes on and the next agent reads your answer as a note. If it asked several questions, answer all of them in one note. Without a note `koi retry` tells the agent nothing, and it will usually ask again. `koi get todo` lists the questions with the command.
+**How to answer:** write in the card in **Needs you** or on the ticket ([dashboard.md](dashboard.md)), or run `koi answer T-123 "yes, delete it"`. The ticket goes on and the next agent reads your answer as a note. If it asked several questions, answer all of them in one text. `koi retry` without a note tells the agent nothing, and it will usually ask again. `koi get todo` lists the questions with the command.
 
 ## Idle jobs
 
@@ -154,16 +154,16 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
 - **The question** has an id (`G1`, `G2`, …). koi records it once, also after a restart, and it has no timeout.
 - **Answering it:** in the terminal (also in kAI):
   - `koi get todo` lists open gates first; `koi describe todo T-12 G1` prints the checklist, the branch and the paths of the latest screenshots, with "12 of 72 pictures" when koi did not keep them all.
-  - `koi todo done T-12 G1` says OK: the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
-  - `koi todo answer T-12 G1 "make the title smaller"` sends it back to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
+  - `koi approve T-12 G1` says OK: the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
+  - `koi answer T-12 "make the title smaller"` sends it back to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
   - A running koi acts on the decision at its next tick. `koi describe` shows `waits for your OK since …`; `koi status` and `koi get tickets` show `! OK` and `! you: OK`.
-- `koi edit T-12 --status done` refuses while a gate is open: they would skip the gate and the merge.
+- `koi set T-12 status=done` refuses while a gate is open: they would skip the gate and the merge.
 - **What an OK covers:** the work you saw. If an agent works on the ticket again later (a merge conflict or a failed check sent back), koi compares the ticket's own changes at your OK with those now; what only came in from the work branch does not count.
   - The OK stays, and the ticket goes on by itself, when nothing differs or only tests and docs do. Tests are known by their folder (`tests/`, `__tests__/`, …) or name (`test_*`, `*.spec.*`, …). Docs are prose files in the top `docs/` folder, READMEs and changelogs, and files such as `CONTRIBUTING.md` at the root. `koi describe T-12` and the ticket's log say that the OK was kept and why.
   - koi asks again after any other change: a UI file (also a page inside `docs/`), other code, prose elsewhere (it may be a page or a prompt), or when it cannot compare (for example with git before 2.38, or an OK from before this version). The new question says in one line what changed since your last OK.
   - If you answered with a change instead of an OK, koi always asks again after the fix.
   - A conflict solved by koi's conflict resolver does not ask again by itself.
-- Moving the ticket by hand to another stage (`koi edit T-12 --status S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
+- Moving the ticket by hand to another stage (`koi set T-12 status=S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
 - Hotfix tickets wait at the gate too. Agents cannot give the OK.
 - The stage has no agent, so `roles`, `tool`, `command`, `mcp` and `skills` are errors there. `ready_to_merge` and the statuses koi uses itself cannot be approve stages.
 - The question is in the ticket's front matter (`gate`). `kind: human` is different: a column without a question, which you move the ticket out of yourself.

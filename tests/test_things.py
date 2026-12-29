@@ -117,7 +117,8 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
     assert "did you mean: koi status" in refused(capsys, "stauts")
 
 
-@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"]])
+@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"],
+                                  ["edit", "T-3"], ["drop", "T-3"], ["undrop", "T-3"], ["todo"], ["todo", "done", "T-3", "A1"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
@@ -153,7 +154,7 @@ def test_runs(proj, capsys):
 # ------------------------------------------------------------------ what koi reports
 def test_todo(proj, capsys):
     row = json.loads(koi(capsys, "get", "todo", "-o", "json"))[0]
-    assert (row["kind"], row["ticket"], row["id"], row["command"]) == ("action", "T-3", "A1", "koi todo done T-3 A1")
+    assert (row["kind"], row["ticket"], row["id"], row["command"]) == ("action", "T-3", "A1", "koi approve T-3 A1")
     assert yaml.safe_load(koi(capsys, "get", "todo", "-o", "yaml"))[0] == row
     assert koi(capsys, "get", "todo", "-o", "id") == "T-3 A1\n"  # what describe takes
     assert "They wait" in koi(capsys, "get", "todo", "-v")
@@ -162,8 +163,6 @@ def test_todo(proj, capsys):
 
 
 def test_a_group_without_a_verb_says_what_it_can_do(proj, capsys):
-    out = koi(capsys, "todo")
-    assert "koi get todo" in out and all(f"\n  {v} " in out for v in ("done", "apply", "answer"))
     out = koi(capsys, "job")
     assert "koi get jobs" in out and "koi job run NAME" in out
 
@@ -248,21 +247,22 @@ def test_get_and_describe_only_read(proj, capsys, monkeypatch, command):
 def test_a_new_thing_needs_one_entry(proj, capsys, monkeypatch):
     fish = table.Thing("fish", "fishes", "The fish in the pond", short=("f",), verbs={
         "get": table.Entry("List the fish.", "fake_fish:show", examples=("koi get fishes",)),
-        "create": table.Entry("Add a fish.", "fake_fish:show", examples=("koi create fish",), in_kai=False,
+        "edit": table.Entry("Feed a fish.", "fake_fish:show", examples=("koi edit fish",), in_kai=False,
                               args=lambda s: s.add_argument("name"))})
     seen = []
     monkeypatch.setitem(sys.modules, "fake_fish", type("M", (), {"show": staticmethod(lambda a: seen.append((a.cmd, a.thing)) or 0)}))
-    assert "create" not in table.verbs()
+    assert "edit" not in table.verbs()
     monkeypatch.setattr(work, "THINGS", (*work.THINGS, fish))
     assert "The fish in the pond" in koi(capsys, "get")
     koi(capsys, "get", "f")
-    koi(capsys, "create", "fish", "Koi")
-    assert seen == [("get", "fish"), ("create", "fish")]
-    assert "\n  create " in cli_help.top_help() and "create" in cli_help.command_names()
-    assert refused(capsys, "create", "T-3") == "koi: 'create' does not work for a ticket; use: koi get tickets, koi describe ticket\n"
-    assert inside.works_here(cli.parse(["get", "fish"])) and not inside.works_here(cli.parse(["create", "fish", "x"]))
+    koi(capsys, "edit", "fish", "Koi")
+    assert seen == [("get", "fish"), ("edit", "fish")]
+    assert "\n  edit " in cli_help.top_help() and "edit" in cli_help.command_names()
+    assert refused(capsys, "edit", "T-3") == ("koi: 'edit' does not work for a ticket; use: koi get tickets, koi describe ticket, "
+                                             "koi create ticket, koi set ticket, koi delete ticket\n")
+    assert inside.works_here(cli.parse(["get", "fish"])) and not inside.works_here(cli.parse(["edit", "fish", "x"]))
     rules = permissions.allow_rules(["demo"])
-    assert "Bash(koi get:*)" in rules and not [r for r in rules if "create" in r]
+    assert "Bash(koi get:*)" in rules and not [r for r in rules if "edit" in r]
 
 
 def test_kai_may_look_at_everything_and_nothing_else_is_new():

@@ -1,4 +1,4 @@
-"""`koi drop` and `koi undrop`: say that a ticket will not be done, and take it back."""
+"""`koi delete ticket`: say that a ticket will not be done. `koi set T-3 status=backlog` takes it back (`ticket_set`)."""
 from __future__ import annotations
 
 import sys
@@ -13,20 +13,23 @@ def _fail(why) -> int:
     return 1
 
 
-def cmd_drop(args) -> int:
+def delete_ticket(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    tid = cli._pick_ticket(args, board, "drop", skip=CLOSED)
+    tid = cli._pick_ticket(args, board, "delete ticket", skip=CLOSED)
     if tid is None:
         return 1
     t = board.get(tid)
     if why := dropped.refusal(t):
         return _fail(why)
+    reason, parts = getattr(args, "reason", None), getattr(args, "parts", None)  # absent when `koi set ticket` asked
+    if getattr(args, "dry_run", False):
+        print(drop_ops.preview(board, t.id, parts))
+        return 0
     asks = prompt.interactive(args)
-    reason, parts = getattr(args, "reason", None), getattr(args, "parts", None)
     if not (reason or "").strip():
         if not asks:
-            cli._missing("drop", "--reason")
+            cli._missing("delete ticket", "--reason")
         reason = prompt.ask(f"Why will {t.id} “{t.title}” not be done?")
         if not reason:
             return _fail("nothing changed: a reason is needed")
@@ -41,29 +44,4 @@ def cmd_drop(args) -> int:
     except ValueError as e:
         return _fail(e)
     print(msg + next((s for i in ids if (s := tickets._stops(cfg, board, i))), ""))
-    return 0
-
-
-def cmd_undrop(args) -> int:
-    store, board = cli._stores(cli._cfg(args))
-    if not args.id and not any(t.status == dropped.DROPPED for t in board.tickets()):
-        print("no dropped tickets")
-        return 1
-    tid = cli._pick_ticket(args, board, "undrop", skip=[s for s in board.statuses if s != dropped.DROPPED])
-    if tid is None:
-        return 1
-    try:
-        print(drop_ops.undrop(store, board, tid))
-    except ValueError as e:
-        return _fail(e)
-    return 0
-
-
-def without(board, tid: str, others: str) -> int:
-    """`koi edit T-5 --without T-3`."""
-    for other in [i for i in others.split(",") if i.strip()]:
-        try:
-            print(drop_ops.without(board, tid, other))
-        except ValueError as e:
-            return _fail(e)
     return 0

@@ -60,7 +60,7 @@ def _get_todo(s: argparse.ArgumentParser) -> None:
     output.add_option(s)
 
 
-def _describe_todo(s: argparse.ArgumentParser) -> None:
+def _todo_item(s: argparse.ArgumentParser) -> None:
     s.add_argument("id", metavar="TICKET", help="ticket id, or DATA, DEPLOY, RULES, TESTS or TOOLS")
     s.add_argument("action_id", nargs="?", metavar="ITEM",
                    help="item id such as A1, a gate G1, a deploy environment or a rule name")
@@ -74,8 +74,13 @@ THINGS = (
         "describe": Entry("One item in full: an action (T-3 A1), an approval gate (T-3 G1), data for agents (DATA A1), a "
                           "failed fetch (DATA F-NAME), a failed deploy (DEPLOY dev), a proposed house rule (RULES NAME), "
                           "failing tests on the git host (TESTS host) or a failed tool update (TOOLS update).",
-                          "koi.commands.todo_cmd:describe_todo", args=_describe_todo,
+                          "koi.commands.todo_cmd:describe_todo", args=_todo_item,
                           examples=("koi describe todo T-3 A1",)),
+        "delete": Entry("Take one item off the list without doing it: an action you did or do not want (T-3 A1; no setting is "
+                        "written), data (DATA A1, never asked again), a failed fetch, deploy or tool update, failing tests, or "
+                        "a proposed house rule (RULES NAME, never asked again).",
+                        "koi.commands.todo_cmd:delete_todo", args=_todo_item,
+                        examples=("koi delete todo T-3 A1", "koi delete todo DEPLOY dev")),
     }),
     Thing("usage", "usage", "Your Claude subscription usage, and how many agents koi runs because of it", verbs={
         "get": Entry("Your Claude subscription usage (free).", "koi.commands.reports:get_usage", args=_get_usage,

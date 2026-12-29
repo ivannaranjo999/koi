@@ -50,39 +50,39 @@ def test_show_lists_numbered_paths(proj, capsys):
 
 
 def test_apply_all(proj):
-    assert koi("todo", "apply", "DATA", "A1", "--yes") == 0
+    assert koi("approve", "DATA", "A1", "--yes") == 0
     assert mounts() == ["data", "uploads"]
-    assert koi("todo", "apply", "DATA", "A1", "--yes") == 1  # answered
+    assert koi("approve", "DATA", "A1", "--yes") == 1  # answered
 
 
 @pytest.mark.parametrize("only, want", [("2", ["uploads"]), ("1,2", ["data", "uploads"]), ("none", [])])
 def test_apply_only(proj, only, want):
-    assert koi("todo", "apply", "DATA", "A1", "--only", only, "-y") == 0
+    assert koi("approve", "DATA", "A1", "--only", only, "-y") == 0
     assert mounts() == want
 
 
 @pytest.mark.parametrize("only", ["3", "0", "x", ""])
 def test_bad_only_changes_nothing(proj, only, capsys):
-    assert koi("todo", "apply", "DATA", "A1", "--only", only, "-y") == 1
+    assert koi("approve", "DATA", "A1", "--only", only, "-y") == 1
     assert "--only takes numbers" in capsys.readouterr().err and mounts() is None
 
 
 def test_apply_asks_first(proj, monkeypatch):
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: False)
-    assert koi("todo", "apply", "DATA", "R1") == 1 and mounts() is None
+    assert koi("approve", "DATA", "R1") == 1 and mounts() is None
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: True)
-    assert koi("todo", "apply", "DATA", "R1") == 0 and mounts() == ["extra"]
+    assert koi("approve", "DATA", "R1") == 0 and mounts() == ["extra"]
 
 
 def test_done_skips(proj, capsys):
-    assert koi("todo", "done", "DATA", "A1") == 0 and koi("todo", "done", "DATA", "R1") == 0
+    assert koi("delete", "todo", "DATA", "A1") == 0 and koi("delete", "todo", "DATA", "R1") == 0
     capsys.readouterr()
     assert koi("get", "todo") == 0 and "Nothing to do" in capsys.readouterr().err
     assert mounts() is None
 
 
 def test_unknown_item_and_missing_ids(proj, capsys):
-    assert koi("todo", "done", "DATA", "R7") == 1 and "R7" in capsys.readouterr().err
+    assert koi("delete", "todo", "DATA", "R7") == 1 and "R7" in capsys.readouterr().err
     assert koi("describe", "todo", "T-404", "A1") == 1
     with pytest.raises(SystemExit):
         koi("describe", "todo")

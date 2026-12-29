@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from koi import ci_results, data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, times
+from koi import ci_results, data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
 from koi import dropped, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
@@ -87,7 +87,7 @@ def asked(reason: str) -> list[str]:
 
 
 def wants_answer(reason: str) -> bool:
-    """An agent asked something: a retry without a note would only make it ask again."""
+    """An agent asked something: a retry without an answer would only make it ask again."""
     return reason == NO_REASON or bool(_ASKED.match(reason) or _DECISION.match(reason))
 
 
@@ -106,7 +106,12 @@ def _listed_otherwise(t) -> bool:
 
 def done_command(tid: str) -> str:
     """The command that marks a ticket done by hand."""
-    return f"koi edit {tid} --status done"
+    return f"koi set {tid} status=done"
+
+
+def answer_command(tid: str) -> str:
+    """The command that answers what an agent asked."""
+    return f'koi answer {tid} "your answer"'
 
 
 def finishes(n: Need) -> bool:
@@ -121,7 +126,7 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     if t.meta.get("return_to") == "done":  # merged already: working on it again would be wrong
         return done_command(t.id)
     if wants_answer(reason):
-        return f'{retry} --note "your answer"'
+        return answer_command(t.id)
     if cfg is not None and store is not None and reason.startswith("ticket budget of $"):
         cap = int(store.cost_for_ticket(t.id) + cfg.billing.per_ticket_usd) + 1
         return f"koi config set billing.per_ticket_usd {cap} && {retry}"
@@ -135,7 +140,7 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
 def button_does_it(n: Need) -> bool:
     """A hold the dashboard's Retry, Answer or Done deals with: the command of `hold_command` adds nothing."""
     retry = f"koi retry {n.ticket}"
-    return n.command in (retry, f'{retry} --note "your answer"', done_command(n.ticket))
+    return n.command in (retry, answer_command(n.ticket), done_command(n.ticket))
 
 
 def hold(t, cfg=None, store=None) -> Need | None:
@@ -157,7 +162,7 @@ def open_actions(t) -> list[dict]:
 
 
 def _action(t, a: dict) -> Need:
-    return Need("action", t.id, str(a["id"]), _line(a.get("what")), f"koi todo done {t.id} {a['id']}", t.title,
+    return Need("action", t.id, str(a["id"]), _line(a.get("what")), human_actions.command(t.id, a), t.title,
                 a.get("blocking") is True, obj=t, raw=a)
 
 
@@ -180,13 +185,13 @@ def dropped_deps(cfg, tickets) -> list[Need]:
                     status[dep] = ""
         for dep in dropped.blockers(t, status):
             text = dropped.depends_text([dep])
-            out.append(Need("dropped", t.id, dep, text, f"koi edit {t.id} --without {dep}", t.title, True, obj=t,
+            out.append(Need("dropped", t.id, dep, text, f"koi set {t.id} without={dep}", t.title, True, obj=t,
                             raw={"reason": text}))
     return out
 
 
 def _system(kind: str, title: str, ticket: str, item: dict) -> Need:
-    return Need(kind, ticket, str(item["id"]), _line(item.get("what")), _line(item.get("how")), title, raw=item)
+    return Need(kind, ticket, str(item["id"]), _line(item.get("what")), _line(item.get("command") or item.get("how")), title, raw=item)
 
 
 def _rule(p: dict) -> Need:
@@ -196,7 +201,7 @@ def _rule(p: dict) -> Need:
 
 _TODO = {"gate": "look at the result, then approve it or say what to change",
          "action": "do the step, then mark it done",
-         "dropped": "go on without it, undrop it, or drop this ticket too",
+         "dropped": "go on without it, put it back, or drop this ticket too",
          "deploy": "try the deploy again, or dismiss it",
          "tools": "read why it failed, then dismiss it",
          "data": "allow or skip the data",
@@ -220,6 +225,11 @@ def todo(n: Need) -> str:
     if wants_answer(n.raw["reason"]):
         return "answer the agents"
     return "retry; add a note when something should change"
+
+
+def item_text(n: Need) -> str:
+    """What one item is, in one line for a terminal."""
+    return textfmt.plain(times.localize(n.text))
 
 
 def impact_line(n: Need) -> str:

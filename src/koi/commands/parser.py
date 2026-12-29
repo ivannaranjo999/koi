@@ -11,16 +11,15 @@ import argparse
 import textwrap
 from pathlib import Path
 from koi import __version__
-from koi.board import STATUSES
 from koi import cli
-from koi.commands import chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
+from koi.commands import answer_cmd, chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
-from koi.things import parse
+from koi.things import parse, work
 from koi.commands.argsets import (
     _args_brain,
     _args_ci_check, _args_config,
+    _args_approve,
     _args_doctor,
-    _args_drop,
     _args_image,
     _args_init, _args_tool,
     _args_jobs,
@@ -28,8 +27,6 @@ from koi.commands.argsets import (
     _args_service,
     _args_skills,
     _args_logs, _args_status, _args_system_tool,
-    _args_todo,
-    _args_undrop,
     _args_uninstall,
     _args_workflow,
     _BRAIN_DESC,
@@ -80,37 +77,16 @@ def _build_parser() -> argparse.ArgumentParser:
                      "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
     s.set_defaults(fn=chat_cmd.cmd_chat)
 
-    s = add("idea", "give the team an idea; the builder takes it from there",
+    s = add("idea", "give the team an idea; the builder takes it from there (the same as koi create ticket)",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
                    "koi idea \"New icons\" --ready --role uiux (already planned). " + cli.HINT)
-    s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
-    s.add_argument("--details", help="more text for the builder")
-    s.add_argument("--details-file", dest="body_file", metavar="FILE", help="read the ticket body from FILE")
-    s.add_argument("-P", "--priority", type=int, default=3, help="1 (most urgent) to 5; default 3")
-    s.add_argument("--bug", action="store_true", help="a bug: released on its own as a hotfix when done")
-    s.add_argument("--ready", action="store_true", help="already planned: it is built, never split")
-    s.add_argument("--role", default="auto", help="--ready: who builds it (default: koi decides)")
-    s.add_argument("--depends", metavar="IDS", help="comma-separated ticket ids it must wait for")
-    s.add_argument("--hotfix", action="store_true",
-                   help="hotfix lane: branch from the release branch, merge there and release a patch")
+    work.idea_args(s)
     s.set_defaults(fn=tickets.cmd_idea)
 
     parse.add_verbs(add, cli._KoiParser, cli._SUBS)
 
     _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
                    epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --events -n 50. " + cli.HINT))
-
-    s = add("edit", "change a ticket's priority, kind, title or status",
-            epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "
-                   "koi edit T-12 --title \"Shorter title\". Without a flag, in a terminal, koi asks for the status.")
-    s.add_argument("id", nargs="?")
-    s.add_argument("-P", "--priority", type=int, help="1 (most urgent) to 5; only while the ticket is backlog or planned")
-    s.add_argument("--kind", choices=["feature", "bug", "chore"])
-    s.add_argument("--title")
-    s.add_argument("--without", metavar="IDS", help="no longer wait for these tickets, e.g. one that was dropped")
-    s.add_argument("--status", metavar="STATUS",
-                   help="move it: " + ", ".join(STATUSES))
-    s.set_defaults(fn=tickets.cmd_edit)
 
     s = add("retry", "send a ticket back to work (after Needs you)", epilog=cli.HINT)
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
@@ -127,21 +103,21 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause and the wait after an AI service outage")
     s.set_defaults(fn=tickets.cmd_resume)
 
-    _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
-                   epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
-                          "`koi get tickets -s dropped` lists dropped tickets. " + cli.HINT))
-    _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))
+    s = add("approve", "say yes to what waits for your OK: a gate, an action, data for agents, a house rule",
+            epilog="Examples: koi approve T-12 | koi approve T-12 G1 (an approval gate: the work goes on) | koi approve T-12 A1 "
+                   "(an action is done; when it asks for a setting, koi shows it, asks and writes it) | koi approve DATA A1 --only 1,3 | "
+                   "koi approve RULES NAME (adds the rule). Look first: koi describe todo T-12 G1. Not a yes: "
+                   "koi answer T-12 \"what to change\" sends the work back, koi delete todo T-12 A1 only takes a row off the list.")
+    _args_approve(s)
+    parse.project_option(s)
 
-    s = add("todo", "answer what waits for you (koi get todo lists it): done, apply, answer",
-            epilog="Examples: koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
-                   "Approval gates: koi todo done T-12 G1 (OK) | koi todo answer T-12 G1 \"smaller title\" (send back). "
-                   "Data for agents: koi todo apply DATA A1 --only 1,3 | koi todo done DATA R2 (skip, never asked again). "
-                   "A failed deploy or fetch: koi todo done DEPLOY dev | koi todo done DATA F-NAME (dismiss); again: "
-                   "koi job run deploy-dev, koi job run data-NAME. A house rule an agent proposes: koi todo apply RULES NAME "
-                   "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
-                   "Look at one first: koi describe todo T-12 A1. A ticket an agent or koi handed to you is listed with the "
-                   "reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
-    _args_todo(s)
+    s = add("answer", "answer an agent's question, or say what to change on work that waits for your OK",
+            epilog="Examples: koi answer T-12 \"use the blue one\" | koi answer T-12 \"make the title smaller\". "
+                   "Without a text koi asks for it, in a terminal.")
+    s.add_argument("id", metavar="TICKET", help="the ticket that waits")
+    s.add_argument("text", nargs="*", help="what the agent gets to read")
+    parse.project_option(s)
+    s.set_defaults(fn=answer_cmd.cmd_answer)
 
     # ---------------------------------------------------------------- management
     s = add("project", "create a project from an idea, or add a repository",

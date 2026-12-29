@@ -40,24 +40,24 @@ def test_invalid_refused_and_untouched(cfg, monkeypatch, capsys):
                 {"scope": "secret_shared", "key": "ANTHROPIC_API_KEY", "value": "x"}):
         board, t = setup(cfg, monkeypatch, bad)
         before = paths.project_config("proj").read_text()
-        assert cli.main(["todo", "apply", t.id, "A1", "--yes"]) == 1
+        assert cli.main(["approve", t.id, "A1", "--yes"]) == 1
         assert paths.project_config("proj").read_text() == before
         assert board.get(t.id).human_actions[0]["status"] == "open"
         assert not human_actions.can_apply(board.get(t.id).human_actions[0])
     board, t = setup(cfg, monkeypatch, GOOD)
     before = paths.project_config("proj").read_text()
-    assert cli.main(["todo", "apply", t.id, "A2", "--yes"]) == 1  # no setting
-    assert cli.main(["todo", "apply", t.id, "A9", "--yes"]) == 1
+    assert cli.main(["approve", t.id, "A2", "--yes"]) == 0  # no setting: only marked done
+    assert cli.main(["approve", t.id, "A9", "--yes"]) == 1
     assert paths.project_config("proj").read_text() == before
 
 
 def test_cli_confirmation(cfg, monkeypatch):
     board, t = setup(cfg, monkeypatch, GOOD)
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: False)
-    assert cli.main(["todo", "apply", t.id, "A1"]) == 1
+    assert cli.main(["approve", t.id, "A1"]) == 1
     assert board.get(t.id).human_actions[0]["status"] == "open"
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: True)
-    assert cli.main(["todo", "apply", t.id, "A1"]) == 0
+    assert cli.main(["approve", t.id, "A1"]) == 0
     assert conf()["git"]["work_branch"] == "koi/dev"
 
 

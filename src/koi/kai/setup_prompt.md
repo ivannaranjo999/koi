@@ -23,7 +23,7 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
   before and after from `koi -p {{name}} workflow preset design --dry-run`, and after the human's yes run
   `koi -p {{name}} workflow preset design`.
 - Data: `koi -p {{name}} describe todo DATA A1` lists data koi found, if any. After the human chose:
-  `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
+  `koi -p {{name}} approve DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} delete todo DATA A1` (none).
 - Data on another machine: only if the human asks. The sources are in `data.remote`; koi fetches them on their computer and
   gives each agent run a copy. Propose a command that exports only what agents need (the data may be personal).
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.

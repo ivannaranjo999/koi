@@ -19,8 +19,8 @@ BLOCKING = {"id": "A1", "what": "Add the API key", "blocking": True, "status": "
 OLD = [{"id": "Q1", "text": "Port?", "default": "", "kind": "wait", "status": "open", "asked": "2026-12-01 10:00"}]  # by an older koi
 # name: (reason, return_to, extra front matter, item id, command, status after it)
 REASONS = {
-    "question": ("uiux has questions: Which logo?; Dark or light?", None, {}, "", 'koi retry {t} --note "your answer"', "in_progress"),
-    "decision": ("builder needs a decision", None, {}, "", 'koi retry {t} --note "your answer"', "in_progress"),
+    "question": ("uiux has questions: Which logo?; Dark or light?", None, {}, "", 'koi answer {t} "your answer"', "in_progress"),
+    "decision": ("builder needs a decision", None, {}, "", 'koi answer {t} "your answer"', "in_progress"),
     "failed too often": ("programmer failed 3 times; last: exit 1", None, {}, "", "koi retry {t}", "in_progress"),
     "re-planned": ("tests fail (already re-planned 2x)", "review", {}, "", "koi retry {t}", "review"),
     "conflict": ("conflicts in a.py; resolver budget 3 of 3 spent", "ready_to_merge", {"branch": "koi/x"}, "",
@@ -31,10 +31,10 @@ REASONS = {
     "check timeout": ("the full check timed out 3 times (limit 20 min, git.check_timeout_min): a test may hang", None, {}, "",
                       "koi retry {t}", "in_progress"),
     "blocking action": ("blocking human action open: Add the API key", "done", {"human_actions": [BLOCKING]}, "A1",
-                        "koi todo done {t} A1", "done"),
-    "merged, nothing open": ("blocking human action open: Add the API key", "done", {}, "", "koi edit {t} --status done", "done"),
+                        "koi approve {t} A1", "done"),
+    "merged, nothing open": ("blocking human action open: Add the API key", "done", {}, "", "koi set {t} status=done", "done"),
     "planner question": ("planner has questions: Port?", "backlog", {"questions": OLD}, "",
-                         'koi retry {t} --note "your answer"', "backlog"),
+                         'koi answer {t} "your answer"', "backlog"),
 }
 
 
@@ -150,7 +150,7 @@ def test_a_dropped_ticket_asks_for_nothing():
 
 def test_json_flag_is_gone(cfg7):
     with pytest.raises(SystemExit) as e:
-        koi("todo", "done", "T-1", "A1", "--json")
+        koi("approve", "T-1", "A1", "--json")
     assert e.value.code == 2
 
 

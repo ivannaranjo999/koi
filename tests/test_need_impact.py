@@ -164,7 +164,7 @@ def test_wordings(impact, brief, detail):
 
 
 @pytest.mark.parametrize("command,reason,want", [
-    ("koi edit T-1 --status done", "x", "mark it done"), ("koi config set a.b 2 && koi retry T-1", "x", "raise the limit"),
+    ("koi set T-1 status=done", "x", "mark it done"), ("koi config set a.b 2 && koi retry T-1", "x", "raise the limit"),
     ("koi retry T-1 --to in_progress", "x", "built again"), ("koi retry T-1", "uiux has questions: a", "answer the agents"),
     ("koi retry T-1", "exit 1", "retry; add a note")])
 def test_todo_of_a_hold(command, reason, want):

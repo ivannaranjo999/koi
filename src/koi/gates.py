@@ -73,7 +73,7 @@ def answer(board: Board, tid: str, text: str, gid: str | None = None) -> str:
     t, g = waiting(board, tid, gid)
     text = (text or "").strip()
     if not text:
-        raise ValueError(f"say what to change on {t.id} (to say OK: koi todo done {t.id} {g['id']})")
+        raise ValueError(f"say what to change on {t.id} (to say OK: {commands(t, g)[0]})")
     message = f"{g['id']} answered: {' '.join(text.split())}"
     board.update(t.id, log=f"human: {message}", gate={**g, "state": "answered", "text": text})
     return f"{t.id}: {message}"
@@ -81,7 +81,7 @@ def answer(board: Board, tid: str, text: str, gid: str | None = None) -> str:
 
 def commands(t: Ticket, g: dict) -> tuple[str, str]:
     """(say OK, send it back) as `koi` commands."""
-    return f"koi todo done {t.id} {g['id']}", f'koi todo answer {t.id} {g["id"]} "what to change"'
+    return f"koi approve {t.id} {g['id']}", f'koi answer {t.id} "what to change"'
 
 
 def describe(t: Ticket) -> str:

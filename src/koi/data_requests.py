@@ -169,6 +169,11 @@ def add_requests(cfg, store, ticket_id: str, role: str, measured: list[dict[str,
 
 
 # ------------------------------------------------------------------ Needs you
+def commands(item_id: str) -> tuple[str, str]:
+    """(allow, skip) as commands."""
+    return f"koi approve {TICKET} {item_id}", f"koi delete todo {TICKET} {item_id}"
+
+
 def items(cfg, state: dict) -> list[dict[str, Any]]:
     """Open rows for Needs you, shaped like human actions plus `kind` and `paths`. Never blocking."""
     out = []
@@ -177,15 +182,15 @@ def items(cfg, state: dict) -> list[dict[str, Any]]:
         out.append({"ticket": TICKET, "id": PROPOSAL, "kind": "proposal", "blocking": False, "status": "open",
                     "what": f"Choose data for agents ({n} path{'s' if n > 1 else ''} found)",
                     "why": "this project seems to use this data; agents work without it until you choose",
-                    "how": f"koi describe todo {TICKET} {PROPOSAL}, then koi todo apply {TICKET} {PROPOSAL} [--only 1,3] "
-                           f"or koi todo done {TICKET} {PROPOSAL} (never ask again)",
+                    "how": f"koi describe todo {TICKET} {PROPOSAL}, then {commands(PROPOSAL)[0]} [--only 1,3] "
+                           f"or {commands(PROPOSAL)[1]} (never ask again)", "command": commands(PROPOSAL)[0],
                     "paths": state["proposal"]})
     for r in state["requests"]:
         if r["status"] == "open":
             out.append({"ticket": TICKET, "id": r["id"], "kind": "request", "blocking": False, "status": "open",
                         "what": f"Allow agents to use {r['path']} ({textfmt.size_text(r['size'])})?",
                         "why": f"{r['ticket']} {r['role']}: {r['why'] or 'no reason given'}",
-                        "how": f"koi todo apply {TICKET} {r['id']} (allow) or koi todo done {TICKET} {r['id']} (skip)",
+                        "how": "{} (allow) or {} (skip)".format(*commands(r["id"])), "command": commands(r["id"])[0],
                         "paths": [{"path": r["path"], "size": r["size"], "source": f"{r['ticket']} {r['role']}"}]})
     return out
 
@@ -327,7 +332,7 @@ def due_notice(cfg, state: dict, today: str) -> str | None:
     state["last_notified"] = today
     lines = [f"- {i['id']} {i['what']}" + (f" {i['why']}" if i["kind"] == "request" else "") for i in new]
     return ("data for agents, your choice (nothing waits for it):\n" + "\n".join(lines)
-            + f"\nAnswer with `koi todo apply {TICKET} ID` (allow) or `koi todo done {TICKET} ID` (skip).")
+            + "\nAnswer with `{}` (allow) or `{}` (skip).".format(*commands("ID")))
 
 
 def take_notice(cfg, store, today: str) -> str | None:

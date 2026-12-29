@@ -123,35 +123,35 @@ def test_ls_queue(proj, capsys):
     assert "No queue yet" in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ edit (was move and done, plus priority/kind/title)
-def test_edit_priority_kind_title(proj, capsys):
+# ------------------------------------------------------------------ set ticket
+def test_set_priority_kind_title(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "t1", "-P", "1", "--kind", "bug", "--title", "  New   title ") == 0
+    assert koi("set", "t1", "priority=1", "kind=bug", "title=  New   title ") == 0
     t = board(proj).get("T-1")
     assert (t.priority, t.kind, t.title) == (1, "bug", "New title")
     out = capsys.readouterr().out
     assert "T-1 title: New title" in out and "T-1 priority 1 (urgent)" in out and "T-1 marked as bug" in out
 
 
-def test_edit_priority_only_before_work_starts(proj, capsys):
+def test_set_priority_only_before_work_starts(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "T-3", "-P", "1") == 1
+    assert koi("set", "T-3", "priority=1") == 1
     assert "priority can only change while a ticket is backlog or planned" in capsys.readouterr().err
     assert board(proj).get("T-3").priority == 2
 
 
-def test_edit_status_and_done(proj, capsys):
+def test_set_status_and_done(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "1", "--status", "paused") == 0
+    assert koi("set", "1", "status=paused") == 0
     assert board(proj).get("T-1").status == "paused"
-    assert koi("edit", "2", "--status", "done") == 0
+    assert koi("set", "2", "status=done") == 0
     assert board(proj).get("T-2").status == "done"
 
 
-def test_edit_bad_input_is_a_usage_error(proj, capsys):
+def test_set_bad_input_is_a_usage_error(proj, capsys):
     _tickets(proj)
-    for argv, msg in ((["edit", "1"], "say what to change"), (["edit", "1", "--status", "bogus"], "invalid status: 'bogus'"),
-                      (["edit", "1", "-P", "9"], "from 1 (most urgent) to 5")):
+    for argv, msg in ((["set", "1"], "say what to change"), (["set", "1", "status=bogus"], "invalid status: 'bogus'"),
+                      (["set", "1", "priority=9"], "from 1 (most urgent) to 5")):
         with pytest.raises(SystemExit) as e:
             koi(*argv)
         assert e.value.code == 2
@@ -166,8 +166,8 @@ def _with_action(proj):
     return t.id
 
 
-@pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["todo", "resolve", "T-1", "A1"]])
-def test_todo_done_and_its_long_form(proj, argv, capsys):
+@pytest.mark.parametrize("argv", [["approve", "T-1", "A1"], ["delete", "todo", "T-1", "A1"]])
+def test_an_action_leaves_the_list(proj, argv, capsys):
     _with_action(proj)
     assert koi("get", "todo") == 0
     assert ["T-1", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
@@ -237,9 +237,9 @@ def test_group_usage_error_lists_the_short_verbs(capsys):
     assert "More: koi skill -h" in err
 
 
-def test_todo_done_without_ids_is_a_usage_error(proj, capsys):
+def test_delete_todo_without_an_item_is_a_usage_error(proj, capsys):
     with pytest.raises(SystemExit) as e:
-        koi("todo", "done")
+        koi("delete", "todo", "T-1")
     assert e.value.code == 2
     err = capsys.readouterr().err
-    assert "the following arguments are required: ticket, action id" in err and "usage: koi todo" in err
+    assert "the following arguments are required: ticket, item id" in err and "usage: koi delete todo" in err

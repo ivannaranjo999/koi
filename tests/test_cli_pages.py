@@ -193,7 +193,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 
 # ------------------------------------------------------------------ the whole table
 @pytest.mark.parametrize("command", """get config|get config tick_seconds|config set tick_seconds 5|config unset tick_seconds
-config set runner.mounts []|get skills|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
+config set runner.mounts []|get skills|skill assign tester --clear|approve DATA A1|delete todo DATA A1|dash --lan|dash --no-lan
 dash pair|get devices|dash revoke x|get workflow|workflow preset default|workflow edit --stage in_progress --tool codex
 get roles|describe role tester|role reset tester|get mcp|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
 mcp assign in_progress x --approve|mcp test x|describe mcp x|get models|describe cost|get digest|release|get jobs|describe job selfcheck

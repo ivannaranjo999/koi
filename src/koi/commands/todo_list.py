@@ -53,6 +53,6 @@ def _show_actions(rows: list[needs.Need], verbose: bool) -> None:
     else:
         print(textfmt.table(["TICKET", "ACTION", "BLOCKS", "WHAT"],
                             [(n.ticket, n.id, n.impact.short, times.localize(n.raw.get("what", ""))) for n in rows], flex=3))
-    print("\nDetails: koi get todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
-    if any(n.kind == "rule" for n in rows):  # "done" would be misleading for these
-        print("House rules (RULES): koi todo apply RULES NAME accepts one, koi todo done RULES NAME dismisses it.", file=sys.stderr)
+    print("\nDetails: koi get todo -v. Done: koi approve TICKET ACTION. Only take it off the list: koi delete todo TICKET ACTION.", file=sys.stderr)
+    if any(n.kind == "rule" for n in rows):  # "Done" would be misleading for these
+        print("House rules (RULES): koi approve RULES NAME accepts one, koi delete todo RULES NAME dismisses it.", file=sys.stderr)
