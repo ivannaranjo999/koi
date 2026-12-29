@@ -92,7 +92,7 @@ function pondHome(move){
     f.k = k * (.9 + fishSeed(f.hash, 2) * .2);
     f.bounds = fishBounds(room, f.k);
     f.beside = room[0] > 0;
-    if (!move && !f.fresh && (f.entering || fishInside(f, f.bounds))) return;
+    if (!move && !f.fresh && (f.entering ? fishInside(f, fishDoor(f.bounds, f.fromLeft)) : fishInside(f, f.bounds))) return;
     Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   });

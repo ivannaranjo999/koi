@@ -177,3 +177,51 @@ def test_the_label_and_now_share_the_warning_mark():
     mark = "!\u00a0"
     assert out == [f"T-1, builder, 5 min, {mark}looping", f"{mark}T-1, builder", [f"{mark}looping"], "T-1, builder, 5 min", "T-1, builder"]
     assert FILES["pond.js"].count('"!') == 1  # only pondWarn writes the mark
+
+
+# T-615: desktop (also with Options open and narrow beside room), phone, small phone; stage and box of the words
+ENTRY_PAGES = ("[[1280, 736, [56, 77, 838, 300]], [1280, 736, [56, 77, 838, 520]], [1280, 736, [400, 200, 1060, 420]], "
+               "[900, 700, [20, 40, 680, 300]], [390, 780, [12, 540, 378, 768]], [390, 900, [12, 390, 378, 888]], "
+               "[320, 780, [12, 540, 308, 768]]]")
+
+
+@node
+def test_a_fish_that_swims_in_keeps_its_shape_and_stays_off_the_words():
+    code = FILES["fish.js"] + FILES["pondroom.js"] + """
+    let seed = 7;
+    Math.random = ()=>(seed = (seed * 48271) % 2147483647) / 2147483647;  // the same swim every time
+    const length = f=>f.sp.slice(1).reduce((s, p, j)=>s + Math.hypot(p[0] - f.sp[j][0], p[1] - f.sp[j][1]), 0) / (13 * 13 * f.k);
+    const out = [];
+    for (const [w, h, [x0, y0, x1, y1]] of """ + ENTRY_PAGES + """)
+      for (const n of [1, 2, 3, 6, 12]){
+        const rooms = pondRooms(w, h, {x0, y0, x1, y1}), share = pondShare(n, rooms), seen = rooms.map(()=>0);
+        let shortest = 1, under = 0, unfinished = 0;
+        for (let i = 0; i < n; i++){
+          const at = share[i], room = pondSwim(rooms[at]);
+          const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
+          for (let again = 0; again < 8; again++){
+            const f = fishMake("run/" + i + "/" + again, zone, Math.max(.22, Math.min(fishScale(n, w), size / 200)));
+            f.bounds = fishBounds(room, f.k); f.beside = room[0] > 0;
+            fishEnter(f, w);
+            for (let t = 0; t < 2000; t++){
+              fishSwim(f, .03);
+              shortest = Math.min(shortest, length(f));
+              under += f.sp.filter(p=>p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1).length;
+            }
+            unfinished += f.entering ? 1 : 0;
+          }
+        }
+        out.push([w, h, y1, n, +shortest.toFixed(2), under, unfinished]);
+      }
+    console.log(JSON.stringify(out));
+    """
+    assert [row for row in run_js(code) if not (row[4] >= .95 and row[5] == 0 and row[6] == 0)] == []
+
+
+@node
+def test_a_room_that_changes_under_an_entering_fish():
+    # The stage keeps its size and the words move: a fish that still fits keeps swimming, else it is put in its new water.
+    out = loop("const f = pondKois.get('a/1'); fishEnter(f, 800); const x = f.x; pondHome(false); out.push(f.entering, f.x === x);"
+               "f.sp = f.sp.map(p=>[p[0], 20]); pondBox = {x0:0, y0:0, x1:800, y1:200}; pondHome(false);"
+               "out.push(f.entering, f.sp.every(p=>p[1] > 200))")
+    assert out == [True, True, False, True]
