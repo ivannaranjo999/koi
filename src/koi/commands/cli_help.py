@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 
+from koi.things import table
+
 # Verb aliases accepted by every noun group: the long word -> the verb help shows.
 VERB_ALIASES = {"list": "ls", "remove": "rm", "delete": "rm"}
 
-# The commands `koi -h` shows, in order, per section (name, one line).
+# The commands `koi -h` shows, in order, per section (name, one line); `sections` adds the verbs of the table.
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     ("Common commands", [
         ("status", "What koi is doing, why, and what needs you (the default)"),
@@ -15,10 +17,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("down", "Stop koi; running work is kept"),
         ("chat", "Talk to kAI, the assistant for using koi"),
         ("idea", "Give the team an idea or a bug (--bug)"),
-        ("ls", "List tickets and what each one waits for"),
-        ("show", "A ticket: where it is and what it needs (--full: everything)"),
-        ("why", "Why a ticket waits, or why koi runs fewer agents (why usage)"),
-        ("logs", "What an agent did (--list: recent runs)"),
+        ("logs", "What an agent did"),
         ("edit", "Change a ticket: priority, kind, title or status"),
         ("retry", "Send a ticket back to work"),
         ("pause", "Pause koi, or one ticket"),
@@ -38,6 +37,8 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("dash", "The dashboard and phone access: pair, devices, revoke"),
     ]),
     ("Reports", [
+        ("show", "What waits for a release, or the project summary: release, summary"),
+        ("why", "Why koi runs fewer agents, or the release decisions: usage, release"),
         ("usage", "Your Claude subscription usage (free)"),
         ("cost", "Spend per role, ticket and run (--overhead: multi-agent overhead)"),
         ("models", "Which model koi picks per role, and why"),
@@ -51,6 +52,17 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("system", "service, image, tool, brain, ci-check, uninstall"),
     ]),
 ]
+
+
+def sections() -> list[tuple[str, list[tuple[str, str]]]]:
+    """SECTIONS with the verbs of the table after the common commands."""
+    return [SECTIONS[0], ("Verbs (koi VERB THING [NAME]; koi VERB alone lists the things)",
+                          [(v, table.VERBS[v]) for v in table.verbs()]), *SECTIONS[1:]]
+
+
+def command_names() -> list[str]:
+    """The commands help shows (not the internal `smoke`)."""
+    return [name for _, rows in sections() for name, _ in rows]
 
 
 class _Choices(tuple):
@@ -85,9 +97,9 @@ def _with_verbs(fn, to_handler: dict[str, str], field: str = "action"):
 
 def top_help() -> str:
     """`koi -h`: the grouped command list, like docker's."""
-    width = max(len(n) for _, rows in SECTIONS for n, _ in rows)
+    width = max(map(len, command_names()))
     out = ["Usage:  koi [-p PROJECT] COMMAND [ARGS]", "", "A self-hosted software team of AI coding agents (Claude Code, Codex, ...).", ""]
-    for title, rows in SECTIONS:
+    for title, rows in sections():
         out.append(f"{title}:")
         out += [f"  {name:<{width}}  {text}" for name, text in rows]
         out.append("")
@@ -104,9 +116,9 @@ def top_help() -> str:
 
 def commands_hint() -> str:
     """The short command list printed after an unknown command."""
-    width = max(len(n) for _, rows in SECTIONS for n, _ in rows)
+    width = max(map(len, command_names()))
     lines = ["commands:"]
-    for _, rows in SECTIONS:
+    for _, rows in sections():
         lines += [f"  {name:<{width}}  {text}" for name, text in rows]
     lines.append("run `koi <command> -h` for details")
     return "\n".join(lines) + "\n"

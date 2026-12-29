@@ -1,4 +1,4 @@
-"""Ticket proof in the dashboard API and `koi show` (T-417)."""
+"""Ticket proof in the dashboard API and `koi describe` (T-417)."""
 
 import json
 import urllib.request
@@ -37,12 +37,12 @@ def _show(cfg, board, tid):
 
 
 def test_view_and_files(web, home, tmp_path):
-    _, _, tid = _ticket(tmp_path, {"cli.txt": b"$ koi show\nok\n", "page.png": b"\x89PNGdata"})
+    _, _, tid = _ticket(tmp_path, {"cli.txt": b"$ koi status\nok\n", "page.png": b"\x89PNGdata"})
     code, body = call(f"{web}{BASE}/{tid}/proof")
     data = json.loads(body)
     assert code == 200 and data["no_proof"] == ""
     assert [f["stored"] for f in data["runs"][0]["files"]] == ["r7-cli.txt", "r7-page.png"]
-    for name, ctype, want in (("r7-cli.txt", "text/plain; charset=utf-8", b"$ koi show\nok\n"),
+    for name, ctype, want in (("r7-cli.txt", "text/plain; charset=utf-8", b"$ koi status\nok\n"),
                               ("r7-page.png", "image/png", b"\x89PNGdata")):
         with urllib.request.urlopen(f"{web}{BASE}/{tid}/proof/{name}") as r:
             assert r.headers["Content-Type"] == ctype and r.read() == want

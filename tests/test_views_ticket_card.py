@@ -1,4 +1,4 @@
-"""T-488: `koi show T-x` is a short card in every stage; `--full` keeps every block of the long view."""
+"""T-488: `koi get T-x` is a short card in every stage; `koi describe T-x` has every block."""
 import json
 import os
 import re
@@ -39,7 +39,7 @@ def card(proj, tid, width=80, alive=True, monkeypatch=None):
     lines = out.splitlines()
     assert len(lines) <= 12, out
     assert not [ln for ln in lines if len(ln) > ticket_card.width() or ln != ln.rstrip()], out
-    assert lines[-1].startswith(f"all of it: koi show {tid} --full")
+    assert lines[-1].startswith(f"all of it: koi describe {tid}")
     return out
 
 
@@ -179,7 +179,7 @@ def test_proof_word_only_when_it_is_missing_or_broken(proj):
 HEADINGS = ("ID: ", "Status: ", "Cost: ", "## Goal", "DECISIONS (newest first", "RUNS\n", "LATEST HANDOFF (", "No proof: ")
 
 
-def test_full_has_every_block_and_n_implies_it(proj, capsys):
+def test_describe_has_the_reason_and_every_block(proj, capsys):
     cfg, board, store = proj
     t = board.create("x", "## Goal\nDo it\n", status="review")
     store.add_run(t.id, "programmer", "sonnet")
@@ -187,13 +187,10 @@ def test_full_has_every_block_and_n_implies_it(proj, capsys):
     board.update(t.id, no_proof_reason="docs only, nothing to run")
     (board.handoffs_dir / t.id).mkdir()
     (board.handoffs_dir / t.id / "01-programmer.md").write_text("handoff text")
-    outs = []
-    for argv in (["--full"], ["-n", "5"]):
-        assert cli.main(["show", t.id, *argv]) == 0
-        outs.append(capsys.readouterr().out)
-    assert outs[0] == outs[1]
-    assert not [h for h in HEADINGS if h not in outs[0]], outs[0]
-    decisions = outs[0].split("DECISIONS")[1].split("RUNS\n")[0].splitlines()[1:]
-    assert "END" in outs[0] and max(map(len, decisions)) <= textfmt.width()  # wrapped, not cut
-    assert cli.main(["show", t.id]) == 0 and "DECISIONS" not in capsys.readouterr().out
-    assert cli.main(["show", "T-999"]) == 1
+    assert cli.main(["describe", t.id]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"{t.id}  ") and not [h for h in HEADINGS if h not in out], out
+    decisions = out.split("DECISIONS")[1].split("RUNS\n")[0].splitlines()[1:]
+    assert "END" in out and max(map(len, decisions)) <= textfmt.width()  # wrapped, not cut
+    assert cli.main(["get", t.id]) == 0 and "DECISIONS" not in capsys.readouterr().out
+    assert cli.main(["get", "T-999"]) == 1

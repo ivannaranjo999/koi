@@ -65,7 +65,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
-| `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi ls` and `koi ls --json` (pure) |
+| `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi get tickets` and `koi get tickets -o json` (pure) |
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
@@ -88,7 +88,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/housekeeping.py`, `idle.py` | digests, brain upkeep; idle work |
 | `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`; `birth.py` = when a file was created, to notice a replaced one), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`) and the terminal server on a unix socket (`term.py`, WebSocket frames in `ws.py`), and starting it for the dashboard (`requests.py`; the endpoint is `web/api_kai.py`), see [kAI](kai.md) |
 | `web/` | the dashboard: `server.py` (host check, pairing gate, routing), one `api_*.py` per area (`api_board`, `api_closed`, `api_home`, `api_activity`, `api_proof`, `api_gates`, `api_data`, `api_actions`, `api_kai`), `phone_login.py` (pairing, sign-in again and the cookie of the LAN port), `common.py`, `assets.py` and `static/`. It has only the endpoints the page uses; settings, workflow, MCP, models, jobs and releases are `koi` commands, see [dashboard](dashboard.md) |
-| `split_groups.py` | split ideas as groups: parts, progress text, order; the board's Split column, the ticket view, the SPLIT rows of `koi status` and the `koi show` card |
+| `split_groups.py` | split ideas as groups: parts, progress text, order; the board's Split column, the ticket view, the SPLIT rows of `koi status` and the card of `koi get T-3` |
 | `house_rules.py` | the project's house rules: read, add, edit, remove, the copy for one run (`ctx/house-rules.md`), the names a review may report (`koi rule` is `commands/rule_cmd.py`) |
 | `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi todo` |
 | `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |

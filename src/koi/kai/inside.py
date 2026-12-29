@@ -1,7 +1,7 @@
 """The `koi` command inside kAI's container (`KOI_KAI=1`): what works there and what needs the host.
 
 The container has `~/.koi` (its secrets hidden) and read-only repositories, but no Docker, no systemd and
-another pid namespace. Every command is classified here; tests/test_kai_inside.py fails for a new one that is not.
+another pid namespace. Every command is classified here, the verbs of the table (`koi.things`) there; tests/test_kai_inside.py fails for a new one that is not.
 """
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ import shlex
 
 from koi import paths
 from koi.commands.cli_help import VERB_ALIASES
+from koi.things import table
 
 # Work on ~/.koi (tickets, settings, history), or only read. Every verb of `workflow` and `role` does; only their
 # `edit` needs an editor (`_needs_editor`), and `workflow set` / `role set --from -` do the same without one.
-WORKS = frozenset("""status idea ls show logs edit retry pause resume drop undrop todo config workflow role rule skill
+WORKS = frozenset("""status idea show logs edit retry pause resume drop undrop todo config workflow role rule skill
     why usage cost models digest doctor smoke""".split())
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
 # AI tools of the machine it runs on; in the container `koi config set new_project_tool NAME` does the rest.
@@ -59,6 +60,10 @@ def _needs_editor(args) -> bool:
 def works_here(args) -> bool:
     """Whether the parsed command can run in the container. An unknown command cannot."""
     action = getattr(args, "action", None)
+    if thing := getattr(args, "thing", None):
+        return table.find(thing).verbs[args.cmd].in_kai
+    if args.cmd in table.verbs():
+        return True  # no thing: it lists the things
     if args.cmd in MIXED:
         # no verb: the command prints its own usage error
         return action is None or MIXED[args.cmd].get(VERB_ALIASES.get(action, action), False)

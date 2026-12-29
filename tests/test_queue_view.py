@@ -1,4 +1,4 @@
-"""`koi ls --queue` as short words (T-490)."""
+"""`koi get tickets --queue` as short words (T-490)."""
 import re
 
 import pytest

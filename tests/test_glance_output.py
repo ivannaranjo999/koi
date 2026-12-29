@@ -1,6 +1,6 @@
 """T-494: the guard of docs/glance.md: the terminal output stays short, on the big sample of `glance_sample.py`.
 
-No line wider than the terminal, no reason or longer line twice, no setting name in `status`, `ls` and `show`,
+No line wider than the terminal, no reason or longer line twice, no setting name in `status`, `get tickets` and `get T-3`,
 every bar with its percentage, and plain ASCII in a pipe. No AI, Docker or network.
 """
 import importlib
@@ -19,9 +19,9 @@ from koi.store import Store
 MODES = {"terminal 80": (80, True), "terminal 120": (120, True), "pipe": (120, False)}
 # One ticket per way to wait: usage, another ticket, the person, running, merge queue (its wide title).
 TICKETS = ["T-015", "T-023", "T-054", "T-034", "T-049"]
-COMMANDS = [["status"], ["ls"], ["ls", "--queue"], *[[c, t] for c in ("show", "why") for t in TICKETS],
+COMMANDS = [["status"], ["get", "tickets"], ["get", "tickets", "--queue"], *[[c, t] for c in ("get", "describe") for t in TICKETS],
             ["why", "usage"], ["usage"], ["config", "ls"], ["models"], ["doctor"], ["job", "ls"]]
-NO_SETTINGS = ("status", "ls", "show")
+NO_SETTINGS = ("status", "get")
 SETTING = re.compile(r"\b(?:billing|limits|models|runner|git|notify|runs|code|project|data)\.[a-z]+_?[a-z_]*\b")
 BAR = re.compile(r"[█░|]{10,}|\[[#|-]{15,}\]")
 WIDE_TITLE = "ダッシュボードの待ち行列を電話の画面でも読みやすくして、理由は一度だけ表示する 🚀"  # two columns a character

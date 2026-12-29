@@ -1,4 +1,4 @@
-"""One agent per file (T-389): who holds a file, who waits for it, and what `koi ls` says about it."""
+"""One agent per file (T-389): who holds a file, who waits for it, and what `koi get tickets` says about it."""
 
 import json
 from types import SimpleNamespace as N
@@ -130,7 +130,7 @@ def test_union_files_and_tickets_without_touches_never_wait(cfg):
 
 
 # ------------------------------------------------------------------ planning ahead
-# ------------------------------------------------------------------ koi ls
+# ------------------------------------------------------------------ koi get tickets
 def test_ls_names_the_file_even_when_the_role_is_full(repo, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     projects.init_project(repo, "demo")
@@ -139,9 +139,9 @@ def test_ls_names_the_file_even_when_the_role_is_full(repo, monkeypatch, capsys)
     a, b = _planned(e, "A", "src/a.py"), _planned(e, "B", "src/a.py")
     e.tick()
     capsys.readouterr()
-    assert cli.main(["-p", "demo", "--no-input", "ls"]) == 0
+    assert cli.main(["-p", "demo", "--no-input", "get", "tickets"]) == 0
     row = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith(b.id))
     assert a.id in row and "src/a.py" not in row  # the table: only who holds it, in one short word
-    assert cli.main(["-p", "demo", "--no-input", "ls", "--json"]) == 0
+    assert cli.main(["-p", "demo", "--no-input", "get", "tickets", "-o", "json"]) == 0
     note = next(t["note"] for t in json.loads(capsys.readouterr().out) if t["id"] == b.id)
     assert note == f"waits: src/a.py ({a.id} has it first)"

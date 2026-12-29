@@ -9,7 +9,7 @@ from test_outage import _down, _over
 from koi import drop_ops, escalation, fix_rounds, modelstats, ops
 from koi.config import _build_models
 from koi.executors import Usage
-from koi.views import why
+from koi.views import ticket as ticket_view
 
 DOCS = {"finding_kinds": ["docs", "changelog"], "blocking_kind": "docs"}
 
@@ -209,7 +209,7 @@ def _agent(reviews, before=lambda role, spec: False):
     return script
 
 
-def test_the_loop_and_koi_why(cfg):
+def test_the_loop_and_koi_describe(cfg):
     small = {"verdict": "changes_requested", **DOCS}
     e = make_engine(cfg, _agent([dict(small), dict(small)]))
     e._explore_roll = lambda: 1.0
@@ -219,7 +219,7 @@ def test_the_loop_and_koi_why(cfg):
     builds = [r for r in reversed(e.store.runs(t.id)) if r["role"] == "builder"]
     assert [r["model"] for r in builds] == ["opus", "sonnet", "opus"]
     assert "small fix: sonnet instead of opus, the review found only docs and changelog" in " ".join(
-        why.ticket(e.cfg, e.board, e.store, t.id, False).split())
+        ticket_view.render(e.cfg, e.board, e.store, t.id).split())
 
 
 def test_an_outage_keeps_the_cheap_round(cfg):

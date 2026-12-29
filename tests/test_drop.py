@@ -225,12 +225,12 @@ def cli(cfg, monkeypatch):
 def test_cli_drop_ls_and_undrop(cli, capsys):
     t, other = cli.create("Kubernetes runner"), cli.create("Other")
     assert main(["drop", t.id, "--reason", "not needed"]) == 0
-    assert main(["ls", "-q"]) == 0
+    assert main(["get", "tickets", "-o", "id"]) == 0
     assert capsys.readouterr().out.split("\n")[1:] == [other.id, ""]
-    main(["ls", "-q", "-s", "dropped"])
-    main(["ls", "-q", "-a"])
+    main(["get", "tickets", "-o", "id", "-s", "dropped"])
+    main(["get", "tickets", "-o", "id", "-a"])
     assert capsys.readouterr().out.split() == [t.id, other.id, t.id]
-    main(["show", t.id])
+    main(["get", t.id])
     assert "not needed" in capsys.readouterr().out
     assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
     assert main(["undrop", t.id]) == 1
