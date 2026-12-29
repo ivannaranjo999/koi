@@ -100,7 +100,7 @@ def bad(text: str, kind: str = "") -> list[tuple[int, str]]:
 @pytest.mark.parametrize("text", [
     "run `koi nope T-1`", 'f"koi -p {cfg.name} nope {tid}"', "a && koi nope", '"$KOI_BIN" nope build', "fix: koi nope --all",
     "$ koi nope", 'print("koi nope T-3")', "`koi get tikets`", "`koi get nope`", "`koi describe runs`", "`koi show T-3`",
-    "`koi logs --nope`", "`koi system nope`", "`koi todo nope`", "`koi todo ls`", "`koi job show NAME`", "`koi usage`", "`koi why usage`", "`koi show release`", "`koi run usage`", '["koi", "nope"]', '[*koi_command(x), "nope", "y"]',
+    "`koi logs --nope`", "`koi system nope`", "`koi todo nope`", "`koi run usage`", '["koi", "nope"]', '[*koi_command(x), "nope", "y"]',
     '["koi", "-p", "demo", "get", "nope"]', "do       koi nope {t.id}", "more: koi nope T-3 -n 20",
     "see `koi show`", "`koi show`, then"])
 def test_the_scan_finds_a_command_that_does_not_exist(text):

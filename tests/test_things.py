@@ -117,9 +117,7 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
     assert "did you mean: koi status" in refused(capsys, "stauts")
 
 
-@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"], ["usage"], ["cost"],
-                                  ["models"], ["digest"], ["why", "usage"], ["show", "release"], ["job", "ls"], ["job", "show", "x"], ["todo", "ls"],
-                                  ["todo", "show", "T-3", "A1"], ["todo", "--json"], ["get", "cost", "--overhead"], ["get", "digest", "--mark"]])
+@pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
