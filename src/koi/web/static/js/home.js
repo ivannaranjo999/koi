@@ -1,10 +1,8 @@
 // ---- The idea box (on the Pond), Next and Done today (on Summary) and the new-project question.
 // Now, usage and Released are summary.js.
-const HOME_STAGES_OFF = new Set(["backlog","split","needs_human","paused","done","dropped"]);
-
 // Stage as small progress: one mark per working stage of the workflow, in board order; the plain name beside it.
 function stageSteps(d, status){
-  const cols = (d.columns||[]).filter(c=>!HOME_STAGES_OFF.has(c.id)), at = cols.findIndex(c=>c.id===status);
+  const cols = workStages(d.columns), at = cols.findIndex(c=>c.id===status);
   if (at<0) return null;
   return el("div",{class:"meta"},
     el("span",{class:"steps","aria-hidden":"true"}, ...cols.map((c,i)=>el("i",{class:i<=at?"on":null}))),

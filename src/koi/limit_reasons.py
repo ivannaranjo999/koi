@@ -1,7 +1,7 @@
 """Which limit makes a ticket wait: its wording, and the one that matters most. Pure, no AI.
 
 `reason` builds the text of every limit hold (always with the config key that changes it) and `summary` picks the main
-limit from a tick's reasons. `koi status`, `koi ls --queue` and the dashboard all read `summary`, so they
+limit from a tick's reasons. `koi status`, `koi get tickets --queue` and the dashboard all read `summary`, so they
 cannot name different causes. See docs/queue.md."""
 
 from __future__ import annotations

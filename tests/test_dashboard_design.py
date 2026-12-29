@@ -1,7 +1,12 @@
 """Design system checks (T-255): koi.css is served, motion is pure CSS and guarded, themes exist."""
 
 import colorsys
+import json
 import re
+import shutil
+import subprocess
+
+import pytest
 
 from koi.web import assets, server
 from webpage import page_source
@@ -33,20 +38,17 @@ def test_dashboard_js_has_no_scroll_listeners_raf_observers_or_animation_libs():
     assert not re.search(r"<script[^>]+src=\"https?://", INDEX + PAIR)
 
 
-def test_scroll_animations_are_guarded_and_reduced_motion_is_honoured():
-    code = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
-    start = code.index("@supports (animation-timeline:view()){")
-    end = code.index("@media (prefers-reduced-motion:reduce)")
-    assert "@media (prefers-reduced-motion:no-preference)" in code[:start]
-    assert code.count("animation-timeline") == code[start:end].count("animation-timeline") > 0
-    assert "@supports (animation-timeline:view())" in CSS
-    assert "@media (prefers-reduced-motion:no-preference)" in CSS
+def test_nothing_animates_outside_the_pond():  # T-566
+    for path in sorted(assets.CSS_DIR.glob("*.css")):
+        if path.name == "pond.css":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+        css = re.sub(r"(animation|transition|scroll-behavior):(none|auto)!important", "", css)
+        assert not re.search(r"@keyframes|(?<![\w-])(animation|transition)[a-z-]*:|timeline", css), path.name
+    pair = re.sub(r"prefers-reduced-motion", "", PAIR)
+    assert not re.search(r"@keyframes|(animation|transition)[a-z-]*:", pair)
+    assert "cursorBlink:false" in INDEX and "reveal" not in scripts(INDEX)
     assert re.search(r"@media \(prefers-reduced-motion:reduce\)\{[^}]*animation:none!important", CSS)
-    # scroll-linked keyframes only move transform/opacity
-    for name in ("koi-reveal", "koi-progress", "koi-frost", "koi-condense", "koi-recentre"):
-        body = re.search(r"@keyframes " + name + r"\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
-        props = set(re.findall(r"([a-z-]+):", body)) - {"from", "to"}
-        assert props <= {"opacity", "transform"}, (name, props)
 
 
 def test_light_and_dark_tokens_and_theme_override():
@@ -54,7 +56,7 @@ def test_light_and_dark_tokens_and_theme_override():
     assert ":root[data-theme=light]" in CSS
     assert "prefers-color-scheme:light" in CSS and ":root:not([data-theme=dark])" in CSS
     assert 'localStorage.setItem("koi.theme"' in INDEX and 'id="themeBtn"' in INDEX
-    for tok in ("--ok", "--warn", "--bad", "--run", "--koi", "--ease", "--dur-2", "--z-toast", "--tap"):
+    for tok in ("--ok", "--warn", "--bad", "--run", "--koi", "--z-toast", "--tap"):
         assert tok + ":" in CSS
 
 
@@ -88,12 +90,6 @@ def test_koi_accent_is_not_used_as_text_colour():
     for sel in (".tag.crit",):
         rule = re.search(re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
         assert "color:var(--koi-ink)" in rule.replace(" ", "").replace("border-color", "")
-
-
-def test_reveal_never_hides_content():
-    body = re.search(r"@keyframes koi-reveal\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
-    for v in re.findall(r"opacity:\s*([0-9.]+)", body):
-        assert float(v) >= 1, body
 
 
 def _decls(block):
@@ -248,3 +244,32 @@ def test_fonts_come_from_koi_itself_and_headings_use_the_serif():
     assert re.search(r'--font:"Schibsted Grotesk",-apple-system,', CSS) and "--serif:Newsreader,Georgia," in CSS
     assert "h1,h2,h3,h4,h5,h6{font-family:var(--serif)" in CSS
     assert "text-transform:uppercase" not in "".join(re.findall(r"h[1-6][^{}]*\{[^}]*\}", CSS))
+
+
+def test_overlay_colours_meet_aa():  # T-566: ticket view, run feed, time bars, dialogs and the kAI terminal
+    for name, t in _themes().items():
+        for surface in ("--bg2", "--code", "--term-bg"):
+            for fg in ("--text", "--muted", "--ok", "--warn", "--bad", "--info", "--idle", "--run", "--koi-ink"):
+                assert _ratio(t[fg], t[surface]) >= 4.5, (name, fg, surface)
+        assert _ratio(t["--term-white"], t["--term-bg"]) >= 4.5, name
+        for mark in ("--run", "--muted", "--koi", "--ok"):  # bars and stage lines: 3:1 for graphics
+            assert _ratio(t[mark], t["--bg2"]) >= 3, (name, mark)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_stage_steps_of_the_ticket_view():
+    core = (assets.JS_DIR / "core.js").read_text()
+    ticket = (assets.JS_DIR / "ticket.js").read_text()
+    script = core[core.index("const STAGES_OFF"):core.index("function sec(")]
+    script += ticket[ticket.index("function stageTrail"):ticket.index("// The answer field")]
+    script += """
+const el = (tag, a, ...kids) => ({tag, a: a||{}, kids: kids.filter(k => k != null)});
+const cols = ["backlog","planned","review","needs_human","done"].map(id => ({id, title: id}));
+const show = st => { const o = stageTrail(cols, st); return o && o.kids.map(li => [li.kids[0], li.a.class]); };
+console.log(JSON.stringify([show("review"), show("done"), show("paused"), stageTrail(undefined, "done")]));"""
+    r = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    review, done, paused, unknown = json.loads(r.stdout)
+    assert review == [["planned", "d"], ["review", "n"], ["Done", None]]
+    assert done == [["planned", "d"], ["review", "d"], ["Done", "d n"]]
+    assert paused is None and unknown is None

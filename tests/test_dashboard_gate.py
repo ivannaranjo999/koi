@@ -4,6 +4,8 @@ from koi.web import assets
 from webpage import page_source
 import datetime as dt
 import json
+import subprocess
+import sys
 
 from koi import speed
 from koi.web import api_board, common
@@ -243,7 +245,7 @@ def test_speed_panel_backdrop_only_closes():
     html = page_source()
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
     css = assets.css_bundle().decode()
-    assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css
+    assert ".speedpanel .speedbody{padding:24px 28px}" in css and "gate-compact" not in css
 
 
 # --- T-299 review 3: max_agents_total caps the sum, not the gate's scope ------------------------------------
@@ -271,3 +273,13 @@ def test_gate_info_and_speed_facts_keep_unclamped_sizes(home):
     assert f["max"] == 3 and f["uncapped"] == 4 and sup.ceiling(clamp=False) == 4
     gi = sup._gate_info(Gate(4, "r", kind="session_pace", message="m"), 4)
     assert gi["max"] == 3 and gi["allowed"] == 3 and gi["scope_max"] == 4 and gi["scope_allowed"] == 4
+
+
+def test_the_status_view_works_without_the_command_line():
+    """It once imported `koi.commands` while drawing, which fails unless `koi.cli` is loaded first (test order)."""
+    code = ("import sys; from koi.views import status; from types import SimpleNamespace as N; import tempfile, pathlib;"
+            "from koi.board import Board; from koi.store import Store; d = pathlib.Path(tempfile.mkdtemp());"
+            "(d / 'b').mkdir(); status.work(Store(d / 'k.db'), Board(d / 'b'), [], False);"
+            "sys.exit('koi.cli' in sys.modules)")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

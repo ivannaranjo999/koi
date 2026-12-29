@@ -1,5 +1,5 @@
 /* ---------- the top bar on phones: one slim row; the rest of the controls sit in #barSheet (js/barsheet.js) ---------- */
-.barsheet{width:min(420px,calc(100vw - 24px));max-height:90dvh;padding:16px;overflow-y:auto}
+.barsheet{width:min(420px,calc(100vw - 24px));max-height:90dvh;padding:20px;overflow-y:auto}
 .barsheet .barsheetbody{display:grid;gap:8px;margin:8px 0 0}
 .barsheetbody>button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap)}
 .barsheet .projsel select{width:100%;max-width:none;min-height:var(--tap)}

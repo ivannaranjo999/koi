@@ -22,6 +22,8 @@ function fishBounds([x0, y0, x1, y1], k){
 }
 function fishHold([x, y], [x0, y0, x1, y1]){ return [Math.max(x0, Math.min(x1, x)), Math.max(y0, Math.min(y1, y))]; }
 function fishInside(f, b){ return f.sp.every(p=>p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]); }
+// An entering fish is held on every side but the one it comes from, so no part of it gets under the words.
+function fishDoor([x0, y0, x1, y1], fromLeft){ return [fromLeft ? -Infinity : x0, y0, fromLeft ? x1 : Infinity, y1]; }
 function fishMake(key, zone, scale){
   const hash = fishHash(key), x = (zone[0] + zone[2]) / 2, y = (zone[1] + zone[3]) / 2, h = fishSeed(hash, 1) * 6.283;
   const size = scale * (.9 + fishSeed(hash, 2) * .2);
@@ -35,14 +37,19 @@ function fishLeft(f, width){ return !f.beside && f.x < width / 2; }
 function fishEnter(f, width){
   f.entering = true;
   const left = fishLeft(f, width), dx = (left ? -90 : width + 90) - f.x;
+  f.fromLeft = left;
   f.x += dx; f.h = left ? 0 : Math.PI; f.v = 90;
   f.sp = f.sp.map((_, j)=>[f.x - Math.cos(f.h) * j * 13 * f.k, f.y]);
 }
-function fishLeave(f, width){ f.leaving = true; f.tx = fishLeft(f, width) ? -400 : width + 400; f.ty = f.y; f.age = 0; }
-function fishGone(f, width){ return f.leaving && (f.age > 15 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
-function fishSwim(f, dt){
+// A leaving fish keeps the side it chose; its goal moves with the edge (fishSwim), so it stays outside the pond.
+function fishLeave(f, width){ f.leaving = true; f.out = fishLeft(f, width) ? -1 : 1; f.ty = f.y; f.age = 0; }
+// Gone once all of it is outside. The age is only a safety net: the widest pond takes well under it.
+function fishGone(f, width){ return f.leaving && (f.age > 120 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
+// width, the pond's of now, is needed for a leaving fish only.
+function fishSwim(f, dt, width){
   const z = f.zone, hurry = f.leaving;
   f.age += dt;
+  if (hurry) f.tx = f.out < 0 ? -400 : width + 400;
   if (!hurry && (Math.hypot(f.tx - f.x, f.ty - f.y) < 70 * f.k || Math.random() < dt * .04)){
     f.tx = z[0] + Math.random() * (z[2] - z[0]); f.ty = z[1] + Math.random() * (z[3] - z[1]);
   }
@@ -54,20 +61,27 @@ function fishSwim(f, dt){
   const heading = f.h + Math.sin(f.wave) * .13, step = 13 * f.k;
   f.x += Math.cos(heading) * f.v * dt; f.y += Math.sin(heading) * f.v * dt;
   // Once it has arrived, a fish never leaves its room: nose and every point of the spine are held inside.
-  const b = hurry ? null : f.bounds;
-  if (b && f.entering && fishHold([f.x, f.y], b).join() === [f.x, f.y].join()) f.entering = false;
-  const held = b && !f.entering;
-  if (held) [f.x, f.y] = fishHold([f.x, f.y], b);
+  // It has arrived when all of it is in; before that, holding its tail would press the body onto the edge.
+  let b = hurry ? null : f.bounds;
+  if (b && f.entering){
+    if (fishInside(f, b)) f.entering = false;
+    else b = fishDoor(b, f.fromLeft);
+  }
+  if (b) [f.x, f.y] = fishHold([f.x, f.y], b);
   f.sp[0] = [f.x, f.y];
   for (let j = 1; j < f.sp.length; j++){
     const p = f.sp[j - 1], q = f.sp[j];
     const a = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.sin(f.wave - j * .42) * .004 * j;
     f.sp[j] = [p[0] + Math.cos(a) * step, p[1] + Math.sin(a) * step];
-    if (held) f.sp[j] = fishHold(f.sp[j], b);
+    if (b) f.sp[j] = fishHold(f.sp[j], b);
   }
 }
-// Where this fish's label wants to be: under its middle.
-function fishAnchor(f){ return [f.sp[6][0], Math.max(...f.sp.map(p=>p[1])) + 30 * f.k]; }
+// Where this fish's label wants to be: under its middle. Taken from the mean of the spine and the heading, not
+// from the lowest point, so the label does not tremble with each stroke of the tail (T-616).
+function fishAnchor(f){
+  const mean = i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length;
+  return [mean(0), mean(1) + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
+}
 // The box a label should leave to the fish itself.
 function fishBox(f){
   const xs = f.sp.map(p=>p[0]), ys = f.sp.map(p=>p[1]), m = 20 * f.k;

@@ -30,10 +30,11 @@ The other settings (billing, limits, models, runner, git branches, notifications
 
 Look (no permission question):
 
-- `koi status`, `koi ls`, `koi show`, `koi logs`: what is going on, tickets, where one ticket is and its next step, one agent run.
-- `koi show T-3 --full`: the whole ticket (text, decisions, runs, handoff, proof). Read this one before you answer questions about a ticket.
-- `koi why T-3`, `koi why usage`: why a ticket waits, in full; why koi runs fewer agents, with the settings.
-- `koi logs --list`, `koi show summary`, `koi show release`: recent runs, the project summary, what waits for a release.
+- `koi status`, `koi get tickets`, `koi get T-3`, `koi logs`: what is going on, tickets, where one ticket is and its next step, one agent run.
+- `koi get`, `koi describe`: alone they list the things they know; `koi get tickets -o json` prints data (`-o` works for every thing).
+- `koi describe T-3`: why a ticket waits, in full, then the whole ticket (text, decisions, runs, handoff, proof). Read this one before you answer questions about a ticket.
+- `koi why usage`: why koi runs fewer agents, with the settings.
+- `koi get runs`, `koi show summary`, `koi show release`: recent runs, the project summary, what waits for a release.
 - `koi todo ls`: what waits for the human: work to OK, questions, things to do.
 - `koi project ls`, `koi workflow show`: the projects, the pipeline stages (`koi workflow show --yaml`: the full text).
 - `koi role show ROLE`: the prompt an agent role uses.

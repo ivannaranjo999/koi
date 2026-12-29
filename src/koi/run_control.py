@@ -22,7 +22,7 @@ def restart(engine, run_id: int) -> str:
     if not engine.stop_unless_ended(run):
         return f"{tid}: {name} had just ended by itself; its result counts and nothing was restarted"
     if store.run(run_id)["status"] != "interrupted":  # saving its work failed, and the ticket says why
-        raise ValueError(f"{tid}: {name} was stopped, but koi could not save its work; see `koi show {tid}`")
+        raise ValueError(f"{tid}: {name} was stopped, but koi could not save its work; see `koi get {tid}`")
     if run["role"] == "resolver":
         engine.uncount_resolver(run)  # a person's restart does not use up limits.max_resolver_runs
     store.event("run_restarted", f"{name}: a person stopped it so that it starts again", tid)

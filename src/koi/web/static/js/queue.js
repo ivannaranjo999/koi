@@ -35,7 +35,7 @@ function qRow(name, e, lead, ...after){
 const qWaits = (ids)=> ids.length ? "Waits for "+ids.join(", ") : "";
 // One ticket in line for the merge. Its own data-id: the ticket also has a row in another section.
 function qMergeRow(name, e){
-  // Like `koi ls --queue`: the tickets it waits for lead when the text does not name them.
+  // Like `koi get tickets --queue`: the tickets it waits for lead when the text does not name them.
   const by = e.blocked_by||[], named = String(e.text||"").match(/\w+-\d+/g)||[];
   const why = [qWaits(by.filter(i=>!named.includes(i))), e.text].filter(Boolean).join(" · ");
   const stage = String(e.stage||"").replace(/_/g," ");

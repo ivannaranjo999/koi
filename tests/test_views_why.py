@@ -1,4 +1,4 @@
-"""T-488: `koi why` holds the whole reason and the setting that changes it."""
+"""T-488: `koi describe` starts with the whole reason and the setting that changes it."""
 import datetime as dt
 import json
 
@@ -14,7 +14,7 @@ from test_views_ticket_card import hold, proj, works  # noqa: F401  (fixture)
 @pytest.fixture
 def say(proj, capsys):  # noqa: F811
     def run(*argv, code=0):
-        assert cli.main(["why", *argv]) == code
+        assert cli.main(["why" if argv == ("usage",) else "describe", *argv]) == code
         return capsys.readouterr().out
     return run
 

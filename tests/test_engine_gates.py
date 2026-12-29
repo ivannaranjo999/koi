@@ -5,7 +5,7 @@ import json
 import pytest
 
 from koi import gates, ops
-from koi.views import why
+from koi.views import ticket as ticket_view
 from koi.workflow import Stage, parse_workflow, preset
 
 from conftest import git, write_result
@@ -77,7 +77,7 @@ def test_only_design_work_is_asked_about(design):
     assert "approve: no OK needed, it is not design work" in t.body
     e, tid = start(design, lambda r, s: script(r, s, shot=True), role="programmer")  # a builder with screenshots
     assert e.board.get(tid).status == "done" and coders(e) == ["builder"] and not e.asked
-    said = why.ticket(design, e.board, e.store, tid, alive=True)
+    said = ticket_view.render(design, e.board, e.store, tid)
     assert "it is not design work (not a uiux ticket" in " ".join(said.split())
     e, tid = start(design, lambda r, s: script(r, s, shot=False))  # a uiux ticket without screenshots
     assert e.board.get(tid).status == "approve" and coders(e) == ["uiux"]

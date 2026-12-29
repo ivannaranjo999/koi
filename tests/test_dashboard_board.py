@@ -93,7 +93,7 @@ def test_actions_keep_every_verb_and_mark_done_asks_first():
 
 def test_sheet_is_one_component_with_focus_return_and_trap():
     assert INDEX.count('classList.add("open")') == 1
-    assert 'class="drawer sheet"' in INDEX and 'class="sheetprog"' in INDEX
+    assert 'class="drawer sheet"' in INDEX
     for name in ("openTicket", "openRun"):
         m = re.search(rf"function {name}\(.*?\n}}\n", INDEX, re.S)
         assert "openSheet(" in m.group(0)
@@ -103,14 +103,8 @@ def test_sheet_is_one_component_with_focus_return_and_trap():
     assert 'e.key==="Escape"' in INDEX
 
 
-def test_sheet_progress_is_css_only_and_reduced_motion_safe():
-    assert "scroll-timeline:--sheet" in CSS and "timeline-scope:--sheet" in CSS
-    block = CSS[CSS.index("@media (prefers-reduced-motion:no-preference)"):]
-    block = block[:block.index("\n@media", 10)] if "\n@media" in block[10:] else block
-    assert ".sheetprog{animation:koi-progress linear both;animation-timeline:--sheet}" in block
-    static = re.search(r"\.sheetprog\{position:absolute[^}]*\}", CSS).group(0)
-    assert "scaleX(0)" in static and "animation" not in static
-    assert 'addEventListener("scroll"' not in INDEX
+def test_sheet_is_full_screen_on_phones_and_watches_no_scrolling():
+    assert "sheetprog" not in INDEX + CSS and 'addEventListener("scroll"' not in INDEX
     assert "@media (max-width:700px){\n  .drawer.sheet{width:100%;height:100dvh}" in CSS
 
 

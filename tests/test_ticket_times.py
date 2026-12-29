@@ -1,4 +1,4 @@
-"""T-520: where a ticket's time went, as steps with sums, in `koi show --full` and in the dashboard's ticket view."""
+"""T-520: where a ticket's time went, as steps with sums, in `koi describe` and in the dashboard's ticket view."""
 import datetime as dt
 import json
 import shutil

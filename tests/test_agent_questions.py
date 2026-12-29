@@ -71,7 +71,7 @@ def test_the_dashboard_and_ls_show_since_when_it_waits(web, capsys):  # noqa: F8
     assert get(f"/api/projects/webby/tickets/{asks}")["blocked"]["questions"] == ["Spend $500?"]
     assert call(web + "/api/questions")[0] == 404
     capsys.readouterr()
-    assert cli.main(["-p", "webby", "ls", "--json"]) == 0
+    assert cli.main(["-p", "webby", "get", "tickets", "-o", "json"]) == 0
     notes = {t["id"]: t["note"] for t in json.loads(capsys.readouterr().out)}
     assert notes[asks] == f"waits for your answer since {needs.answer_since(board.get(asks))}"
     assert "waits for your answer" not in notes[stuck]
@@ -96,7 +96,7 @@ def test_old_tickets_and_settings_still_load_and_show(web, capsys):  # noqa: F81
     board, store = Board.for_config(config.load("webby")), Store(cfg.db_path)
     tid = board.create("Old", OLD_TEXT, status="planned", questions=OLD).id
     store.decision("questions", "wait", "Delete the old data?", tid)
-    for argv, want in ((["show", tid, "--full"], "## Assumptions"), (["show", tid], "Old"), (["why", tid], ""),
+    for argv, want in ((["describe", tid], "## Assumptions"), (["get", tid], "Old"), (["describe", tid], ""),
                        (["cost", "--overhead"], "Parallel overlap"), (["todo", "--json"], "[]")):
         capsys.readouterr()
         assert cli.main(["-p", "webby", *argv]) == 0, argv

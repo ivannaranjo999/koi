@@ -1,4 +1,4 @@
-"""Decisions visible in koi why/show/status, the dashboard API (T-235)."""
+"""Decisions visible in koi describe/why/status, the dashboard API (T-235)."""
 
 import json
 
@@ -40,7 +40,7 @@ def test_ticket_detail_lists_its_decisions(web, home):
     assert [(d["kind"], d["choice"]) for d in detail["decisions"]] == [("split", "single")]
 
 
-def test_cli_why(home, tmp_path, capsys):
+def test_cli_describe_shows_decisions(home, tmp_path, capsys):
     from koi import cli
     from test_supervisor_web import make_repo
     from koi import projects
@@ -48,13 +48,13 @@ def test_cli_why(home, tmp_path, capsys):
     cfg = load_project("webby")
     from koi.board import Board
     t = Board.for_config(cfg).create("x", "## Goal\nx\n", status="planned")
-    assert cli.main(["-p", "webby", "why", t.id]) == 0
+    assert cli.main(["-p", "webby", "describe", t.id]) == 0
     assert "No decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
-    assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
-    assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
-    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert cli.main(["-p", "webby", "describe", t.id]) == 0
+    assert ["merge", "merged", "checks", "passed"] in [ln.split()[2:] for ln in capsys.readouterr().out.splitlines()]
+    assert cli.main(["-p", "webby", "describe", t.id.lower()]) == 0
+    assert ["merge", "merged", "checks", "passed"] in [ln.split()[2:] for ln in capsys.readouterr().out.splitlines()]
 
 
 def test_cli_why_release_shows_input(home, tmp_path, capsys):

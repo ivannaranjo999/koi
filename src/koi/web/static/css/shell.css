@@ -24,14 +24,11 @@ button.status:disabled{opacity:1;cursor:default}
 .foot a{display:inline-flex;align-items:center;min-height:var(--tap)}
 .foot span{align-self:center}
 
-.phonedlg{width:min(480px,calc(100vw - 24px));max-height:90dvh;padding:16px;overflow-y:auto}
-.dlghd{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dlghd h2{margin:0}
-.dlghd button{min-width:var(--tap);min-height:var(--tap)}
+.phonedlg{width:min(520px,calc(100vw - 24px));max-height:90dvh;padding:24px 28px;overflow-y:auto}
 .phone button{min-height:var(--tap)}
 .phonetoggle{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-weight:600}
 .phonetoggle input{flex:none;width:20px;height:20px;accent-color:var(--text)}
-.phonesub{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 0 8px}
+.phonesub{font-size:var(--fs-xl);margin:20px 0 8px}
 .pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--line);border-radius:12px;margin:12px 0 4px}
 .phonelogin{margin:8px 0 12px}
 .pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}

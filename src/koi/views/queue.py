@@ -1,4 +1,4 @@
-"""`koi ls --queue` as short words (docs/glance.md): one header with the global reason, then RUNNING, MERGING, NEXT
+"""`koi get tickets --queue` as short words (docs/glance.md): one header with the global reason, then RUNNING, MERGING, NEXT
 and one row per wait word. Reads the saved queue snapshot, also one of an older koi."""
 from __future__ import annotations
 

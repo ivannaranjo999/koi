@@ -163,7 +163,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                 f"tickets touch the same files (limits.max_same_file). {agents}; full speed again when those merge")
     elif cause == "held":
         n = int(ready)
-        detail = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi ls for why. {agents}"
+        detail = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi get tickets for why. {agents}"
     elif cause == "no_work":
         detail = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
     else:

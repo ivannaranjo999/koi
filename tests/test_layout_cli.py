@@ -13,7 +13,7 @@ COMMANDS = Path(cli.__file__).parent / "commands"
 MODULES = ["daemon", "tickets", "todo_cmd", "reports", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser", "cli_help", "argsets"]
 
 
-@pytest.mark.parametrize("mod", MODULES)
+@pytest.mark.parametrize("mod", [*MODULES, "get_cmd"])  # the table finds the handlers of get_cmd
 def test_module_exists_and_is_small(mod):
     f = COMMANDS / f"{mod}.py"
     assert f.is_file()

@@ -48,9 +48,8 @@ async function kaiLoad(){
 function kaiTheme(){
   const css = getComputedStyle(document.documentElement);
   const c = name => css.getPropertyValue("--" + name).trim();
-  const light = themeNow() === "light";
-  const t = {background:c("code"), foreground:c("text"), cursor:c("koi-ink"), cursorAccent:c("code"), selectionBackground:c("ripple"),
-    black:c(light ? "text" : "inset"), white:c(light ? "muted" : "text"), brightBlack:c("muted"), brightWhite:c("text")};
+  const t = {background:c("term-bg"), foreground:c("text"), cursor:c("koi-ink"), cursorAccent:c("term-bg"), selectionBackground:c("ripple"),
+    black:c("term-black"), white:c("term-white"), brightBlack:c("muted"), brightWhite:c("text")};
   for (const [name, token] of [["red","bad"],["green","ok"],["yellow","warn"],["blue","info"],["magenta","idle"],["cyan","run"]])
     t[name] = t["bright" + name[0].toUpperCase() + name.slice(1)] = c(token);
   return t;
@@ -67,7 +66,7 @@ function kaiJoin(text){
 }
 
 function kaiTerminal(){
-  const term = new Terminal({allowProposedApi:true, cursorBlink:!matchMedia("(prefers-reduced-motion: reduce)").matches,
+  const term = new Terminal({allowProposedApi:true, cursorBlink:false,
     fontFamily:'"koi-term","koi-nerd",ui-monospace,SFMono-Regular,Menlo,monospace', fontSize:innerWidth > 700 ? 17 : 13, scrollback:2000,
     minimumContrastRatio:4.5, theme:kaiTheme()});
   const fit = new FitAddon.FitAddon();

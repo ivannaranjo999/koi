@@ -319,7 +319,7 @@ def global_reason(snap: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def render_text(snap: dict[str, Any]) -> str:
-    """The snapshot for `koi ls --queue` (`views/queue.py`)."""
+    """The snapshot for `koi get tickets --queue` (`views/queue.py`)."""
     from koi.views import queue as view
 
     return view.render_text(snap)

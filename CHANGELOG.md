@@ -3,6 +3,21 @@
 ## Unreleased
 
 - T-543: internal cleanup without a change in behaviour: every name is imported from the module that defines it (about 330 pass-through imports are gone, and a test keeps new ones out), and copies, unused code and ticket numbers in comments are removed.
+## v0.14.18 (2026-12-29)
+
+- Pond: the label of a koi flows along under its fish instead of jumping; it swims in and out with its fish and holds still under the pointer or the keyboard focus (T-616).
+
+- Pond: a finished koi swims straight out also after the pond changed size, instead of circling near the edge; agents that ended while you were not looking at the pond are simply gone (T-617).
+- Dashboard: the ticket view, run view, picture viewer, speed panel, Phone dialog, ⋯ sheet, toast, kAI panel and pairing page have the new look, the ticket view shows stage steps under its title, and nothing outside the Pond animates.
+- `koi` reads like `kubectl` now: `koi get tickets`, `koi get T-3` (the short card), `koi get runs` and `koi describe T-3` (why it waits, then everything about it), with `-o json|yaml|id` for scripts. They replace `ls`, `show T-3`, `show T-3 --full`, `why T-3` and `logs --list`, which are gone; `koi show release|summary` and `koi why usage|release` stay for now ([docs](docs/cli.md#verbs-and-things)) (T-606)
+
+## v0.14.17 (2026-12-29)
+
+- Fixed: merge tests could fail by chance, depending on their order, because drawing the status loaded the command line in a circle.
+
+## v0.14.16 (2026-12-29)
+
+- Pond: a koi that swims in keeps its shape; it was pressed to one point at the edge of its water until its tail had arrived (T-615).
 
 ## v0.14.15 (2026-12-29)
 

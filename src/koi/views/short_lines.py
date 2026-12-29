@@ -33,7 +33,7 @@ def capped(rows: list[list[str]], where: str = "", cap: int = MAX_ROWS) -> list[
 
 def header(name: str, alive: bool, paused: dict | None, running: int, maximum: int, count: int,
            unicode: bool = True) -> list[str]:
-    """`koi shop  ● running 1/2   needs you 3`; a pause takes the place of `running` and may need a second line."""
+    """The line "koi shop  ● running 1/2   needs you 3"; a pause takes the place of `running` and may need a second line."""
     state = ", ".join(x for x in ("" if alive else "stopped", status_view.pause_word(paused)) if x)
     symbol = mark("off" if state else "on", unicode)
     top = f"koi {name}  {symbol} {state or 'running'} {running if alive else 0}/{maximum}"

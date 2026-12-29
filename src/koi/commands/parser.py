@@ -1,7 +1,7 @@
 """The koi argument parser.
 
-The command line is laid out like docker's: a short list of common commands on top, then noun groups
-that use the same verbs everywhere (ls, show, add, edit, rm, ...), then reports and system commands.
+A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then noun
+groups that use the same verbs everywhere (ls, show, add, edit, rm, ...), then reports and system commands.
 `koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text and verb aliases in `cli_help`.
 """
@@ -15,6 +15,7 @@ from koi.board import STATUSES
 from koi import cli
 from koi.commands import chat_cmd, config_cmd, daemon, maintenance, reports, tickets, workflow_cmd
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
+from koi.things import parse
 from koi.commands.argsets import (
     _args_brain,
     _args_ci_check, _args_config,
@@ -40,7 +41,7 @@ from koi.commands.argsets import (
 def _hint_for(msg: str) -> str:
     """A next step for a runtime error we know about (empty when we don't)."""
     if msg.startswith("no ticket "):
-        return "Try `koi ls -a` to list the ticket ids."
+        return "Try `koi get tickets -a` to list the ticket ids."
     return ""
 
 
@@ -64,7 +65,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---------------------------------------------------------------- common
     _args_status(add("status", "what koi is doing, why, and what needs you",
-                     epilog="`koi` alone does the same. `koi ls` lists every ticket with what it waits for."))
+                     epilog="`koi` alone does the same. `koi get tickets` lists every ticket with what it waits for."))
 
     s = add("up", "start koi for every project (or only -p NAME), plus the dashboard")
     s.add_argument("-d", "--detach", action="store_true", help="run in the background")
@@ -94,29 +95,13 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="hotfix lane: branch from the release branch, merge there and release a patch")
     s.set_defaults(fn=tickets.cmd_idea)
 
-    s = add("ls", "list tickets and what each one waits for",
-            epilog="Without filters: every open ticket, the ones closest to done first. "
-                   "Examples: koi ls --bug | koi ls -s backlog -P 1 | koi ls --parent T-311 | koi ls -q")
-    s.add_argument("-a", "--all", action="store_true", help="include done and dropped tickets")
-    s.add_argument("-s", "--status", action="append", metavar="STATUS",
-                   help="only this status (repeat or comma-separate: -s testing,review)")
-    s.add_argument("-P", "--priority", action="append", metavar="N", help="only this priority (repeat or comma-separate)")
-    s.add_argument("--bug", action="store_true", help="only bugs")
-    s.add_argument("--parent", metavar="ID", help="only the parts of this split ticket")
-    s.add_argument("-q", "--quiet", action="store_true", help="only the ids")
-    s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.add_argument("--queue", action="store_true", help="the queue view: running now, next up, and waiting by reason")
-    s.set_defaults(fn=tickets.cmd_ls)
+    parse.add_verbs(add, cli._KoiParser, cli._SUBS)
 
-    _args_show(add("show", "where a ticket is, why it waits and what to do (--full: everything about it)",
-                   epilog="`koi show release` shows what waits for a release and the latest release decisions, "
-                          "`koi show summary` the project summary agents read. " + cli.HINT))
-    _args_why(add("why", "why a ticket waits, in full, and its decisions",
-                  epilog="`koi why usage` explains how many agents koi runs now and the settings that change it, "
-                         "`koi why release` the release decisions. " + cli.HINT))
+    _args_show(add("show", "what waits for a release, or the project summary"))
+    _args_why(add("why", "why koi runs fewer agents, or the release decisions"))
 
     _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
-                   epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --list | koi logs --events -n 50. " + cli.HINT))
+                   epilog="Examples: koi logs T-12 | koi logs 40 --full | koi logs 40 --raw | koi logs --events -n 50. " + cli.HINT))
 
     s = add("edit", "change a ticket's priority, kind, title or status",
             epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "
@@ -147,7 +132,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
                    epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
-                          "`koi ls -s dropped` lists dropped tickets. " + cli.HINT))
+                          "`koi get tickets -s dropped` lists dropped tickets. " + cli.HINT))
     _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))
 
     s = add("todo", "what waits for you: held tickets, questions, approvals, actions (Needs you)",

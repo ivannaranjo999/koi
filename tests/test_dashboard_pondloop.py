@@ -10,7 +10,7 @@ from webpage import page_source
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js", "pond.js", "summary.js")}
+FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js", "pond.js", "summary.js")}
 
 
 def run_js(code):
@@ -25,7 +25,7 @@ const listeners = {}, on = (name)=>(type, fn)=>{ listeners[name+":"+type] = fn; 
 let asked = 0, cancelled = 0, drawn = 0, seen;
 const ctx = new Proxy({}, {get:(t, k)=>k==="clearRect" ? ()=>drawn++ : k==="createLinearGradient" ? ()=>({addColorStop(){}}) : ()=>{}, set:()=>true});
 const node = (name)=>({clientWidth:800, clientHeight:500, offsetWidth:120, offsetHeight:44, offsetLeft:12, offsetTop:12,
-  dataset:{}, style:{}, children:[], textContent:"", classList:{toggle(){}, add(){}, remove(){}}, addEventListener:on(name),
+  dataset:{}, style:{}, children:[], textContent:"", classList:{toggle(){}, add(){}, remove(){}, contains:()=>false}, addEventListener:on(name),
   getContext:(type)=>type==="webgl" ? null : ctx,
   insertBefore(li){ this.children.push(li); li.parentElement = this; }, append(){},
   remove(){ const p = this.parentElement; if (p) p.children.splice(p.children.indexOf(this), 1); }});
@@ -45,7 +45,7 @@ ROW = "{key:'a/1', order:'x', title:'t', meta:'m', brief:'b', warned:false, open
 
 
 def loop(script):
-    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES["water.js"] + FILES["pondloop.js"]
+    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES.get("pondflow.js", "") + FILES["water.js"] + FILES["pondloop.js"]
     return run_js(code + f"\nconst out = [];\npondShowAgents([{ROW}], 'say');\n{script}\nconsole.log(JSON.stringify(out));")
 
 
@@ -104,7 +104,7 @@ def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS
     assert parts.index("fish.js") < parts.index("pondloop.js") < parts.index("pond.js")
-    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondloop.js"):
+    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js"):
         assert "innerHTML" not in FILES[name]
 
 
@@ -178,3 +178,92 @@ def test_the_label_and_now_share_the_warning_mark():
     mark = "!\u00a0"
     assert out == [f"T-1, builder, 5 min, {mark}looping", f"{mark}T-1, builder", [f"{mark}looping"], "T-1, builder, 5 min", "T-1, builder"]
     assert FILES["pond.js"].count('"!') == 1  # only pondWarn writes the mark
+
+
+# T-615: desktop (also with Options open and narrow beside room), phone, small phone; stage and box of the words
+ENTRY_PAGES = ("[[1280, 736, [56, 77, 838, 300]], [1280, 736, [56, 77, 838, 520]], [1280, 736, [400, 200, 1060, 420]], "
+               "[900, 700, [20, 40, 680, 300]], [390, 780, [12, 540, 378, 768]], [390, 900, [12, 390, 378, 888]], "
+               "[320, 780, [12, 540, 308, 768]]]")
+
+
+@node
+def test_a_fish_that_swims_in_keeps_its_shape_and_stays_off_the_words():
+    code = FILES["fish.js"] + FILES["pondroom.js"] + """
+    let seed = 7;
+    Math.random = ()=>(seed = (seed * 48271) % 2147483647) / 2147483647;  // the same swim every time
+    const length = f=>f.sp.slice(1).reduce((s, p, j)=>s + Math.hypot(p[0] - f.sp[j][0], p[1] - f.sp[j][1]), 0) / (13 * 13 * f.k);
+    const out = [];
+    for (const [w, h, [x0, y0, x1, y1]] of """ + ENTRY_PAGES + """)
+      for (const n of [1, 2, 3, 6, 12]){
+        const rooms = pondRooms(w, h, {x0, y0, x1, y1}), share = pondShare(n, rooms), seen = rooms.map(()=>0);
+        let shortest = 1, under = 0, unfinished = 0;
+        for (let i = 0; i < n; i++){
+          const at = share[i], room = pondSwim(rooms[at]);
+          const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
+          for (let again = 0; again < 8; again++){
+            const f = fishMake("run/" + i + "/" + again, zone, Math.max(.22, Math.min(fishScale(n, w), size / 200)));
+            f.bounds = fishBounds(room, f.k); f.beside = room[0] > 0;
+            fishEnter(f, w);
+            for (let t = 0; t < 2000; t++){
+              fishSwim(f, .03);
+              shortest = Math.min(shortest, length(f));
+              under += f.sp.filter(p=>p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1).length;
+            }
+            unfinished += f.entering ? 1 : 0;
+          }
+        }
+        out.push([w, h, y1, n, +shortest.toFixed(2), under, unfinished]);
+      }
+    console.log(JSON.stringify(out));
+    """
+    assert [row for row in run_js(code) if not (row[4] >= .95 and row[5] == 0 and row[6] == 0)] == []
+
+
+@node
+def test_a_room_that_changes_under_an_entering_fish():
+    # The stage keeps its size and the words move: a fish that still fits keeps swimming, else it is put in its new water.
+    out = loop("const f = pondKois.get('a/1'); fishEnter(f, 800); const x = f.x; pondHome(false); out.push(f.entering, f.x === x);"
+               "f.sp = f.sp.map(p=>[p[0], 20]); pondBox = {x0:0, y0:0, x1:800, y1:200}; pondHome(false);"
+               "out.push(f.entering, f.sp.every(p=>p[1] > 200))")
+    assert out == [True, True, False, True]
+
+
+@node
+def test_a_leaving_fish_swims_out_of_the_pond_of_now():
+    # T-617: the width when leaving, the width while swimming, and a second width from the given second on
+    code = FILES["fish.js"] + """
+    let seed = 7;
+    Math.random = ()=>(seed = (seed * 48271) % 2147483647) / 2147483647;
+    const out = [];
+    for (const [from, seen, later] of [[1280, 1280], [5120, 5120], [1280, 1920], [1900, 2560], [1280, 1280, 2560],
+                                       [1900, 1900, 5120], [2560, 2560, 1280], [5120, 5120, 390], [390, 390, 1280]]){
+      let inside = 0, circled = 0;
+      for (let i = 0; i < 150; i++){
+        const zone = [0, 0, from, 700], f = fishMake("run/" + i, zone, fishScale(1 + i % 12, from));
+        f.x = Math.random() * from; f.y = Math.random() * 700; f.v = 34;
+        f.sp = f.sp.map((_, j)=>[f.x - Math.cos(f.h) * j * 13 * f.k, f.y - Math.sin(f.h) * j * 13 * f.k]);
+        fishLeave(f, from);
+        let width = seen, turned = 0, t = 0;
+        while (!fishGone(f, width) && t < 10000){
+          if (later && t++ === 100) width = later;  // three seconds into the way out
+          else if (!later) t++;
+          const h = f.h;
+          fishSwim(f, .03, width);
+          turned += Math.abs(f.h - h);
+        }
+        inside += f.sp.every(p=>p[0] < 0 || p[0] > width) ? 0 : 1;
+        circled += turned > 2 * Math.PI ? 1 : 0;
+      }
+      out.push([from, seen, later || null, inside, circled]);
+    }
+    console.log(JSON.stringify(out));
+    """
+    assert [row for row in run_js(code) if row[3] or row[4]] == []
+
+
+@node
+def test_agents_that_end_while_the_pond_is_not_seen_leave_no_fish():
+    for away in ("document.hidden=true;", "document.body.dataset.place='summary';", "seen([{isIntersecting:false}]);"):
+        out = loop(f"{away} pondSync(); pondShowAgents([], 'none'); out.push(pondKois.size)")
+        assert out == [0], away
+    assert loop("pondShowAgents([], 'none'); out.push(pondKois.size, pondKois.get('a/1').leaving)") == [1, True]

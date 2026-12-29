@@ -1,4 +1,4 @@
-"""`requested_by` shown by `koi show` and in the dashboard ticket drawer (T-142)."""
+"""`requested_by` shown by `koi describe` and in the dashboard ticket drawer (T-142)."""
 from webpage import page_source
 import json
 import re
@@ -24,14 +24,14 @@ def proj(repo, monkeypatch):
 
 def test_show_prints_requested_by_line_when_set(proj, capsys):
     t = Board(proj.board_dir).create("Thing", requested_by="Ada <ada@example.com>")
-    assert cli.main(["show", t.id, "--full"]) == 0
+    assert cli.main(["describe", t.id]) == 0
     out = capsys.readouterr().out
     assert "Requested by: Ada <ada@example.com>" in out.splitlines()
 
 
 def test_show_has_no_requested_by_line_when_absent(proj, capsys):
     t = Board(proj.board_dir).create("Old ticket")
-    assert cli.main(["show", t.id, "--full"]) == 0
+    assert cli.main(["describe", t.id]) == 0
     assert "requested by" not in capsys.readouterr().out.lower()
 
 

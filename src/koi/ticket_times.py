@@ -1,7 +1,7 @@
 """Where a ticket's time went: its runs, merges and the waits between them as one list of steps.
 
 Pure apart from `read`, which only reads the store (no git, so the dashboard's container can use it). The reason of a
-past wait is not stored, so a waiting step says only that nothing ran. `koi show --full` and the ticket view of the
+past wait is not stored, so a waiting step says only that nothing ran. `koi describe` and the ticket view of the
 dashboard show the same steps; `Step.label` is their one wording."""
 from __future__ import annotations
 

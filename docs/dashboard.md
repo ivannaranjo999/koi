@@ -34,12 +34,18 @@ Only water, one sentence and the idea box. The sentence says what happens ("Two 
 **needs you** opens Summary on *Needs you*. The sentence stands on the water itself, where the light is calm so that it
 reads well.
 
+There is one koi for each running agent. When an agent ends, its koi swims out on the nearer free side. Agents that ended
+while you were not looking at the Pond are simply gone when you come back.
+
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
 - **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
   the project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
   opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
+  The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
+  (they may overlap for a moment while two fish pass) and turn short, or full again, only after room has been missing or
+  free for some seconds. Under the pointer or with the keyboard focus a label holds still.
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
   tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
   open; with many agents on a small screen the water grows and the page scrolls.
@@ -114,7 +120,7 @@ Under Details, **Runs** starts with where the time went: how long the ticket was
 row per step with a bar. The steps are the runs (`try 2` when the same role ran before), the merges, and `waiting` where nothing
 ran for a minute or more between two steps. A full bar is work, an outlined one a wait; the longest step has the longest bar.
 Long waits mean the ticket needed a free slot or an answer, long runs a faster agent. koi does not store the reason of a past
-wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the same steps.
+wait, and shows `-` when a time was not stored. `koi describe T-3` prints the same steps.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
 For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
@@ -183,7 +189,7 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 | Role prompts | `koi role ls`, `show`, `set`, `edit`, `diff`, `reset` |
 | MCP servers | `koi mcp ls`, `add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test`, `status` |
 | How models do | `koi models` (`-a` for every table) |
-| Runs and their logs | `koi logs --list`, `koi logs RUN`, `koi cost --overhead`; the runs of one ticket are under its Details |
+| Runs and their logs | `koi get runs`, `koi logs RUN`, `koi cost --overhead`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
 | Releases | `koi show release`, `koi release` |
 | Routine jobs | `koi job ls`, `show NAME`, `run NAME` |
@@ -237,3 +243,7 @@ At most 8 terminals can be open at once. Tokens, cookies and terminal content ar
 ## Security
 
 The dashboard listens on this computer only unless you turn on phone access. It refuses requests under any other host name, and every action needs the token of the page.
+
+## What opens over a place
+
+The ticket view, run view, picture viewer, speed panel, Phone dialog, ⋯ sheet and messages share one look: a serif title, a soft backdrop behind the dialogs and the ticket view, and no animation. Under a ticket's title, stage steps show the workflow's stages and where the ticket is (green: done, red: now). On a phone only the current stage is named. A ticket in the backlog, paused or waiting for you has no steps; the sentence below says why.
