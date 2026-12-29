@@ -212,7 +212,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         try:
             new = config_mod.load(self.cfg.name, with_secrets=False)
         except Exception as e:
-            self.notify(f"{self.cfg.name}: koi.yaml changed but is invalid ({describe_error(e)}); "
+            self.notify(f"{self.cfg.name}: koi.yaml changed but is invalid ({type(e).__name__}); "
                         "keeping the previous settings", kind="error")
             return False
         kind = self.cfg.runner.kind

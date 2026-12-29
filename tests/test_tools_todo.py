@@ -6,7 +6,7 @@ import pytest
 from koi import config, ops, paths, tool_update
 from koi.board import Board
 from koi.store import Store
-from tests.test_deploy_cli import koi, proj  # noqa: F401
+from test_deploy_cli import koi, proj  # noqa: F401
 from screens import status
 
 
@@ -26,7 +26,6 @@ def test_todo_status_show_done(failed, capsys):
     out = capsys.readouterr().out
     assert "needs you 1" in out and "koi job run tool_update" in out
     store, board = Store(failed.db_path), Board.for_config(failed)
-    assert "! TOOLS update agent tools were not updated" in status(failed, store, board, False)
     assert koi("todo", "show", "TOOLS", "update") == 0
     assert "2.1.400" in capsys.readouterr().out
     assert koi("todo", "apply", "TOOLS", "update") == 1

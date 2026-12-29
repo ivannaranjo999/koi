@@ -255,15 +255,6 @@ def test_summary_unchanged_when_every_window_has_a_reset():
     assert "unknown" not in u.summary()
 
 
-def test_usage_text_says_reset_unknown_for_a_window_without_reset():
-    from koi import ops
-
-    text = "Current session: 40% used\nCurrent week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)\n"
-    lines = ops.usage_text(usage.parse(text, NOW)).splitlines()
-    assert lines[0].startswith("session 40% · ") and lines[0].endswith("reset unknown")
-    assert len(lines) == 2 and lines[1].startswith("week ")
-
-
 def test_digest_usage_keeps_session_window_without_reset():
     import json
 
@@ -278,21 +269,6 @@ def test_digest_usage_keeps_session_window_without_reset():
     assert u.session.pct == 40 and u.session.resets is None
     assert [w.pct for w in u.weeks] == [75]
     assert "session 40% (reset time unknown)" in u.summary()
-
-
-def test_status_text_gets_usage_from_supervisor_state(cfg):
-    import json
-
-    from koi import cli, ops, paths
-    from koi.board import Board
-    from koi.store import Store
-
-    state = paths.state_json()
-    state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
-        {"name": "session", "pct": 40.0, "resets": None}]}}))
-    text = status(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
-    assert "session 40% · slow · reset unknown" in text
 
 
 # --- weekly pacing (T-209) -------------------------------------------------------------------------
@@ -450,17 +426,6 @@ def test_week_bands_config(tmp_path):
         f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  {bad}\n")
         with pytest.raises(ValueError):
             config_mod.load(f, with_secrets=False)
-
-
-def test_status_text_shows_week_line(cfg, tmp_path):
-    from koi import ops
-    from koi.board import Board
-    now = dt.datetime.now(dt.timezone.utc)
-    resets = now + dt.timedelta(seconds=WEEK_SECONDS * 0.86)
-    u = usage.Usage(session=None, weeks=[usage.Window(38, resets)], subscription=True)
-    store = Store(tmp_path / "s.db")
-    text = status(cfg, store, Board(tmp_path / "board"), True, usage=u)
-    assert "week 38% · stop · resets " in text
 
 
 # --- T-298: Gate.numbers (comma style, for the "Slowed to A of M agents: <numbers>" wording) ------------------

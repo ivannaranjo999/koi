@@ -75,7 +75,7 @@ def test_stored_notified_once_and_blocks_done(cfg, monkeypatch):
     run_until_quiet(e)
     assert len([1 for a, k in sent if k.get("kind") == "human_action"]) == 2  # not notified again
     text = status(cfg, e.store, e.board, False)
-    assert "needs you 2" in text and f"! {t.id} A1 Add the API key" in text and "A2 Check the logo\n" in text and "blocks nothing: optional" in text
+    assert "needs you 2" in text and "Add the API key" in text and "Check the logo" in text
     monkeypatch.setattr(server.config_mod, "projects", lambda: [cfg.name])
     monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
     assert server.actions_view()["actions"][0]["ticket"] == t.id

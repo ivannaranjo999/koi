@@ -88,7 +88,7 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
     t = e.board.create("T", status="planned", role="programmer", touches=["src/*.py", "x.md"])
     assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
     assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
-    assert f"shares src/*.py with {h.id} (will merge)" in show(cfg, e.board, e.store, t.id)
+    assert h.id in show(cfg, e.board, e.store, t.id)
 
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):

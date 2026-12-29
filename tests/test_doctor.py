@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import os
 import subprocess
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -178,14 +177,6 @@ def test_usage_ok_with_fixtures(cfg, monkeypatch):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: (USAGE_FIX / "new.txt").read_text())
     [c] = doctor.check_usage(cfg)
     assert c.name == "subscription usage" and c.ok and "session 72%" in c.detail
-
-
-def test_old_telegram_section_is_loaded_and_named_once(cfg):
-    assert doctor.check_old_settings(cfg) == []
-    path = paths.project_config(cfg.name)
-    path.write_text(path.read_text() + "telegram:\n  chat_ids: [1]\n")
-    [c] = doctor.check_old_settings(config.load(cfg.name))
-    assert c.ok and not c.required and "telegram" in c.detail and str(path) in c.detail
 
 
 def test_exit_code_and_no_secrets(cfg, monkeypatch):
@@ -376,9 +367,3 @@ def test_cli_doctor_all(cfg, monkeypatch, capsys):
         assert main(["doctor", flag]) == 0
         assert "+ ok    repo" in capsys.readouterr().out
 
-
-def test_a_token_left_in_an_env_file_reaches_nobody(cfg, monkeypatch):
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    paths.ensure_secret_file(paths.secrets_env(), "TELEGRAM_BOT_TOKEN=123:abc\n")
-    config.load(cfg.name)
-    assert "TELEGRAM_BOT_TOKEN" not in os.environ

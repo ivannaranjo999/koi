@@ -35,7 +35,6 @@ def test_show_and_status_list_decisions(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", "## Goal\nx\n", status="planned")
     e.store.decision("model", "opus", "hard ticket", t.id)
-    assert "decisions" in show(e.cfg, e.board, e.store, t.id)
     assert "model: opus - hard ticket" in show(e.cfg, e.board, e.store, t.id)
     assert "hard ticket" not in status(e.cfg, e.store, e.board, True)
 

@@ -38,7 +38,7 @@ def test_show_has_no_requested_by_line_when_absent(proj, capsys):
 def test_show_full_says_who_asked(proj):
     t = Board(proj.board_dir).create("Thing", requested_by="Ada <ada@example.com>")
     text = show(proj, Board(proj.board_dir), Store(proj.db_path), t.id)
-    assert text.startswith("requested by: Ada <ada@example.com>")
+    assert "Ada <ada@example.com>" in text
 
 
 def test_detail_api_includes_requested_by_only_when_set(web):

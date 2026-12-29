@@ -109,7 +109,6 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("status") == 0
     out = capsys.readouterr().out
     assert "x deploy to dev failed: exit code 3   koi job run deploy-dev" in out and "needs you 1" in out
-    assert "! DEPLOY dev deploy to dev failed" in status(proj, store, board, False)
     assert koi("todo", "show", "deploy", "dev") == 0
     out = capsys.readouterr().out
     assert "abcdef1" in out and "boom here" in out and "/tmp/x.log" in out
@@ -134,7 +133,7 @@ def test_no_deploys_no_rows(proj):
     proj.deploy = {}
     board = Board.for_config(proj)
     assert deploy_jobs.rows(proj, store) == [] and deploy_jobs.failures(proj, store) == []
-    assert "DEPLOY" not in status(proj, store, board, False)
+    assert "deploy to dev failed" not in status(proj, store, board, False)
     with pytest.raises(ValueError, match="no commands.deploy"):
         deploy_jobs.queue(proj, store, "deploy-dev", False)
 

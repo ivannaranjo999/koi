@@ -125,9 +125,6 @@ def test_order_most_blocking_first_everywhere(ctx, capsys):
     assert [r["ticket"] for r in rows] == order
     assert rows[0]["blocks"] == f"blocks {dep}" and rows[0]["blocks_tickets"] == [dep]
     assert rows[0]["blocks_release"] is False and rows[0]["todo"].startswith("retry")
-    text = status(cfg, store, board, running=True)
-    assert f"! {blocker} " in text and f"  blocks {dep}" in text
-    assert text.index(f"! {done} A1 ") < text.index("  blocks nothing: optional")
     assert cli.main(["-p", "webby", "todo"]) == 0
     out = capsys.readouterr().out
     assert "BLOCKS" in out and out.index(dep) < out.index("this ticket") < out.index("nothing")

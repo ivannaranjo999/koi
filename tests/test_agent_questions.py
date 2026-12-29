@@ -40,8 +40,8 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     e = make_engine(cfg, _asks_once(asker, seen))
     log = e.notify
 
-    def notify(msg, tid=None, kind="notice", push=True, short=""):
-        pushed.extend([(msg, short)] if push and kind == "needs_human" else [])
+    def notify(msg, tid=None, kind="notice"):
+        pushed.extend([msg] if kind == "needs_human" else [])
         log(msg, tid)
     e.notify = notify
     t = e.board.create("Expensive")
@@ -49,9 +49,8 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     [n] = needs.items(cfg, e.store, e.board.tickets())
     command = f'koi retry {t.id} --note "your answer"'
     assert (n.kind, n.text, n.command, n.waits) == ("hold", f"{asker} has questions: Spend $500?", command, True)
-    [(msg, short)] = pushed  # the Telegram message
-    assert "Spend $500?" in msg and command in msg and "Spend $500?" in short
-    assert f"/retry {t.id} your answer" in status(cfg, e.store, e.board, True)
+    [msg] = pushed
+    assert "Spend $500?" in msg and command in msg
     ops.retry(e.board, t.id, note="yes, buy it", workflow=cfg.workflow)
     assert needs.items(cfg, e.store, e.board.tickets()) == []
     run_until_quiet(e)

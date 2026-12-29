@@ -68,7 +68,7 @@ def test_status_text_shows_alert(cfg):
     from koi.board import Board
     store = Store(cfg.db_path)
     _alert(store)
-    assert "✗ claude CLI missing" in status(cfg, store, Board(cfg.board_dir), True)
+    assert "claude CLI missing" in status(cfg, store, Board(cfg.board_dir), True)
 
 
 

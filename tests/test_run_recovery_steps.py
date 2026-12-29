@@ -196,16 +196,16 @@ def test_a_person_who_took_the_ticket_at_the_limit_keeps_it(cfg, monkeypatch):
     assert e.board.get(t.id).status == "paused" and e.store.state_prefix(run_recovery.KEY) == {}
 
 
-def test_a_waiting_question_still_reaches_the_phone(cfg, monkeypatch):
+def test_a_waiting_question_is_still_asked(cfg, monkeypatch):
     role, agent, fields = CASES["asks a person"]
     e = make_engine(cfg, agent)
     t = e.board.update(_planned(e).id, **fields)
     e.start_run(t, role)
     pushed, real = [], Engine._needs_human
 
-    def hold(self, *a, push=True, **k):
-        pushed.append(push)
-        real(self, *a, push=push, **k)
+    def hold(self, *a, **k):
+        pushed.append(True)
+        real(self, *a, **k)
     monkeypatch.setattr(Engine, "_needs_human", hold)
     _finish(e, monkeypatch, True, agent)
     assert pushed == [True, True]  # the killed try and the one that got through
