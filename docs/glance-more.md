@@ -1,4 +1,4 @@
-# At a glance: doctor, jobs, dashboard and Telegram
+# At a glance: doctor, jobs and dashboard
 
 The rules, symbols, bar and words are in [glance.md](glance.md).
 
@@ -11,8 +11,8 @@ whose commits were never merged, each with the command that shows them.
 ```text w80
 ✗ fail  docker    not reachable
         fix: install/start Docker and make sure your user can run `docker info`
-! warn  telegram  half configured
-        fix: set TELEGRAM_BOT_TOKEN
+! warn  usage  not readable
+        fix: run claude and log in
 ✓ ok    12 ok: repo, base branch ... (koi doctor -a lists them)
 ```
 
@@ -56,63 +56,3 @@ Summary and the speed panel draw the same bar (`usageTrack` in `glance.js`) and 
 "why" is a native `<details>`: closed by default, keyboard operable. On a phone (under 500px) each window
 takes two lines (name and numbers, then the bar) and nothing scrolls sideways.
 
-## Telegram
-
-Fact first, then the number, one line each (at most 60 characters). A second line, after `→`, only for what to do.
-The words are in `src/koi/push_text.py` (T-493); the event log keeps the whole sentence. A question is never cut. The
-title follows only where the person decides about the work (approval, ready to merge). With several projects the first
-line ends with the project's name, except for messages about the machine or the account.
-
-| kind | example |
-|---|---|
-| needs you | `! T-055 needs you: add deploy key` |
-| question | `! T-054 asks: which server?`, then `→ /retry T-054 your answer` |
-| approval | `! T-461 waits for your OK · Knowledge sources`, then the checklist and both commands |
-| ready to merge | `! T-461 ready to merge · Knowledge sources`, then the link |
-| merged | `✓ T-049 merged · $1.20` |
-| agent may be stuck | `! T-052: No output for 10 min, still running: pytest -q`, then how to look and how to stop it |
-| failed ticket | `✗ T-052 failed · 2 attempts · exit code 1`, then `→ /retry T-052` |
-| release | `✓ release v0.10.52 · 6 tickets` |
-| release failed | `✗ release failed · tests, exit 1` |
-| deploy | `✓ deploy production · c14eff0` |
-| deploy failed | `✗ deploy production failed · exit code 1`, then the command to try again |
-| job failed | `✗ job tool_update failed · npm: no answer` |
-| paused | `‖ paused · session 90% · until 02:59` (a day away or more: `until Tue 19:00`) |
-| AI service down | `‖ Claude waits · AI service down · until 02:59` |
-| resumed | `● running · session 3%, week 40%` |
-| speed | `■□ 1/2 · session pace · 36%, +23` |
-| health | `! disk 91% full` |
-
-Digest (the only message with more lines; `koi digest` prints the same). Every fact has one short line, a section
-without content is left out, `needs you` is always in the first line:
-
-```text w80
-koi shop  ● running 1/2   needs you 3
-done 4 · failed 0 · $3.10
-session 36% slow · week 3% ok · week ~21% by reset
-! T-054 needs a decision
-→ koi retry T-054 --note "your answer"
-since 12-24 02:13, until 12-25 02:13
-```
-
-Then, when there is something to say: `koi resumes`, `merged:`, `unreleased`, `cost by role:`, `runs first:`, routines,
-ideas filed and `35 ideas skipped: open cap reached`. `failed` counts tickets held because their runs failed. At most 3 needs and 8 rows per list, then `+N more`.
-
-### /status and /usage
-
-Answers to a command, so more than one line. Header, why fewer agents run (unless a usage line says it), problems,
-usage, what runs, what waits (a count per short word), what needs you with its command. Five rows per list, then
-`+N more`. No columns or bars: a phone uses a proportional font. The full text is in `/show` and `/why`.
-
-```text w80
-koi shop  ● running 1/2   needs you 1
-session 36% · slow · resets 04:09
-week 3% · ok · resets Thu
-▸ T-034 reviewer · Knowledge sources: agents read an Obsi...
-waiting:
-· usage 8
-· same files 2
-! T-054 which server?
-→ /retry T-054 your answer
-open tickets 60
-```

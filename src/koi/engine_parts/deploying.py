@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 
 from koi import deploy_process as process
-from koi import deploys, gitops, paths, push_text, release_recover
+from koi import deploys, gitops, paths, release_recover
 from koi.deploy_config import DeployEnv
 
 HEALTH_GRACE_S = 15  # for the last health attempt
@@ -197,7 +197,7 @@ class DeployMixin:
         shutil.rmtree(state["ws"], ignore_errors=True)
         self.store.event("deploy", f"deploy-{name}: {'failed' if failure else 'ok'}: {result}")
         if failure is None:
-            self.notify(f"{self.cfg.name}: {name}: {result}", kind="deploy_ok", push=False)
+            self.notify(f"{self.cfg.name}: {name}: {result}", kind="deploy_ok")
             return
         lines = [f"{self.cfg.name}: deploy" + (f" of {what}" if what else "") + f" to {name} failed: {result}"]
         if state["output"]:
@@ -206,4 +206,4 @@ class DeployMixin:
             lines.append(f"Log: {state['log']}")
         again = f"koi -p {self.cfg.name} job run deploy-{name}"
         lines.append(f"koi does not try this commit again by itself. Again: {again}")
-        self.notify("\n".join(lines), kind="deploy_failed", short=push_text.deploy_failed(name, result, again))
+        self.notify("\n".join(lines), kind="deploy_failed")

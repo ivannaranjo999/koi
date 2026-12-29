@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from koi import coauthor, gitops, push_text, release_recover, routines, runner_health, releases_log
+from koi import coauthor, gitops, release_recover, routines, runner_health, releases_log
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
@@ -125,8 +125,7 @@ class ReleaseMixin:
             release_recover.save(self.store, rec)
             where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
             self.notify(f"{self.cfg.name} released {tag} ({where})"
-                        + (f": {', '.join(ids)}" if ids else ""), kind="release",
-                        short=push_text.released(tag, len(ids)))
+                        + (f": {', '.join(ids)}" if ids else ""), kind="release")
         release_recover.clear(self.store, self.cfg.repo, rec)  # before the restart, so that it cannot repeat
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
@@ -192,7 +191,7 @@ class ReleaseMixin:
         self._note_published(rec)
         if (problem := release_recover.complete(self.cfg.repo, rec)):
             self.notify(f"{self.cfg.name}: {rec['tag']} is released, but a branch here did not follow: {problem}",
-                        kind="error", push=False)
+                        kind="error")
 
     def schedule_health_scan(self, delay_s: int = 300) -> None:
         """Run the health scan (doctor checks, incl. runtime parity) `delay_s` from now instead of at the hourly time."""
@@ -357,8 +356,7 @@ class ReleaseMixin:
         else:
             rel = self.cfg.git.release_branch
             self.notify(f"{self.cfg.name}: released {tag}, but koi's checkout is not on {rel} at the release "
-                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed",
-                        short=push_text.not_restarted(tag, rel))
+                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed")
 
     def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str],
                          **about) -> dict:

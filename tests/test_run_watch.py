@@ -41,7 +41,7 @@ class Watched:
     def start_engine(self):
         self.e = make_engine(self.cfg, lambda role, spec: None)
         self.e.runner.poll = lambda handle, workdir: RunState(True, None)
-        self.e.notify = lambda text, tid=None, **k: self.told.append((tid, k.get("kind"), text, k.get("short")))
+        self.e.notify = lambda text, tid=None, **k: self.told.append((tid, k.get("kind"), text))
 
     def write(self, *events):
         with self.path.open("a") as f:
@@ -61,9 +61,8 @@ def test_a_loop_is_told_once_also_after_a_restart(w):
     w.write(*LOOP)
     assert w.look(1) == ["same_command"]
     assert w.look(2) == ["same_command"] and len(w.told) == 1
-    tid, kind, text, short = w.told[0]
+    tid, kind, text = w.told[0]
     assert (tid, kind) == (w.tid, "run_warning") and "koi lets it go on" in text
-    assert short.startswith(f"! {w.tid}: Same command 3 times")
     since = run_warnings.of_run(run_warnings.saved(w.e.store), w.rid)[0]["since"]
     w.start_engine()
     assert w.look(3) == ["same_command"] and len(w.told) == 1

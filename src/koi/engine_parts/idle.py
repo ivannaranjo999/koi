@@ -13,7 +13,7 @@ from koi import autoideas, idea_skips
 from koi import sweep as sweep_mod
 from koi import overhead
 from koi import brain as brain_mod
-from koi import conflicts, gitops, jobs, push_text, routines
+from koi import conflicts, gitops, jobs, routines
 from koi.board import Board, Ticket
 from koi.store import Store
 
@@ -278,8 +278,7 @@ class IdleMixin:
                     why=f"The tests fail on `{branch}` (found by a test sweep, `{res.command}`).",
                     where=branch, kind="bug", severity="failing_test", detail=detail))
                 if t:
-                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep",
-                                short=push_text.tests_fail(branch, t.id))
+                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
         if res.flaky:
             existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
                                                              "Stabilize flaky tests")), None)
@@ -300,8 +299,7 @@ class IdleMixin:
                     why="These tests failed and then passed on rerun (found by test sweeps). Make them deterministic.",
                     where=branch, kind="chore", severity="flaky", detail=detail))
                 if t:
-                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep",
-                                short=push_text.tests_fail(branch, t.id, flaky=True))
+                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
 
     def run_idle_jobs(self) -> None:
         """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""

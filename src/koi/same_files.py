@@ -49,11 +49,6 @@ def shares_with(repo, tickets: list, t, workflow=None) -> dict[str, list[str]]:
     return out
 
 
-def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
-    return [f"shares {', '.join(files)} with {oid} (will merge)"
-            for oid, files in shares_with(repo, tickets, t, workflow).items()]
-
-
 def holders(cfg, tickets: list) -> list[tuple[str, list[str]]]:
     """`(ticket id, files)` of every ticket that holds its files now."""
     found = [(t.id, effective_touches(cfg.repo, t)) for t in tickets if t.touches and _holds(t, cfg.workflow)]

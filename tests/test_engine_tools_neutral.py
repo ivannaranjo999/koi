@@ -17,6 +17,7 @@ from koi.engine_parts.gate import GateMixin
 from koi.executors.codex import CodexExecutor
 from koi.store import Store
 from test_supervisor_web import HIGH, LOW, home, make_repo, standard, supervisor  # noqa: F401 - `home` is a fixture
+from screens import status
 
 NUMBERS = "week 79% used, 69% of the week passed, 10 ahead"
 
@@ -119,7 +120,7 @@ def test_mixed_project_codex_runs_while_claude_is_paused(cfg):
     assert pause.pause_text(p).startswith("Paused: Claude week usage ahead of pace. Resuming ")
     assert pause.pause_detail(p).startswith(f"Paused by Claude week pacing ({NUMBERS}): resuming at ")
     assert "Claude week usage" in e.reasons.for_ticket(idea.id)[0].text
-    assert "paused: Claude week pace" in ops.status_text(cfg, e.store, e.board, True)
+    assert "paused: Claude week pace" in status(cfg, e.store, e.board, True)
     waiting = [t for t in built if t.id not in {r["ticket_id"] for r in active}]
     assert waiting  # there is no slot for all three
     for t in waiting:

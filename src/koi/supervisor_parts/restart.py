@@ -9,7 +9,7 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
-from koi import config as config_mod, lifecycle, push_text
+from koi import config as config_mod, lifecycle
 
 if TYPE_CHECKING:  # type hints only: the mixins never import the hub or the engine
     from koi.engine import Engine
@@ -117,7 +117,7 @@ class RestartMixin:
                               f"or restart koi by hand once the data is ready.\n{reason[-1200:]}", kind="error")
             return
         self._smoke_failed_head = None
-        any_engine.notify("koi updated itself and is restarting.", kind="self_update", short=push_text.updated())
+        any_engine.notify("koi updated itself and is restarting.", kind="self_update")
         for e in self.engines.values():
             getattr(e, "schedule_health_scan", lambda: None)()  # recheck runtime parity once koi up has restarted the dashboard
         self.restart_requested = True

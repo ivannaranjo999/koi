@@ -69,7 +69,7 @@ def pause_word(p: dict | None, until: bool = True) -> str:
 
 
 def fewer_word(alive: bool, paused: dict | None, info: dict, bars: list[dict]) -> str:
-    """Why fewer agents run, for `koi status` and Telegram: "" when stopped, paused or a usage window already says so.
+    """Why fewer agents run, for `koi status`: "" when stopped, paused or a usage window already says so.
     A window with unknown usage (`?`) explains nothing."""
     shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
     return info["word"] if alive and not paused and not shown else ""
@@ -149,7 +149,7 @@ def usage_bars(bars: list[dict]) -> str:
 
 
 def spend_rows(cfg, store) -> list[tuple[str, float, float, str]]:
-    """API billing: (period, used, cap, state) of today and this month, for `koi status` and Telegram."""
+    """API billing: (period, used, cap, state) of today and this month, for `koi status`."""
     from koi.budget import ApiBudget
 
     caps = (cfg.billing.per_day_usd, cfg.billing.per_month_usd)

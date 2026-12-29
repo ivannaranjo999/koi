@@ -1,4 +1,4 @@
-"""Operator commands shared by the CLI and the Telegram bot.
+"""Operator commands shared by the CLI and the dashboard.
 
 The actions live here; the texts and the brain steps are in `ops_status.py`, `ops_cost.py` and `ops_brain.py`,
 re-exported so callers keep using `ops`.
@@ -14,11 +14,10 @@ from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
 from koi.ops_brain import _brain_warnings, apply_brain, settle_brain, settled_pending  # noqa: F401  (re-exported)
-from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start,  # noqa: F401  (re-exported)
-                          usage_text)
+from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start)  # noqa: F401  (re-exported)
 from koi.ops_status import (_STEP_ORDER, decision_text, decisions_text,  # noqa: F401  (re-exported)
-                            merge_timing_text, resolution_text, show_text, status_text)
-from koi.same_files import effective_touches, shares_lines, shares_with  # noqa: F401 (re-exports)
+                            merge_timing_text, resolution_text)
+from koi.same_files import effective_touches, shares_with  # noqa: F401 (re-exports)
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, gate_info_of,  # noqa: F401 (re-exports)

@@ -84,7 +84,7 @@ def _jobs_engine(cfg):
     from koi.store import Store
 
     store = Store(cfg.db_path)
-    return Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    return Engine(cfg, store=store, notifier=Notifier(store, echo=False))
 
 
 def cmd_jobs(args) -> int:
@@ -214,7 +214,7 @@ def cmd_release(args) -> int:
 
     cfg = cli._cfg_ask(args)
     store = Store(cfg.db_path)
-    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    e = Engine(cfg, store=store, notifier=Notifier(store, echo=False))
     text = e.release_text(args.version, by="cli")
     print(text)
     if not text.startswith("released"):
@@ -239,7 +239,7 @@ def cmd_brain(args) -> int:
 
     cfg = cli._cfg(args)
     store = Store(cfg.db_path)
-    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    e = Engine(cfg, store=store, notifier=Notifier(store, echo=False))
     if not cfg.brain.enabled:
         print("the brain is disabled (brain.enabled: false)")
         return 1

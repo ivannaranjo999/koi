@@ -47,8 +47,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/activity.py`, `activities.py` | `ActivityMixin`: the one list of what runs now, with and without AI; its kinds, words and counts (pure) |
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
-| `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal, dashboard and Telegram (pure) |
-| `push_text.py` | the short Telegram messages koi sends by itself; `Notifier` pushes them (`short=`), the event log and console keep the sentence (pure) |
+| `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal and dashboard (pure) |
 | `quiet_events.py` | a repeated event is written again only when its key changed or an hour passed (last key in the state store, `quiet:<kind>`) |
 | `idea_skips.py` | the ideas koi did not file: one event per pass, the count in the digest |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
@@ -98,7 +97,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 
 ## Times in sentences
 
-`src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
+`src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
 
 ## Dashboard API
 

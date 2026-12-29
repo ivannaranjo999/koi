@@ -3,7 +3,7 @@
 
 import pytest
 
-from koi import cli, gates, push_text, workflow as w
+from koi import cli, gates, workflow as w
 from koi.board import Board
 from koi.mcp_assign_cli import _materialize
 
@@ -27,10 +27,10 @@ def test_design_is_default_with_your_ok_before_the_merge():
 
 
 def test_defaults_of_an_approve_stage():
-    wf = w.parse_workflow(flow(checklist=[" a  phone ", "Telegram"]))
+    wf = w.parse_workflow(flow(checklist=[" a  phone ", "Screen"]))
     st = wf.get("ok")
     assert w.validate(wf) == []
-    assert (st.when, st.on_fail, st.checklist) == ("all", "in_progress", ["a phone", "Telegram"])
+    assert (st.when, st.on_fail, st.checklist) == ("all", "in_progress", ["a phone", "Screen"])
     assert w.parse_workflow(flow(checklist=[])).get("ok").checklist is None
     assert w.parse_workflow([{"id": "x", "kind": "human"}]).get("x").on_fail == "needs_human"
 
@@ -135,5 +135,3 @@ def test_a_new_question_says_what_changed(waiting):
     _, t = waiting
     g = {**t.meta["gate"], "changed": "Changed since your last OK (G1): a.css"}
     assert "waits for your OK (G1)\nChanged since your last OK (G1): a.css\n☐ Real phone\n" in gates.question(t, g)
-    short = push_text.approval("T-1", "Card", ["Real phone"], *gates.commands(t, g), g["changed"])
-    assert "\nChanged since your last OK (G1): a.css\n☐ Real phone\n" in short

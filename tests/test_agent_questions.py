@@ -1,4 +1,4 @@
-"""Questions only a person can answer (T-554): from the agent to Needs you, Telegram and the dashboard, and back as a
+"""Questions only a person can answer (T-554): from the agent to Needs you and the dashboard, and back as a
 note. Tickets of an older koi may still carry planner questions (`questions:`): they load, show, and wait for nothing."""
 import json
 
@@ -12,6 +12,7 @@ from koi.store import Store
 from koi.views.notes import with_waits
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 from workflows import own_planner
+from screens import status
 
 OLD = [{"id": "Q1", "text": "Delete the old data?", "default": "no", "kind": "wait", "yes_no": True, "status": "open",
         "answer": "", "answered_at": "", "asked": "2026-12-01 10:00", "differs": False, "handled": False, "role": "planner"},
@@ -39,8 +40,8 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     e = make_engine(cfg, _asks_once(asker, seen))
     log = e.notify
 
-    def notify(msg, tid=None, kind="notice", push=True, short=""):
-        pushed.extend([(msg, short)] if push and kind == "needs_human" else [])
+    def notify(msg, tid=None, kind="notice"):
+        pushed.extend([msg] if kind == "needs_human" else [])
         log(msg, tid)
     e.notify = notify
     t = e.board.create("Expensive")
@@ -48,9 +49,8 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     [n] = needs.items(cfg, e.store, e.board.tickets())
     command = f'koi retry {t.id} --note "your answer"'
     assert (n.kind, n.text, n.command, n.waits) == ("hold", f"{asker} has questions: Spend $500?", command, True)
-    [(msg, short)] = pushed  # the Telegram message
-    assert "Spend $500?" in msg and command in msg and "Spend $500?" in short
-    assert f"/retry {t.id} your answer" in ops.status_text(cfg, e.store, e.board, True)
+    [msg] = pushed
+    assert "Spend $500?" in msg and command in msg
     ops.retry(e.board, t.id, note="yes, buy it", workflow=cfg.workflow)
     assert needs.items(cfg, e.store, e.board.tickets()) == []
     run_until_quiet(e)

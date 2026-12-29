@@ -4,7 +4,7 @@
 the setting (`detail`).
 
 Sentences are built with UTC time tokens (`times.token`). `raw=True` keeps them, for text that is stored or sent to
-the dashboard; the default turns them into this process's local time, for the CLI and Telegram (T-440).
+the dashboard; the default turns them into this process's local time, for the CLI (T-440).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ def gate_text(gate_info, running: int | None = None, with_resume: bool = True, w
     The gate only limits new starts, so the wording depends on how many agents R run now vs. allowed A (max M):
     R <= A: `Slowed to A of M agents: ...`; R > A >= 1: `Slowing down: ...`; A == 0, R > 0: `Pausing: ...`;
     A == 0, R == 0: `Paused: ...`. Unknown R (old state.json) keeps the old message.
-    Shared by `koi status`, the dashboard, Telegram and the pacing decision record.
+    Shared by `koi status`, the dashboard and the pacing decision record.
     """
     if not isinstance(gate_info, dict) or not gate_info.get("message"):
         return ""
@@ -57,7 +57,7 @@ def gate_text(gate_info, running: int | None = None, with_resume: bool = True, w
 
 
 def gate_info_of(gate, max_parallel: int, running: int) -> dict:
-    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
+    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (engine).
 
     `max` is this project's `max_parallel`; the supervisor's own `_gate_info` uses the global cap instead.
     `running` should be `Engine.running_for_gate()` (all projects when the subscription budget is shared).

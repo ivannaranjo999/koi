@@ -9,6 +9,7 @@ from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_needs import cfg7, koi  # noqa: F401  (fixture)
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from screens import status
 
 ONE = {"name": "one-text", "text": "One function builds each text.", "why": "a.py and b.py differ"}
 
@@ -109,7 +110,6 @@ def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     assert koi("todo", "-v") == koi("status") == 0
     out = capsys.readouterr().out
     assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi todo apply RULES one-text" in out
-    assert "! RULES one-text new house rule?" in ops.status_text(cfg, store, board, False)
     assert koi("todo", "show", "RULES", "one-text") == 0
     assert ONE["text"] in capsys.readouterr().out
     monkeypatch.setattr("koi.prompt.confirm", lambda *a: False)

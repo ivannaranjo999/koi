@@ -224,9 +224,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "enabled": ("bool", "architecture_review", "once a week one strong-model run looks at the whole code (the same thing "
                     "built twice, growing files) and files at most one cleanup ticket; uses tokens; false turns it off", {}),
     }),
-    "telegram": (config_mod.TelegramConfig, {
-        "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
-    }),
 }
 
 _SECTIONS["local"] = local_ai.SETTINGS
@@ -247,7 +244,6 @@ _SECRETS = {
     local_ai.KEY_ENV: ("local", "optional key of the local AI server (`local.base_url`); Ollama needs none"),
     "GITHUB_TOKEN": ("git", "opens pull requests and reads the test results of a private repository (fine-grained, this repo only: "
                              "contents and pull requests write, actions and checks read)"),
-    "TELEGRAM_BOT_TOKEN": ("notifications", "token of your Telegram bot"),
 }
 
 

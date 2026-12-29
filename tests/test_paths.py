@@ -69,7 +69,7 @@ def test_init_project_writes_new_layout(home, repo):
     assert "repo: " + str(repo.resolve()) in yaml_file.read_text()
     shared, own = home / "config" / "secrets.env", home / "config" / "projects" / "demo.env"
     assert mode(shared) == 0o600 and mode(own) == 0o600
-    for key in ("CLAUDE_CODE_OAUTH_TOKEN=", "ANTHROPIC_API_KEY=", "TELEGRAM_BOT_TOKEN="):
+    for key in ("CLAUDE_CODE_OAUTH_TOKEN=", "ANTHROPIC_API_KEY=", "GEMINI_API_KEY="):
         assert key in shared.read_text()
     assert "GITHUB_TOKEN" in own.read_text()
     assert config_mod.projects() == ["demo"]
@@ -95,20 +95,20 @@ def _write_secrets(shared: str, project: str) -> None:
 
 def test_secrets_precedence(home, repo, monkeypatch):
     projects.init_project(repo, "demo")
-    _write_secrets("CLAUDE_CODE_OAUTH_TOKEN=shared\nTELEGRAM_BOT_TOKEN=tg-shared\nANTHROPIC_API_KEY=\n",
+    _write_secrets("CLAUDE_CODE_OAUTH_TOKEN=shared\nGEMINI_API_KEY=tg-shared\nANTHROPIC_API_KEY=\n",
                    "CLAUDE_CODE_OAUTH_TOKEN=project\nANTHROPIC_API_KEY=\n")
     cfg = config_mod.load("demo")
     assert cfg.secret("CLAUDE_CODE_OAUTH_TOKEN") == "project"  # project env overrides secrets.env
-    assert cfg.secret("TELEGRAM_BOT_TOKEN") == "tg-shared"
+    assert cfg.secret("GEMINI_API_KEY") == "tg-shared"
     assert cfg.secret("ANTHROPIC_API_KEY") is None  # empty placeholders are ignored
     assert "ANTHROPIC_API_KEY" not in os.environ
     assert os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "project"  # process env: project file loaded first
 
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "real")
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tg-real")
+    monkeypatch.setenv("GEMINI_API_KEY", "tg-real")
     cfg = config_mod.load("demo")
     assert cfg.secret("CLAUDE_CODE_OAUTH_TOKEN") == "real"  # the real environment overrides both
-    assert cfg.secret("TELEGRAM_BOT_TOKEN") == "tg-real"
+    assert cfg.secret("GEMINI_API_KEY") == "tg-real"
 
 
 def test_github_token_stays_with_its_project(home, repo, tmp_path):

@@ -18,6 +18,7 @@ from koi.web.common import ApiError
 from conftest import git
 from engine_helpers import _planned, make_engine
 from test_person_stop import engine as running_engine
+from screens import status
 
 
 def drop(e, tid, reason="nobody needs it", parts=False):
@@ -209,7 +210,7 @@ def test_not_counted_as_done_and_no_open_work(cfg, e):
     assert e.project_state()[0] == "idle"
     d = cost.data(cfg, e.store, e.board, "month")
     assert (d["done"], d["avg_done"]) == (1, 2.0)
-    assert "no open tickets" in ops.status_text(cfg, e.store, e.board, running=False)
+    assert "no open tickets" in status(cfg, e.store, e.board, running=False)
     assert "It was dropped: nobody needs it." in why.ticket(cfg, e.board, e.store, t.id, True)
 
 

@@ -28,7 +28,7 @@ def engine(cfg, script=no_agent, **envs):
     cfg.deploy = deploy_config.parse(envs)
     e = make_engine(cfg, script)
     e.sent = []
-    e.notify = lambda text, ticket_id=None, kind="notice", push=True, short="": e.sent.append((kind, push, text))
+    e.notify = lambda text, ticket_id=None, kind="notice": e.sent.append((kind, text))
     return e
 
 
@@ -78,7 +78,7 @@ def test_after_a_koi_merge_the_merged_commit_is_deployed_once(cfg, out):
     assert out.read_text().split() == [sha, "dev", "none", "README.md", "feature.py"]  # a checkout of that commit
     assert state["good_sha"] == sha and not state["open"] and state["duration_s"] >= 0
     assert results(e) == [f"deploy-dev: ok: deployed {sha[:7]}"]
-    assert [push for _, push, _ in kinds(e, "deploy_ok")] == [False] and not kinds(e, "deploy_failed")
+    assert len(kinds(e, "deploy_ok")) == 1 and not kinds(e, "deploy_failed")
     assert not list(cfg.runs_dir.glob("deploy-*"))
 
 
@@ -222,8 +222,8 @@ def failed_once(e, cfg, env="dev"):
     for _ in range(5):
         e.deploy_tick()
     assert len(results(e)) == 1 and len(kinds(e, "deploy_failed")) == 1  # no retry, one notification
-    kind, push, text = kinds(e, "deploy_failed")[0]
-    assert push and env in text and state["sha"][:7] in text and f"job run deploy-{env}" in text
+    kind, text = kinds(e, "deploy_failed")[0]
+    assert env in text and state["sha"][:7] in text and f"job run deploy-{env}" in text
     assert not list(cfg.runs_dir.glob("deploy-*"))
     return text
 
@@ -236,7 +236,7 @@ def start(e, cfg):
 
 
 def test_exit_code(cfg, monkeypatch):
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("GEMINI_API_KEY", "123:abc")
     cfg.secrets["GITHUB_TOKEN"] = "ghp_project"
     e = engine(cfg, dev={"run": "echo disk full 123:abc ghp_project; exit 4", "after": "merge", "health": "true"})
     start(e, cfg)

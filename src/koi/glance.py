@@ -1,4 +1,4 @@
-"""The short words and bars of koi's glance look: one source for the terminal, the dashboard and Telegram (T-486).
+"""The short words and bars of koi's glance look: one source for the terminal and the dashboard (T-486).
 
 Pure: no I/O, no AI. The owner approved the word list and the bar rules in docs/glance.md; change that page first.
 The caller prints the number next to every bar."""

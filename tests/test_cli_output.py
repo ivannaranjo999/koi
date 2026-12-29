@@ -31,7 +31,7 @@ def proj(repo, monkeypatch, tmp_path):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: SAMPLE)
     monkeypatch.setattr(doctor, "run_checks", lambda c: [
         doctor.Check("repo", True, str(c.repo)),
-        doctor.Check("telegram", False, "not configured (optional)", "set TELEGRAM_BOT_TOKEN", required=False),
+        doctor.Check("dashboard", False, "not configured (optional)", "set dashboard_port", required=False),
         doctor.Check("docker", False, "not reachable", "start docker")])
     pdir = projects.init_project(repo, "demo")
     monkeypatch.chdir(repo)

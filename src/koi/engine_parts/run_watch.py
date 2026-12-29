@@ -9,7 +9,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
-from koi import feed, push_text, quiet_events, run_redact, run_warnings
+from koi import feed, quiet_events, run_redact, run_warnings
 from koi.engine_parts.common import BUILD_ROLES
 
 LOOK_SECONDS = 30
@@ -73,8 +73,7 @@ def tick(engine, now: dt.datetime | None = None) -> None:
     if after != before:
         engine.store.set(run_warnings.KEY, json.dumps(after))  # before the messages: a restart must not repeat them
     for run, text in news:
-        engine.notify(run_warnings.event_text(run, text), run["ticket_id"], kind="run_warning",
-                      short=push_text.run_warning(run["ticket_id"], text))
+        engine.notify(run_warnings.event_text(run, text), run["ticket_id"], kind="run_warning")
 
 
 def failed(engine, e: Exception, tid: str | None = None) -> None:
