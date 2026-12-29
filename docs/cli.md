@@ -187,7 +187,7 @@ Like docker or kubectl, and the same for every command (T-383):
 - Lists are tables: UPPERCASE headers, columns two spaces apart, numbers right-aligned, no trailing spaces. Lines fit the width of the terminal, or 120 columns in a pipe: a long title is cut with `...`, other long text continues on the next line. Ids and numbers are never cut.
 - Single objects (`koi describe T-3`, `koi logs`, `koi job show`) are `Key: value` lines, then tables. `koi status` has its own layout ([glance.md](glance.md)).
 - Times are local `YYYY-MM-DD HH:MM`; token counts and sizes are short (`1.2M`, `3.3MB`).
-- Reports show the top 10 rows; `-a` shows all. Lists take `--json` for scripts.
+- Reports show the top 10 rows; `-a` shows all. For scripts, `koi get` takes `-o json|yaml|id`; other lists and reports take `--json` where the tables above show it.
 - An empty result is a short note on stderr, so stdout stays empty for scripts.
 
 `tests/test_cli_output.py` runs every read-only command and fails on a banned character or trailing spaces.

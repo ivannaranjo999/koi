@@ -31,7 +31,7 @@ A refused call costs the agent a step, nothing more: nobody is asked and the run
 
 ## Code layout
 
-The builder's and the architect's `out/tickets/*.md` files are checked before koi acts on them: an unquoted value with `: ` is repaired as text; a file that still does not parse fails the run with outcome `bad_output` naming the file and line (normal retry, no tickets created). If koi itself fails while processing a finished run, the run stays recorded with outcome `finish_error` and the ticket becomes `needs_human` (see `koi why`; `koi retry` resumes).
+The builder's and the architect's `out/tickets/*.md` files are checked before koi acts on them: an unquoted value with `: ` is repaired as text; a file that still does not parse fails the run with outcome `bad_output` naming the file and line (normal retry, no tickets created). If koi itself fails while processing a finished run, the run stays recorded with outcome `finish_error` and the ticket becomes `needs_human` (see `koi describe T-x`; `koi retry T-x` resumes).
 
 The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The builder and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
 

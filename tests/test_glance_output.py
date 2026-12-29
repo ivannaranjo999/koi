@@ -1,6 +1,6 @@
 """T-494: the guard of docs/glance.md: the terminal output stays short, on the big sample of `glance_sample.py`.
 
-No line wider than the terminal, no reason or longer line twice, no setting name in `status`, `ls` and `show`,
+No line wider than the terminal, no reason or longer line twice, no setting name in `status`, `get tickets` and `get T-3`,
 every bar with its percentage, and plain ASCII in a pipe. No AI, Docker or network.
 """
 import importlib
