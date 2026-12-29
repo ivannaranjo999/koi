@@ -16,7 +16,17 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 
 ### Verbs and things
 
-`koi get THING` lists things, `koi get THING NAME` shows one in short, `koi describe THING NAME` shows everything about it. Tickets also have `create`, `set` and `delete`, and `koi delete todo` takes an item off your list.
+`koi get THING` lists things, `koi get THING NAME` shows one in short, `koi describe THING NAME` shows everything about it. `koi delete todo` takes an item off your list. What changes things:
+
+| Thing | `create` | `set` | `edit` (in `$EDITOR`) | `delete` |
+|---|---|---|---|---|
+| `ticket` | a new idea or bug | `KEY=VALUE` | | drop it |
+| `config` | | `KEY VALUE`, or `KEY --default` | a whole file | |
+| `workflow` | | a preset, `--from FILE`, or one stage: `--stage ID tool=NAME mcp=A,B` | the stages | |
+| `role` | | `--from FILE`, `--default`, or `skills=A,B` | its prompt | a custom role |
+| `rule` | `NAME "TEXT"` | `NAME "TEXT"` | its text | yes |
+
+What can be read:
 
 | Thing | Also | `get` | `describe` |
 |---|---|---|---|
@@ -31,7 +41,7 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `jobs` | `job` | routines, deploys, data fetches | one with its history |
 | `projects` | `project` | every project with its state | its facts and the summary agents read |
 | `config` | | changed settings, or the value of one KEY | what a setting does, its default, value and origin |
-| `workflow` | | the stages; `-o yaml` for `koi workflow set` | |
+| `workflow` | | the stages; `-o yaml` for `koi set workflow` | |
 | `roles` | `role` | every role; with NAME its prompt | its source, who uses it, the difference from the built-in |
 | `rules` | `rule` | the house rules | |
 | `skills` | `skill` | who gets each skill, how often it was opened | one with its roles, runs and files |
@@ -87,7 +97,7 @@ The kinds:
 - tickets that depend on a [dropped](#dropping-a-ticket) one, with the command that lets them go on without it;
 - actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `DATA` (data for agents), `TESTS` ([tests on GitHub](merging.md#tests-on-github) that keep failing) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes).
 
-The command for a held ticket depends on the reason. It is `koi answer T-3 "your answer"` when an agent asked something and `koi retry T-3` after a failure (`koi answer T-3 "…"` retries with a note). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
+The command for a held ticket depends on the reason. It is `koi answer T-3 "your answer"` when an agent asked something and `koi retry T-3` after a failure (`koi answer T-3 "…"` retries with a note). When a retry alone would stop at the same point, the command also removes the cause, for example `koi set config billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
 
 `-v` prints each item in full, with one line on what to do. `-o json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how}`; `kind` is `gate`, `hold`, `dropped`, `action`, `deploy`, `tools`, `data`, `fetch`, `tests` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
@@ -137,18 +147,20 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | `koi get projects` · `koi describe project [NAME]` | Every project with its state, billing and who merges; the facts of one project, then the summary agents read |
 | `koi project new NAME --idea "…"` · `add PATH` | `new` creates a git repo under `projects_root`; `add` sets up an existing repo with short questions, without kAI (same flags as `koi init`). Both ask which AI tool the project uses; `--tool`, `--local-model`, `--local-url` and `--yes` work as for `koi init`. |
 | `koi get config [-a] [--group G] [--place P]` · `koi get config KEY [--show-origin] [--global]` · `koi get config --path` · `koi describe config KEY` | What differs from the default (set by you or detected, or required and missing) grouped by [place](settings.md#the-six-places), with the number of hidden defaults; `-a` (every row, with when it applies), `--group` and `--place` show all their rows. With KEY its value; `--path`: where the files are. `describe`: what a setting does, its default, its value and where that comes from. Secrets only show whether they are set, also with `-o` |
-| `koi config` · `set\|unset KEY [VALUE]` · `edit [FILE]` | Change settings safely (an interactive menu without arguments; see [settings](settings.md)) |
-| `koi get workflow [-o yaml]` | The project's pipeline: its stages and whether they are valid; `-o yaml`: the full text, ready for `koi workflow set --from -` |
-| `koi workflow set --from FILE` · `edit` · `preset default\|design` `[--move-to STAGE]` `[--dry-run]` | Edit the pipeline in `$EDITOR` (saved only when valid), or switch to a preset. Without an editor: `koi get workflow -o yaml > wf.yaml`, change the file, `koi workflow set --from wf.yaml` (`-` = standard input). An invalid workflow or a role that does not exist changes nothing and exits 1 with the list of errors. A saved change prints the steps before and after; `set` and `preset` with `--dry-run` run the same checks and print the same, but save nothing. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
+| `koi set config KEY [VALUE] [--stdin] [--global]` · `koi set config KEY --default` · `koi edit config [FILE]` | Change a setting safely, put it back to its default, or open a whole file in `$EDITOR`. `koi set config` alone opens a menu in a terminal ([settings](settings.md)) |
+| `koi get workflow [-o yaml]` | The project's pipeline: its stages and whether they are valid; `-o yaml`: the full text, ready for `koi set workflow --from -` (the same steps again change nothing: a preset stays a preset) |
+| `koi set workflow default\|design` · `koi set workflow --from FILE` · `koi edit workflow` (all with `[--move-to STAGE]`, `set` also with `[--dry-run]`) | Switch to a preset, replace the pipeline with a file, or edit it in `$EDITOR` (saved only when valid). Without an editor: `koi get workflow -o yaml > wf.yaml`, change the file, `koi set workflow --from wf.yaml` (`-` = standard input). An invalid workflow or a role that does not exist changes nothing and exits 1 with the list of errors. A saved change prints the steps before and after; `--dry-run` runs the same checks and prints the same, but saves nothing. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
+| `koi set workflow --stage ID [tool=NAME] [mcp=A,B] [--approve] [--dry-run]` | Change one stage: its agent tool (`tool=default`: the project's) and the MCP servers it may use (the whole list; `mcp=` clears it). A server that writes outside the repository needs a person's yes for each stage: koi asks, or `--approve`. A preset is written out as its list of stages, and comments inside the workflow block are lost |
 | `koi get roles` · `koi get role NAME` · `koi describe role NAME` | Built-in, override and custom roles; the prompt in use (its source goes to stderr); where it comes from, the stages that use it and how it differs from the built-in ([roles](roles.md)) |
-| `koi role set NAME --from FILE` · `edit NAME` · `reset NAME [--yes]` | Per-project role prompts: replace one with a file (`-` = standard input; not empty, at most 200,000 characters), edit it in `$EDITOR` (copies the built-in first), or reset it |
-| `koi get rules` · `koi rule add NAME TEXT` · `edit NAME TEXT` · `rm NAME` | The project's house rules: every agent reads them, the reviewer sends back a change that breaks one ([house rules](roles.md#house-rules)) |
+| `koi set role NAME --from FILE` · `koi edit role NAME` · `koi set role NAME --default` · `koi delete role NAME [-y]` | Per-project role prompts: replace one with a file (`-` = standard input; not empty, at most 200,000 characters), edit it in `$EDITOR` (copies the built-in first), go back to the built-in, or delete a custom role |
+| `koi set role ROLE skills=A,B [-p NAME]` | The skills a role's runs get (the whole list; `skills=` removes it): machine-wide, or with `-p NAME` for one project. koi says where it saved it ([skills](roles.md#skills)) |
+| `koi get rules` · `koi create rule NAME "TEXT"` · `koi set rule NAME "TEXT"` · `koi edit rule NAME` · `koi delete rule NAME` | The project's house rules: every agent reads them, the reviewer sends back a change that breaks one ([house rules](roles.md#house-rules)) |
 | `koi get mcp [NAME]` | The MCP servers agents may use: where each is defined, its last health result (no probing), its stages, and whether its secrets are set ([settings](settings.md)). `-p NAME` or a project's repo: its servers and the machine-wide ones; elsewhere only the machine-wide ones |
 | `koi describe mcp [NAME] [--period today\|week\|month] [-o json\|yaml]` | Definition, stages, health with its fix, and usage per server and tool (calls, error rate, average result tokens, estimated tokens and cost share), with hints for enabled-but-unused servers |
-| `koi mcp add\|edit\|rm\|enable\|disable\|assign\|import` | Change the MCP servers |
+| `koi mcp add\|edit\|rm\|enable\|disable\|import` | Change the MCP servers |
 | `koi mcp test [NAME]` | Probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi get skills [NAME]` · `koi describe skill NAME` | Skills a role's runs get: who gets each and how many runs opened it, with koi's built-in design guide; one skill with its roles, runs and files |
-| `koi skill add PATH\|ADDRESS [--force] [--yes]` · `rm NAME` · `assign ROLE NAME… [--clear]` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
+| `koi skill add PATH\|ADDRESS [--force] [--yes]` · `rm NAME` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
 | `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi job run NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi delete todo DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
 | `koi dash [--lan\|--no-lan\|--local\|--stop]` · `pair` · `devices` · `revoke ID\|--all` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- How koi works on a project answers the same verbs: `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow design|--from FILE`, `koi set workflow --stage ID tool=NAME mcp=A,B`, `koi set role NAME --from FILE|--default|skills=A,B`, `koi create|set|delete rule`, `koi delete role`, and `koi edit config|workflow|role|rule` in your editor. They replace `koi config`, `workflow`, `role`, `rule`, `mcp assign` and `skill assign`, which are gone. Options may stand anywhere: `koi set T-3 -p shop priority=1` ([docs](docs/cli.md#verbs-and-things)) (T-610).
 
 ## v0.14.20 (2026-12-29)
 - Tickets and what waits for you answer the same verbs: `koi set T-3 priority=1 status=done` (all pairs are checked first), `koi create ticket "..."` (= `koi idea`), `koi delete T-3 [--dry-run]` and back with `koi set T-3 status=backlog`; `koi approve T-3` says yes to a gate, an action, data or a house rule, `koi answer T-3 "..."` answers an agent or sends work back, `koi delete todo T-3 A1` takes a row off the list. They replace `edit`, `drop`, `undrop` and `todo`, which are gone ([docs](docs/cli.md#commands)) (T-609).

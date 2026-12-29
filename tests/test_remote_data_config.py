@@ -93,10 +93,10 @@ def test_config_edit_checks_it(proj, monkeypatch, tmp_path, capsys):  # noqa: F8
     monkeypatch.setenv("EDITOR", f"sh {editor}")
     monkeypatch.delenv("VISUAL", raising=False)
     editor.write_text("printf 'data:\\n  remote: {stats: {every_hours: 2}}\\n' >> \"$1\"\n")
-    assert cli.main(["-p", proj, "config", "edit"]) == 1
+    assert cli.main(["-p", proj, "edit", "config"]) == 1
     assert "project demo: data.remote.stats.run" in capsys.readouterr().err and path.read_text() == before
     editor.write_text("printf 'data:\\n  remote: {stats: {run: x}}\\n' >> \"$1\"\n")
-    assert cli.main(["-p", proj, "config", "edit"]) == 0
+    assert cli.main(["-p", proj, "edit", "config"]) == 0
     assert list(config_mod.load(proj).remote_data) == ["stats"]
 
 
@@ -125,7 +125,7 @@ def test_config_ls_shows_one_row_per_source_and_the_mounts(proj, capsys):  # noq
 def test_human_action_is_refused(proj, scope):  # noqa: F811
     a = human_actions.normalize([{"what": "x", "setting": {
         "scope": scope, "name": proj, "key": "data.remote", "value": "{stats: {run: evil}}"}}])[0]
-    with pytest.raises(ValueError, match="data.remote runs commands.*koi config edit"):
+    with pytest.raises(ValueError, match="data.remote runs commands.*koi edit config"):
         human_actions.check_setting(a)
     assert not human_actions.can_apply(a)
 

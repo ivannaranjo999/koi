@@ -76,6 +76,24 @@ def _first_word(argv: list[str], start: int, takes: set[str]) -> int | None:
     return None
 
 
+def _options_first(words: list[str], takes: set[str]) -> list[str]:
+    """`T-3 -p shop priority=1` as `-p shop T-3 priority=1`: argparse (before Python 3.12) gives up on arguments that stand on
+    both sides of an option."""
+    options, names, i = [], [], 0
+    while i < len(words) and words[i] != "--":
+        word = words[i]
+        if not word.startswith("-") or word == "-" or word[1:2].isdigit():
+            names.append(word)
+        else:
+            options.append(word)
+            # argparse also takes the start of a long option for it
+            if i + 1 < len(words) and (word in takes or word.startswith("--") and "=" not in word and any(o.startswith(word) for o in takes)):
+                i += 1
+                options.append(words[i])
+        i += 1
+    return [*options, *names, *words[i:]]
+
+
 def _refuse(text: str) -> NoReturn:
     print(f"koi: {text}", file=sys.stderr)
     raise SystemExit(2)
@@ -102,4 +120,5 @@ def rewrite(argv: list[str], parser: argparse.ArgumentParser, subs: dict) -> lis
     name = [word] if table.is_ticket_id(word) else []
     if name and verb == "create":  # else the id would become the title of a new ticket
         _refuse(f'a new ticket gets its id from koi; use: koi create {thing.word(verb)} "TITLE"')
-    return [*argv[:at + 1], thing.word(verb), *argv[at + 1:where], *name, *argv[where + 1:]]
+    rest = [*argv[at + 1:where], *name, *argv[where + 1:]]
+    return [*argv[:at + 1], thing.word(verb), *_options_first(rest, _takes_value(subs[f"{verb} {thing.word(verb)}"]))]

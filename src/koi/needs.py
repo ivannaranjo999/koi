@@ -129,9 +129,9 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
         return answer_command(t.id)
     if cfg is not None and store is not None and reason.startswith("ticket budget of $"):
         cap = int(store.cost_for_ticket(t.id) + cfg.billing.per_ticket_usd) + 1
-        return f"koi config set billing.per_ticket_usd {cap} && {retry}"
+        return f"koi set config billing.per_ticket_usd {cap} && {retry}"
     if cfg is not None and "; resolver budget " in reason and cfg.limits.max_resolver_runs:
-        return f"koi config set limits.max_resolver_runs {cfg.limits.max_resolver_runs + 1} && {retry}"
+        return f"koi set config limits.max_resolver_runs {cfg.limits.max_resolver_runs + 1} && {retry}"
     if "its branch is missing" in reason:  # there is nothing to merge: build it again
         return f"{retry} --to in_progress"
     return retry
@@ -218,7 +218,7 @@ def todo(n: Need) -> str:
         return _TODO[n.kind]
     if finishes(n):
         return "mark it done: the work is merged"
-    if n.command.startswith("koi config set "):
+    if n.command.startswith("koi set config "):
         return "raise the limit, then retry"
     if n.command.endswith("--to in_progress"):
         return "retry: the work is built again"

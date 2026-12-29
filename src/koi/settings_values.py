@@ -94,7 +94,7 @@ def _expect(s: Setting) -> str:
         "list_str": "a list, e.g. a,b or [a, b]",
         "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
         "list": "a YAML list, e.g. [/data/a.db, {path: /data/b, mode: ro}]",
-        "map": "a mapping (name: {...}); use `koi config edit` for long ones",
+        "map": "a mapping (name: {...}); use `koi edit config` for long ones",
     }[s.type]
 
 
@@ -105,7 +105,7 @@ def validate(setting: Setting, value: Any) -> Any:
     if value is None:
         if s.nullable:
             return None
-        raise ValueError(f"{s.key}: a value is required" + ("" if s.secret else "; use `koi config unset` "
+        raise ValueError(f"{s.key}: a value is required" + ("" if s.secret else f"; use `koi set config {s.key} --default` "
                                                                                  "to go back to the default"))
     if s.secret:
         if not isinstance(value, str) or not value:

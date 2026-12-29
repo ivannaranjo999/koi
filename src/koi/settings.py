@@ -1,4 +1,4 @@
-"""Settings in their files: read, check, change and resolve them, for `koi config` and the dashboard. Importable
+"""Settings in their files: read, check, change and resolve them, for `koi set config` and the dashboard. Importable
 (no CLI or web code). The rest of the settings code:
 
     settings_schema.py    what a `Setting` is: scopes, types, groups, labels, RESET

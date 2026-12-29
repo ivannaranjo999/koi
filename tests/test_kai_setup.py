@@ -312,14 +312,14 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
         for word, value in VALUES.items():
             command = command.replace(word, value)
         argv = shlex.split(command)[1:]
-        if argv[0] in ("up", "chat", "init") or argv[2:] == ["config", "edit"]:  # the human's, on the host
+        if argv[0] in ("up", "chat", "init") or argv[2:] == ["edit", "config"]:  # the human's, on the host
             continue
         want = 1 if "DATA" in argv else 0  # this repository has no data item
         assert cli.main(argv) == want, command
         if argv[-1] == "--dry-run":
             assert config_mod.load("demo").workflow == default_workflow()
         ran.append(argv[2:4])
-    assert ["config", "set"] in ran and ["get", "config"] in ran and ["approve", "DATA"] in ran
+    assert ["set", "config"] in ran and ["get", "config"] in ran and ["approve", "DATA"] in ran
     cfg = config_mod.load("demo")
     assert cfg.workflow == preset("design")
     assert cfg.commands.verify == "npm test" and cfg.git.push is False
@@ -347,7 +347,7 @@ def test_a_long_idea_is_cut_so_tmux_takes_the_command(blank):
 
 def test_the_idea_prompt_commands_run_in_the_container(blank, capsys):
     text = setup.idea_prompt("demo", blank, "a shop", Board.for_config(config_mod.load("demo")).create("a shop", "x").id)
-    for command in re.findall(r"`(koi -p demo (?:show|rule)[^`]+)`", text):
+    for command in re.findall(r"`(koi -p demo create rule[^`]+)`", text):
         assert cli.main(shlex.split(command)[1:]) == 0, command
     assert "SUMMARY" in paths.project_config("demo").parent.parent.parent.joinpath(
         "projects/demo/house-rules.md").read_text()
@@ -370,14 +370,14 @@ def test_settings_named_in_the_prompt_and_the_brief_exist(blank):
 def test_the_brief_example_changes_a_setting(blank):
     brief = (setup.PROMPT.parent / "brief.md").read_text()
     assert "## Set up or change a project" in brief
-    command = re.search(r"`koi (-p NAME config set commands\.verify) VALUE`", brief).group(1)
+    command = re.search(r"`koi (-p NAME set config commands\.verify) VALUE`", brief).group(1)
     assert cli.main([*command.replace("NAME", "demo").split(), "make check"]) == 0
     assert config_mod.load("demo").commands.verify == "make check"
 
 
 def test_the_brief_example_sets_knowledge_sources(blank):
     brief = (setup.PROMPT.parent / "brief.md").read_text()
-    command = re.search(r"`(koi -p NAME config set knowledge\.sources [^`]+)`", brief).group(1)
+    command = re.search(r"`(koi -p NAME set config knowledge\.sources [^`]+)`", brief).group(1)
     assert cli.main(shlex.split(command.replace("NAME", "demo"))[1:]) == 0
     assert config_mod.load("demo").knowledge.sources == [{"path": "~/vault", "read_first": ["Brief.md"]},
                                                          "~/notes/style.md"]

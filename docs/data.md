@@ -75,7 +75,7 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
 ## Data on another machine
-`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME config edit`:
+`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME edit config`:
 
 ```yaml
 data:

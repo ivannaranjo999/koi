@@ -300,7 +300,7 @@ Session pacing: 1 of 2 agents.
 Ends when session catches up.
 
 setting  billing.pace (even)
-change   koi config set billing.pace VALUE
+change   koi set config billing.pace VALUE
 ```
 
 ```text w120
@@ -315,7 +315,7 @@ Session pacing: 1 of 2 agents.
 Ends when session catches up.
 
 setting  billing.pace (even)
-change   koi config set billing.pace VALUE
+change   koi set config billing.pace VALUE
 ```
 
 ### koi get usage
