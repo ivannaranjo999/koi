@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `koi` reads like `kubectl` now: `koi get tickets`, `koi get T-3` (the short card), `koi get runs` and `koi describe T-3` (why it waits, then everything about it), with `-o json|yaml|id` for scripts. They replace `ls`, `show T-3`, `show T-3 --full`, `why T-3` and `logs --list`, which are gone; `koi show release|summary` and `koi why usage|release` stay for now ([docs](docs/cli.md#verbs-and-things)) (T-606)
+## v0.14.16 (2026-12-29)
+
 - Pond: a koi that swims in keeps its shape; it was pressed to one point at the edge of its water until its tail had arrived (T-615).
 
 ## v0.14.15 (2026-12-29)
