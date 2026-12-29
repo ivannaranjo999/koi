@@ -1,11 +1,11 @@
 """Sign a paired phone in again after its browser dropped the cookie: requests, codes, and the text that shows them.
 
 The phone asks (`start`) and gets a random request key; a person reads a 6-digit code on the computer (`koi status`,
-the Phone dialog) or in Telegram and types it on the phone (`finish`). Only key and code together sign in, so the
+the Phone dialog) and types it on the phone (`finish`). Only key and code together sign in, so the
 code alone, which is stored readable to be shown, is worth nothing to anyone else. The request key is stored as a hash.
 A sign-in never adds a device or time: the device keeps its id and expiry, gets a new token, and the old one ends.
 
-Only the dashboard writes `paths.logins_file()`; `koi status` and the supervisor just read it. Times are epoch seconds.
+Only the dashboard writes `paths.logins_file()`; `koi status` just reads it. Times are epoch seconds.
 """
 
 from __future__ import annotations
@@ -97,23 +97,7 @@ def pending(now: float | None = None) -> list[dict]:
 
 
 def text(r: dict, now: float) -> str:
-    """The one sentence for a waiting sign-in, used by `koi status`, the Phone dialog and Telegram."""
+    """The one sentence for a waiting sign-in, used by `koi status` and the Phone dialog."""
     name = "".join(c for c in r["label"] if c.isprintable()).strip() or "A paired phone"
     return (f"{name} wants to sign in again: type {r['code'][:3]} {r['code'][3:]} on it "
             f"(valid {max(1, math.ceil((r['expires'] - now) / 60))} min). If that is not you, ignore this.")
-
-
-class Teller:
-    """Sends each new code to Telegram once. Lives in the supervisor; after a restart a live code may be sent again."""
-
-    def __init__(self) -> None:
-        self._told: set[str] = set()
-
-    def tick(self, notifiers: list) -> None:
-        rows = pending()
-        new = [r for r in rows if r["id"] not in self._told]
-        self._told = {r["id"] for r in rows}
-        chats: set[int] = set()
-        for n in notifiers if new else []:  # projects may share a chat: one message each
-            n.private([r["text"] for r in new], skip=chats)
-            chats |= set(n.chat_ids)

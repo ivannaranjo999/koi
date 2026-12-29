@@ -99,9 +99,6 @@ def test_strings_lists_and_quoting():
     new = y.set_value(t, "git.verify_command", "make test # all")
     assert yaml.safe_load(new)["git"]["verify_command"] == "make test # all"
     assert "# run on the merged code" in new
-    new = y.set_value(t, "telegram.chat_ids", [1, -2])
-    assert "  chat_ids: [1, -2]               # your chat id(s)" in new or "chat_ids: [1, -2]" in new
-    assert yaml.safe_load(new)["telegram"]["chat_ids"] == [1, -2]
     new = y.set_value(t, "brain.append_only", ["A, b.md", "yes", "Log.md"])
     assert yaml.safe_load(new)["brain"]["append_only"] == ["A, b.md", "yes", "Log.md"]
     for odd in ["true", "null", "1.5", "a: b", "- x", "{x}", "'q'", "", " pad", "@x"]:
@@ -109,8 +106,8 @@ def test_strings_lists_and_quoting():
 
 
 def test_block_list_becomes_inline():
-    text = "telegram:\n  chat_ids:\n    - 1\n    - 2  # x\nother: 1  # keep\n"
-    assert y.set_value(text, "telegram.chat_ids", [3]) == "telegram:\n  chat_ids: [3]\nother: 1  # keep\n"
+    text = "git:\n  ids:\n    - 1\n    - 2  # x\nother: 1  # keep\n"
+    assert y.set_value(text, "git.ids", [3]) == "git:\n  ids: [3]\nother: 1  # keep\n"
 
 
 def test_quoted_keys_and_unknown_keys_preserved():

@@ -14,7 +14,7 @@ from dataclasses import fields as dc_fields
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitops, ops, push_text, routines, runner_health, times
+from koi import gitops, ops, routines, runner_health, times
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
@@ -22,7 +22,6 @@ from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
 from koi.workflow import BUILD_ROLES, Stage
-from koi.telegram import TelegramBot, UrllibTransport, describe_error
 from koi.engine_parts.common import (  # noqa: F401  re-exports
     ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES,
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
@@ -69,8 +68,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
              CiWatchMixin):
-    def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
-                 bot=None):
+    def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
@@ -81,14 +79,10 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.set_budget(budget or budget_mod.make(cfg, self.store))
-        self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids, project=cfg.name)
+        self.notify = notifier or Notifier(self.store)
         self.stop_event = threading.Event()
         self.background = BackgroundPool(cfg.limits.max_background)
         self._sweep_jobs: dict[str, tuple[str, str, str]] = {}  # sweep:<branch> -> (sha, command, branch)
-        token = self.cfg.secret("TELEGRAM_BOT_TOKEN")
-        if bot is None and token and cfg.telegram.chat_ids:
-            bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
-        self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._ready_seen: set[str] = set()  # the ready_to_merge tickets of the last `sync_remote`
         self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
@@ -116,14 +110,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
-    def _poll_bot(self) -> None:
-        if not self.bot:
-            return
-        try:
-            self.bot.poll()
-        except Exception as e:  # commands must never stop the coordinator
-            self.store.event("telegram_error", describe_error(e))
-
     @contextmanager
     def _busy(self, what: str):
         prev, self.busy = self.busy, what
@@ -217,7 +203,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
     def reload_config(self) -> bool:
         """Re-read the project yaml when its mtime changed; keep the old config (and say so once) if it is broken.
 
-        The Config object is updated in place so the budget, runner and bot, which share it, see the new values.
+        The Config object is updated in place so the budget, runner, which share it, see the new values.
         """
         stamp = self._cfg_stamp()
         if stamp is None or stamp == self._cfg_mtime:
@@ -235,10 +221,10 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                 setattr(self.cfg, f.name, getattr(new, f.name))
         if self.cfg.runner.kind != kind:
             self.cfg.runner.kind = kind
-            self.notify(f"{self.cfg.name}: runner.kind changes need a restart (`koi down && koi up`)", push=False)
+            self.notify(f"{self.cfg.name}: runner.kind changes need a restart (`koi down && koi up`)")
         self.board.statuses = Board.for_config(self.cfg).statuses  # the workflow may have changed
         self.store.event("config_reload", self.cfg.name)
-        self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml", push=False)
+        self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml")
         return True
 
     def tick_steps(self, phase: str) -> list[tuple]:
@@ -251,7 +237,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.ensure_work_branch, "updating in-flight branches"),
                     (self.drop_infra_floors, None),
                     (self.sweep_run_copies, None),
-                    (self._poll_bot, "reading Telegram"),
                     (self.stop_by_person, "stopping agents"),
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
@@ -312,16 +297,16 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if state != previous:
             self.store.set("project_state", state)
             if state == "idle" and previous is not None:
-                self.notify(f"{self.cfg.name}: all work is done. Send me an idea (dashboard, Telegram or "
-                            f"`koi idea \"...\"`).", kind="idle", short=push_text.idle())
+                self.notify(f"{self.cfg.name}: all work is done. Send me an idea (dashboard or "
+                            f"`koi idea \"...\"`).", kind="idle")
             elif state == "blocked":
-                self.notify(f"{self.cfg.name}: nothing koi can do on its own; {detail}.", kind="blocked", short=push_text.blocked(detail))
+                self.notify(f"{self.cfg.name}: nothing koi can do on its own; {detail}.", kind="blocked")
 
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
         self.stop_background()
-        self.notify("koi stopped", push=False)
+        self.notify("koi stopped")
 
     def stop_runs(self, pause: bool = True) -> int:
         """Stop every active run (work is kept, not counted as an attempt); optionally pause scheduling."""

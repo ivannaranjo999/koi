@@ -11,6 +11,7 @@ from koi.web import common as common_mod, server
 
 from conftest import FakeRunner, git, write_result
 from test_engine import FixedBudget, run_until_quiet
+from screens import status
 
 ACTIONS = [
     {"what": "Add the API key", "why": "needed to deploy", "how": "edit .env", "blocking": True,
@@ -73,7 +74,7 @@ def test_stored_notified_once_and_blocks_done(cfg, monkeypatch):
     assert "blocking human action open" in t.body
     run_until_quiet(e)
     assert len([1 for a, k in sent if k.get("kind") == "human_action"]) == 2  # not notified again
-    text = ops.status_text(cfg, e.store, e.board, False)
+    text = status(cfg, e.store, e.board, False)
     assert "needs you 2" in text and f"! {t.id} A1 Add the API key" in text and "A2 Check the logo\n" in text and "blocks nothing: optional" in text
     monkeypatch.setattr(server.config_mod, "projects", lambda: [cfg.name])
     monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
@@ -92,7 +93,7 @@ def test_non_blocking_action_does_not_hold_back_done(cfg):
     run_until_quiet(e)
     merge_branch(e, cfg, t.id)
     assert e.board.get(t.id).status == "done"
-    assert "Look at it" in ops.status_text(cfg, e.store, e.board, False)
+    assert "Look at it" in status(cfg, e.store, e.board, False)
 
 
 def test_old_tickets_load_and_cli_actions(cfg, capsys, monkeypatch):
@@ -214,4 +215,4 @@ def test_engine_logs_merged_roles_without_a_new_notification_or_id(cfg):
         "uiux", "reviewer", "tester"]
     assert len([1 for _, k in sent if k.get("kind") == "human_action"]) == 1
     assert "A1 also needed by reviewer" in t.body and "A1 also needed by tester" in t.body
-    assert "Visually check" in ops.status_text(cfg, e.store, e.board, False)
+    assert "Visually check" in status(cfg, e.store, e.board, False)

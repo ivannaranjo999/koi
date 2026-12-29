@@ -291,12 +291,13 @@ def test_status_text_gets_usage_from_supervisor_state(cfg):
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
         {"name": "session", "pct": 40.0, "resets": None}]}}))
-    text = ops.status_text(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
+    text = status(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
     assert "session 40% · slow · reset unknown" in text
 
 
 # --- weekly pacing (T-209) -------------------------------------------------------------------------
 from koi.budget import WEEK_SECONDS
+from screens import status
 
 _WEND = dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)  # week reset time used below
 
@@ -458,7 +459,7 @@ def test_status_text_shows_week_line(cfg, tmp_path):
     resets = now + dt.timedelta(seconds=WEEK_SECONDS * 0.86)
     u = usage.Usage(session=None, weeks=[usage.Window(38, resets)], subscription=True)
     store = Store(tmp_path / "s.db")
-    text = ops.status_text(cfg, store, Board(tmp_path / "board"), True, usage=u)
+    text = status(cfg, store, Board(tmp_path / "board"), True, usage=u)
     assert "week 38% · stop · resets " in text
 
 

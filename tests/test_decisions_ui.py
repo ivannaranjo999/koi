@@ -1,4 +1,4 @@
-"""Decisions visible in koi why/show/status, the dashboard API and Telegram (T-235)."""
+"""Decisions visible in koi why/show/status, the dashboard API (T-235)."""
 
 import json
 
@@ -8,7 +8,8 @@ from koi.store import Store
 from koi.web.server import load_project
 
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
-from test_telegram import env, say  # noqa: F401  (fixtures)
+from engine_helpers import happy_agent, make_engine
+from screens import status, show
 
 
 def test_decision_text_is_one_plain_line(tmp_path):
@@ -30,25 +31,13 @@ def test_decisions_text_empty_and_filled(tmp_path):
     assert "pacing: pause" in ops.decisions_text(st)
 
 
-def test_telegram_why(env):
-    e, _, _ = env
-    t = e.board.create("x", "## Goal\nx\n", status="planned")
-    assert say(env, "/why") == "usage: /why T-3"
-    assert "no decisions" in say(env, f"/why {t.id}")
-    e.store.decision("retry", "attempt 2", "programmer failed: boom", t.id)
-    assert "retry: attempt 2 - programmer failed: boom" in say(env, f"/why {t.id.lower()}")
-    num = t.id.split("-", 1)[1].lstrip("0") or "0"
-    assert "retry: attempt 2" in say(env, f"/why {num}")
-    assert "/why" in say(env, "/help")
-
-
-def test_show_and_status_list_decisions(env):
-    e, _, _ = env
+def test_show_and_status_list_decisions(cfg):
+    e = make_engine(cfg, happy_agent)
     t = e.board.create("x", "## Goal\nx\n", status="planned")
     e.store.decision("model", "opus", "hard ticket", t.id)
-    assert "decisions" in ops.show_text(e.cfg, e.board, e.store, t.id)
-    assert "model: opus - hard ticket" in ops.show_text(e.cfg, e.board, e.store, t.id)
-    assert "hard ticket" not in ops.status_text(e.cfg, e.store, e.board, True)
+    assert "decisions" in show(e.cfg, e.board, e.store, t.id)
+    assert "model: opus - hard ticket" in show(e.cfg, e.board, e.store, t.id)
+    assert "hard ticket" not in status(e.cfg, e.store, e.board, True)
 
 
 def test_ticket_detail_lists_its_decisions(web, home):

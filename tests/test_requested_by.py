@@ -10,6 +10,7 @@ from koi.board import Board
 from koi.store import Store
 
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from screens import show
 
 
 
@@ -34,9 +35,9 @@ def test_show_has_no_requested_by_line_when_absent(proj, capsys):
     assert "requested by" not in capsys.readouterr().out.lower()
 
 
-def test_show_text_is_the_one_shared_by_cli_and_telegram(proj):
+def test_show_full_says_who_asked(proj):
     t = Board(proj.board_dir).create("Thing", requested_by="Ada <ada@example.com>")
-    text = ops.show_text(proj, Board(proj.board_dir), Store(proj.db_path), t.id)
+    text = show(proj, Board(proj.board_dir), Store(proj.db_path), t.id)
     assert text.startswith("requested by: Ada <ada@example.com>")
 
 

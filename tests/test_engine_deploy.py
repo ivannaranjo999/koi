@@ -236,7 +236,7 @@ def start(e, cfg):
 
 
 def test_exit_code(cfg, monkeypatch):
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("GEMINI_API_KEY", "123:abc")
     cfg.secrets["GITHUB_TOKEN"] = "ghp_project"
     e = engine(cfg, dev={"run": "echo disk full 123:abc ghp_project; exit 4", "after": "merge", "health": "true"})
     start(e, cfg)

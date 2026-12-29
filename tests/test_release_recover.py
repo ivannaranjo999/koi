@@ -26,7 +26,7 @@ class Killed(BaseException):
 
 def make_engine(cfg, script):
     e = engine_helpers.make_engine(cfg, script)
-    e.notify = Notifier(e.store, [], echo=False)  # the event log of the real thing; no token, so it sends nothing
+    e.notify = Notifier(e.store, echo=False)  # the event log of the real thing; no token, so it sends nothing
     return e
 
 

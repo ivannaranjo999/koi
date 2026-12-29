@@ -184,7 +184,7 @@ class IntegrateMixin:
                     self.board.update(t.id, status="done", log="merged")
                     if (why := self._blocking_why(t.id)):
                         self._needs_human(self.board.get(t.id), why, return_to="done")
-                    self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+                    self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done")
                     if not self._hotfix_lane(t):  # a hotfix is released on its own, not with the next release
                         self._note_unreleased(t.id)
                     self.apply_brain(t)
@@ -232,4 +232,4 @@ class IntegrateMixin:
                                   f"{run_role(t.role)}, rebase onto {onto} (in your workspace it is also called "
                                   "origin/main) and resolve the conflicts", sha)
                 self.notify(f"{t.id} “{t.title}” conflicts with {onto}; sent back to rebase",
-                            t.id, kind="conflict", push=False)
+                            t.id, kind="conflict")

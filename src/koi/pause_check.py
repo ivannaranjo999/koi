@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 
-from koi import push_text
 
 PROBE_EVERY_S = 3600
 DROP = 10  # points a window must fall before a pause that a refused run caused ends early: `/usage` lags behind it
@@ -41,8 +40,7 @@ def recheck(sup) -> None:
         e.store.set("paused_until", None)
         e.store.set("pause_info", None)
         if i == 0:  # one message for the account
-            e.notify("Resuming: there is room in your Claude usage again.", kind="resume",
-                     short=push_text.running(used(gate)))
+            e.notify("Resuming: there is room in your Claude usage again.", kind="resume")
 
 
 def _over(e, now: dict) -> bool:

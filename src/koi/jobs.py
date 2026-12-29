@@ -15,7 +15,6 @@ from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from typing import Callable
 
-from koi import push_text
 
 WHENS = ("paused", "idle", "every")
 COOLDOWN_HOURS = 1.0  # a `paused`/`idle` job without every_hours does not rerun more often than this
@@ -275,8 +274,7 @@ def _collect(engine, now: dt.datetime) -> str | None:
         text = _finish(engine, job, started, {} if th.is_alive() else box)
         state = load_state(engine, name)
         if not state.get("last_ok"):
-            engine.notify(f"{engine.cfg.name}: {text}", kind="human_action",
-                          short=push_text.job_failed(name, str(state.get("last_result") or "")))
+            engine.notify(f"{engine.cfg.name}: {text}", kind="human_action")
     return text
 
 

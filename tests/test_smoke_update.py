@@ -206,7 +206,7 @@ def test_extra_projects_are_fine():
 def test_secrets_are_redacted(monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_envsecret")
     out = json.dumps({"projects": {"alpha": "Error: ghp_envsecret and tg-projsecret"}})
-    sup = sup_with(["alpha"], smoke_fn=proc(out, stderr="ghp_envsecret"), secrets={"TELEGRAM_BOT_TOKEN": "tg-projsecret"})
+    sup = sup_with(["alpha"], smoke_fn=proc(out, stderr="ghp_envsecret"), secrets={"GEMINI_API_KEY": "tg-projsecret"})
     sup.maybe_restart()
     msg = notes(sup)[-1][0]
     assert "ghp_envsecret" not in msg and "tg-projsecret" not in msg and "***" in msg

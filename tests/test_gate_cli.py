@@ -7,8 +7,8 @@ import pytest
 from koi import cli, config, gate_doctor, gates, ops, paths, places, proof
 from koi.board import Board
 from koi.store import Store
-from koi.telegram import TelegramBot
 from koi.workflow import preset
+from screens import status
 
 
 @pytest.fixture
@@ -133,20 +133,6 @@ def test_done_cannot_skip_the_gate(board, capsys, argv):
     t = board.get(tid)
     assert t.status == "approve" and t.title == "Card"
     assert koi("pause", tid) == 0 and koi(*[a.format(tid) for a in argv]) == 1  # a paused ticket keeps its gate
-
-
-def test_telegram(board):
-    tid = mk(board)
-    cfg = config.load("p")
-
-    class Engine:
-        store, running_for_gate = Store(cfg.db_path), None
-    e = Engine()
-    e.cfg, e.board = cfg, board
-    reply = TelegramBot(e, [1], transport=None).handle(f"/done {tid}")
-    assert f"koi todo done {tid} G1" in reply and board.get(tid).status == "approve"
-    status = ops.status_text(cfg, e.store, board, running=False)
-    assert "needs you 1" in status and "waits for your OK" in status
 
 
 def test_config_ls_and_doctor(board, capsys):

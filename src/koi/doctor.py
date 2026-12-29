@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import yaml
 
+from koi import old_settings
 from koi import budget, codesize, gitops, paths, usage
 from koi import config as config_mod
 from koi.config import Config
@@ -123,18 +124,11 @@ def _labelled_windows(u: usage.Usage) -> list[tuple[str, usage.Window]]:
     return out
 
 
-def check_telegram(cfg: Config) -> list[Check]:
-    has_token = bool(cfg.secret("TELEGRAM_BOT_TOKEN"))
-    if has_token and cfg.telegram.chat_ids:
-        return [Check("telegram", True, "configured", required=False)]
-    if not has_token and not cfg.telegram.chat_ids:  # optional and not wanted: nothing to fix, no alert
-        return [Check("telegram", True, "not used (optional)", required=False)]
-    missing = []
-    if not has_token:
-        missing.append(f"TELEGRAM_BOT_TOKEN in {paths.secrets_env()}")
-    if not cfg.telegram.chat_ids:
-        missing.append(f"`telegram.chat_ids` in {cfg.config_path}")
-    return [Check("telegram", False, "half configured", "set " + " and ".join(missing), required=False)]
+def check_old_settings(cfg: Config) -> list[Check]:
+    """One line per file that still has a section koi ignores (`koi.old_settings`)."""
+    return [Check("old settings", True, f"`{old_settings.SECTION}:` in {path} does nothing any more: delete it",
+                  required=False)
+            for path in old_settings.files_with_section(cfg.config_path, paths.global_config())]
 
 
 def check_sweep(cfg: Config) -> list[Check]:
@@ -157,7 +151,7 @@ def check_sweep(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep, check_ci, check_routines, codesize.doctor_check):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_old_settings, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep, check_ci, check_routines, codesize.doctor_check):
         checks.extend(fn(cfg))
     from koi import deploy_doctor, friction_doctor, gate_doctor, home_backup, home_cleanup, knowledge_doctor, local_probe, mounts_doctor, parity, remote_data_doctor, run_folders
     checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + knowledge_doctor.check_knowledge(cfg) + remote_data_doctor.check_remote_data(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg) + run_folders.doctor_check(cfg) + home_cleanup.doctor_check() + home_backup.doctor_check())

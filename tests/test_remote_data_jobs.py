@@ -12,6 +12,7 @@ from koi.board import Board
 from koi.store import Store
 
 from test_engine_remote_data import engine, finish, refetch
+from screens import status
 
 OLD = "2026-12-20T09:00:00+00:00"
 WHEN = "2026-12-23T10:00:00+00:00"
@@ -97,7 +98,7 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("status") == 0
     out = capsys.readouterr().out
     assert "needs you 1" in out and "fetching stats failed" in out and "koi job run data-stats" in out
-    text = ops.status_text(proj, store, board, False)  # Telegram's /status
+    text = status(proj, store, board, False)  # Telegram's /status
     assert "! DATA F-stats fetching stats failed: exit code 3\n→ koi job run data-stats" in text
     assert koi("todo", "show", "data", "f-STATS") == 0
     out = capsys.readouterr().out

@@ -12,6 +12,7 @@ from koi.store import Store
 from engine_helpers import make_engine, run_until_quiet
 from conftest import write_result
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from screens import status
 
 BLOCKING = {"id": "A1", "what": "Add the API key", "blocking": True, "status": "open"}
 OLD = [{"id": "Q1", "text": "Port?", "default": "", "kind": "wait", "status": "open", "asked": "2026-12-01 10:00"}]  # by an older koi
@@ -64,9 +65,6 @@ def surfaces(ctx, capsys):
             you = re.search(r"^YOU( .*\n(?: .*\n)*)", text, re.M)  # the YOU rows, up to NEXT or a blank line
             text = re.sub(r"^ +", "", you[1], flags=re.M) if you else ""
         out[name] = re.findall(r"^(?:Ticket:\s+)?(T-\d+)\b", text, re.M), text
-    text = ops.status_text(cfg, store, board, running=True)
-    assert f"needs you {len(rows)}" in text
-    out["telegram"] = re.findall(r"^! (T-\d+)", text, re.M), text
     d = digest.build(cfg, store, board)
     out["digest"] = [r["id"] for r in d.needs_you], digest.render(d)
     assert f"needs you {len(rows)}" in digest.render(d)
@@ -99,18 +97,6 @@ def test_every_reason_shows_everywhere_with_a_command_that_works(cfg7, capsys, m
         assert config.load("webby").billing.per_ticket_usd > 7.4  # else the next tick holds it again
     if name == "conflict":
         assert config.load("webby").limits.max_resolver_runs == 4
-
-
-def test_the_telegram_command_works(cfg7):
-    from types import SimpleNamespace
-
-    from koi.telegram import TelegramBot
-    cfg, store, board, _ = cfg7
-    t = board.create("Card", "", status="needs_human")
-    board.update(t.id, log="needs human: uiux has questions: Which logo?")
-    assert f"! {t.id} uiux has questions: Which logo?\n→ /retry {t.id} your answer" in ops.status_text(cfg, store, board, True)
-    TelegramBot(SimpleNamespace(cfg=cfg, store=store, board=board), [1], transport=None).handle(f"/retry {t.id} the blue one")
-    assert "human note: the blue one" in board.get(t.id).body and needs.items(cfg, store, board.tickets()) == []
 
 
 @pytest.mark.parametrize("status", ["done", "paused", "planned"])

@@ -88,7 +88,7 @@ class PersonStopsMixin:
         except (KeyError, BrokenTicketError):  # deleted or broken by hand: the other finished jobs still count
             pass
         self.store.event("work_stopped", f"merge stopped: {why}", tid)
-        self.notify(f"{tid}: merge stopped: {why}.", tid, kind="interrupted", push=False)
+        self.notify(f"{tid}: merge stopped: {why}.", tid, kind="interrupted")
         self._integrate_pending(tid)
 
     def _finish_held_run(self, run, t: Ticket, stats, result: dict, why: str, ended: bool) -> None:

@@ -51,7 +51,6 @@ def _cli(monkeypatch, home, *, alive, ready, self_update=True, text="released v0
     e.release_text = lambda version=None, by="": text
     cfg = e.cfg
     cfg.db_path = home / "x.db"
-    cfg.telegram = types.SimpleNamespace(chat_ids=[])
     monkeypatch.setattr(cli, "_cfg_ask", lambda args: cfg)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123 if alive else None)
     import koi.engine as engine_mod

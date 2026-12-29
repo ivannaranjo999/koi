@@ -15,7 +15,7 @@ from koi.settings_sections import LIVE_GLOBAL
 
 SECTION_CLASSES = {
     "billing": config_mod.BillingConfig, "runner": config_mod.RunnerConfig, "limits": config_mod.LimitsConfig,
-    "git": config_mod.GitConfig, "commands": config_mod.CommandsConfig, "brain": config_mod.BrainConfig, "telegram": config_mod.TelegramConfig,
+    "git": config_mod.GitConfig, "commands": config_mod.CommandsConfig, "brain": config_mod.BrainConfig,
     "models": config_mod.ModelsConfig,
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
@@ -106,7 +106,6 @@ def test_registry_is_well_formed():
 @pytest.mark.parametrize("key,text,value", [
     ("billing.max_parallel", "3", 3), ("billing.reserve_for_me", "0.5", 0.5), ("billing.per_day_usd", "7", 7.0),
     ("git.push", "yes", True), ("git.push", "OFF", False), ("git.push", "true", True), ("git.push", "no", False),
-    ("telegram.chat_ids", "1, 2", [1, 2]), ("telegram.chat_ids", "[3]", [3]), ("telegram.chat_ids", "", []),
     ("brain.append_only", "A.md,B.md", ["A.md", "B.md"]), ("commands.verify", "null", None),
     ("commands.verify", "make test", "make test"), ("runner.kind", "local", "local"),
 ])
@@ -118,7 +117,6 @@ def test_parse_strings(key, text, value):
 def test_parse_json_values():
     assert settings.parse(settings.find("billing.per_day_usd"), 5) == 5.0
     assert settings.parse(settings.find("git.push"), False) is False
-    assert settings.parse(settings.find("telegram.chat_ids"), [1]) == [1]
 
 
 @pytest.mark.parametrize("key,value,msg", [
@@ -126,7 +124,7 @@ def test_parse_json_values():
     ("billing.max_parallel", True, "whole number"), ("billing.max_parallel", 1.5, "whole number"),
     ("billing.reserve_for_me", "2", "at most 1"), ("billing.reserve_for_me", "nan", "a number"),
     ("billing.mode", "free", "one of subscription, api"), ("git.push", "maybe", "true or false"),
-    ("telegram.chat_ids", "a,b", "whole numbers"), ("dashboard_port", "70000", "at most 65535"),
+    ("dashboard_port", "70000", "at most 65535"),
     ("git.remote", "", "non-empty"), ("billing.max_parallel", None, "value is required"),
 ])
 def test_validation_errors(key, value, msg):
@@ -244,9 +242,9 @@ def test_secret_errors_do_not_echo_value(home):
 
 
 def test_shared_secret_created_600(home):
-    settings.set_value("secret_shared", None, "TELEGRAM_BOT_TOKEN", "123:abc")
+    settings.set_value("secret_shared", None, "GEMINI_API_KEY", "123:abc")
     assert stat.S_IMODE(paths.secrets_env().stat().st_mode) == 0o600
-    assert config_mod.read_dotenv(paths.secrets_env()) == {"TELEGRAM_BOT_TOKEN": "123:abc"}
+    assert config_mod.read_dotenv(paths.secrets_env()) == {"GEMINI_API_KEY": "123:abc"}
 
 
 def test_backups_pruned_to_20(demo):
@@ -274,10 +272,10 @@ def test_markdown_cli():
 
 
 def test_validation_does_not_touch_environ(demo):
-    paths.ensure_secret_file(paths.secrets_env(), "TELEGRAM_BOT_TOKEN=zzz\n")
-    os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+    paths.ensure_secret_file(paths.secrets_env(), "GEMINI_API_KEY=zzz\n")
+    os.environ.pop("GEMINI_API_KEY", None)
     settings.set_value("project", demo, "git.push", False)
-    assert "TELEGRAM_BOT_TOKEN" not in os.environ
+    assert "GEMINI_API_KEY" not in os.environ
     assert yaml.safe_load(paths.project_config(demo).read_text())["git"]["push"] is False
 
 

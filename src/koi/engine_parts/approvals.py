@@ -6,7 +6,7 @@ feedback, not a failure: no bounce, no failed attempt, no loop and no judgement 
 
 from __future__ import annotations
 
-from koi import gates, gitops, ok_scope, push_text, ui_work
+from koi import gates, gitops, ok_scope, ui_work
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES, _now
 from koi.workflow import Stage
@@ -104,8 +104,7 @@ class ApprovalMixin:
         self.board.update(t.id, gate=g, log=log)  # first: a restart never asks twice
         why = f"{g['id']} asks for your OK in {stage.id}" + (f". {changed}" if changed else "")
         self._decide("approval", "asked", why, t.id, {"gate": g["id"], "run": run})
-        self.notify(gates.question(t, g), t.id, kind="needs_human",
-                    short=push_text.approval(t.id, t.title, g.get("checklist") or [], *gates.commands(t, g), changed))
+        self.notify(gates.question(t, g), t.id, kind="needs_human")
 
     def _answer_handoff(self, t: Ticket, g: dict) -> None:
         said = "\n".join(f"> {line}" for line in str(g.get("text") or "").splitlines())

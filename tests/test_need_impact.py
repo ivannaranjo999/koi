@@ -9,6 +9,7 @@ from koi.need_impact import Impact
 from koi.store import Store
 from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from screens import status
 
 OPTIONAL = {"id": "A1", "what": "Look at the logo", "blocking": False, "status": "open"}
 BLOCKING = {"id": "A2", "what": "Add the key", "blocking": True, "status": "open"}
@@ -124,7 +125,7 @@ def test_order_most_blocking_first_everywhere(ctx, capsys):
     assert [r["ticket"] for r in rows] == order
     assert rows[0]["blocks"] == f"blocks {dep}" and rows[0]["blocks_tickets"] == [dep]
     assert rows[0]["blocks_release"] is False and rows[0]["todo"].startswith("retry")
-    text = ops.status_text(cfg, store, board, running=True)
+    text = status(cfg, store, board, running=True)
     assert f"! {blocker} " in text and f"  blocks {dep}" in text
     assert text.index(f"! {done} A1 ") < text.index("  blocks nothing: optional")
     assert cli.main(["-p", "webby", "todo"]) == 0

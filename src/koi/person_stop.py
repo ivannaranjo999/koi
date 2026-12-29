@@ -1,6 +1,6 @@
 """When a person closes, pauses or moves away a ticket, its work must stop (T-469). Pure rules, no engine import.
 
-A status set by a person (`ops.set_status`: CLI, dashboard, Telegram, kAI) leaves `human_status` in the ticket. Any
+A status set by a person (`ops.set_status`: CLI, dashboard, kAI) leaves `human_status` in the ticket. Any
 other status change drops it (`Board.update`), so a status koi set itself never stops a run. The coordinator does the
 stopping (`engine_parts/person_stops.py`), because only it reaches the runners."""
 

@@ -11,6 +11,7 @@ from koi.views import cost as cost_view
 from koi import ops
 from koi.board import Board
 from koi.store import Store
+from screens import status, show
 
 
 @pytest.fixture
@@ -22,10 +23,10 @@ def test_status_is_short_lines_with_counts(env):
     cfg, store, board = env
     board.create("Open one")
     board.create("Finished one", status="done")
-    lines = ops.status_text(cfg, store, board, running=True).splitlines()
+    lines = status(cfg, store, board, running=True).splitlines()
     assert lines[0] == "koi test  ● running 0/2   needs you 0" and lines[-1] == "open tickets 1"
     assert "Finished one" not in "\n".join(lines) and all(len(ln) <= 60 for ln in lines)
-    assert ops.status_text(cfg, store, board, running=False).startswith("koi test  ‖ stopped 0/2")
+    assert status(cfg, store, board, running=False).startswith("koi test  ‖ stopped 0/2")
 
 
 def test_status_groups_what_waits_and_lists_what_runs(env):
@@ -37,27 +38,27 @@ def test_status_groups_what_waits_and_lists_what_runs(env):
     entries = [{"id": i, "reasons": [{"code": "same_files"}]} for i in waits]
     store.set("queue", json.dumps({"running": [{"id": run.id, "role": "programmer"}],
                                    "waiting": [{"code": "same_files", "entries": entries}]}))
-    out = ops.status_text(cfg, store, board, running=True)
+    out = status(cfg, store, board, running=True)
     assert f"▸ {run.id} programmer · Running one" in out and "waiting:\n· same files 3" in out
-    assert "▸" not in ops.status_text(cfg, store, board, running=False)
+    assert "▸" not in status(cfg, store, board, running=False)
 
 
 def test_status_caps_the_needs_list(env):
     cfg, store, board = env
     for i in range(9):
         board.create(f"t{i}", status="needs_human")
-    out = ops.status_text(cfg, store, board, running=True)
+    out = status(cfg, store, board, running=True)
     assert out.count("\n! T-") == 5 and "+4 more: koi todo" in out
 
 
 def test_status_empty_board(env):
     cfg, store, board = env
-    assert "no open tickets" in ops.status_text(cfg, store, board, True)
+    assert "no open tickets" in status(cfg, store, board, True)
 
 
 def test_status_without_a_usage_reading(env):
     cfg, store, board = env
-    lines = ops.status_text(cfg, store, board, True).splitlines()
+    lines = status(cfg, store, board, True).splitlines()
     assert lines.count("usage ? · no reading yet") == 1
     assert not any(ln.startswith(("session", "week", "today", "month")) for ln in lines)
 
@@ -68,7 +69,7 @@ def test_status_shows_api_spend_with_the_state_of_koi_status(env):
     cfg, store, board = env
     cfg.billing.mode, cfg.billing.per_day_usd, cfg.billing.per_month_usd = "api", 2.0, 50.0
     store.update_run(store.add_run("T-1", "programmer", "sonnet"), cost_usd=2.5)
-    lines = ops.status_text(cfg, store, board, True).splitlines()
+    lines = status(cfg, store, board, True).splitlines()
     assert "today $2.50 of $2.00 · stop" in lines and "month $2.50 of $50.00 · ok" in lines
     assert not any(ln.startswith("usage") for ln in lines)
     today, month = status_view.spend(cfg, store).splitlines()
@@ -82,7 +83,7 @@ def test_status_names_a_broken_ticket_file_with_its_fix(env):
     cfg.board_dir.mkdir(parents=True, exist_ok=True)
     (cfg.board_dir / "T-900-broken.md").write_text("no header\n")
     (bad,) = board.broken()
-    out = ops.status_text(cfg, store, board, True)
+    out = status(cfg, store, board, True)
     assert "✗ " in out and out.count(f"→ {plain(bad.hint)}") == 1
 
 
@@ -151,7 +152,7 @@ def test_set_status_and_id_normalizing(env):
 
 def test_unknown_id_raises(env):
     cfg, store, board = env
-    for call in (lambda: ops.show_text(cfg, board, store, "T-99"), lambda: ops.retry(board, "99"),
+    for call in (lambda: show(cfg, board, store, "T-99"), lambda: ops.retry(board, "99"),
                  lambda: ops.set_status(board, "99", "done", "n"), lambda: ops.resume(store, board, "99")):
         with pytest.raises(KeyError):
             call()
@@ -162,7 +163,7 @@ def test_show_text(env):
     t = board.create("Shown")
     rid = store.add_run(t.id, "planner", "m")
     store.update_run(rid, cost_usd=0.5)
-    text = ops.show_text(cfg, board, store, t.id)
+    text = show(cfg, board, store, t.id)
     assert "Shown" in text and "--- runs ---" in text and "$0.50" in text
 
 
@@ -309,16 +310,16 @@ def test_status_says_reset_unknown(env):
 
     cfg, store, board = env
     u = usage_mod.Usage(session=usage_mod.Window(40, None), subscription=True)
-    assert "session 40% · slow · reset unknown" in ops.status_text(cfg, store, board, True, usage=u).splitlines()
+    assert "session 40% · slow · reset unknown" in status(cfg, store, board, True, usage=u).splitlines()
 
 
 def test_status_says_why_fewer_agents_run(env):
     cfg, store, board = env
     gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
           "setting": "billing.slow_band", "resume_at": None, "window": "week", "line": 90}
-    lines = ops.status_text(cfg, store, board, True, gate_info=gi).splitlines()
+    lines = status(cfg, store, board, True, gate_info=gi).splitlines()
     assert lines[1] == "fewer agents: usage line"
-    assert "fewer agents" not in ops.status_text(cfg, store, board, True)
+    assert "fewer agents" not in status(cfg, store, board, True)
 
 
 @pytest.mark.parametrize("states, said", [(("?", "ok"), True), (("slow", "ok"), False), (("stop", "?"), False)])
@@ -331,7 +332,7 @@ def test_status_and_koi_status_agree_when_a_window_explains_fewer_agents(env, st
     windows = [{"name": n, "pct": None if s == "?" else 50, "resets": None, "state": s}
                for n, s in zip(("session", "week"), states)]
     speed = {"windows": windows}
-    chat = ops.status_text(cfg, store, board, True, gate_info=gi, speed=speed)
+    chat = status(cfg, store, board, True, gate_info=gi, speed=speed)
     info = status_view.speed_of(cfg, [], gi, speed, None)
     top = status_view.header(cfg.name, True, None, info, status_view.bars_of(cfg, None, speed), 0)
     assert ("fewer agents: usage line" in chat, "usage line" in top) == (said, said)

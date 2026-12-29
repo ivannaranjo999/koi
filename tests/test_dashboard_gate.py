@@ -8,6 +8,7 @@ import json
 from koi import ops
 from koi.web import api_board, common
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from screens import status
 
 LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.slow_band",
            "message": "Slowed to 1 of 3 agents: usage is close to your limit", "resume_at": None}
@@ -94,7 +95,7 @@ def test_status_text_prefers_supervisor_running_total(cfg):
     from koi.store import Store
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     store.add_run("T-001", "programmer", "sonnet")  # 1 run in this project, 3 across projects
-    text = ops.status_text(cfg, store, board, running=True, gate_info={**_g(1), "running": 3})
+    text = status(cfg, store, board, running=True, gate_info={**_g(1), "running": 3})
     assert ops.speed_info({**_g(1), "running": 3})["detail"].count("Slowing down: 3 of 3 agents running, no new agent starts until 2 finish") == 1
     old = {k: v for k, v in _g(1).items() if k != "running"}  # old state.json: this project's count
     assert "1 of 3 agents (limit 1)" in ops.speed_info(old, running=1)["detail"]
@@ -220,7 +221,7 @@ def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
     from koi.store import Store
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     gi = {"kind": "full", "allowed": 2, "max": 2, "message": "Running all 2 agents", "running": 2}
-    text = ops.status_text(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
+    text = status(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
     assert "0/4" in text.splitlines()[0] and "/2" not in text  # the running count comes from the queue
 
 

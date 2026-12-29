@@ -142,7 +142,7 @@ def end_interrupted(e, run, outcome: str, what: str, then: str = "", **fields: A
     except (KeyError, BrokenTicketError):  # deleted or broken by hand: the run has ended all the same
         pass
     e.store.event("run_interrupted", f"{role} {text}", tid)
-    e.notify(f"{tid}: {role} {text}.{then and ' ' + then}", tid, kind="interrupted", push=False)
+    e.notify(f"{tid}: {role} {text}.{then and ' ' + then}", tid, kind="interrupted")
 
 
 def end_cut_start(e, run) -> bool:

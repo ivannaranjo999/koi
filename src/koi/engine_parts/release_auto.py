@@ -7,7 +7,7 @@ import json
 import shutil
 from typing import Any, Callable
 
-from koi import gitops, limit_reasons, push_text, routines
+from koi import gitops, limit_reasons, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -226,7 +226,7 @@ class AutoReleaseMixin:
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
             return  # waiting to retry: keep the last (failing) report
-        self._auto_released(lambda: self._start_release("auto", d.reason), d.reason)
+        self._auto_released(lambda: self._start_release(d.reason), d.reason)
 
     def _auto_released(self, step: Callable[[], str | None], reason: str) -> None:
         """Do one step of an automatic release and record how it went."""
@@ -251,24 +251,22 @@ class AutoReleaseMixin:
             self.store.set("release_failed_at", _now())
             if not same:
                 self.store.set("release_failed_msg", msg)
-                quiet = msg.startswith("nothing to release")
-                self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
-                            push=not quiet, short=push_text.release_failed(msg))
+                self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed")
 
     # ------------------------------------------------------------ the tests of a release run beside the loop
-    def _start_release(self, by: str, reason: str = "", version: str | None = None) -> str | None:
+    def _start_release(self, reason: str) -> str | None:
         """Release without making the loop wait: its tests run on the background pool, `_release_tested` goes on.
         Returns the version when it is out already (no tests to run), else None. No merge starts meanwhile
         (`_merge_slot_free`), so what was tested is what gets published. Raises like `release`."""
-        lock = self._release_lock(by)
+        lock = self._release_lock("auto")
         lock.acquire()
         try:
-            job = self._open_release(lock, version)
+            job = self._open_release(lock, None)
             if isinstance(job, str):
                 return job
             if not self.cfg.commands.verify:
                 return self._close_release(job, job["test"])
-            self._release_job = {**job, "lock": lock, "by": by, "reason": reason}
+            self._release_job = {**job, "lock": lock, "reason": reason}
             self.background.submit("release", job["test"], label="release tests")
             return None
         finally:
@@ -289,10 +287,7 @@ class AutoReleaseMixin:
             return fin.result
 
         try:
-            if job["by"] == "auto":
-                self._auto_released(lambda: self._close_release(job, result), job["reason"])
-            elif (text := self._release_said(lambda: self._close_release(job, result))).startswith("release failed"):
-                self.notify(f"{self.cfg.name}: {text}", kind="release_failed", short=push_text.release_failed(text))
+            self._auto_released(lambda: self._close_release(job, result), job["reason"])
         finally:
             job["lock"].release()
             self._retry_held()  # merges waited for it
@@ -304,19 +299,14 @@ class AutoReleaseMixin:
             shutil.rmtree(job["ws"], ignore_errors=True)
             job["lock"].release()
 
-    def _release_said(self, step: Callable[[], str | None]) -> str:
+    def release_text(self, version: str | None = None, by: str = "manual") -> str:
+        """For `koi release`: release and say what happened, never raises."""
         from koi.release import ReleaseBusy, ReleaseError
 
         try:
-            version = step()
+            return f"released v{self.release(version, by=by)}"
         except ReleaseBusy as e:
             return f"release not started: {e}"
         except (ReleaseError, gitops.GitError) as e:
             self.store.event("release_failed", str(e)[:500])
             return f"release failed: {e}"
-        return f"released v{version}" if version else f"testing {self._release_job['tag']}; you get a message when it is out"
-
-    def release_text(self, version: str | None = None, by: str = "manual", wait: bool = True) -> str:
-        """For `koi release` and Telegram `/release` (`wait=False`: it runs in the loop): release and say what
-        happened, never raises."""
-        return self._release_said(lambda: self.release(version, by=by) if wait else self._start_release(by, version=version))

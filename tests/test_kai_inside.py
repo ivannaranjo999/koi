@@ -198,16 +198,16 @@ def test_the_brief_previews_a_workflow_before_it_saves():
 # ------------------------------------------------------------------ secrets
 def test_secrets_are_not_written(proj, capsys):
     before = paths.secrets_env().read_text()
-    assert cli.main(["config", "set", "TELEGRAM_BOT_TOKEN", "s3cret"]) == 1
+    assert cli.main(["config", "set", "GEMINI_API_KEY", "s3cret"]) == 1
     err = capsys.readouterr().err
-    assert "run this on your computer: koi config set TELEGRAM_BOT_TOKEN\n" in err and "s3cret" not in err.split("koi: ")[-1]
-    assert cli.main(["-p", "demo", "config", "unset", "TELEGRAM_BOT_TOKEN"]) == 1
+    assert "run this on your computer: koi config set GEMINI_API_KEY\n" in err and "s3cret" not in err.split("koi: ")[-1]
+    assert cli.main(["-p", "demo", "config", "unset", "GEMINI_API_KEY"]) == 1
     assert "koi -p demo config set" in capsys.readouterr().err
     assert paths.secrets_env().read_text() == before
 
 
 def test_lists_say_hidden(proj, capsys):
-    assert cli.main(["config", "get", "TELEGRAM_BOT_TOKEN"]) == 0
+    assert cli.main(["config", "get", "GEMINI_API_KEY"]) == 0
     assert capsys.readouterr().out == "hidden from kAI\n"
 
 

@@ -12,6 +12,7 @@ from koi.store import Store
 from koi.views.notes import with_waits
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 from workflows import own_planner
+from screens import status
 
 OLD = [{"id": "Q1", "text": "Delete the old data?", "default": "no", "kind": "wait", "yes_no": True, "status": "open",
         "answer": "", "answered_at": "", "asked": "2026-12-01 10:00", "differs": False, "handled": False, "role": "planner"},
@@ -50,7 +51,7 @@ def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     assert (n.kind, n.text, n.command, n.waits) == ("hold", f"{asker} has questions: Spend $500?", command, True)
     [(msg, short)] = pushed  # the Telegram message
     assert "Spend $500?" in msg and command in msg and "Spend $500?" in short
-    assert f"/retry {t.id} your answer" in ops.status_text(cfg, e.store, e.board, True)
+    assert f"/retry {t.id} your answer" in status(cfg, e.store, e.board, True)
     ops.retry(e.board, t.id, note="yes, buy it", workflow=cfg.workflow)
     assert needs.items(cfg, e.store, e.board.tickets()) == []
     run_until_quiet(e)

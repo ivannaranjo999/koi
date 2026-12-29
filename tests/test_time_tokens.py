@@ -13,13 +13,13 @@ from koi import ops, pause as pause_mod, queue as queue_mod, times
 from koi import usage as usage_mod
 from koi.cli import main
 from koi.notify import Notifier
-from koi.telegram import TelegramBot
 from koi.views import ticket as ticket_view
 from koi.web import common
 
 from test_dashboard_gate import overview, write_state
 from test_pause_reason import _paused_engine
 from test_supervisor_web import home, web  # noqa: F401  fixtures
+from screens import status
 
 CORE_JS = Path(times.__file__).parent / "web" / "static" / "js" / "core.js"
 
@@ -93,7 +93,7 @@ def test_queue_and_overview_share_tokens_in_any_server_timezone(cfg, web, server
         assert a == b
 
 
-def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, server_tz):  # noqa: F811
+def test_cli_and_console_show_local_time(web, capsys, monkeypatch, server_tz):  # noqa: F811
     server_tz("Europe/Madrid")
     cfg = config_mod.load("webby")
     e, _ = _texts(cfg)
@@ -103,31 +103,25 @@ def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, ser
     e.store.event("pause", f"Pausing: usage (resets {token}). Resuming at {token}.", "T-1")
     e.store.decision("pacing", "pause", f"resets {token}; resuming at {token}", "T-1")
     e.tick()
-    sent = []
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
-    monkeypatch.setattr(Notifier, "_send", lambda self, chat, text: sent.append(text))
-    Notifier(e.store, [1])(f"Resuming at {token}.")
-    assert local in sent[0] and local in capsys.readouterr().err
+    Notifier(e.store)(f"Resuming at {token}.")
+    assert local in capsys.readouterr().err
     assert e.store.events(1)[0]["message"] == f"Resuming at {token}."
 
     e.store.set("paused_until", str(_until()))  # `koi status` says until when
-    outputs = [ops.status_text(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
+    outputs = [status(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
                ticket_view.render(cfg, e.board, e.store, "T-1", decisions=5)]
     for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-1", "--full"]):
         assert main(["-p", cfg.name, *argv]) == 0
         outputs.append(capsys.readouterr().out)
 
-    calls = []
-
-    class Transport:
-        def call(self, method, params, timeout):
-            calls.append(params["text"])
-
-    bot = TelegramBot(e, [1], Transport())
-    for command in ("/status", "/show T-1"):
-        bot._process({"text": command, "chat": {"id": 1}, "date": time.time()})
-    outputs += calls
     for out in outputs:
         assert not times.TOKEN_RE.search(out), out
     assert all(local in o for o in (outputs[0], outputs[1], outputs[2], outputs[3], outputs[6]))  # status, decisions, show
-    assert any(local in o for o in calls)
+
+
+def test_clock_names_the_day_only_when_far(server_tz):  # noqa: F811
+    server_tz("Europe/Madrid")
+    now = dt.datetime(2026, 12, 24, 20, 0, tzinfo=dt.timezone.utc)
+    assert times.clock(now + dt.timedelta(hours=1), now) == "22:00"
+    assert times.clock(now + dt.timedelta(days=2), now) == "Sat 21:00"
+    assert times.clock(None) == times.clock("nonsense") == "?"

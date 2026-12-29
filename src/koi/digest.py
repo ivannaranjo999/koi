@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from koi import idea_skips, needs, pacing, pause as pause_mod, queue, queue_places, times
 from koi.engine import active_statuses
-from koi.views import chat, usage as usage_view
+from koi.views import short_lines, usage as usage_view
 
 MAX_ITEMS = 8
 
@@ -120,24 +120,24 @@ def attention_routines(cfg, store, board, now: dt.datetime) -> list[dict]:
     return [{"name": r["name"], "chip": r["chip"]} for r in rows if r["chip"] in ("overdue", "never ran", "failing")]
 
 
-def _short(s: str, n: int = chat.LINE) -> str:
+def _short(s: str, n: int = short_lines.LINE) -> str:
     s = " ".join(s.split())
     return s if len(s) <= n else s[: n - 3] + "..."
 
 
 def _titles(rows: list[dict], cap: int = MAX_ITEMS) -> list[str]:
-    return chat.capped([[f"  {r['id']} {_short(r['title'], chat.LINE - len(r['id']) - 3)}"] for r in rows], cap=cap)
+    return short_lines.capped([[f"  {r['id']} {_short(r['title'], short_lines.LINE - len(r['id']) - 3)}"] for r in rows], cap=cap)
 
 
 def _asks(rows: list[dict], unicode: bool) -> list[str]:
     out, arrow = [], "→" if unicode else "->"
     for r in rows:
-        head = f"{chat.mark('you', unicode)} {' '.join(x for x in (r['id'], r.get('item')) if x)} "
-        lines = [head + _short(r["text"], chat.LINE - len(head))]
+        head = f"{short_lines.mark('you', unicode)} {' '.join(x for x in (r['id'], r.get('item')) if x)} "
+        lines = [head + _short(r["text"], short_lines.LINE - len(head))]
         if r.get("command"):
             lines.append(f"{arrow} {r['command']}")
         out.append(lines)
-    return chat.capped(out, "koi todo", cap=3)
+    return short_lines.capped(out, "koi todo", cap=3)
 
 
 def _week(d: Digest) -> list[str]:
@@ -155,9 +155,9 @@ def _week(d: Digest) -> list[str]:
 def render(d: Digest, unicode: bool = True) -> str:
     """Short lines, the fact first (docs/glance-more.md). An empty section is left out; "needs you" always shows."""
     fmt = lambda s: dt.datetime.fromisoformat(s).astimezone().strftime("%m-%d %H:%M")  # noqa: E731
-    L = chat.header(d.project, d.alive, d.paused, d.running, d.max_agents, len(d.needs_you), unicode)
-    L += chat.flow([f"done {len(d.merged)}", f"failed {d.failed}", f"${d.cost:.2f}"], unicode)
-    L += chat.flow([w for line in _week(d) for w in line.split(" · ")], unicode)
+    L = short_lines.header(d.project, d.alive, d.paused, d.running, d.max_agents, len(d.needs_you), unicode)
+    L += short_lines.flow([f"done {len(d.merged)}", f"failed {d.failed}", f"${d.cost:.2f}"], unicode)
+    L += short_lines.flow([w for line in _week(d) for w in line.split(" · ")], unicode)
     L += _asks(d.needs_you, unicode)
     L.append(f"since {fmt(d.since)}, until {fmt(d.now)}")
     if d.resume_at:
@@ -169,16 +169,16 @@ def render(d: Digest, unicode: bool = True) -> str:
         L.append(f"unreleased {d.unreleased}")
     if d.cost_by_role:
         L.append("cost by role:")
-        L += ["  " + x for x in chat.flow([f"{r['role']} ${r['cost']:.2f}" for r in d.cost_by_role[:4]], unicode)]
+        L += ["  " + x for x in short_lines.flow([f"{r['role']} ${r['cost']:.2f}" for r in d.cost_by_role[:4]], unicode)]
     if d.first:
         L.append("runs first:")
         L += _titles(d.first, 2)
     if d.routines:
         L.append(f"routines to check {len(d.routines)}:")
-        L += chat.capped([[f"  {r['name']}: {r['chip']}"] for r in d.routines], cap=MAX_ITEMS)
+        L += short_lines.capped([[f"  {r['name']}: {r['chip']}"] for r in d.routines], cap=MAX_ITEMS)
     if d.ideas:
         L.append(f"ideas filed {len(d.ideas)}:")
-        L += chat.capped([[f"  {i['ticket'] or '-'}: {_short(times.localize(i['text']))}"] for i in d.ideas],
+        L += short_lines.capped([[f"  {i['ticket'] or '-'}: {_short(times.localize(i['text']))}"] for i in d.ideas],
                          cap=MAX_ITEMS)
     if d.ideas_skipped:
         L.append(d.ideas_skipped)
