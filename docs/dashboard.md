@@ -28,6 +28,8 @@ On a phone the bar is one slim row that stays on top: the logo, the three places
 usage (tap for the reason) and **⋯**, which opens the rest: the project, usage with short reset times, **Pause**,
 **Stop all**, **Phone**, **kAI** and light or dark.
 
+On a phone or a touch screen, links, buttons and fields are at least 44 px high to the finger.
+
 ## Pond
 
 Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.");

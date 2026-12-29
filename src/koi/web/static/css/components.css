@@ -111,3 +111,4 @@ body:has(.drawer.open)::after{content:"";position:fixed;inset:0;z-index:19;backg
   .stagesteps li:not(.n){font-size:0}
   .stagesteps li.n{flex:0 0 auto}
 }
+@media (pointer:coarse){button.fit,input:not([type=checkbox]):not([type=radio]),select,summary{min-height:var(--tap)}}

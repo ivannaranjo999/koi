@@ -6,7 +6,7 @@
   /* colour: night water. Deep teal pond and sheet, pale ink; koi red only for the current place, the stop line, danger and what needs you */
   --bg:#12292f; --bg2:#152c32; --card:#152c32; --card-end:#152c32; --card2:#1d383f; --line:#2f4c53; --line-soft:rgba(163,186,182,.18);
   --text:#e8f1ee; --muted:#a3bab6; --koi:#ff8263; --koi2:#e8f1ee; --koi-ink:#ff8263; --on-koi:#12292f;
-  --navy:#e8f1ee; --cream:#f1f6f4; --gold:#e5c07b; --done-text:#a3bab6;
+  --navy:#e8f1ee; --cream:#f1f6f4; --done-text:#a3bab6;
   --ok:#86cfae; --warn:#e5c07b; --bad:#ff8f74; --info:#96c3ea; --idle:#c6b5ee; --run:#7fd0d6;
   --ok-line:#4c8a72; --warn-line:#8a7447; --bad-line:#a85c4c;
   --ok-bg:rgba(134,207,174,.12); --warn-bg:rgba(229,192,123,.12);
@@ -14,7 +14,7 @@
   --hdr-bg:rgba(21,44,50,.86); --nav-text:#e8f1ee; --nav-muted:#a3bab6; --nav-ink:#ff8263; --nav-line:#2f4c53; --nav-btn:#1d383f;
   --nav-ok:#86cfae; --nav-warn:#e5c07b; --nav-bad:#ff8f74; --nav-panel:rgba(29,56,63,.55); --nav-panel2:rgba(29,56,63,.35);
   --group-sl:45% 70%;  /* saturation and lightness of the split groups' colours (groups.js) */
-  --edge:rgba(3,20,18,.5); --ripple:rgba(232,241,238,.18);
+  --ripple:rgba(232,241,238,.18);
   --koi-glow:rgba(255,130,99,.32);
   --logo-water:#2f4c53; --logo-line:#e8f1ee;
   --page-bg:var(--bg);
@@ -31,8 +31,6 @@
   --r:14px; --r-sm:10px; --r-pill:999px; --tap:44px;
   --z-toast:30;
   /* motion: the pond only */
-  --ease:cubic-bezier(.22,.61,.36,1); --ease-soft:cubic-bezier(.16,1,.3,1);
-  --dur-1:.18s; --dur-2:.4s; --dur-3:.8s;
   font-family:var(--font);
 }
 /* light = day water, white-green sheet, dark ink; keep the two copies equal */
@@ -40,7 +38,7 @@
   color-scheme:light;
   --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
   --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
-  --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+  --navy:#11271f; --cream:#f1f6f4; --done-text:#456058;
   --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
   --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b;
   --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1);
@@ -48,7 +46,7 @@
   --hdr-bg:rgba(241,246,244,.86); --nav-text:#11271f; --nav-muted:#456058; --nav-ink:#9c2712; --nav-line:#c3d3cd; --nav-btn:#ffffff;
   --nav-ok:#25694f; --nav-warn:#6e4a00; --nav-bad:#9c2712; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
   --group-sl:50% 36%;
-  --edge:rgba(6,24,24,.3); --ripple:rgba(17,39,31,.16);
+  --ripple:rgba(17,39,31,.16);
   --koi-glow:rgba(200,51,26,.3);
   --logo-water:#11271f; --logo-line:#f1f6f4;
   --page-bg:var(--bg);
@@ -61,7 +59,7 @@
     color-scheme:light;
     --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
     --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
-    --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+    --navy:#11271f; --cream:#f1f6f4; --done-text:#456058;
     --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
     --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b;
     --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1);
@@ -69,7 +67,7 @@
     --hdr-bg:rgba(241,246,244,.86); --nav-text:#11271f; --nav-muted:#456058; --nav-ink:#9c2712; --nav-line:#c3d3cd; --nav-btn:#ffffff;
     --nav-ok:#25694f; --nav-warn:#6e4a00; --nav-bad:#9c2712; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
     --group-sl:50% 36%;
-    --edge:rgba(6,24,24,.3); --ripple:rgba(17,39,31,.16);
+    --ripple:rgba(17,39,31,.16);
     --koi-glow:rgba(200,51,26,.3);
     --logo-water:#11271f; --logo-line:#f1f6f4;
     --page-bg:var(--bg);

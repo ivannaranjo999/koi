@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- T-567: no sideways scroll on 360px phones, and the Pond no longer says "koi is stopped" while the page is still loading.
+
+- Dashboard on phones and tablets: links, buttons, fields and the kAI width handle that were too small for a finger are now at least 44 px; unused style values are gone (T-567).
 
 - Everything koi reports answers `koi get` and `koi describe`: `koi get todo|usage|cost|models|digest|release|jobs` and `koi describe todo|usage|cost|release|job`, with `-o json|yaml` for scripts; `koi run digest` starts the next digest from now. They replace `usage`, `cost`, `models`, `digest`, `why`, `show release`, `job ls|show` and `todo` as a list with `todo ls|show`, which are gone ([docs](docs/cli.md#verbs-and-things)) (T-607).
 
