@@ -4,6 +4,8 @@ from koi.web import assets
 from koi.web.assets import page_source
 import datetime as dt
 import json
+import subprocess
+import sys
 
 from koi import ops
 from koi.web import api_board, common
@@ -271,3 +273,13 @@ def test_gate_info_and_speed_facts_keep_unclamped_sizes(home):
     assert f["max"] == 3 and f["uncapped"] == 4 and sup.ceiling(clamp=False) == 4
     gi = sup._gate_info(Gate(4, "r", kind="session_pace", message="m"), 4)
     assert gi["max"] == 3 and gi["allowed"] == 3 and gi["scope_max"] == 4 and gi["scope_allowed"] == 4
+
+
+def test_the_status_view_works_without_the_command_line():
+    """It once imported `koi.commands` while drawing, which fails unless `koi.cli` is loaded first (test order)."""
+    code = ("import sys; from koi.views import status; from types import SimpleNamespace as N; import tempfile, pathlib;"
+            "from koi.board import Board; from koi.store import Store; d = pathlib.Path(tempfile.mkdtemp());"
+            "(d / 'b').mkdir(); status.work(Store(d / 'k.db'), Board(d / 'b'), [], False);"
+            "sys.exit('koi.cli' in sys.modules)")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

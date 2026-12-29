@@ -202,12 +202,10 @@ def _split(groups: list, uni: bool) -> list[tuple]:
 
 def work(store, board, mine: list, alive: bool, all_open: bool = False, held: str = "") -> str:
     """The NOW, YOU, NEXT and SPLIT rows. `held`: the short word of the usage limit that keeps the next tickets waiting."""
-    from koi.commands.tickets import _ls_rank
-
     snap, wide, uni = queue.load(store), textfmt.width() >= notes_view.WIDE, textfmt.symbols()
     tickets = board.tickets()
     notes = notes_view.of(snap, tickets, alive, run_warnings.saved(store))
-    rank = _ls_rank(board.statuses)
+    rank = notes_view.ls_rank(board.statuses)
     tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
     asked = {n.ticket for n in mine}
