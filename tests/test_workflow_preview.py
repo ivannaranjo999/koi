@@ -5,7 +5,7 @@ import sys
 import pytest
 import yaml
 
-from koi import board as board_mod, cli, config as config_mod, paths, projects
+from koi import board as board_mod, cli, config as config_mod, paths, projects, settings
 from koi.store import Store
 from workflows import short
 
@@ -73,6 +73,25 @@ def test_the_same_steps_are_shown_once(proj, capsys):
     assert _wf("set", "default", "--dry-run") == 0
     out = capsys.readouterr().out
     assert "the steps stay the same" in out and out.count("STAGE ") == 1 and _bytes() == before
+
+
+@pytest.mark.parametrize("raw", [None, "design", short()])
+@pytest.mark.parametrize("argv", [["--dry-run"], []])
+def test_what_get_prints_changes_nothing(proj, monkeypatch, capsys, raw, argv):
+    """`koi get workflow -o yaml | koi set workflow --from -`: a preset stays a preset, a list keeps its text."""
+    if raw is not None:
+        settings.write_file("project", "demo", settings.block_text("project", "demo", "workflow", raw))
+    before, stages = _bytes(), _stages(capsys)
+    assert _set(monkeypatch, stages, *argv) == 0
+    assert capsys.readouterr().out.startswith("unchanged (") and _bytes() == before
+
+
+def test_naming_the_preset_of_the_same_steps_is_saved(proj, monkeypatch, capsys):
+    stages = _stages(capsys)
+    settings.write_file("project", "demo", settings.block_text("project", "demo", "workflow", stages))
+    assert _wf("set", "default") == 0
+    assert "the steps stay the same (custom -> default)" in capsys.readouterr().out
+    assert yaml.safe_load(_bytes())["workflow"] == "default"
 
 
 @pytest.mark.parametrize("change, error", [

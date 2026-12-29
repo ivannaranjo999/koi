@@ -131,7 +131,7 @@ def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[w.W
 def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow, base: str | None = None, notes: Sequence[str] = ()) -> int:
     """Write a new `workflow:` value. `base`: the project file with other changes of the same command (default: as it is);
     `notes`: lines printed when it is saved. Order: check the text (the whole project file must load), check removed
-    stages, print the steps before and after, move the tickets (one log line each), write the file. A failed
+    stages, stop when a list has the steps the project has already, print the steps before and after, move the tickets (one log line each), write the file. A failed
     check writes nothing, and `--dry-run` stops before the first write."""
     from koi import settings
 
@@ -143,6 +143,10 @@ def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow, base: str | No
         return 0
     settings.check_text("project", name, text)
     wf_old, removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
+    if base is None and isinstance(raw_new, list) and wf_old.stages == wf_new.stages:
+        # A preset written out as its stages stays the preset; naming a preset (raw_new is a text) is a change of its own.
+        print("unchanged (the steps are the same)")
+        return 0
     print(_workflow_change_text(wf_old, wf_new) + "\n")
     if getattr(args, "dry_run", False):  # only `set` has it
         for t in moving:
