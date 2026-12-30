@@ -22,7 +22,6 @@ _GLOBAL = {
     "dashboard_lan_bind": ("str", "general", "private IP to serve on; empty = detect automatically (never 0.0.0.0 or public)", {}),
     "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
     "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
-    "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
     "backup_keep": ("int", "general", "how many daily backups of settings, boards and brains stay in state/backups; 0 = make none", {"min": 0}),
     "backup_secrets": ("bool", "general", "also put the .env files with your tokens into the backups (readable by you only)", {}),
     "home_max_gb": ("float", "general", "when ~/.koi is bigger than this many GB, delete the oldest run folders of done and dropped tickets; "
@@ -76,10 +75,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
-        "warn_quiet_min": ("int", "limits", "warn when a running agent has written nothing for this many minutes; "
-                           "koi does not stop it (0 = off)", {"min": 0}),
-        "warn_no_change_min": ("int", "limits", "warn when a running agent that writes code has changed no file for this "
-                               "many minutes; koi does not stop it (0 = off)", {"min": 0}),
         "max_attempts": ("int", "limits", "failed runs per stage before a human is asked", {"min": 1}),
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
@@ -87,13 +82,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
                         "(the role's max_turns is the floor); off = fixed cap", {}),
         "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
-        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background "
-                           "(merges are always tested one at a time)",
-                           {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
-        "max_merging": ("int", "limits", "tickets waiting in Merging above which no new builder/uiux run starts "
-                        "(finish before starting)", {"min": 0}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the builder", {}),
         "max_resolver_runs": ("int", "limits", "conflict resolver runs per ticket, successful ones included, never "
@@ -102,8 +92,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_replans": ("int", "limits", "times the builder re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
         "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file; new projects get 1", {"min": 1}),
-        "tick_seconds": ("int", "limits", "seconds between engine ticks", {"min": 1}),
-        "remote_sync_minutes": ("int", "limits", "minutes between fetches of the remote", {"min": 0}),
     }),
     "git": (config_mod.GitConfig, {
         "remote": ("str", "git", "git remote koi pushes to", {}),

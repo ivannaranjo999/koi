@@ -2,12 +2,12 @@
 
 YAML: a line-based editor for block-mapping files such as `config_template.TEMPLATE`. It sets a scalar or an inline
 list at a dotted path, inserts a missing key at the end of its section (creating the section if needed) and
-deletes a key. Every untouched line stays byte-identical; a changed line keeps its trailing `# comment`.
-Shapes it cannot edit safely (flow mappings, multi-line scalars, anchors, tags, several documents) raise
+deletes a key, also from a mapping written on one line (`builder: {model: opus, max_parallel: 1}`). Every untouched line stays byte-identical; a changed line keeps its trailing `# comment`.
+Shapes it cannot edit safely (other flow mappings, multi-line scalars, anchors, tags, several documents) raise
 `UnsupportedYaml`. After every edit the result is parsed again and must equal the expected data, so a
 file is never corrupted.
 
-`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`.
+One-line mappings are read in `yamlflow.py`. `.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 
+from koi import yamlflow
 
 EDIT_HINT = "edit the file by hand with `koi edit config`"
 
@@ -249,6 +250,30 @@ def _locate(lines: list[str], content: list[_Line], path: list[str]):
     raise AssertionError("unreachable")
 
 
+def _delete_in_flow(lines: list[str], content: list[_Line], parts: list[str]) -> bool:
+    """Delete `parts` when a section on its way is a one-line mapping. False: none is, nothing was done."""
+    for n in range(1, len(parts)):
+        found = _locate(lines, content, parts[:n])[0]
+        if found is None:
+            return False
+        ln = content[found]
+        value, comment = split_comment(ln.rest)
+        if not value.startswith("{"):
+            continue
+        new = yamlflow.without(value, parts[n:]) if _block_end(content, found) == found + 1 else None
+        if new is None:
+            raise UnsupportedYaml(f"`{'.'.join(parts[:n])}` is a mapping this editor cannot change; {EDIT_HINT}")
+        raw = lines[ln.no]
+        text = raw.rstrip("\r\n")
+        start = text.index(value, text.index(":", ln.indent + len(ln.key)) + 1)
+        line = (text[:start] + new).rstrip()
+        if comment:  # it stays in its column
+            line = line.ljust(text.index(comment, start + len(value))) + comment
+        lines[ln.no] = line + raw[len(text):]
+        return True
+    return False
+
+
 def set_value(text: str, path: str | list[str], value: Any) -> str:
     """`text` with the value at dotted `path` set (key or sections inserted when missing)."""
     parts = path.split(".") if isinstance(path, str) else list(path)
@@ -309,6 +334,8 @@ def delete_key(text: str, path: str | list[str]) -> str:
     expected = _expected_delete(data, parts)
     lines = text.splitlines(keepends=True)
     content = _scan(lines)
+    if _delete_in_flow(lines, content, parts):
+        return _verify("".join(lines), expected)
     found, _, _, _ = _locate(lines, content, parts)
     if found is None:
         raise UnsupportedYaml(f"`{'.'.join(parts)}` could not be found line by line; {EDIT_HINT}")

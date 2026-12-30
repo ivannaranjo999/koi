@@ -9,7 +9,7 @@ import datetime as dt
 class MergeLaneMixin:
     def _retry_held(self) -> None:
         """A merge slot is free: this tick's `sync_remote` tries the held merges, not only after
-        `limits.remote_sync_minutes`. A merge that finds no slot again is held again."""
+        `fixed_values.REMOTE_SYNC_MINUTES`. A merge that finds no slot again is held again."""
         if self._lane_held:
             self._lane_held.clear()
             self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)

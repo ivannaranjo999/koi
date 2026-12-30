@@ -104,11 +104,8 @@ def test_no_change_counts_from_the_last_edit(w):
     assert w.look(25) == ["no_change"]
 
 
-def test_a_reviewer_need_not_change_files_and_zero_turns_the_rules_off(cfg):
+def test_a_reviewer_need_not_change_files(cfg):
     assert Watched(cfg, "reviewer").look(30) == ["no_output"]
-    cfg.limits.warn_quiet_min = cfg.limits.warn_no_change_min = 0
-    w = Watched(cfg)
-    assert w.look(500) == [] and w.told == []
 
 
 def test_a_run_that_ended_is_dropped_without_a_message(w):

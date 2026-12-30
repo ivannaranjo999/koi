@@ -6,7 +6,7 @@ from conftest import git
 from test_engine import make_engine
 from test_merge_parked import _clean_ticket
 
-from koi import conflicts
+from koi import conflicts, fixed_values
 from koi.conflicts import pingpong, prune_pairs, record_pair
 
 
@@ -44,14 +44,14 @@ def test_engine_counts_pairs_and_flags_at_two(cfg):
     assert [(a, b) for a, b, _ in conflicts.pingpong(e._pairs_state())] == [("T-1", "T-2")]
 
 
-def test_pair_lands_as_group_and_new_work_is_held_then_released(cfg):
+def test_pair_lands_as_group_and_new_work_is_held_then_released(cfg, monkeypatch):
     e = make_engine(cfg, lambda *a: None)
     (cfg.repo / "base.txt").write_text("x\n")  # the clean tickets branch from HEAD~1
     git("add", ".", cwd=cfg.repo)
     git("commit", "-q", "-m", "base", cwd=cfg.repo)
     a, b = _clean_ticket(e, cfg, "A"), _clean_ticket(e, cfg, "B")
     c = _clean_ticket(e, cfg, "C")
-    cfg.limits.max_merging = 9
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", 9)
     cfg.billing.max_parallel = 5
     _flag(e, a.id, b.id)
     group, waiting = e.ship_group(a)

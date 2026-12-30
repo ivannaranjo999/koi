@@ -9,10 +9,9 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
-from koi import feed_words, refusals
+from koi import feed_words, fixed_values, refusals
 from koi.feed import PHASES, Feed
 from koi.feed_words import Action
 
@@ -24,13 +23,6 @@ COMMAND = 60  # characters of a command shown in a sentence
 CLOSING = (PHASES["commit"], PHASES["handoff"])  # phases in which no file has to change any more
 
 _CD = re.compile(r"^cd\s+\S+\s*(?:&&|;)\s*")
-
-
-@dataclass(frozen=True)
-class Limits:
-    """Minutes; 0 = the rule is off."""
-    quiet_min: int = 0
-    no_change_min: int = 0
 
 
 def _command(action: Action, clean: Callable[[str], str]) -> str:
@@ -72,14 +64,14 @@ def from_feed(feed: Feed, clean: Callable[[str], str] = str, role: str = "") -> 
             "open": _command(pending[-1], clean) if pending else "", "closing": feed.phase in CLOSING}
 
 
-def from_clock(seen: dict[str, Any], quiet_s: float, unchanged_s: float, writes: bool, limits: Limits) -> list[dict]:
+def from_clock(seen: dict[str, Any], quiet_s: float, unchanged_s: float, writes: bool) -> list[dict]:
     """The two rules about time. `seen`: the last `from_feed`; seconds since the transcript grew and since the agent
     changed a file; `writes`: the role writes code."""
     out = []
-    if limits.quiet_min and quiet_s >= limits.quiet_min * 60:
+    if quiet_s >= fixed_values.WARN_QUIET_MIN * 60:
         running = f", still running: {seen['open']}" if seen.get("open") else ""
         out.append({"code": "no_output", "text": f"No output for {int(quiet_s // 60)} min{running}"})
-    if limits.no_change_min and writes and not seen.get("closing") and unchanged_s >= limits.no_change_min * 60:
+    if writes and not seen.get("closing") and unchanged_s >= fixed_values.WARN_NO_CHANGE_MIN * 60:
         out.append({"code": "no_change", "text": f"No file changed for {int(unchanged_s // 60)} min"})
     return out
 

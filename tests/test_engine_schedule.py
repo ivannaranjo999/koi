@@ -1,7 +1,7 @@
 """Scheduling: touches, priorities, plan-ahead, resolver-first, turn caps."""
 
 
-from koi import same_files
+from koi import fixed_values, same_files
 
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
@@ -213,10 +213,10 @@ def test_finish_first_reserves_slot_while_resolver_waits(cfg):
     assert tried == [new.id]
 
 
-def test_max_merging_blocks_new_builds_but_not_planning(cfg):
+def test_max_merging_blocks_new_builds_but_not_planning(cfg, monkeypatch):
     own_planner(cfg)
     cfg.billing.max_parallel = 3
-    cfg.limits.max_merging = 1
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", 1)
     e = make_engine(cfg, happy_agent, FixedBudget(3))
     for n in range(2):
         e.board.create(f"M{n}", status="ready_to_merge", role="programmer", branch=f"koi/m{n}")
@@ -224,7 +224,7 @@ def test_max_merging_blocks_new_builds_but_not_planning(cfg):
     idea = e.board.create("Idea", status="backlog", role="planner")
     ids = [t.id for t, _ in e.candidates()]
     assert build.id not in ids and idea.id in ids
-    cfg.limits.max_merging = 2
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", 2)
     assert build.id in [t.id for t, _ in e.candidates()]
 
 

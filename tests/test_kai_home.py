@@ -117,7 +117,7 @@ def test_pre_approved_commands_parse_and_change_nothing():
 
 
 def test_brief_names_only_commands_that_parse():
-    values = {"ROLE": "tester", "NAME": "demo", "KEY": "tick_seconds", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "default", "COMMAND": "status"}
+    values = {"ROLE": "tester", "NAME": "demo", "KEY": "backup_keep", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "default", "COMMAND": "status"}
     found = re.findall(r"`(koi [^`]+)`", kai.home.BRIEF.read_text())
     assert len(found) > 20
     for command in found:
@@ -141,7 +141,7 @@ def test_kai_model_setting():
     assert config_mod.load_global().kai.model == "opus"
 
 
-@pytest.mark.parametrize("text", ["", "kai:\n", "tick_seconds: 3\n"])
+@pytest.mark.parametrize("text", ["", "kai:\n", "backup_keep: 3\n"])
 def test_config_without_kai_section(text):
     paths.config_dir().mkdir(parents=True, exist_ok=True)
     paths.global_config().write_text(text)

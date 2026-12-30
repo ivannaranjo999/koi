@@ -1,6 +1,6 @@
 """Which limit makes a ticket wait: its wording, and the one that matters most. Pure, no AI.
 
-`reason` builds the text of every limit hold (always with the config key that changes it) and `summary` picks the main
+`reason` builds the text of every limit hold (with the config key that changes it, when there is one) and `summary` picks the main
 limit from a tick's reasons. `koi status`, `koi get tickets --queue` and the dashboard all read `summary`, so they
 cannot name different causes. See docs/queue.md."""
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 SETTING = {"role_limit": "roles.{role}.max_parallel",
-           "wip_full": "limits.max_merging",
            "no_slot": "billing.max_parallel", "agents_total": "max_agents_total",
            "same_files": "limits.max_same_file"}
 LABEL = {"role_limit": "Role limit", "wip_full": "Merging limit",
@@ -33,11 +32,11 @@ def reason(code: str, used: int, limit: int, role: str = "") -> dict[str, Any]:
         "no_slot": (f"all {limit} agent slots are busy", "when an agent finishes"),
         "agents_total": (f"{used} of {limit} agents in use (all projects)", "when an agent finishes"),
     }[code]
-    setting = SETTING[code].format(role=role)
-    data = {"used": used, "limit": limit, "setting": setting}
+    setting = SETTING.get(code, "").format(role=role)
+    data = {"used": used, "limit": limit, **({"setting": setting} if setting else {})}
     if role:
         data["role"] = role
-    return {"text": f"{text} ({setting})", "clears_when": clears, "data": data}
+    return {"text": f"{text} ({setting})" if setting else text, "clears_when": clears, "data": data}
 
 
 def setting_of(reason: dict[str, Any], gate_setting: str | None = None) -> str:
@@ -76,8 +75,8 @@ def _numbers(entries: list[dict[str, Any]]) -> str:
     parts = [" ".join(x for x in (e.get("project"), e.get("role"), f"{e.get('used')}/{e['limit']}") if x)
              for e in sorted(entries, key=lambda e: (str(e.get("project")), str(e.get("role"))))]
     settings = {e["setting"] for e in entries}
-    key = settings.pop() if len(settings) == 1 else SETTING[entries[0]["code"]].format(role="<role>")
-    return f"{', '.join(parts)} ({key})"
+    key = settings.pop() if len(settings) == 1 else SETTING.get(entries[0]["code"], "").format(role="<role>")
+    return ", ".join(parts) + (f" ({key})" if key else "")
 
 
 def summary(entries: Any) -> dict[str, Any] | None:
@@ -101,4 +100,4 @@ def summary(entries: Any) -> dict[str, Any] | None:
     return {"code": order[0], "label": name, "text": f"{name}: {_numbers(main)}", "count": count[order[0]],
             "headline": main[0].get("headline") or "",  # the short sentence of a budget slow-down
             "settings": sorted({e["setting"] for e in main if e.get("setting")}),
-            "also": [label(c) for c in order[1:] if c in SETTING]}
+            "also": [label(c) for c in order[1:] if c in LABEL]}
