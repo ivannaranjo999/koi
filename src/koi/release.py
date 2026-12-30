@@ -16,6 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from koi import textfile
 from koi.release_decide import _entry
 
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -293,20 +294,21 @@ def bump_files(root: Path, version: str) -> list[str]:
     for name, table in (("pyproject.toml", "project"), ("Cargo.toml", "package")):
         path = root / name
         if path.is_file():
-            new = _set_toml_version(path.read_text(), table, version)
-            if new is not None and new != path.read_text():
-                path.write_text(new)
+            text = textfile.read(path)
+            new = _set_toml_version(text, table, version)
+            if new is not None and new != text:
+                textfile.write_like(path, new)
                 changed.append(name)
     pkg = root / "package.json"
     if pkg.is_file():
-        text = pkg.read_text()
+        text = textfile.read(pkg)
         data = json.loads(text)
         if isinstance(data, dict) and "version" in data and data["version"] != version:
             new = re.sub(r'("version"\s*:\s*)"[^"]*"', rf'\g<1>"{version}"', text, count=1)
             if json.loads(new).get("version") != version:  # the first "version" was not the top-level one
                 data["version"] = version
                 new = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-            pkg.write_text(new)
+            textfile.write_like(pkg, new)
             changed.append("package.json")
             if (root / "package-lock.json").is_file() and _npm_lock(root):
                 changed.append("package-lock.json")

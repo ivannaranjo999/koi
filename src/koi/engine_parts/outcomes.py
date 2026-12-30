@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, run_recovery, run_redact, ticket_ids
+from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, project_kind, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -98,7 +98,7 @@ class OutcomesMixin:
         progress too often, the reason for the normal failure path (`_fail`). Progress: new handoff text, or
         (coding roles) a branch head that moved since this run started (`start_head`, read before the harvest)."""
         tid = t.id
-        text = handoff.read_text().strip() if handoff.exists() else ""
+        text = handoff.read_text(errors="replace").strip() if handoff.exists() else ""
         digest = hashlib.sha1(text.encode()).hexdigest()[:12] if text else ""
         head = ""
         if role in BUILD_ROLES and repo.exists():
@@ -195,7 +195,8 @@ class OutcomesMixin:
     def _size_check(self, t: Ticket, base: str, branch: str) -> None:
         """No-AI size note: files the ticket grew past `code.max_file_lines`. Advisory; never raises or blocks."""
         try:
-            found = codesize.growth(self.cfg.repo, base, f"refs/heads/{branch}", self.cfg.code)
+            found = codesize.growth(self.cfg.repo, base, f"refs/heads/{branch}", self.cfg.code,
+                                    project_kind.small(self.cfg))
             if not found:
                 return
             self.board.add_handoff(t.id, "coordinator", codesize.note(found, t.hotfix, t.id))

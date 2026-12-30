@@ -158,7 +158,8 @@ class LocalRunner:
             if self._stopping:
                 return 137, "koi is stopping"
             proc = subprocess.Popen(["bash", "-lc", _local_command(command)], cwd=repo, env=env,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+                                    errors="replace", start_new_session=True)
             key = name or f"anon-{proc.pid}"
             self._cmd_procs[key] = proc
         try:

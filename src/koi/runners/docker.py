@@ -188,7 +188,7 @@ class DockerRunner:
             if self._stopping:  # after the claim, so `stop_commands` sees every command that gets past this
                 return 137, "koi is stopping", False
             proc = subprocess.run(["docker", "run", "--rm", "--name", container, *args],
-                                  capture_output=True, text=True, timeout=timeout_s)
+                                  capture_output=True, encoding="utf-8", errors="replace", timeout=timeout_s)
             conflict = proc.returncode == 125 and runner_health.is_name_conflict(proc.stderr)
             return proc.returncode, (proc.stdout + proc.stderr)[-6000:], conflict
         except subprocess.TimeoutExpired:

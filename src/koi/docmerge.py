@@ -72,7 +72,7 @@ def _groups(ours: list[Edit], theirs: list[Edit]) -> list[tuple[int, int, list[E
     return groups
 
 
-def _both_lines(ours: list[str], theirs: list[str]) -> list[str] | None:
+def _both_lines(ours: list[str], theirs: list[str], end: str = "\n") -> list[str] | None:
     """Lines added by both sides at one place: ours, then theirs. None when they share a line (the same addition
     in two versions) or cut a code block."""
     if {x.strip() for x in ours if x.strip()} & {x.strip() for x in theirs if x.strip()}:
@@ -80,7 +80,7 @@ def _both_lines(ours: list[str], theirs: list[str]) -> list[str] | None:
     if any(sum(bool(_FENCE.match(x)) for x in side) % 2 for side in (ours, theirs)):
         return None
     if ours and not ours[-1].endswith("\n"):  # the file had no newline at its end
-        ours = [*ours[:-1], ours[-1] + "\n"]
+        ours = [*ours[:-1], ours[-1] + end]
     return ours + theirs
 
 
@@ -126,5 +126,6 @@ def merge(base: str, ours: str, theirs: str) -> str | None:
     for start, _end, a, c in _groups(eo, et):
         if a and c and a != c and sum(bool(_FENCE.match(x)) for x in b[:start]) % 2:
             return None
-    merged = _merge(b, eo, et, _both_lines, lambda x, y, z: _merge_words("".join(x), "".join(y), "".join(z)))
+    end = "\r\n" if b and b[0].endswith("\r\n") else "\n"
+    merged = _merge(b, eo, et, lambda x, y: _both_lines(x, y, end), lambda x, y, z: _merge_words("".join(x), "".join(y), "".join(z)))
     return None if merged is None else "".join(merged)

@@ -84,11 +84,14 @@ def named(path: str, plan: list[str]) -> bool:
     return False
 
 
-def _side(path: str, deleted: bool) -> bool:
+def generated(path: str) -> bool:
+    """A file tools write: a lock file, a build output, a bundled library."""
     base = path.rsplit("/", 1)[-1]
-    if any(fnmatch.fnmatchcase(base, p) for p in SIDE_FILES) or any(f"/{d}" in f"/{path}" for d in SIDE_DIRS):
-        return True
-    return base.lower().endswith(".md") and not deleted
+    return any(fnmatch.fnmatchcase(base, p) for p in SIDE_FILES) or any(f"/{d}" in f"/{path}" for d in SIDE_DIRS)
+
+
+def _side(path: str, deleted: bool) -> bool:
+    return generated(path) or (path.lower().endswith(".md") and not deleted)
 
 
 def _diff(repo: Path, span: str, *args: str) -> str:
