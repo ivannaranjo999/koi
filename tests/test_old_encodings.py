@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from koi import conflicts, gitcore, gitmerge, gitworkspace, release
+from koi import conflicts, gitcore, gitmerge, gitworkspace, release, textfile
 from koi.engine_parts.common import read_result
 from koi.runners import docker as docker_mod
 from koi.runners.docker import DockerRunner
@@ -150,6 +150,20 @@ def test_release_keeps_an_old_changelog(cfg):
     data = blob(cfg.repo, "main", "CHANGELOG.md")
     assert data.startswith(b"# Changes\r\n\r\n## Unreleased\r\n\r\n## v0.1.1 (")
     assert data.endswith(b")\r\n\r\n- fix " + E + b"\r\n\r\n" + old)
+
+
+@pytest.mark.parametrize("old, change, new", [
+    (b"a\r\nb\nc", ("b", "B"), b"a\r\nB\r\nc"),  # a changed line gets the file's main ending, the rest stays
+    (b"a\r\nb\nc\r\n", ("a\n", "a\nnew\n"), b"a\r\nnew\r\nb\nc\r\n"),
+    (E + b"\n", ("\n", " \u2192\n"), E + b" ?\n"),  # no arrow in an 8-bit encoding
+    ("é\n".encode(), ("\n", " \u2192\n"), "é \u2192\n".encode()),
+    (b"", ("", "x\n"), b"x\n"),
+])
+def test_write_like(tmp_path, old, change, new):
+    f = tmp_path / "f"
+    f.write_bytes(old)
+    textfile.write_like(f, textfile.read(f).replace(*change, 1))
+    assert f.read_bytes() == new
 
 
 # ------------------------------------------------------------------ the whole way
