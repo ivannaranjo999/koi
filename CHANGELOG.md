@@ -2,10 +2,14 @@
 
 ## Unreleased
 - Dashboard: distant fish labels get a line to their fish, one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
+
+## v0.14.22 (2026-12-30)
 - The brain's list of undescribed files gets shorter by itself: brain upkeep takes a `(new file, describe me)` row out once a map note names the file or the file is deleted, so the list no longer grows until it must be split (T-579).
 
-## v0.14.21 (2026-12-30)
+- Fixed: koi reads a weekly reset with a year in it ("Jan 5, 2027, 7pm"). At the turn of the year it showed "reset time unknown" and did not pace the week.
 - Removed 8 `limits` settings. koi now always uses 2 attempts, 3 bounces, 3 conflict retries, 1 re-plan and 3 resolver runs per ticket, always runs the conflict resolver, and always learns turn caps (at most 3x the role's turns). Old config files still load and are cleaned once. A ticket whose resolver runs are spent is retried with `koi retry T-x --to in_progress`.
+
+## v0.14.21 (2026-12-30)
 - Fewer settings to think about: `tick_seconds`, `limits.tick_seconds`, `limits.warn_quiet_min`, `limits.warn_no_change_min`, `limits.max_background`, `limits.max_merging` and `limits.remote_sync_minutes` are gone; koi always uses what was the default. Old config files keep loading: koi takes the keys out once, keeps your comments and a copy of the file, and names every value that was different ([docs](docs/settings.md#settings-koi-no-longer-has)) (T-621).
 - How koi works on a project answers the same verbs: `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow design|--from FILE`, `koi set workflow --stage ID tool=NAME mcp=A,B`, `koi set role NAME --from FILE|--default|skills=A,B`, `koi create|set|delete rule`, `koi delete role`, and `koi edit config|workflow|role|rule` in your editor. They replace `koi config`, `workflow`, `role`, `rule`, `mcp assign` and `skill assign`, which are gone. Options may stand anywhere: `koi set T-3 -p shop priority=1` ([docs](docs/cli.md#verbs-and-things)) (T-610).
 - Projects, skills, MCP servers, releases and paired phones answer the same verbs: `koi create project NAME --idea "..."` or `--repo PATH`, `koi create|delete skill`, `koi create|set|edit|delete mcp` (`enabled=true|false`, `--import`), `koi run mcp` (the health check), `koi create release` and `koi create|delete device`, with `--dry-run` for `delete`. New: `koi edit mcp NAME` opens a definition with its secrets hidden. They replace `koi project`, `skill`, `mcp`, `release`, `dash pair` and `dash revoke`, which are gone ([docs](docs/cli.md#verbs-and-things)) (T-611).
