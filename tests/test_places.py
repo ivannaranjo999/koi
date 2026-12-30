@@ -53,18 +53,18 @@ def test_fresh_project_shows_a_handful_and_counts_the_rest(demo, capsys):
 
 
 def test_a_changed_key_appears_with_default_and_origin(demo, capsys):
-    settings.set_value("project", "demo", "limits.max_bounces", "5")
+    settings.set_value("project", "demo", "limits.max_same_file", "5")
     settings.set_value("global_default", None, "billing.pace", "even")  # same as the default: still a choice
     out = listed(capsys)
-    row = next(ln.split() for ln in out.splitlines() if ln.startswith("limits.max_bounces"))
+    row = next(ln.split() for ln in out.splitlines() if ln.startswith("limits.max_same_file"))
     assert row[1:4] == ["5", "3", "project"] and "APPLIES" not in out
 
 
 def test_value_equal_to_default_set_by_hand_is_a_choice(demo, capsys):
-    settings.set_value("global_default", None, "limits.max_attempts", "2")
+    settings.set_value("global_default", None, "limits.run_timeout_min", "45")
     path = paths.project_config("demo")
-    path.write_text(path.read_text().replace("  max_attempts: 2\n", ""))
-    row = next(ln for ln in listed(capsys).splitlines() if ln.startswith("limits.max_attempts"))
+    path.write_text(path.read_text().replace("  run_timeout_min: 45\n", ""))
+    row = next(ln for ln in listed(capsys).splitlines() if ln.startswith("limits.run_timeout_min"))
     assert "machine-wide" in row
 
 
@@ -72,7 +72,7 @@ def test_value_equal_to_default_set_by_hand_is_a_choice(demo, capsys):
 @pytest.mark.parametrize("args", [(), ("-a",)])
 def test_no_line_is_too_wide(demo, capsys, monkeypatch, columns, args):
     monkeypatch.setattr(textfmt, "width", lambda: int(columns))
-    settings.set_value("project", "demo", "limits.max_bounces", "5")
+    settings.set_value("project", "demo", "limits.max_same_file", "5")
     out = listed(capsys, *args)
     assert max(map(len, out.splitlines())) <= int(columns)
     assert ("WHERE" in out) == (not args and columns == "120")

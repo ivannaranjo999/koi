@@ -1,5 +1,6 @@
 """Escalation is local, decays, says its cause and does not teach modelstats (T-290)."""
 
+from koi import fixed_values
 from koi import modelstats, ops, ops_status, overhead
 from test_engine import happy_agent, make_engine
 
@@ -77,7 +78,7 @@ def test_overhead_models_section(cfg):
 def test_reviewer_bounce_floors_builder_not_reviewer(cfg):
     e = _e(cfg)
     t = e.board.create("X", complexity="small")
-    e.board.update(t.id, role="reviewer", bounces=cfg.limits.max_bounces - 1)
+    e.board.update(t.id, role="reviewer", bounces=fixed_values.MAX_BOUNCES - 1)
     e._bounce(e.board.get(t.id), "reviewer rejected the work")
     mt = e.board.get(t.id).meta["min_tiers"]
     assert "builder" in mt and "reviewer" not in mt
@@ -205,8 +206,8 @@ def test_last_allowed_attempt_runs_one_tier_up(cfg, cost_bias):
     assert e._model_plan(t, "reviewer")[0] == "sonnet"
 
 
-def test_more_attempts_keep_old_steps_until_last(cfg):
-    cfg.limits.max_attempts = 4
+def test_more_attempts_keep_old_steps_until_last(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_ATTEMPTS", 4)
     e = _e(cfg)
     t = e.board.create("X", complexity="small")
     assert e.model_for(e.board.update(t.id, attempts=1), "uiux") == "haiku"

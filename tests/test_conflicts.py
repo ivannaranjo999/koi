@@ -349,7 +349,7 @@ def test_extra_changes_detects_other_files(tmp_path):
     assert conflicts.extra_changes(ws, pre) == ["b.txt"]
 
 
-def test_resolver_waits_when_paused_and_the_switch_turns_it_off(cfg, tmp_path):
+def test_resolver_waits_when_paused(cfg, tmp_path):
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})
     e.store.set("paused", "1")
@@ -357,11 +357,9 @@ def test_resolver_waits_when_paused_and_the_switch_turns_it_off(cfg, tmp_path):
     settle(e)
     assert e.runner.started == [] and e.board.get(t.id).status == "ready_to_merge"
     e.store.set("paused", None)
-    cfg.limits.conflict_resolver = False
     e.merge(e.board.get(t.id))
     settle(e)
-    t = e.board.get(t.id)
-    assert e.runner.started == [] and t.status == "in_progress" and t.meta["conflicts"] == 1
+    assert _roles(e) == ["resolver"]
 
 
 def test_group_merge_continues_after_the_resolver(cfg, tmp_path):
@@ -398,7 +396,7 @@ def test_old_config_without_new_keys_gets_resolver_defaults(tmp_path, monkeypatc
           routing: {{builder: {{small: medium}}}}
         """))
     cfg = config_mod.load("old")
-    assert cfg.limits.conflict_resolver is True and cfg.git.conflict_rules == []
+    assert cfg.git.conflict_rules == []
     assert cfg.roles["resolver"].max_parallel == 1 and cfg.roles["resolver"].model == "auto"
     assert cfg.models.routing["resolver"] == {"small": "small", "medium": "small", "large": "small"}
 

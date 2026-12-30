@@ -8,7 +8,7 @@ from koi.engine_parts.common import role_for, run_role
 from koi.store import Store
 from koi.workflow import PRESETS, parse_workflow, preset
 
-from engine_helpers import FixedBudget, happy_agent, make_engine, settle
+from engine_helpers import FixedBudget, happy_agent, make_engine, no_resolver, settle
 from test_conflicts import _replace, _scenario
 from workflows import planner_roles, short
 
@@ -41,10 +41,10 @@ def test_sent_back_by_the_review_a_builder_runs_again(cfg):
     assert _started(e) == ["builder", "reviewer", "builder"]
 
 
-def test_a_merge_conflict_starts_a_builder_and_is_counted_as_builder(cfg, tmp_path):
-    cfg.limits.conflict_resolver = False
+def test_a_merge_conflict_starts_a_builder_and_is_counted_as_builder(cfg, tmp_path, monkeypatch):
     e, t, _ = _scenario(cfg, tmp_path, happy_agent, {"app.py": _replace(1, "base\n")}, {"app.py": _replace(1, "feature\n")})
     e.board.update(t.id, role="programmer")
+    no_resolver(monkeypatch)
     e.merge(e.board.get(t.id))
     settle(e)
     back = e.board.get(t.id)
@@ -54,7 +54,7 @@ def test_a_merge_conflict_starts_a_builder_and_is_counted_as_builder(cfg, tmp_pa
     assert ("builder", t.id) in e.runner.started
 
 
-def test_out_of_tries_the_floor_is_the_builders(cfg):
+def test_no_resolver_the_floor_is_the_builders(cfg):
     e = make_engine(cfg, happy_agent, FixedBudget(0))
     t = e.board.create("Job", status="in_progress", role="programmer", complexity="small")
     e._replan(t, "reviewer requested changes, 3 times in a row")

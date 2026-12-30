@@ -183,14 +183,14 @@ def test_merge_timing_text_orders_steps_and_marks_sub_second():
 
 def test_ticket_resolver_counter_and_fallback(env):
     store, _ = env
-    assert overhead.ticket_resolver(store, "T-1", 3) is None
+    assert overhead.ticket_resolver(store, "T-1") is None
     run(store, "T-1", "resolver", 0.10, 0, 5)
     run(store, "T-1", "resolver", 0.20, 10, 15)
     run(store, "T-1", "programmer", 1.0, 20, 30)
-    r = overhead.ticket_resolver(store, "T-1", 3)  # no counter key: counts runs rows
+    r = overhead.ticket_resolver(store, "T-1")  # no counter key: counts runs rows
     assert r["text"] == "resolver runs 2 of 3 ($0.30)"
     store.set("resolver_runs:T-1", json.dumps({"runs": 3, "cost": 0.5}))
-    assert overhead.ticket_resolver(store, "T-1", 0)["text"] == "resolver runs 3 of unlimited ($0.50)"
+    assert overhead.ticket_resolver(store, "T-1")["text"] == "resolver runs 3 of 3 ($0.50)"
 
 
 def test_resolver_block_weekly_spend_and_redone(env):
