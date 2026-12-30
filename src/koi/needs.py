@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from koi import ci_results, data_requests, deploy_jobs, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
+from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
 from koi import dropped, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
@@ -76,9 +76,9 @@ def question_text(reason: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-def gave_up(t, reason: str, max_attempts: int) -> bool:
+def gave_up(t, reason: str) -> bool:
     """A ticket that is held because its runs failed, not because somebody asks something."""
-    return not question_text(reason) and int(t.meta.get("attempts") or 0) >= max_attempts and " failed " in reason
+    return not question_text(reason) and int(t.meta.get("attempts") or 0) >= fixed_values.MAX_ATTEMPTS and " failed " in reason
 
 
 def asked(reason: str) -> list[str]:
@@ -130,9 +130,8 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     if cfg is not None and store is not None and reason.startswith("ticket budget of $"):
         cap = int(store.cost_for_ticket(t.id) + cfg.billing.per_ticket_usd) + 1
         return f"koi set config billing.per_ticket_usd {cap} && {retry}"
-    if cfg is not None and "; resolver budget " in reason and cfg.limits.max_resolver_runs:
-        return f"koi set config limits.max_resolver_runs {cfg.limits.max_resolver_runs + 1} && {retry}"
-    if "its branch is missing" in reason:  # there is nothing to merge: build it again
+    # no resolver runs left: the builder rebases. A missing branch: there is nothing to merge, build it again
+    if "; resolver budget " in reason or "its branch is missing" in reason:
         return f"{retry} --to in_progress"
     return retry
 

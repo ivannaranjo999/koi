@@ -182,7 +182,6 @@ def test_candidates_do_not_crash_on_unknown_status(cfg):
 
 def _finish_first_setup(cfg):
     cfg.git.auto_merge = True
-    cfg.limits.conflict_resolver = True
     cfg.billing.max_parallel = 1
     e = make_engine(cfg, happy_agent, FixedBudget(1))
     m = e.board.create("Merging one", status="ready_to_merge", role="programmer", branch="koi/m")
@@ -273,11 +272,4 @@ def test_start_run_turn_cap_learned_stage_and_fixed(cfg):
     assert seen[-1] == 7 and "stage max_turns" in str(_started_event(e))
 
 
-def test_start_run_learn_turns_false_uses_role_cap(cfg):
-    seen = []
-    cfg.limits.learn_turns = False
-    e = _cap_engine(cfg, seen)
-    _planned(e)
-    e.tick()
-    assert seen == [cfg.roles["builder"].max_turns]
-    assert "fixed role cap" in str(_started_event(e))
+

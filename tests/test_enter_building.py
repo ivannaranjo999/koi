@@ -2,6 +2,7 @@
 
 import pytest
 
+from koi import fixed_values
 from koi import cli, fixed_values, ops
 from koi.board import Ticket
 from koi.cli import main
@@ -91,7 +92,7 @@ def test_failed_run_is_retried_by_the_builder_and_may_still_split(cfg):
 
 def test_too_many_failures_go_back_to_ideas(cfg):
     e, tid = start(cfg, lambda role, spec: write_result(spec, {"status": "failed", "summary": "broke"}))
-    for _ in range(cfg.limits.max_attempts):
+    for _ in range(fixed_values.MAX_ATTEMPTS):
         e.check_runs()
         e.schedule() if e.board.get(tid).meta.get("replans", 0) == 0 else None
     t = e.board.get(tid)

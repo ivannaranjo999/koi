@@ -44,12 +44,6 @@ def test_warns_only_for_roles_of_the_workflow(cfg, tmp_path, name, role, warns):
     assert _warned(cfg) == ([role] if warns else [])
 
 
-def test_resolver_runs_are_ignored_while_the_resolver_is_off(cfg, tmp_path):
-    cfg.limits.conflict_resolver = False
-    _bad_runs(cfg, tmp_path, "resolver")
-    assert _warned(cfg) == []
-
-
 def test_a_ticket_in_a_stage_nothing_leads_to_keeps_its_role(cfg, tmp_path):
     cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["builder"], "on_pass": "done"},
                                    {"id": "testing", "roles": ["tester"]}, {"id": "done", "kind": "automatic"}])

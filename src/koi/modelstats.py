@@ -11,6 +11,7 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
+from koi import fixed_values
 from koi.escalation import EXPLORE, SMALL_FIX
 
 
@@ -93,16 +94,14 @@ def is_stuck(stats: tuple[int, int] | None) -> bool:
     return bool(stats) and stats[0] >= STUCK_MIN_RUNS and stats[0] * 2 > stats[1]
 
 
-def turn_cap(store, role: str, complexity: str, base: int, cfg, now: dt.datetime | None = None,
+def turn_cap(store, role: str, complexity: str, base: int, now: dt.datetime | None = None,
              tool: str = "claude") -> tuple[int, str]:
     """(turn cap, why) for a run. `base` (the role's max_turns) is the floor. With >= 5 finished runs of `tool` for this
     role and complexity in the last 60 days: ceil(1.25 * p90 turns). Runs that ran out of turns count with the
     turns they used, so the cap grows. Without history: base times a complexity factor (small 1.0, medium 1.25,
-    large 1.5), plus 50% for uiux (screenshots). Never above `cfg.max_turns_cap` (0 = 3x base), never below
-    base. `cfg.learn_turns: false` returns base."""
-    if not getattr(cfg, "learn_turns", True):
-        return base, "fixed role cap"
-    top = int(getattr(cfg, "max_turns_cap", 0) or 0) or 3 * base
+    large 1.5), plus 50% for uiux (screenshots). Never above `fixed_values.TURN_CAP_FACTOR` x base, never below
+    base."""
+    top = fixed_values.TURN_CAP_FACTOR * base
     now = now or dt.datetime.now(dt.timezone.utc)
     since = (now - dt.timedelta(days=CAP_DAYS)).isoformat()
     turns = sorted(r[0] for r in store.db.execute(

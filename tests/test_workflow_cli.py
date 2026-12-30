@@ -240,11 +240,11 @@ def test_edit_removal_is_checked_too(proj, editor):
 
 
 def test_edit_keeps_other_keys_and_their_comments(proj, editor):
-    _project_file(proj).write_text(_text(proj) + "# keep me\nlimits:\n  max_bounces: 2  # comment\n")
+    _project_file(proj).write_text(_text(proj) + "# keep me\nlimits:\n  max_same_file: 2  # comment\n")
     editor["text"] = _stage_list()
     assert _wf("edit") == 0
     text = _text(proj)
-    assert "# keep me" in text and "max_bounces: 2  # comment" in text
+    assert "# keep me" in text and "max_same_file: 2  # comment" in text
     assert config_mod.load(proj.name).workflow.ids == ["backlog", "in_progress", "done"]
 
 

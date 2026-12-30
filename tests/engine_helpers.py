@@ -24,6 +24,11 @@ class FixedBudget:
         return None
 
 
+def no_resolver(monkeypatch):
+    """No tries for the conflict resolver: every conflict goes to the builder (test_conflicts.py covers the resolver)."""
+    monkeypatch.setattr("koi.engine_parts.resolver.RESOLVER_TRIES", 0)
+
+
 def make_engine(cfg, script, budget=None):
     store = Store(cfg.db_path)
     return Engine(cfg, runner=FakeRunner(script), budget=budget or FixedBudget(),

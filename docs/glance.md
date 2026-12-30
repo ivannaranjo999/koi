@@ -340,26 +340,26 @@ Changed settings first; defaults are counted, `-a` lists them.
 
 ```text w80
 How koi runs: billing, limits, models, runner, git branches, notifications
-SETTING               VALUE        DEFAULT
-project.repo          /srv/shop  (required)
-limits.max_bounces    5            3
-limits.max_same_file  1            3
-git.work_branch       koi/dev      null
-git.release_branch    main         null
+SETTING                 VALUE      DEFAULT
+project.repo            /srv/shop  (required)
+limits.run_timeout_min  60         45
+limits.max_same_file    1          3
+git.work_branch         koi/dev    null
+git.release_branch      main       null
 
-224 more at default: koi -p shop get config -a
+216 more at default: koi -p shop get config -a
 ```
 
 ```text w120
 How koi runs: billing, limits, models, runner, git branches, notifications
-SETTING               VALUE        DEFAULT     WHERE    WHAT
-project.repo          /srv/shop  (required)  project  the project's git repository (required)
-limits.max_bounces    5            3           project  review/test rejections before re-planning
-limits.max_same_file  1            3           project  most in-flight tickets that may touch the same...
-git.work_branch       koi/dev      null        project  agents branch from here and auto-merge lands here...
-git.release_branch    main         null        project  where releases live (null: main)
+SETTING                 VALUE      DEFAULT     WHERE    WHAT
+project.repo            /srv/shop  (required)  project  the project's git repository (required)
+limits.run_timeout_min  60         45          project  minutes before a run is stopped
+limits.max_same_file    1          3           project  most in-flight tickets that may touch the same...
+git.work_branch         koi/dev    null        project  agents branch from here and auto-merge lands here...
+git.release_branch      main       null        project  where releases live (null: main)
 
-224 more at default: koi -p shop get config -a
+216 more at default: koi -p shop get config -a
 ```
 
 ### koi get models

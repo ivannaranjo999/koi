@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, fix_rounds, needs, ops
+from koi import arch_review, fix_rounds, fixed_values, needs, ops
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -66,7 +66,7 @@ class VerdictsMixin:
 
     def _reject(self, t: Ticket, role: str, why: str, kind: str = "code",
                 small: list[str] | None = None) -> None:
-        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
+        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: MAX_BOUNCES,
         then re-plan); any other loop counts against the stage's `max_loops` (then needs_human).
         `small`: the finding kinds of a review with only small findings (koi.fix_rounds)."""
         stage = self._stage(t, role)
@@ -112,7 +112,7 @@ class VerdictsMixin:
         if kind == "docs":  # still a bounce, but it does not escalate the tier past medium
             extra["docs_bounces"] = int(t.meta.get("docs_bounces") or 0) + 1
             why = f"{why} (docs only)"
-        if bounces >= self.cfg.limits.max_bounces:
+        if bounces >= fixed_values.MAX_BOUNCES:
             self._replan(self._count_to_limit(t, f"{why} ({bounces}x)", bounces=bounces, **extra), f"{why}, {bounces} times in a row",
                          floor_role=run_role(t.role))
         else:
@@ -128,7 +128,7 @@ class VerdictsMixin:
 
         With `base_sha`: if the base moved since the last counted conflict, the earlier rebase worked and the base
         simply raced ahead again. That is not counted (hard cap: 3x the retry limit, then needs_human)."""
-        limit = self.cfg.limits.max_conflict_retries
+        limit = fixed_values.MAX_CONFLICT_RETRIES
         if base_sha:
             key = f"conflict_base:{t.id}"
             last = self.store.get(key)
@@ -170,7 +170,7 @@ class VerdictsMixin:
         t = self.board.get(t.id)
         attempts = self._once(f"count {t.id}", lambda: int(t.meta.get("attempts") or 0) + 1)
         self.board.update(t.id, last_failure=str(reason)[:200])
-        if attempts >= self.cfg.limits.max_attempts:
+        if attempts >= fixed_values.MAX_ATTEMPTS:
             t = self._count_to_limit(t, f"{role} failed: {reason}", attempts=attempts)
             if role == arch_review.ROLE:  # nobody re-plans a review
                 self._needs_human(t, f"{role} failed {attempts} times; last: {reason}")
@@ -197,7 +197,7 @@ class VerdictsMixin:
         if judge:
             self._judge(t.id, "builder", 0)
         replans = int(t.meta.get("replans") or 0)
-        if replans >= self.cfg.limits.max_replans:
+        if replans >= fixed_values.MAX_REPLANS:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
             return
         self.board.add_handoff(t.id, "coordinator", (
