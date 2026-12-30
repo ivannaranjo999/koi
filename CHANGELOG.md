@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.24 (2026-12-30)
 - T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.
 
 ## v0.14.23 (2026-12-30)
