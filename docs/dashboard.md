@@ -55,6 +55,11 @@ while you were not looking at the Pond are simply gone when you come back.
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
   tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
   open; with many agents on a small screen the water grows and the page scrolls.
+- **Colours**: 13 everyday looks, from red and white or black and white to pink, green or violet patches, and a rare golden
+  koi (about 1 agent in 40) with small sparks that glint as it swims. The look comes from the run, so an agent keeps it after
+  a reload and on every device, and agents at work at the same time differ while there are enough looks. (One exception:
+  when two would look alike, the later one takes another look; a reload after the earlier one ended may give it back its
+  own.) Colours mean nothing; the label says who it is. With reduced motion the golden koi has no sparks.
 
 The water stands still while another place is open or the browser tab is hidden. With reduced motion it is one still
 picture. Without WebGL it is plain water colour with the same fish. A slow device first gets a less sharp picture, then
