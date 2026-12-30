@@ -4,6 +4,7 @@
 - T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.
 
 ## v0.14.22 (2026-12-30)
+- The pond's koi come in 13 colours instead of 3, patches vary from fish to fish, and about 1 agent in 40 is a golden koi with small sparks ([docs](docs/dashboard.md#pond)) (T-593).
 - The brain's list of undescribed files gets shorter by itself: brain upkeep takes a `(new file, describe me)` row out once a map note names the file or the file is deleted, so the list no longer grows until it must be split (T-579).
 
 - Fixed: koi reads a weekly reset with a year in it ("Jan 5, 2027, 7pm"). At the turn of the year it showed "reset time unknown" and did not pace the week.
