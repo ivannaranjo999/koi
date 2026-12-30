@@ -97,4 +97,4 @@ def check_routines(cfg: Config) -> list[Check]:
     bad = [f"{r['name']} ({r['chip']})" for r in rows if r["chip"] in ("overdue", "never ran")]
     if not bad:
         return []
-    return [Check("routines", False, ", ".join(bad), "see `koi get jobs`; run one with `koi job run NAME`", required=False)]
+    return [Check("routines", False, ", ".join(bad), "see `koi get jobs`; run one with `koi run job NAME`", required=False)]

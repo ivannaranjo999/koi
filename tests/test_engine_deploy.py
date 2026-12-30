@@ -223,7 +223,7 @@ def failed_once(e, cfg, env="dev"):
         e.deploy_tick()
     assert len(results(e)) == 1 and len(kinds(e, "deploy_failed")) == 1  # no retry, one notification
     kind, text = kinds(e, "deploy_failed")[0]
-    assert env in text and state["sha"][:7] in text and f"job run deploy-{env}" in text
+    assert env in text and state["sha"][:7] in text and f"run job deploy-{env}" in text
     assert not list(cfg.runs_dir.glob("deploy-*"))
     return text
 

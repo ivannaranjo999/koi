@@ -48,7 +48,7 @@ def test_fallback_is_listed(cfg):
 def test_binary_missing_in_image_gives_build_command(cfg, image_without_codex):
     c = named(cfg, "codex binary")
     assert not c.ok and not c.required and "fallback" in c.detail
-    assert "koi system image build --tools claude,codex" in c.fix
+    assert "koi run image --tools claude,codex" in c.fix
 
 
 def test_login_from_api_key(cfg, image_without_codex, monkeypatch):

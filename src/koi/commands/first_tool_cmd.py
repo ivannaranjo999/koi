@@ -1,6 +1,6 @@
-"""`koi system tool`: the AI tool of new projects on this machine (setting `new_project_tool`) and its login step.
+"""`koi set tool` and `koi get tool`: the AI tool of new projects on this machine (setting `new_project_tool`) and its login step.
 
-install.sh runs it before the first image build. Without a name it asks at most once: a saved choice, or a machine that
+install.sh runs `koi set tool` before the first image build. Without a name it asks at most once: a saved choice, or a machine that
 already has projects, is only shown. Creates the empty secrets.env the login step names; never asks for or stores a
 secret."""
 from __future__ import annotations
@@ -10,6 +10,7 @@ import sys
 from koi import config as config_mod
 from koi import first_tool, local_ai, paths, projects, prompt, settings
 from koi.executors import credentials
+from koi.things import output
 
 
 def _login_step(tool: str, gcfg) -> str:
@@ -21,11 +22,31 @@ def _login_step(tool: str, gcfg) -> str:
 def _image_hint(names: list[str]) -> str:
     """Only the first name is saved, so several need the variable that names them all."""
     if len(names) > 1:
-        return f"`KOI_TOOLS={','.join(names)} koi system image build` adds the missing ones"
-    return "`koi system image build` adds it when it is missing"
+        return f"`KOI_TOOLS={','.join(names)} koi run image` adds the missing ones"
+    return "`koi run image` adds it when it is missing"
 
 
-def cmd_tool(args) -> int:
+def _none_chosen() -> str:
+    why = "every project keeps its own" if config_mod.projects() else "none chosen yet"
+    return (f"AI tool: {why}. Choose one for new projects with `koi set tool NAME` "
+            f"({', '.join(first_tool.choices())}).")
+
+
+def get_tool(args) -> int:
+    """The saved choice; never asks and never writes (`set_tool` does both)."""
+    gcfg = config_mod.load_global()
+    tool = gcfg.new_project_tool or None
+    login = _login_step(tool, gcfg) if tool else None
+    if args.output:
+        output.show(args.output, {"tool": tool, "login": login} if tool or args.output != "id" else [], ident=lambda r: r["tool"])
+    elif tool:
+        print(f"AI tool for new projects: {tool} (change it with `koi set tool NAME`)\nLogin: {login}")
+    else:
+        print(_none_chosen())
+    return 0
+
+
+def set_tool(args) -> int:
     try:
         return _tool(args)
     except (ValueError, OSError) as e:  # OSError: koi.yaml cannot be written
@@ -42,10 +63,9 @@ def _tool(args) -> int:
         if not names:
             raise ValueError(f"no AI tool named; koi knows {', '.join(first_tool.choices())}")
     elif saved:
-        names, why = [saved], " (already set; change it with `koi system tool NAME`)"
+        names, why = [saved], " (already set; change it with `koi set tool NAME`)"
     elif config_mod.projects():
-        print("AI tool: every project keeps its own. Choose one for new projects with `koi system tool NAME` "
-              f"({', '.join(first_tool.choices())}).")
+        print(_none_chosen())
         return 0
     else:
         found = first_tool.detected(url=local_ai.build(gcfg.defaults.get("local")).base_url)

@@ -194,24 +194,36 @@ def test_describe_shows_as_many_decisions_as_asked(proj, capsys):
 
 
 # ------------------------------------------------------------------ groups and verbs
-def test_system_commands_reach_their_handlers(monkeypatch):
+def test_machine_commands_reach_their_handlers(monkeypatch):
     seen = []
-    for module, name in ((daemon, "cmd_service"), (maintenance, "cmd_image"), (reports, "cmd_brain"),
-                         (maintenance, "cmd_uninstall"), (maintenance, "cmd_ci_check")):
-        monkeypatch.setattr(module, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
-    for argv in (["service", "status"], ["image", "build"], ["brain", "maintain"], ["uninstall", "--dry-run"], ["ci-check"]):
-        assert cli.main(["system", *argv]) == 0
-    assert seen == [("cmd_service", "service"), ("cmd_image", "image"), ("cmd_brain", "brain"),
-                    ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check")]
+    for module, name in ((daemon, "get_service"), (daemon, "create_service"), (daemon, "delete_service"), (maintenance, "run_image"),
+                         (reports, "run_brain"), (maintenance, "cmd_uninstall"), (maintenance, "run_ci_check")):
+        monkeypatch.setattr(module, name, lambda a, n=name: seen.append(n) or 0)
+    for argv in (["get", "service"], ["create", "service"], ["delete", "service"], ["run", "image"], ["run", "brain"],
+                 ["uninstall", "--dry-run"], ["run", "ci-check"]):
+        assert cli.main(argv) == 0
+    assert seen == ["get_service", "create_service", "delete_service", "run_image", "run_brain", "cmd_uninstall", "run_ci_check"]
+
+
+def test_ci_check_leaves_the_home_of_koi_alone(monkeypatch):
+    """It runs as the test command of a merge."""
+    from koi import home_layout
+
+    wrote = []
+    monkeypatch.setattr(home_layout, "write_readme", lambda: wrote.append(1))
+    monkeypatch.setattr(maintenance, "run_ci_check", lambda a: 4)
+    monkeypatch.setattr(maintenance, "run_image", lambda a: 0)
+    assert cli.main(["run", "ci-check"]) == 4 and wrote == []
+    assert cli.main(["run", "image"]) == 0 and wrote == [1]
 
 
 def test_ci_check_passes_cpus_through(monkeypatch):
-    """`koi system ci-check --cpus N`: with the local runner and koi on PATH that is this CLI."""
+    """`koi run ci-check --cpus N`."""
     from koi import ci_parity
 
     got = []
     monkeypatch.setattr(ci_parity, "main", lambda argv: got.append(argv) or 0)
-    assert cli.main(["system", "ci-check", "--cpus", "4"]) == 0
+    assert cli.main(["run", "ci-check", "--cpus", "4"]) == 0
     assert got == [["--ref", "HEAD", "--repo", ".", "--cpus", "4"]]
 
 

@@ -76,7 +76,7 @@ def test_docker_unreachable_and_image(cfg, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", run)
     c = doctor.check_runner(cfg)
-    assert c[0].ok and not c[1].ok and "koi system image build" in c[1].fix
+    assert c[0].ok and not c[1].ok and "koi run image" in c[1].fix
     monkeypatch.setattr(subprocess, "run", fake_run(0))
     assert all(x.ok for x in doctor.check_runner(cfg) if x.required)
 
@@ -321,7 +321,7 @@ class _FakeRunner:
 
 
 def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
-    """T-395: with the docker runner koi system ci-check runs in the agent image, so the host's pythons do not matter."""
+    """T-395: with the docker runner koi run ci-check runs in the agent image, so the host's pythons do not matter."""
     ok = runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\nhave:uv\n"))
     assert ok[0].ok and "3.13 via uv in the agent image" in ok[0].detail
     both = runner_doctor._ci_runtimes_in_image(cfg, "python", ["3.11"], _FakeRunner("have:python3.11\n"))

@@ -72,7 +72,7 @@ def test_codex_docker_runner_never_names_claude(cfg, monkeypatch, image):
 def test_image_without_the_tool_gives_the_build_command(cfg, monkeypatch):
     cfg.runner.kind = "docker"
     docker_with(monkeypatch, ["claude"])
-    assert "Add `codex` to the agent image: `koi system image build --tools claude,codex`" in steps(cfg)
+    assert "Add `codex` to the agent image: `koi run image --tools claude,codex`" in steps(cfg)
 
 
 @pytest.mark.parametrize("how", ["key", "file"])

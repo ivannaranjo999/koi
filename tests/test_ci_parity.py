@@ -129,7 +129,7 @@ def test_wrapper_script_and_cli(tmp_path):
     make_repo(tmp_path)
     (tmp_path / "x").write_text("")
     for argv in ([sys.executable, str(ROOT / "scripts" / "ci_check.py"), "--repo", str(tmp_path)],
-                 [sys.executable, "-c", "import sys; from koi.cli import main; sys.exit(main())", "system", "ci-check", "--repo", str(tmp_path)],
+                 [sys.executable, "-c", "import sys; from koi.cli import main; sys.exit(main())", "run", "ci-check", "--repo", str(tmp_path)],
                  [sys.executable, "-m", "koi.ci_parity", "--repo", str(tmp_path)]):
         r = subprocess.run(argv, capture_output=True, text=True, cwd=ROOT,
                            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT / "src"), "HOME": str(tmp_path)})
@@ -137,7 +137,7 @@ def test_wrapper_script_and_cli(tmp_path):
 
 
 def test_module_entry_point_runs_matrix(tmp_path):
-    """`python -m koi.ci_parity` (used in the agent container) behaves like `koi system ci-check`: missing runtime = exit 4."""
+    """`python -m koi.ci_parity` (used in the agent container) behaves like `koi run ci-check`: missing runtime = exit 4."""
     make_repo(tmp_path, {".github/workflows/ci.yml": (
         "jobs:\n  t:\n    strategy:\n      matrix:\n        python-version: ['%s', '2.6']\n"
         "    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n"

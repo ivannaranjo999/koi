@@ -55,6 +55,11 @@ def _describe_job(s: argparse.ArgumentParser) -> None:
     output.add_option(s, DATA)
 
 
+def _run_job(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", nargs="?", metavar="NAME", help="a name from koi get jobs")
+    s.add_argument("-y", "--yes", action="store_true", help="deploy to a release environment without asking")
+
+
 def _get_todo(s: argparse.ArgumentParser) -> None:
     s.add_argument("-v", "--verbose", action="store_true", help="why and how for each item")
     output.add_option(s)
@@ -129,5 +134,9 @@ THINGS = (
         "describe": Entry("One job: what it does, its schedule, its last result and its history.",
                           "koi.commands.job_cmd:describe_job", args=_describe_job,
                           examples=("koi describe job selfcheck", "koi describe job selfcheck -o json")),
+        "run": Entry("Run one now, ignoring its schedule. A deploy (deploy-ENV) or a fetch (data-NAME) is queued for the running "
+                     "koi. Only architecture_review leads to an AI run: it files its ticket now.",
+                     "koi.commands.job_cmd:run_job", args=_run_job, in_kai=False, instead="koi get jobs shows the last results",
+                     examples=("koi run job selfcheck", "koi run job deploy-prod -y", "koi run job data-stats -p demo")),
     }),
 )

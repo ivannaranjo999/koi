@@ -154,14 +154,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
-    "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
-    "job": {"action": {"run": "run one now, ignoring its schedule: koi job run NAME"}},
-    "service": {"action": {
-        "install": "start koi at login (systemd user unit) and start it now",
-        "uninstall": "stop and remove the login service",
-        "status": "show whether the service is installed and running",
-    }},
-    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
     "cost": {"period": {
         "today": "since midnight (UTC)",
         "week": "the last 7 days",
@@ -200,14 +192,6 @@ class _KoiParser(argparse.ArgumentParser):
             from koi.commands.cli_help import commands_hint
 
             return commands_hint()
-        subs = next((a for a in self._actions if isinstance(a, argparse._SubParsersAction)), None)
-        if subs is not None:  # a group such as `koi system`: list its commands
-            helps = {a.dest: a.help or "" for a in subs._choices_actions}
-            width = max((len(name) for name in helps), default=0)
-            lines = ["commands:"]
-            lines += [f"  {name:<{width}}  {helps[name]}".rstrip() for name in subs.choices if name in helps]
-            lines.append(f"run `{self.prog} <command> -h` for details")
-            return "\n".join(lines) + "\n"
         cmd = self.prog.split()[-1]
         lines = []
         for a in self._actions:
@@ -239,8 +223,8 @@ def main(argv: list[str] | None = None) -> int:
     if why:
         print(f"koi: {why}", file=sys.stderr)
         return 1
-    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports
-    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check"):
+    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports, `run ci-check` is a merge check
+    if not in_kai and args.cmd not in ("down", "doctor", "smoke") and getattr(args, "thing", None) != "ci-check":
         home_layout.write_readme()
     try:
         return int(args.fn(args) or 0)

@@ -86,10 +86,10 @@ def _ensure_base() -> None:
     if _image_label(BASE_IMAGE, "koi.tools") is None:
         tools = image_tools.configured_tools()  # always has claude when there is no image yet
         if docker_runner.build_image(BASE_IMAGE, tools=None if tools == ["claude"] else tools) != 0:
-            raise RuntimeError(f"could not build {BASE_IMAGE} (run `koi system image build` to see why)")
+            raise RuntimeError(f"could not build {BASE_IMAGE} (run `koi run image` to see why)")
     if image_tools.missing_tools(_image_label(BASE_IMAGE, "koi.tools"), ["claude"]):
         raise RuntimeError(f"{BASE_IMAGE} has no Claude Code, which kAI needs: "
-                           "run `koi system image build --tools claude,codex`")
+                           "run `koi run image --tools claude,codex`")
 
 
 def write_context(folder: Path) -> None:

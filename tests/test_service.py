@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 
@@ -97,13 +98,23 @@ def test_status(env, capsys):
     assert "journalctl" in capsys.readouterr().out
 
 
+def test_status_as_data(env, capsys):
+    assert service.status("json", run=Rec()) == 1
+    unit = str(env / "systemd/user/koi.service")
+    assert json.loads(capsys.readouterr().out) == {"installed": False, "unit": unit, "enabled": None, "active": None}
+    service.install(run=Rec())
+    capsys.readouterr()
+    assert service.status("json", run=Rec(out="enabled\n", active="active\n")) == 0
+    assert json.loads(capsys.readouterr().out) == {"installed": True, "unit": unit, "enabled": "enabled", "active": "active"}
+
+
 def test_cli_wiring(monkeypatch):
     seen = []
     monkeypatch.setattr(service, "install", lambda **kw: seen.append(kw) or 0)
     monkeypatch.setattr(service, "uninstall", lambda: seen.append("u") or 0)
-    monkeypatch.setattr(service, "status", lambda: seen.append("s") or 3)
+    monkeypatch.setattr(service, "status", lambda fmt: seen.append("s") or 3)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
-    assert cli.main(["system", "service", "install", "--no-start"]) == 0
+    assert cli.main(["create", "service", "--no-start"]) == 0
     assert seen[0] == {"start": False, "running_pid": None}
-    assert cli.main(["system", "service", "uninstall"]) == 0
-    assert cli.main(["system", "service", "status"]) == 3
+    assert cli.main(["delete", "service"]) == 0
+    assert cli.main(["get", "service"]) == 3
