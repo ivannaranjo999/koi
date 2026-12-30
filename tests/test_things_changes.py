@@ -150,7 +150,8 @@ def test_edit_mcp_changes_and_removes_values(docs):
 
 @pytest.mark.parametrize("change", [
     lambda t: "command: [", lambda t: "- a\n", lambda t: t + "colour: red\n", lambda t: t.replace("command: npx", "command: ''"),
-    lambda t: t.replace("API_TOKEN=***", "OTHER_TOKEN=***"), lambda t: t + "enabled: 7\n"])
+    lambda t: t.replace("API_TOKEN=***", "OTHER_TOKEN=***"), lambda t: t + "enabled: 7\n",
+    lambda t: t.replace("env:\n", "env:\n  NEW: '***'\n")])  # *** typed for a new key gets no other key's secret
 def test_edit_mcp_saves_only_what_is_valid(docs, capsys, change):
     before = paths.project_config("demo").read_text()
     assert docs(change)[0] == 1

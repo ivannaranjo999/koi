@@ -5,6 +5,7 @@ elsewhere, because people put tokens there by mistake. A hidden value that stays
 """
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any, Callable
 
 import yaml
@@ -51,12 +52,16 @@ def hidden(definition: dict, clean: Callable[[str], str]) -> tuple[dict, dict[st
     return _each_text(definition, show), real
 
 
-def restored(edited: dict, real: dict[str, str], kept: set[str]) -> dict:
-    """The edited definition with the hidden values back. `kept`: texts with *** that were shown as they are."""
+def restored(edited: dict, real: dict[str, str], shown: Counter[str]) -> dict:
+    """The edited definition with the hidden values back. `shown`: how often each text was in the editor.
+    A hidden text that is there more often now was typed for something new, and must not get another key's secret."""
+    used: Counter[str] = Counter()
+
     def back(text: str, _hide: bool) -> str:
-        if text in real:
+        used[text] += 1
+        if text in real and used[text] <= shown[text]:
             return real[text]
-        if HIDDEN in text and text not in kept:
+        if HIDDEN in text and (text in real or text not in shown):
             raise ValueError(f"{text!r} has a hidden part: write the whole value, or leave it as it was shown")
         return text
 
@@ -81,11 +86,11 @@ def edit_mcp(args) -> int:
         raise mcp_cli.no_server(name, pname)
     old = own[name] or {}
     shown, real = hidden(old, _cleaner(pname))
-    kept: set[str] = set()
-    _each_text(shown, lambda text, _hide: kept.add(text) or text)
+    texts: Counter[str] = Counter()
+    _each_text(shown, lambda text, _hide: texts.update([text]) or text)
 
     def save(text: str) -> int:
-        new = restored(_read(text), real, kept)
+        new = restored(_read(text), real, texts)
         mcp_mod.validate_server(name, mcp_cli.merged(name, new, pname))
         mcp_cli.save(scope, pname, [*mcp_cli._path(scope), name], new, drop=mcp_cli._gone(old, new))
         before = mcp_cli._secret_vars(old)
