@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.
 
 ## v0.14.21 (2026-12-30)
 - Fewer settings to think about: `tick_seconds`, `limits.tick_seconds`, `limits.warn_quiet_min`, `limits.warn_no_change_min`, `limits.max_background`, `limits.max_merging` and `limits.remote_sync_minutes` are gone; koi always uses what was the default. Old config files keep loading: koi takes the keys out once, keeps your comments and a copy of the file, and names every value that was different ([docs](docs/settings.md#settings-koi-no-longer-has)) (T-621).
