@@ -250,18 +250,18 @@ def test_plan_purge_and_dry_run_cli(home, monkeypatch, capsys):
         containers=[], images=[], dashboard_image="koi-dash:latest", unit=home / "none.service",
         local_bin=home.parent / "lbin" / "koi", project_repos=[]))
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
-    assert cli.main(["--no-input", "system", "uninstall", "--dry-run"]) == 0
+    assert cli.main(["--no-input", "uninstall", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "keep " in out and "delete " + str(home / "venv") in out
     assert home.exists()
 
-    assert cli.main(["system", "uninstall", "--purge", "--dry-run"]) == 0
+    assert cli.main(["uninstall", "--purge", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "1 ticket(s)" in out and str(home / "config" / "projects" / "proj.env") in out and "secret-value" not in out
     assert f"delete {home} (tickets" in out
     assert home.exists()  # dry run deletes nothing
 
-    assert cli.main(["system", "uninstall", "--purge"]) == 0
+    assert cli.main(["uninstall", "--purge"]) == 0
     assert not home.exists()
 
 
@@ -272,7 +272,7 @@ def test_uninstall_no_input_keeps_home(home, monkeypatch):
         containers=[], images=[], dashboard_image="koi-dash:latest", unit=home / "none.service",
         local_bin=home.parent / "lbin" / "koi", project_repos=[]))
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
-    assert cli.main(["--no-input", "system", "uninstall"]) == 0
+    assert cli.main(["--no-input", "uninstall"]) == 0
     assert home.exists() and not (home / "venv").exists()
 
 

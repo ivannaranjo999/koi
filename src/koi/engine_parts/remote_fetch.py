@@ -142,7 +142,7 @@ class RemoteFetchMixin:
         if not told and name in self.cfg.remote_data:
             # without the log end: it may hold personal data, and the dashboard shows it on the LAN
             koi = f"koi -p {self.cfg.name}"
-            again = f"{koi} job run {remote_data_jobs.PREFIX}{name}"
+            again = f"{koi} run job {remote_data_jobs.PREFIX}{name}"
             self.notify(f"{self.cfg.name}: fetching {name} failed: {state['result']}; {remote_data.kept_text(state)}\n"
                         f"Log: {koi} describe todo {remote_data_jobs.TICKET} {remote_data_jobs.item_id(name)}. "
                         f"Again: {again}", kind="remote_data_failed")

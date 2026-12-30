@@ -51,14 +51,22 @@ def cmd_up(args) -> int:
     return code
 
 
-def cmd_service(args) -> int:
+def create_service(args) -> int:
     from koi import service
 
-    if args.action == "install":
-        return service.install(start=not args.no_start, running_pid=cli._pid_alive())
-    if args.action == "uninstall":
-        return service.uninstall()
-    return service.status()
+    return service.install(start=not args.no_start, running_pid=cli._pid_alive())
+
+
+def delete_service(args) -> int:
+    from koi import service
+
+    return service.uninstall()
+
+
+def get_service(args) -> int:
+    from koi import service
+
+    return service.status(args.output)
 
 
 def _start_dashboard(gcfg, quiet: bool = False) -> None:

@@ -20,7 +20,7 @@ KOI_SRC = "/opt/koi-src"
 
 
 def _container_command(command: str) -> tuple[str, list[str]]:
-    """`koi system ci-check [args]` -> `python3 -m koi.ci_parity [args]` plus docker args that mount the installed koi
+    """`koi run ci-check [args]` -> `python3 -m koi.ci_parity [args]` plus docker args that mount the installed koi
     package read-only and put it on PYTHONPATH (the agent image has no `koi`). Other commands pass unchanged."""
     module = ci_parity.module_command(command)
     if module is None:
@@ -37,7 +37,7 @@ PACKAGES = "/koi-packages"  # an agent run's package cache
 
 
 def _cache_args() -> list[str]:
-    """A host folder kept between `koi system ci-check` runs for downloads only: CI pythons fetched by uv and pip's wheel cache.
+    """A host folder kept between `koi run ci-check` runs for downloads only: CI pythons fetched by uv and pip's wheel cache.
     Each check still builds fresh venvs in a fresh clone; without it every check downloaded them again."""
     from koi import paths
 

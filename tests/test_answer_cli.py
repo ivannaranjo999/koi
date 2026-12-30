@@ -197,7 +197,7 @@ def test_every_command_of_the_list_works(board, repo, capsys, monkeypatch):
     failure = {"result": "exit code 3", "output": "boom", "finished": at}
     deploys.save(store, "dev", {"state": "failed", "open": True, "started": at, "sha": "abc", "tag": "", **failure})
     remote_data.save(store, "stats", {"state": "failed", "open": True, "started": at, "failure": failure, **failure})
-    monkeypatch.setattr(tool_update, "failures", lambda cfg: [{"id": "update", "what": "x", "how": "koi job run tool_update"}])
+    monkeypatch.setattr(tool_update, "failures", lambda cfg: [{"id": "update", "what": "x", "how": "koi run job tool_update"}])
     monkeypatch.setattr(ci_results, "item", lambda store: {"id": ci_results.ITEM, "what": "x", "why": "y", "how": "z"})
     with_gate(board)
     held(board, QUESTION)
@@ -207,7 +207,7 @@ def test_every_command_of_the_list_works(board, repo, capsys, monkeypatch):
     for setting in (None, GOOD, SECRET):
         board.create("Acts", "", status="planned", human_actions=[action(setting=setting)])
     jobs = []
-    monkeypatch.setattr(job_cmd, "cmd_jobs", lambda a: jobs.append((a.action, a.name)) or 0)
+    monkeypatch.setattr(job_cmd, "run_job", lambda a: jobs.append(a.name) or 0)
     monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: True)
     capsys.readouterr()
     assert koi("get", "todo", "-o", "json") == 0
@@ -216,7 +216,7 @@ def test_every_command_of_the_list_works(board, repo, capsys, monkeypatch):
     for r in rows:
         for part in r["command"].split(" && "):
             assert koi(*shlex.split(part)[1:]) == 0, (part, capsys.readouterr().err)
-    assert sorted(jobs) == [("run", "data-stats"), ("run", "deploy-dev"), ("run", "tool_update")]
+    assert sorted(jobs) == ["data-stats", "deploy-dev", "tool_update"]
     left = needs.items(cfg, store, board.tickets())
     assert {n.kind for n in left} == {"deploy", "tools", "fetch", "tests"}  # these end when the job or the tests pass
 

@@ -122,7 +122,7 @@ Widths are terminal columns: a wide character (CJK, most emoji) counts as two.
 koi shop  ● running   agents ■□ 1/2   needs you 4
 
 ✗ Deploy to production failed: health check returned 502
-  fix: koi job run deploy
+  fix: koi run job deploy
 ! disk: 91% full   fix: koi cleanup
 
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09
@@ -152,7 +152,7 @@ RECENT  2026-12-24 23:48  T-063  done x2
 ```text w120
 koi shop  ● running   agents ■□ 1/2   needs you 4
 
-✗ Deploy to production failed: health check returned 502   fix: koi job run deploy
+✗ Deploy to production failed: health check returned 502   fix: koi run job deploy
 ! disk: 91% full   fix: koi cleanup
 
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09

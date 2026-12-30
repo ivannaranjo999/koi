@@ -31,15 +31,15 @@ KEEP_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "SSL_CERT_FILE", "REQUESTS_CA_BUND
             "PIP_CACHE_DIR", "UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR")  # download caches only (see runners.docker)
 COVERS_PREFIX = "koi-ci-covers: "
 _TOOL = {"node": "node", "go": "go"}
-_COMMAND = re.compile(r"\s*koi\s+system\s+ci-check(?!\S)(.*)", re.S)
+_COMMAND = re.compile(r"\s*koi\s+[a-z]+\s+ci-check(?!\S)(.*)", re.S)  # any word: a project keeps the command it was set up with
 _PYISH = re.compile(r"\b(pip3?|python3?|pytest|tox|poetry|uv)\b")
 
 
 def module_command(command: str, python: str = "python3") -> str | None:
-    """`koi system ci-check [args]` as `PYTHON -m koi.ci_parity [args]`, for a place without the `koi` command (both
-    runners use it); None for any other command."""
+    """`koi WORD ci-check [args]` as `PYTHON -m koi.ci_parity [args]`, for the test commands of a merge: no
+    `koi` on PATH is needed (both runners use it). `python`: how a shell starts Python there. None for any other command."""
     m = _COMMAND.fullmatch(command)
-    return f"{shlex.quote(python)} -m koi.ci_parity{m[1].rstrip()}" if m else None
+    return f"{python} -m koi.ci_parity{m[1].rstrip()}" if m else None
 
 
 @dataclass
@@ -307,7 +307,7 @@ def run(repo: Path, ref: str = "HEAD", info: CiInfo | None = None, runner=subpro
 def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     import argparse
 
-    ap = argparse.ArgumentParser(prog="koi system ci-check", description="Replay the repo's CI locally (clean clone, "
+    ap = argparse.ArgumentParser(prog="koi run ci-check", description="Replay the repo's CI locally (clean clone, "
                                  "scrubbed env, fresh env per runtime version). Exit 0 pass, 1 failed/dirty, "
                                  "3 install failed, 4 a CI runtime is missing.")
     ap.add_argument("--ref", default="HEAD", help="committed ref to check (default HEAD)")
@@ -324,5 +324,5 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     return res.code
 
 
-if __name__ == "__main__":  # `python3 -m koi.ci_parity` = `koi system ci-check` (used where `koi` is not installed)
+if __name__ == "__main__":  # `python3 -m koi.ci_parity` = `koi run ci-check` (used where `koi` is not installed)
     raise SystemExit(main())

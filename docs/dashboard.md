@@ -199,7 +199,7 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
 | Releases | `koi get release`, `koi create release` |
-| Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi job run NAME` |
+| Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi run job NAME` |
 | Project summary | `koi describe project` |
 | Summary of what happened | `koi get digest` |
 

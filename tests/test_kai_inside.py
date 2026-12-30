@@ -84,21 +84,15 @@ def _subparsers(parser):
 
 
 def test_every_command_is_classified():
-    top = _subparsers(cli._build_parser())
-    names = set(top) | set(_subparsers(top["system"]))
-    groups = [inside.WORKS, inside.HOST, set(inside.MIXED), set(table.verbs())]
+    names = set(_subparsers(cli._build_parser()))
+    groups = [inside.WORKS, inside.HOST, set(table.verbs())]
     assert names == set().union(*groups), "classify the new command in koi/kai/inside.py"
     assert sum(map(len, groups)) == len(names), "a command is in two groups"
-    for name, verbs in inside.MIXED.items():
-        choices = next(a.choices for a in top[name]._actions if a.dest == "action")
-        assert set(choices) == set(verbs), f"classify the verbs of koi {name}"
 
 
 @pytest.mark.parametrize("argv", [
     ["up"], ["up", "-d"], ["down"], ["dash"], ["create", "device"], ["delete", "device", "--all"], ["chat"], ["init"], ["update"],
-    ["job", "run", "selfcheck"],
-    ["system", "service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
-    ["-p", "demo", "system", "brain", "maintain"], ["system", "ci-check"]])
+    ["uninstall"], ["get", "service"], ["create", "service"], ["delete", "service"], ["run", "image"], ["-p", "demo", "run", "brain"], ["run", "ci-check"]])
 def test_host_commands_refuse(proj, capsys, argv):
     assert cli.main(argv) == 1
     out, err = capsys.readouterr()
@@ -109,7 +103,8 @@ def test_host_commands_refuse(proj, capsys, argv):
 
 @pytest.mark.parametrize("argv, here", [
     (["create", "project", "x", "--idea", "a b"], ""), (["create", "project", "--repo", "/x"], ""), (["create", "release"], ""),
-    (["run", "mcp"], "koi get mcp"), (["edit", "mcp", "docs"], "koi set mcp NAME")])
+    (["run", "mcp"], "koi get mcp"), (["run", "job", "selfcheck"], "koi get jobs"),
+    (["set", "tool", "codex"], "koi set config new_project_tool NAME"), (["get", "tool"], "koi get config new_project_tool"), (["edit", "mcp", "docs"], "koi set mcp NAME")])
 def test_verbs_that_need_the_host_refuse(proj, capsys, argv, here):
     assert cli.main(argv) == 1
     out, err = capsys.readouterr()

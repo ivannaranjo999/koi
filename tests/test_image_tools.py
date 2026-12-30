@@ -28,7 +28,7 @@ def test_needed_keeps_label_and_skips_disabled():
 def test_missing_and_hint():
     assert image_tools.missing_tools(None, ["claude", "codex"]) == ["codex"]
     assert image_tools.missing_tools("claude,codex", ["claude", "codex"]) == []
-    assert image_tools.build_hint(["claude", "codex"]) == "koi system image build --tools claude,codex"
+    assert image_tools.build_hint(["claude", "codex"]) == "koi run image --tools claude,codex"
     assert "codex" in image_tools.missing_text(["codex"], ["claude", "codex"])
 
 
@@ -101,14 +101,14 @@ def test_image_build_uses_the_chosen_tools(monkeypatch, variable, saved, label, 
     monkeypatch.setattr(agent_images, "kept_versions", lambda *a: {})
     built = []
     monkeypatch.setattr(docker_runner, "build_image", lambda tag, browser, **k: built.append(k) or 0)
-    assert cli.main(["system", "image", "build"]) == 0
+    assert cli.main(["run", "image"]) == 0
     assert built == [kw]
 
 
 def test_a_wrong_variable_is_an_error(monkeypatch):
     monkeypatch.setenv("KOI_TOOLS", "bogus")
     with pytest.raises(SystemExit, match="KOI_TOOLS: unknown AI tool 'bogus'"):
-        cli.main(["system", "image", "build"])
+        cli.main(["run", "image"])
 
 
 def test_configured_tools_without_a_label_keeps_claude(monkeypatch):

@@ -111,7 +111,7 @@ ssh -o BatchMode=yes myserver "sqlite3 /srv/app/bot.db '.backup /tmp/koi-bot.db'
 - The command runs with `bash -c` in the project's repo folder, without a terminal. **`ssh` must work without a prompt:** check it with `ssh -o BatchMode=yes HOST true`, and keep `BatchMode=yes` in the command so a missing key fails at once. As a service koi may not see your ssh agent (see [Deploys](deploy.md)).
 - It gets koi's environment and `KOI_DATA_DIR`, but none of koi's secrets: no API keys, and nothing named in koi's own `.env` files.
 - The fetch is good when the command exits 0 and wrote at least one file. In a pipe only the last command counts, so start with `set -o pipefail;` there.
-- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, `koi job run data-NAME` fetches at once.
+- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, `koi run job data-NAME` fetches at once.
 - A fetch goes on when koi restarts; koi then picks up its result.
 
 ### Seeing and repeating a fetch
@@ -120,7 +120,7 @@ Each source is a [job](routines.md) named `data-<name>`:
 ```sh
 koi get jobs                 # last and next fetch, last result
 koi describe job data-stats  # the same with the history
-koi job run data-stats       # queue a fetch now; the running koi does it
+koi run job data-stats       # queue a fetch now; the running koi does it
 ```
 
 A failed fetch is a row in Needs you (`koi get todo`, `koi status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.

@@ -14,14 +14,8 @@ from koi.things import table
 
 # Work on ~/.koi (tickets, settings, history), or only read.
 WORKS = frozenset("status idea logs retry pause resume approve answer doctor smoke".split())
-# Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
-# AI tools of the machine it runs on; in the container `koi set config new_project_tool NAME` does the rest.
-HOST = frozenset("""up down chat dash init update
-    system service image tool brain ci-check uninstall""".split())
-# Groups where it depends on the verb: verb -> works here.
-MIXED: dict[str, dict[str, bool]] = {
-    "job": {"run": False},
-}
+# Need Docker, systemd, a writable repository, the secrets or the installed koi of the host.
+HOST = frozenset("up down chat dash init update uninstall".split())
 
 # What `_pid_alive` answers for a running koi. The real pid belongs to another namespace, where the same number
 # can be one of kAI's own processes. No process can have this one, so signalling it always fails.
@@ -45,14 +39,10 @@ def supervisor_pid() -> int | None:
 
 def works_here(args) -> bool:
     """Whether the parsed command can run in the container. An unknown command cannot."""
-    action = getattr(args, "action", None)
     if thing := getattr(args, "thing", None):
         return table.find(thing).verbs[args.cmd].in_kai
     if args.cmd in table.verbs():
         return True  # no thing: it lists the things
-    if args.cmd in MIXED:
-        # no verb: the command prints its own usage error
-        return action is None or MIXED[args.cmd].get(action, False)
     return args.cmd in WORKS
 
 

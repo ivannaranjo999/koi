@@ -193,7 +193,7 @@ def failures(cfg) -> list[dict]:
         return []
     return [{"id": ACTION, "blocking": False, "what": f"agent tools were not updated: {rec['error']}",
              "why": "agents keep working with the old image; koi tries again in a week",
-             "how": f"koi job run {JOB}"}]
+             "how": f"koi run job {JOB}"}]
 
 
 def dismiss(cfg) -> None:

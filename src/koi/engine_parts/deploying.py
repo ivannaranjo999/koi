@@ -204,6 +204,6 @@ class DeployMixin:
             lines.append(state["output"])
         if state["log"]:
             lines.append(f"Log: {state['log']}")
-        again = f"koi -p {self.cfg.name} job run deploy-{name}"
+        again = f"koi -p {self.cfg.name} run job deploy-{name}"
         lines.append(f"koi does not try this commit again by itself. Again: {again}")
         self.notify("\n".join(lines), kind="deploy_failed")

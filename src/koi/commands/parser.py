@@ -1,7 +1,7 @@
 """The koi argument parser.
 
-A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then `job`
-and `dash`, then system commands.
+A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then `dash`,
+then system commands.
 `koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text in `cli_help`.
 """
@@ -14,19 +14,13 @@ from koi.commands import answer_cmd, chat_cmd, daemon, maintenance, tickets
 from koi.commands.cli_help import _TopHelp
 from koi.things import parse, work
 from koi.commands.argsets import (
-    _args_brain,
-    _args_ci_check,
     _args_approve,
     _args_doctor,
-    _args_image,
     _args_init,
-    _args_jobs,
-    _args_service,
-    _args_logs, _args_status, _args_system_tool,
+    _args_logs,
+    _args_status,
     _args_uninstall,
-    _BRAIN_DESC,
-    _CI_DESC,
-    _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
+    _UNINSTALL_DESC,
 )
 
 
@@ -115,12 +109,6 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=answer_cmd.cmd_answer)
 
     # ---------------------------------------------------------------- management
-    s = add("job", "run a routine, a deploy or a data fetch now (koi get jobs lists them): run NAME",
-            epilog="Deploys are jobs named deploy-ENV: koi job run deploy-dev (queues one; koi deploys it). Fetches of "
-                   "data.remote are jobs named data-NAME. Only architecture_review leads to an AI run: "
-                   "koi job run architecture_review files its ticket now.")
-    _args_jobs(s)
-
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
             epilog="phone use: `koi dash --lan`, `koi create device` (new code), `koi get devices`, "
                    "`koi delete device ID|--all`")
@@ -151,19 +139,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=maintenance.cmd_update)
 
-    s = add("system", "machine-level commands: service, image, tool, brain, ci-check, uninstall")
-    sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
-    _args_service(sys_sub.add_parser("service", help="start koi at login (Linux systemd user service)",
-                                     description=_SERVICE_DESC))
-    _args_image(sys_sub.add_parser("image", help="build the agent image", description="Build the agent image."))
-    _args_system_tool(sys_sub.add_parser("tool", help="the AI tool of new projects and its login step", description=_TOOL_DESC))
-    _args_brain(sys_sub.add_parser("brain", help="brain upkeep without AI: `koi system brain maintain`",
-                                   description=_BRAIN_DESC))
-    _args_ci_check(sys_sub.add_parser("ci-check", help="replay the repo's CI locally", description=_CI_DESC))
-    _args_uninstall(sys_sub.add_parser("uninstall", help="remove koi: containers, images, service, the tool; ~/.koi on request",
-                                       description=_UNINSTALL_DESC))
-    for name, parser in sys_sub.choices.items():
-        cli._SUBS[name] = parser
+    _args_uninstall(add("uninstall", "remove koi: containers, images, service, the tool; ~/.koi on request",
+                         description=_UNINSTALL_DESC))
 
     # internal: used by the supervisor before it restarts on new code
     add("smoke", description="Read-only: print JSON saying whether every project loads with this "
