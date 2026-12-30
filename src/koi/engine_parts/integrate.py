@@ -193,8 +193,7 @@ class IntegrateMixin:
                     if t.id in self._parked_merge and self._resolver_blocker():
                         continue  # still waiting for the resolver: the others go first
                     self.merge(t)
-                    if (self._merges and t.id not in self._merges and self.cfg.limits.conflict_resolver
-                            and not self._hotfix_lane(t)
+                    if (self._merges and t.id not in self._merges and not self._hotfix_lane(t)
                             and gitmerge.merges_cleanly(self.cfg.repo, branch, base) is False):
                         self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
@@ -218,7 +217,7 @@ class IntegrateMixin:
                     or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
                 continue
             lane = self._hotfix_lane(t)
-            if self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver and not lane:
+            if self.cfg.git.auto_merge and not lane:
                 continue  # merge() handles it (rules, resolver, then the builder), also for review/testing
             onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
             ref = self._base_ref(t) if lane else base

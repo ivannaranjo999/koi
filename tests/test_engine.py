@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+from koi import fixed_values
 from koi.board import Board
 from koi.engine import Engine
 from koi.store import Store
@@ -37,7 +38,7 @@ def test_repeated_failures_escalate_to_human(cfg):
     t = e.board.get(t.id)
     assert t.status == "needs_human"
     assert t.meta["return_to"] == "backlog"
-    assert len(e.runner.started) == cfg.limits.max_attempts * (cfg.limits.max_replans + 1)
+    assert len(e.runner.started) == fixed_values.MAX_ATTEMPTS * (fixed_values.MAX_REPLANS + 1)
 
 
 def test_dependencies_wait_until_done(cfg):

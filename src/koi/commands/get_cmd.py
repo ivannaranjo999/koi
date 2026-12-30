@@ -139,7 +139,7 @@ def describe_ticket(args) -> int:
     from koi import overhead
     from koi.views import ticket as ticket_view, why
 
-    res = overhead.ticket_resolver(store, board.resolve(tid), cfg.limits.max_resolver_runs)
+    res = overhead.ticket_resolver(store, board.resolve(tid))
     print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), daemon._gate_info()) + "\n")
     print(ticket_view.render(cfg, board, store, tid, decisions=max(1, args.limit), resolver=res and res["text"]))
     return 0

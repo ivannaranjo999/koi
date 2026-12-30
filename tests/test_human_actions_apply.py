@@ -36,7 +36,7 @@ def test_apply_valid_changes_only_that_key(cfg, monkeypatch):
 
 def test_invalid_refused_and_untouched(cfg, monkeypatch, capsys):
     for bad in ({**GOOD, "key": "nope"}, {**GOOD, "scope": "global"}, {**GOOD, "name": "ghost"},
-                {**GOOD, "key": "limits.max_conflict_retries", "value": "abc"},
+                {**GOOD, "key": "limits.run_timeout_min", "value": "abc"},
                 {"scope": "secret_shared", "key": "ANTHROPIC_API_KEY", "value": "x"}):
         board, t = setup(cfg, monkeypatch, bad)
         before = paths.project_config("proj").read_text()

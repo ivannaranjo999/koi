@@ -660,7 +660,6 @@ def _fin_sup(home, tmp_path, names=("alpha",), total=1, max_parallel=1):
         real = e.store.active_runs
         e.store.active_runs = lambda real=real, busy=busy: real() + busy
         e.cfg.git.auto_merge = True
-        e.cfg.limits.conflict_resolver = True
         e.cfg.billing.max_parallel = max_parallel
         e.try_start = lambda t, role, e=e: started.append((e.cfg.name, t.id, role)) or True
 

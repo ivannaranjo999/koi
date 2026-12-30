@@ -288,8 +288,7 @@ class ScheduleMixin:
         """Finish before starting: retry merges parked for the conflict resolver (oldest first) before
         any new start, then return the parked ids whose next free slot stays reserved for the resolver."""
         preparing = {tid for tid, c in self._merges.items() if c["kind"] == "rules"}  # it may need the resolver next
-        if not (self._parked_merge or preparing) or not (
-                self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
+        if not (self._parked_merge or preparing) or not self.cfg.git.auto_merge:
             return []
         waiting = []
         for tid in sorted(set(self._parked_merge) | preparing, key=ticket_ids.sort_key):

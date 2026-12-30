@@ -77,16 +77,16 @@ def _global(text):
 
 def test_project_beats_machine_default_beats_builtin(tmp_path):
     from koi import config as c
-    assert _load_yaml(tmp_path).limits.max_attempts == c.LimitsConfig().max_attempts  # built-in
-    _global("defaults:\n  billing: {max_parallel: 3}\n  limits: {max_attempts: 7}\n  git: {push: true}\n"
+    assert _load_yaml(tmp_path).limits.max_same_file == c.LimitsConfig().max_same_file  # built-in
+    _global("defaults:\n  billing: {max_parallel: 3}\n  limits: {max_same_file: 7}\n  git: {push: true}\n"
             "  roles:\n    builder: {max_parallel: 4}\n")
     cfg = _load_yaml(tmp_path)  # machine default
-    assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (3, 7, True)
+    assert (cfg.billing.max_parallel, cfg.limits.max_same_file, cfg.git.push) == (3, 7, True)
     assert cfg.roles["builder"].max_parallel == 4
     assert cfg.roles["builder"].model == c.DEFAULT_ROLES["builder"].model  # other leaves untouched
-    cfg = _load_yaml(tmp_path, "billing: {max_parallel: 1}\nlimits: {max_attempts: 2}\ngit: {push: false}\n"
+    cfg = _load_yaml(tmp_path, "billing: {max_parallel: 1}\nlimits: {max_same_file: 2}\ngit: {push: false}\n"
                                "roles:\n  builder: {max_parallel: 2}\n")  # project wins
-    assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (1, 2, False)
+    assert (cfg.billing.max_parallel, cfg.limits.max_same_file, cfg.git.push) == (1, 2, False)
     assert cfg.roles["builder"].max_parallel == 2
 
 

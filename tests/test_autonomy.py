@@ -2,7 +2,9 @@
 
 import pytest
 
+from koi import fixed_values
 from conftest import git, write_result
+from engine_helpers import no_resolver
 from koi import detect
 from test_engine import happy_agent, make_engine, run_until_quiet
 
@@ -71,8 +73,8 @@ def test_human_only_questions_still_reach_the_human(cfg):
     assert e.board.get(t.id).status == "needs_human"
 
 
-def test_stuck_ticket_is_replanned_then_escalated(cfg):
-    cfg.limits.max_replans = 1
+def test_stuck_ticket_is_replanned_then_escalated(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_REPLANS", 1)
 
     def agent(role, spec):
         if role == "builder":
@@ -86,7 +88,7 @@ def test_stuck_ticket_is_replanned_then_escalated(cfg):
     t = e.board.get(t.id)
     assert t.status == "needs_human"
     assert t.meta["replans"] == 1
-    assert [r for r, _ in e.runner.started] == ["builder"] * 2 * cfg.limits.max_attempts  # both plans were tried
+    assert [r for r, _ in e.runner.started] == ["builder"] * 2 * fixed_values.MAX_ATTEMPTS  # both plans were tried
 
 
 # -------------------------------------------------------------- auto-merge
@@ -132,9 +134,8 @@ def test_failed_verification_sends_ticket_back(cfg, tmp_path):
     assert "1 failed" in e.board.handoffs(t.id)[-1].read_text()
 
 
-def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path):
+def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path, monkeypatch):
     _with_remote(cfg, tmp_path)
-    cfg.limits.conflict_resolver = False  # today's path; the resolver is tested in test_conflicts.py
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Conflicts")
     for _ in range(2):  # builder finished, reviewer started
@@ -148,6 +149,7 @@ def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path):
     git("add", ".", cwd=other)
     git("commit", "-q", "-m", "theirs", cwd=other)
     git("push", "-q", "origin", "main", cwd=other)
+    no_resolver(monkeypatch)
     for _ in range(3):
         e.tick()
     t = e.board.get(t.id)
@@ -211,8 +213,8 @@ def _review_bounce(e, tid, **result):
     return e.board.get(tid)
 
 
-def test_docs_bounces_never_escalate_above_medium(cfg):
-    cfg.limits.max_bounces = 20
+def test_docs_bounces_never_escalate_above_medium(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_BOUNCES", 20)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
     for _ in range(6):
@@ -221,8 +223,8 @@ def test_docs_bounces_never_escalate_above_medium(cfg):
     assert e.model_for(t, "uiux") == "sonnet"
 
 
-def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg):
-    cfg.limits.max_bounces = 20
+def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_BOUNCES", 20)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
     t = _review_bounce(e, t.id)  # field missing
@@ -235,8 +237,8 @@ def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg):
     assert e.model_for(t, "uiux") == "opus"
 
 
-def test_docs_bounces_do_not_hide_code_bounces(cfg):
-    cfg.limits.max_bounces = 20
+def test_docs_bounces_do_not_hide_code_bounces(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_BOUNCES", 20)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
     for kind in ("docs", "docs", "code", "code"):

@@ -2,6 +2,7 @@
 
 import pytest
 
+from engine_helpers import no_resolver
 from koi import gitmerge
 
 from conftest import git, write_result
@@ -129,10 +130,10 @@ def test_unknown_partner_waits(cfg, tmp_path, monkeypatch):
 
 def test_group_conflict_pushes_nothing_and_routes_the_conflicting_ticket(cfg, tmp_path, monkeypatch):
     remote = _with_remote(cfg, tmp_path)
-    cfg.limits.conflict_resolver = False  # today's path; group + resolver is in test_conflicts.py
     pushes = _count_pushes(monkeypatch)
     e = make_engine(cfg, agent(shared=True))
     a, b = _pair(e)
+    no_resolver(monkeypatch)
     run_until_quiet(e, 8)
     e.board.update(b.id, status="planned")
     for _ in range(3):  # b: builder, reviewer, then the group merge

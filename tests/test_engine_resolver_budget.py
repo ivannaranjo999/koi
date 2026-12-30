@@ -1,4 +1,4 @@
-"""T-307: resolver budget per ticket (`limits.max_resolver_runs`) and the resolver only at the head of the queue."""
+"""T-307: resolver budget per ticket (`fixed_values.MAX_RESOLVER_RUNS`) and the resolver only at the head of the queue."""
 
 import json
 import textwrap
@@ -47,17 +47,8 @@ def test_budget_spent_goes_first_and_a_remaining_conflict_needs_a_human(cfg, tmp
     t2 = e.board.get(t.id)
     assert t2.status == "needs_human"
     assert "conflicts in app.py; resolver budget 3 of 3 spent" in t2.path.read_text()
+    assert "git rebase origin/main" in e.board.handoffs(t.id)[-1].read_text()  # the builder knows what to do on a retry
     assert e.board.get(bug.id).status == "ready_to_merge"
-
-
-def test_zero_means_unlimited(cfg, tmp_path):
-    cfg.limits.max_resolver_runs = 0
-    e, t, _ = _conflicted(cfg, tmp_path)
-    _spend(e, t.id, 50)
-    e.merge(t)
-    settle(e)
-    assert _roles(e) == ["resolver"]
-    assert e._resolver_runs(t.id)["runs"] == 51
 
 
 def test_the_clean_ticket_lands_before_the_conflict_is_solved(cfg, tmp_path):
@@ -82,12 +73,4 @@ def test_integrate_conflict_does_not_start_the_resolver(cfg, tmp_path):
     assert t2.meta.get("conflict_with_base") is True and t2.status == "ready_to_merge"
 
 
-def test_old_config_gets_the_default_budget(tmp_path, monkeypatch):
-    monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
-    path = paths.project_config("old")
-    path.parent.mkdir(parents=True)
-    path.write_text(textwrap.dedent(f"""\
-        project: {{name: old, repo: {tmp_path}}}
-        limits: {{max_bounces: 2}}
-        """))
-    assert config_mod.load("old").limits.max_resolver_runs == 3
+

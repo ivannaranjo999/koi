@@ -112,7 +112,7 @@ def build(home: Path, repo: Path):
     os.environ["KOI_HOME"] = str(home)
     projects.init_project(repo, "shop")
     path = paths.project_config("shop")  # one changed setting beside the template's defaults
-    path.write_text(path.read_text().replace("max_bounces: 3", "max_bounces: 5"))
+    path.write_text(path.read_text().replace("run_timeout_min: 45", "run_timeout_min: 60"))
     cfg = config_mod.load("shop")
     ids = _tickets(Board.for_config(cfg))
     store = Store(cfg.db_path)
