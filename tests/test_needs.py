@@ -24,7 +24,7 @@ REASONS = {
     "failed too often": ("programmer failed 3 times; last: exit 1", None, {}, "", "koi retry {t}", "in_progress"),
     "re-planned": ("tests fail (already re-planned 2x)", "review", {}, "", "koi retry {t}", "review"),
     "conflict": ("conflicts in a.py; resolver budget 3 of 3 spent", "ready_to_merge", {"branch": "koi/x"}, "",
-                 "koi set config limits.max_resolver_runs 4 && koi retry {t}", "in_progress"),
+                 "koi retry {t} --to in_progress", "in_progress"),
     "budget": ("ticket budget of $5.00 used up", None, {}, "", "koi set config billing.per_ticket_usd 13 && koi retry {t}", "in_progress"),
     "no branch": ("ready to merge but its branch is missing", "ready_to_merge", {"branch": "koi/gone"}, "",
                   "koi retry {t} --to in_progress", "in_progress"),
@@ -96,8 +96,6 @@ def test_every_reason_shows_everywhere_with_a_command_that_works(cfg7, capsys, m
     assert {p: ids for p, (ids, _) in surfaces(cfg7, capsys).items() if ids} == {}
     if name == "budget":
         assert config.load("webby").billing.per_ticket_usd > 7.4  # else the next tick holds it again
-    if name == "conflict":
-        assert config.load("webby").limits.max_resolver_runs == 4
 
 
 @pytest.mark.parametrize("status", ["done", "paused", "planned"])

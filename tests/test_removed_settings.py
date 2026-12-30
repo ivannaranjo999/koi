@@ -20,7 +20,7 @@ defaults:
     mode: subscription
     max_parallel: 3   # enough
   limits:
-    max_attempts: 3
+    max_same_file: 3
     max_background: 2         # beside the agents
     # keep this note
     max_merging: 4            # more than usual
@@ -35,7 +35,7 @@ defaults:
     mode: subscription
     max_parallel: 3   # enough
   limits:
-    max_attempts: 3
+    max_same_file: 3
     # keep this note
 dashboard: false
 """
@@ -85,10 +85,10 @@ def snapshot():
 
 # ------------------------------------------------------------------ the data
 def test_clean_takes_the_rows_out_and_leaves_its_input_alone():
-    raw = {"limits": {"max_merging": 4, "max_background": 2, "max_attempts": 3}, "git": {}}
+    raw = {"limits": {"max_merging": 4, "max_background": 2, "max_same_file": 3}, "git": {}}
     before = copy.deepcopy(raw)
     data, edits = clean(raw)
-    assert data == {"limits": {"max_attempts": 3}, "git": {}} and raw == before
+    assert data == {"limits": {"max_same_file": 3}, "git": {}} and raw == before
     assert [e.key for e in edits] == ["limits.max_background", "limits.max_merging"]
     assert [e.lost for e in edits] == ["", "limits.max_merging was 4, now always 2"]
     assert clean(data) == (data, [])
@@ -120,12 +120,12 @@ def test_a_star_stands_for_any_name(monkeypatch):
 
 def test_a_value_can_move_to_another_key(monkeypatch, home):
     monkeypatch.setattr(removed_settings, "PROJECT", (
-        Removed("limits.run_timeout_min", carry=lambda v: ("limits.max_attempts", v // 30)),))
-    assert clean({"limits": {"run_timeout_min": 60}})[0] == {"limits": {"max_attempts": 2}}
-    assert clean({"limits": {"run_timeout_min": 60, "max_attempts": 9}})[0] == {"limits": {"max_attempts": 9}}
+        Removed("limits.run_timeout_min", carry=lambda v: ("limits.max_same_file", v // 30)),))
+    assert clean({"limits": {"run_timeout_min": 60}})[0] == {"limits": {"max_same_file": 2}}
+    assert clean({"limits": {"run_timeout_min": 60, "max_same_file": 9}})[0] == {"limits": {"max_same_file": 9}}
     removed_settings.clean_files()
     limits = yaml.safe_load(paths.project_config("alpha").read_text())["limits"]
-    assert limits["max_attempts"] == 2 and "run_timeout_min" not in limits
+    assert limits["max_same_file"] == 2 and "run_timeout_min" not in limits
 
 
 def test_the_table_names_no_setting_koi_still_has():
@@ -139,7 +139,7 @@ def test_the_table_names_no_setting_koi_still_has():
 def test_files_with_removed_keys_load_without_being_changed(home):
     before = snapshot()
     cfg = config_mod.load("alpha")
-    assert cfg.limits.max_attempts == 3 and cfg.limits.verify_cpus == "6" and cfg.billing.max_parallel == 3
+    assert cfg.limits.max_same_file == 3 and cfg.limits.verify_cpus == "6" and cfg.billing.max_parallel == 3
     assert config_mod.load_global().max_agents_total == 4
     assert snapshot() == before and not copies()
 
@@ -217,11 +217,11 @@ def test_a_file_without_removed_keys_is_not_touched(home, capsys):
 
 def test_one_line_mappings_and_emptied_sections(home, capsys):
     f = paths.project_config("alpha")
-    f.write_bytes(b"project: {repo: /x}\r\nlimits: { max_attempts: 3, max_merging: 2 }   # mine\r\ngit: {push: false}\r\n")
+    f.write_bytes(b"project: {repo: /x}\r\nlimits: { max_same_file: 3, max_merging: 2 }   # mine\r\ngit: {push: false}\r\n")
     paths.global_config().write_text("defaults: {limits: {max_merging: 2}, billing: {max_parallel: 3}}\n")
     removed_settings.clean_files()
     assert f.read_bytes() == \
-        b"project: {repo: /x}\r\nlimits: { max_attempts: 3 }                   # mine\r\ngit: {push: false}\r\n"
+        b"project: {repo: /x}\r\nlimits: { max_same_file: 3 }                   # mine\r\ngit: {push: false}\r\n"
     assert paths.global_config().read_text() == "defaults: {billing: {max_parallel: 3}}\n"
     f.write_text("project: {repo: /x}\n# before\nlimits:\n  max_merging: 2\n# after\n")
     removed_settings.clean_files()
@@ -230,14 +230,14 @@ def test_one_line_mappings_and_emptied_sections(home, capsys):
 
 def test_a_file_koi_cannot_edit_loads_and_is_named(home, capsys):
     f = paths.project_config("alpha")
-    text = "project: {repo: /x}\nlimits: &mine\n  max_merging: 4\n  max_attempts: 1\n"
+    text = "project: {repo: /x}\nlimits: &mine\n  max_merging: 4\n  max_same_file: 1\n"
     f.write_text(text)
     paths.global_config().unlink()
     removed_settings.clean_files()
     err = capsys.readouterr().err
     assert str(f) in err and "by hand" in err and "limits.max_merging was 4, now always 2" in err
     assert f.read_text() == text and not copies()
-    assert config_mod.load("alpha").limits.max_attempts == 1
+    assert config_mod.load("alpha").limits.max_same_file == 1
 
 
 @pytest.mark.parametrize("fails", ["backup", "atomic_write", "shutil.copyfileobj"])
@@ -285,9 +285,31 @@ def test_the_fixed_values_are_the_old_defaults():
 
 def test_yaml_editor_is_only_trusted_after_a_check(home, monkeypatch, capsys):
     """An edit that would change anything else is refused by the editor's own check."""
-    monkeypatch.setattr(yamledit.yamlflow, "without", lambda text, path: "{max_attempts: 99}")
+    monkeypatch.setattr(yamledit.yamlflow, "without", lambda text, path: "{max_same_file: 99}")
     f = paths.project_config("alpha")
-    text = f"project: {{repo: {home}}}\nlimits: {{max_attempts: 1, max_merging: 2}}\n"
+    text = f"project: {{repo: {home}}}\nlimits: {{max_same_file: 1, max_merging: 2}}\n"
     f.write_text(text)
     removed_settings.clean_files()
     assert f.read_text() == text and "by hand" in capsys.readouterr().err
+
+
+RETRY_KEYS = {"max_attempts": 5, "max_bounces": 7, "max_conflict_retries": 9, "max_replans": 4, "max_resolver_runs": 0,
+              "conflict_resolver": False, "learn_turns": False, "max_turns_cap": 90}
+
+
+def test_the_retry_turn_and_resolver_keys_leave_old_files(home, capsys):
+    f = paths.project_config("alpha")
+    f.write_text(f"project: {{repo: {home}}}\nlimits:\n" + "".join(f"  {k}: {json.dumps(v)}\n" for k, v in RETRY_KEYS.items())
+                 + "  max_same_file: 2\n")
+    assert config_mod.load("alpha").limits.max_same_file == 2  # loads before anything is cleaned
+    removed_settings.clean_files()
+    assert yaml.safe_load(f.read_text())["limits"] == {"max_same_file": 2}
+    err = capsys.readouterr().err
+    assert "limits.max_bounces was 7, now always 3" in err and "limits.conflict_resolver was false, now always true" in err
+    assert "limits.max_turns_cap was 90, now always 3x the role's max_turns" in err
+
+
+def test_the_old_defaults_of_those_keys_lose_nothing():
+    _, edits = clean({"limits": {"max_attempts": 2, "max_bounces": 3, "max_conflict_retries": 3, "max_replans": 1,
+                                 "max_resolver_runs": 3, "conflict_resolver": True, "learn_turns": True, "max_turns_cap": 0}})
+    assert len(edits) == 8 and [e.lost for e in edits] == [""] * 8

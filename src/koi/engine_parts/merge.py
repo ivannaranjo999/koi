@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
+from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
 from koi.board import Ticket
 
 
@@ -81,14 +81,8 @@ class MergeMixin:
             ok, res = gitmerge.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
             if ok:
                 info = str(res)
-            elif self.cfg.limits.conflict_resolver:
-                return self._solve_conflict(t, members, i, ws, remote, list(res))
-            elif gitmerge._resolve_union(ws, list(res)):  # resolver off: union files only
-                info = gitmerge.conclude_merge(ws)
             else:
-                gitmerge.abort_merge(ws)
-                self._conflict_to_builder(m, members, i, list(res))
-                return False
+                return self._solve_conflict(t, members, i, ws, remote, list(res))
         ctx = {"info": info, "base": base, "timings": {"fetch_merge": time.monotonic() - t0}}
         if not self.cfg.commands.verify:
             return self._complete_merge(t, members, ws, remote, ctx, 0, "")
@@ -125,8 +119,9 @@ class MergeMixin:
             return self.merge(t)
         left = ", ".join(rules.remaining)
         if self._resolver_budget_spent(m.id):
-            n = self.cfg.limits.max_resolver_runs
+            n = fixed_values.MAX_RESOLVER_RUNS
             self._unpark_merge(t.id)
+            self._rebase_handoff(m, rules.remaining)  # for `koi retry --to in_progress`, the way on
             self.store.event("conflict", f"merge conflict in {left}: resolver budget ({n}) spent, a human resolves it", m.id)
             self._needs_human(m, f"conflicts in {left}; resolver budget {n} of {n} spent")
             return False

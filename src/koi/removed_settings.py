@@ -28,6 +28,7 @@ class Removed:
     key: str  # dotted; `*` stands for any one name (a role, a size)
     fixed: Any = UNUSED  # what koi always uses now
     carry: Callable[[Any], tuple[str, Any] | None] | None = None  # old value -> (dotted key, value) that keeps it
+    words: str = ""  # says what koi does now where `fixed` alone would not
 
 
 # Keys of a project file, and of `defaults:` in koi.yaml.
@@ -38,6 +39,15 @@ PROJECT = (
     Removed("limits.max_background", fixed_values.MAX_BACKGROUND),
     Removed("limits.max_merging", fixed_values.MAX_MERGING),
     Removed("limits.remote_sync_minutes", fixed_values.REMOTE_SYNC_MINUTES),
+    Removed("limits.max_attempts", fixed_values.MAX_ATTEMPTS),
+    Removed("limits.max_bounces", fixed_values.MAX_BOUNCES),
+    Removed("limits.max_conflict_retries", fixed_values.MAX_CONFLICT_RETRIES),
+    Removed("limits.max_replans", fixed_values.MAX_REPLANS),
+    Removed("limits.max_resolver_runs", fixed_values.MAX_RESOLVER_RUNS),
+    Removed("limits.conflict_resolver", True),
+    Removed("limits.learn_turns", True),
+    # 0 was the default and meant what koi does now
+    Removed("limits.max_turns_cap", 0, words=f"{fixed_values.TURN_CAP_FACTOR}x the role's max_turns"),
 )
 # Keys at the top of koi.yaml.
 MACHINE = (
@@ -115,7 +125,7 @@ def clean(raw: Any, *, machine: bool = False) -> tuple[Any, list[Edit]]:
                     edit.carried = (target, moved[1])
                     raw = _with(raw, *edit.carried)
             elif row.fixed is not UNUSED and value is not None and value != row.fixed:
-                edit.lost = f"{edit.key} was {_show(value)}, now always {_show(row.fixed)}"
+                edit.lost = f"{edit.key} was {_show(value)}, now always {row.words or _show(row.fixed)}"
             raw, edit.emptied = _without(raw, path)
             edits.append(edit)
     return raw, edits

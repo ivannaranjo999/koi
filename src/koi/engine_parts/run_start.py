@@ -202,7 +202,7 @@ class RunStartMixin:
             else:
                 try:
                     max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
-                                                             self.cfg.roles[role].max_turns, self.cfg.limits, tool=tool)
+                                                             self.cfg.roles[role].max_turns, tool=tool)
                 except Exception as e:  # learning must never stop a run from starting
                     max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
             spec = RunSpec(

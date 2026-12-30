@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from koi import fixed_values
 from koi import arch_review, needs, routines
 from koi.workflow import preset
 from workflows import planner_roles
@@ -289,7 +290,7 @@ def test_a_failed_review_is_retried_then_waits_for_a_person_and_keeps_the_old_co
     e = engine(twins, Architect([], {"status": "failed", "summary": "boom"}))
     _, t = once(e)
     assert t.status == "backlog" and t.meta["attempts"] == 1
-    for _ in range(twins.limits.max_attempts - 1):
+    for _ in range(fixed_values.MAX_ATTEMPTS - 1):
         e.start_run(e.board.get(t.id), "architect")
         e.check_runs()
     assert e.board.get(t.id).status == "needs_human" and e.board.get(t.id).meta["return_to"] == "backlog"

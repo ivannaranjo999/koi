@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from koi import fixed_values
 from koi import cli, config as config_mod, escalation, projects
 from koi.store import Store
 from koi.workflow import parse_workflow
@@ -137,8 +138,8 @@ def test_kept_model_yields_to_quality_bias_and_floor(e):
     assert model == "opus" and not esc and why.startswith("default routing")
 
 
-def test_failed_attempt_decision_only_says_escalated_when_it_is(e):
-    e.cfg.limits.max_attempts = 5
+def test_failed_attempt_decision_only_says_escalated_when_it_is(e, monkeypatch):
+    monkeypatch.setattr(fixed_values, "MAX_ATTEMPTS", 5)
     t, _ = _learned(e)
     e._fail(e.board.get(t.id), "uiux", "boom")
     assert "escalated" not in next(d for d in e.store.decisions(t.id) if d["kind"] == "retry")["reason"]

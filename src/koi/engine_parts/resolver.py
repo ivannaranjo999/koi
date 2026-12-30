@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import outage, times, verify_env
+from koi import fixed_values, outage, times, verify_env
 from koi import budget as budget_mod
 from koi import (
     conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery,
@@ -29,19 +29,23 @@ class ResolverMixin:
 
     def _conflict_to_builder(self, m: Ticket, members: list[Ticket], at: int, files: list[str]) -> None:
         """Step d: today's handoff to the builder (or uiux) to rebase. Counts in `conflicts`, never in `bounces`."""
-        g = self.cfg.git
         tries = int(json.loads(self.store.get(f"resolver:{m.id}") or "{}").get("tries") or 0)
         self.store.set(f"resolver:{m.id}", None)
         before = (f"\nIt was merged after {', '.join(x.id for x in members[:at])} (they ship together), "
                   "so the conflict may be with their changes.\n") if at else ""
         tried = (f"\nkoi's conflict resolver tried {tries}x and could not resolve it safely.\n") if tries else ""
-        self.board.add_handoff(m.id, "coordinator", (
-            f"# {m.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
-            f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{before}{tried}\n## Next step\n"
-            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
-            "commit.\n"))
+        self._rebase_handoff(m, files, before + tried)
         self._conflict_event(m.id, "builder", files, f"resolver_tries={tries}")
         self._conflict(self.board.get(m.id), "merge conflict with the base branch")
+
+    def _rebase_handoff(self, m: Ticket, files: list[str], notes: str = "") -> None:
+        """Tell the builder (or uiux) which files conflict and how to rebase."""
+        g = self.cfg.git
+        self.board.add_handoff(m.id, "coordinator", (
+            f"# {m.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
+            f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{notes}\n## Next step\n"
+            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
+            "commit.\n"))
 
     def _resolver_blocker(self, active: list | None = None) -> str | None:
         """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
@@ -95,7 +99,7 @@ class ResolverMixin:
         label = shown(model, self.cfg.tool)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
         run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
-        self._count_resolver_run(m.id, started=run_id)  # toward limits.max_resolver_runs, but not an outage
+        self._count_resolver_run(m.id, started=run_id)  # toward MAX_RESOLVER_RUNS, but not an outage
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         self.store.update_run(run_id, workdir=str(workdir))  # no handle yet, as in `start_run`
         try:
@@ -171,7 +175,7 @@ class ResolverMixin:
         return json.loads(self.store.get(f"resolver:{run['ticket_id']}") or "{}").get("run") == run["id"]
 
     def uncount_resolver(self, run) -> None:
-        """A resolver run was cut while it started: neither a try nor one of limits.max_resolver_runs."""
+        """A resolver run was cut while it started: neither a try nor one of MAX_RESOLVER_RUNS."""
         tid = run["ticket_id"]
         if self.resolver_waits_for(run):
             tries = int(json.loads(self.store.get(f"resolver:{tid}") or "{}").get("tries") or 0)
@@ -180,9 +184,8 @@ class ResolverMixin:
             self._count_resolver_run(tid, runs=-1)  # forgets `started`: given back once, and only if it was counted
 
     def _resolver_budget_spent(self, tid: str) -> bool:
-        """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
-        n = self.cfg.limits.max_resolver_runs
-        return n > 0 and self._resolver_runs(tid)["runs"] >= n
+        """MAX_RESOLVER_RUNS reached: the ticket merges without a resolver."""
+        return self._resolver_runs(tid)["runs"] >= fixed_values.MAX_RESOLVER_RUNS
 
     def _resolver_model(self, t: Ticket, tries: int) -> str:
         """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
@@ -259,7 +262,7 @@ class ResolverMixin:
         hit = limit_hit(stats, out)
         down = not (interrupted or timed_out or lost) and self._once(
             "service", lambda: self._service_outage(run, stats, result, hit))
-        if down:  # the resolver never got to work: the run is given back to limits.max_resolver_runs
+        if down:  # the resolver never got to work: the run is given back to MAX_RESOLVER_RUNS
             self._once("cost", lambda: self._count_resolver_run(t.id, runs=-1, cost=stats.cost_usd or 0.0))
         if interrupted or hit or down or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
             # not the resolver's fault: same tier, retried later
