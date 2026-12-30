@@ -1,9 +1,10 @@
-"""`koi mcp`: change the MCP server registry from the terminal; `mcp_get` shows it.
+"""`koi create mcp`, `koi set mcp` and `koi delete mcp`: change the MCP server registry from the terminal. `mcp_get` shows
+it, `mcp_edit` opens one definition in the editor, `mcp_import_cli` copies servers from personal configs.
 
 Servers live in `mcp.servers` of the project file (`-p NAME`) or, without -p, under `defaults:` in config/koi.yaml
 (machine-wide). Edits go through koi.yamledit so comments survive. Secret VALUES go only to `secrets.env`
 (machine-wide) or `projects/<n>.env`, mode 600; they are asked with a hidden prompt (or `--secret-from-env`)
-and never printed or put in yaml. Assigning a `writes_outside_repo` server to a stage needs human approval.
+and never printed or put in yaml. A stage gets its servers with `koi set workflow --stage ID mcp=A,B` (`commands/stage_set.py`).
 """
 from __future__ import annotations
 
@@ -11,15 +12,16 @@ import copy
 import getpass
 import os
 import sys
-from typing import Any
+from typing import Any, Iterable
 
 from koi import (
-    cli_scope, config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w,
+    cli, cli_scope, config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w,
     yamledit, filewrite, envedit, config_secrets,
 )
+from koi.commands import pairs
 from koi.kai import inside
 
-ACTIONS = ("add", "edit", "remove", "enable", "disable", "assign", "import", "test")
+SET_KEYS = {"enabled": "true or false (false keeps the definition, but no run gets the server)"}  # koi set mcp NAME KEY=VALUE
 
 
 def _path(scope: str) -> list[str]:
@@ -49,10 +51,21 @@ def _leaves(path: list[str], value: Any):
         yield path, value
 
 
-def _write(scope: str, pname: str | None, path: list[str], value: Any = None, delete: bool = False,
-           drop: tuple[str, ...] = ()) -> None:
-    """Set (mapping values key by key) or delete one key in the scope's file (comments kept; `drop` = child keys
-    to delete), check the whole file loads, then write it."""
+def _gone(old: dict, new: dict) -> list[tuple[str, ...]]:
+    """The keys of `old`, at any depth, that `new` no longer has."""
+    out: list[tuple[str, ...]] = []
+    for k, v in old.items():
+        if k not in new:
+            out.append((str(k),))
+        elif isinstance(v, dict) and isinstance(new[k], dict):
+            out += [(str(k), *rest) for rest in _gone(v, new[k])]
+    return out
+
+
+def save(scope: str, pname: str | None, path: list[str], value: Any = None, delete: bool = False,
+         drop: Iterable[tuple[str, ...]] = ()) -> None:
+    """Set (mapping values key by key) or delete one key in the scope's file (comments kept; `drop` = paths below it
+    to delete), check the whole file loads, then write it. ValueError: nothing was written."""
     old = settings._read(scope, pname)
     new = old
     if delete:
@@ -60,18 +73,23 @@ def _write(scope: str, pname: str | None, path: list[str], value: Any = None, de
         new = settings._prune_empty(new, path[:-1])
     else:
         for k in drop:
-            new = yamledit.delete_key(new, [*path, k])
+            new = yamledit.delete_key(new, [*path, *k])
         for p, v in _leaves(path, value):
             new = yamledit.set_value(new, p, v)
     if new == old:
         return
-    try:
-        settings.check_text(scope, pname, new)
-    except ValueError as e:
-        raise cli_scope.fail(str(e))
+    settings.check_text(scope, pname, new)
     from koi.commands import config_cmd
 
     config_cmd._changed(settings.write_file(scope, pname, new), None, scope)
+
+
+def _write(scope: str, pname: str | None, path: list[str], value: Any = None, **how) -> None:
+    """`save` for a command: what is wrong ends it."""
+    try:
+        save(scope, pname, path, value, **how)
+    except ValueError as e:
+        raise cli_scope.fail(str(e))
 
 
 def _secret_files(scope: str, pname: str | None) -> tuple[str, str | None]:
@@ -144,15 +162,12 @@ def _kv(items: list[str] | None, what: str) -> dict[str, str]:
     return out
 
 
-def _need_name(args, action: str) -> str:
-    names = list(args.names)
-    if not names:
-        if prompt.interactive(args):
-            return prompt.ask("Server name")
-        raise cli_scope.fail(f"koi mcp {action}: missing NAME (the server's name; see `koi get mcp`)")
-    if len(names) > 1:
-        raise cli_scope.fail(f"koi mcp {action} takes one NAME (got {len(names)})")
-    return names[0]
+def _need_name(args) -> str:
+    if args.name:
+        return args.name
+    if prompt.interactive(args):
+        return prompt.ask("Server name")
+    raise cli_scope.fail(f"koi {args.cmd} mcp: missing NAME (the server's name; see `koi get mcp`)")
 
 
 def _definition_from_args(args, base: dict | None) -> dict:
@@ -197,12 +212,30 @@ def _validated(name: str, d: dict) -> dict:
     return d
 
 
-# ------------------------------------------------------------------ subcommands
-def cmd_add(args) -> int:
+def no_server(name: str, pname: str | None) -> SystemExit:
+    return cli_scope.fail(f"no server {name!r} at this level (see `koi get mcp`" + ("" if pname else "; use -p NAME for a project's") + ")")
+
+
+def merged(name: str, d: dict, pname: str | None) -> dict:
+    """A definition as the loader reads it: a project's entry may change only a part of the machine-wide one."""
+    return config_mod.deep_merge(_own("global_default", None).get(name) or {}, d) if pname else d
+
+
+# ------------------------------------------------------------------ the verbs
+def create_mcp(args) -> int:
+    if args.do_import:
+        from koi import mcp_import_cli  # it imports this module
+
+        return mcp_import_cli.import_mcp(args)
+    if args.from_file or args.store_secrets:
+        cli._SUBS["create mcp"].error("--from and --store-secrets belong to --import")
+    if len(args.names) > 1:
+        raise cli_scope.fail(f"koi create mcp takes one NAME (got {len(args.names)})")
+    args.name = next(iter(args.names), None)
     scope, pname = cli_scope.scope(args)
-    name = _need_name(args, "add")
+    name = _need_name(args)
     if name in _own(scope, pname):
-        raise cli_scope.fail(f"server {name!r} already exists here (use `koi mcp edit {name}`)")
+        raise cli_scope.fail(f"server {name!r} already exists here (use `koi set mcp {name}`)")
     if prompt.interactive(args) and not (args.command or args.url):
         args.transport = args.transport or ["stdio", "http", "sse"][prompt.choose(
             "Transport?", ["stdio (a command)", "http (a url)", "sse (a url)"], default=0)]
@@ -211,7 +244,7 @@ def cmd_add(args) -> int:
         else:
             args.url = prompt.ask("URL")
     if not (args.command or args.url):
-        raise cli_scope.fail(f"koi mcp add {name}: missing --command CMD (stdio) or --url URL (http/sse)")
+        raise cli_scope.fail(f"koi create mcp {name}: missing --command CMD (stdio) or --url URL (http/sse)")
     d = _validated(name, _definition_from_args(args, None))
     _write(scope, pname, [*_path(scope), name], d)
     _store_secrets(args, scope, pname, _secret_vars(d))
@@ -219,19 +252,27 @@ def cmd_add(args) -> int:
     return 0
 
 
-def cmd_edit(args) -> int:
+def set_mcp(args) -> int:
     scope, pname = cli_scope.scope(args)
-    name = _need_name(args, "edit")
+    name = _need_name(args)
+    usage = cli._SUBS["set mcp"].error
+    enabled = pairs.parse(args.pairs, SET_KEYS, usage).get("enabled")
+    if enabled not in (None, "true", "false"):
+        usage("enabled is true or false")
     own = _own(scope, pname)
+    base = own.get(name) or {}
+    d = _definition_from_args(args, base)
+    if d == base and not args.secret_from_env and enabled:
+        return _set_enabled(scope, pname, name, enabled == "true")
     if name not in own:
-        raise cli_scope.fail(f"no server {name!r} at this level (see `koi get mcp`" + ("" if pname else "; use -p NAME for a project's")
-                    + ")")
-    d = _definition_from_args(args, own[name])
-    if d == own[name] and not args.secret_from_env:
-        print("unchanged (nothing to change: pass --command, --url, --arg, --env, ... )")
+        raise no_server(name, pname)
+    if enabled:
+        d["enabled"] = enabled == "true"
+    if d == base and not args.secret_from_env:
+        print("unchanged (nothing to change: pass enabled=true|false, --command, --url, --arg, --env, ... )")
         return 0
-    _validated(name, d)
-    _write(scope, pname, [*_path(scope), name], d, drop=tuple(k for k in own[name] if k not in d))
+    _validated(name, merged(name, d, pname))
+    _write(scope, pname, [*_path(scope), name], d, drop=_gone(base, d))
     _store_secrets(args, scope, pname, _secret_vars(d) if (args.secret_env or args.secret_header
                                                            or args.secret_from_env) else [])
     mcp_health_cli.after_change(args, name, pname)
@@ -243,11 +284,11 @@ def _users(name: str, pname: str) -> list[str]:
     return [st.id for st in wf.stages if name in [u.server for u in mcp_mod.parse_uses(st.id, st.mcp)]]
 
 
-def cmd_remove(args) -> int:
+def delete_mcp(args) -> int:
     scope, pname = cli_scope.scope(args)
-    name = _need_name(args, "remove")
+    name = _need_name(args)
     if name not in _own(scope, pname):
-        raise cli_scope.fail(f"no server {name!r} at this level (see `koi get mcp`)")
+        raise no_server(name, pname)
     projs = [pname] if pname else config_mod.projects()
     for p in projs:
         if pname is None and name in _own("project", p):
@@ -255,48 +296,23 @@ def cmd_remove(args) -> int:
         used = _users(name, p)
         if used:
             raise cli_scope.fail(f"{name} is assigned to stage(s) {', '.join(used)} of project {p}; unassign first "
-                        f"(`koi mcp assign STAGE ... -p {p}` without {name})")
+                        f"(`koi set workflow --stage STAGE mcp=... -p {p}` without {name})")
+    if args.dry_run:
+        print(f"would remove {name} ({f'project {pname}' if pname else 'machine-wide'}); no stage uses it")
+        return 0
     _write(scope, pname, [*_path(scope), name], delete=True)
     print(f"removed {name}. Secret values in the .env files are left as they are.")
     return 0
 
 
-def _set_enabled(args, on: bool) -> int:
-    scope, pname = cli_scope.scope(args)
-    name = _need_name(args, "enable" if on else "disable")
-    own = _own(scope, pname)
-    if name not in own:
-        if pname and name in _own("global_default", None):  # override only the flag for this project
-            _write(scope, pname, [*_path(scope), name, "enabled"], on)
-            return 0
+def _set_enabled(scope: str, pname: str | None, name: str, on: bool) -> int:
+    """Only the flag. A project may set it for a machine-wide server too: that entry then holds nothing else."""
+    if name not in _own(scope, pname) and not (pname and name in _own("global_default", None)):
         raise cli_scope.fail(f"no server {name!r} (see `koi get mcp`)")
     _write(scope, pname, [*_path(scope), name, "enabled"], on)
     return 0
 
 
-def cmd_enable(args) -> int:
-    return _set_enabled(args, True)
-
-
-def cmd_disable(args) -> int:
-    return _set_enabled(args, False)
-
-
 def _workflow(pname: str):
     present, raw = settings.read_path("project", pname, ["workflow"])
     return w.parse_workflow(raw if present else None), (raw if present else None)
-
-
-def run(args) -> int:
-    if args.action is None:
-        from koi import cli
-
-        short = {"remove": "rm"}
-        cli._missing(getattr(args, "cmd", None) or "mcp", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
-    if args.action == "test":
-        return mcp_health_cli.cmd_test(args)
-    if args.action in ("assign", "import"):
-        from koi import mcp_assign_cli, mcp_import_cli  # they import this module
-
-        return (mcp_assign_cli.cmd_assign if args.action == "assign" else mcp_import_cli.cmd_import)(args)
-    return globals()[f"cmd_{args.action}"](args)

@@ -6,7 +6,7 @@ import sys
 
 from koi import cli, drop_ops, dropped, gates, ops, prompt
 from koi.board import KINDS, Board, Ticket
-from koi.commands import drop_cmd, tickets
+from koi.commands import drop_cmd, pairs, tickets
 
 # key: what it takes, for the help and the usage errors
 KEYS = {"priority": "1 (most urgent) to 5, only while the ticket is backlog or planned", "kind": ", ".join(KINDS),
@@ -32,17 +32,8 @@ def _usage(message: str) -> None:
 
 
 def _pairs(words: list[str]) -> dict[str, str]:
-    """KEY=VALUE words as a dict; a usage error for a wrong key, a key given twice or a value it cannot have."""
-    out: dict[str, str] = {}
-    for word in words:
-        key, eq, value = word.partition("=")
-        if not eq or key not in KEYS:
-            _usage(f"{word!r} is not KEY=VALUE with one of these keys: {', '.join(KEYS)}")
-        if key in out:
-            _usage(f"{key} is given twice")
-        out[key] = " ".join(value.split())
-        if not out[key]:
-            _usage(f"{key} must not be empty")
+    """KEY=VALUE words as a dict; a usage error for a wrong key or a value it cannot have."""
+    out = pairs.parse(words, KEYS, _usage)
     if "priority" in out and out["priority"] not in map(str, ops.PRIORITIES):
         _usage("priority takes a number from 1 (most urgent) to 5")
     if "kind" in out and out["kind"] not in KINDS:

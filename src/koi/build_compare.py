@@ -12,7 +12,7 @@ from koi.engine_parts.common import INFRA_OUTCOMES
 
 DAYS = 30  # the period of a tool without an `explore:` run
 HINT_BELOW = 20  # merged tickets in the smaller group: fewer are only a first hint
-COMMAND = "koi config set models.routing.builder.medium medium"
+COMMAND = "koi set config models.routing.builder.medium medium"
 _ROLES = ("builder", "programmer")  # old runs: a role koi had until T-556
 
 

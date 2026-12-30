@@ -47,7 +47,7 @@ def test_held_by_a_ticket_and_by_same_files(proj, say):  # noqa: F811
     hold(proj[2], b.id, "same_files", f"touches app.py like {a.id}", holders=[a.id])
     out = say(b.id)
     assert f"Touches app.py like {a.id}." in out and "setting  limits.max_same_file (" in out
-    assert "change   koi config set limits.max_same_file VALUE" in out
+    assert "change   koi set config limits.max_same_file VALUE" in out
 
 
 def test_held_by_a_person_shows_the_whole_question(proj, say):  # noqa: F811

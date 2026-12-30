@@ -9,7 +9,7 @@ from koi.store import Store
 
 
 def _missing(cfg, problem: dict) -> str:
-    set_key = f"koi config set GITHUB_TOKEN -p {cfg.name}"
+    set_key = f"koi set config GITHUB_TOKEN -p {cfg.name}"
     if problem.get("key"):
         return ("koi cannot read them: the project's GITHUB_TOKEN has no right to. Give it `Actions: read` (and "
                 f"`Checks: read` for the names of failed tests) for this repository, or a new one: `{set_key}`")

@@ -1,13 +1,10 @@
-"""Command handlers: koi role, koi get roles and koi describe role."""
+"""Command handlers of the thing `role`: koi get, describe, set, edit and delete role."""
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
 from pathlib import Path
-from koi import cli, config as config_mod, paths, textfmt
-from koi.commands import config_cmd
-from koi.commands import from_file
+from koi import cli, config as config_mod, paths, prompt, textfmt
+from koi.commands import config_cmd, editor, from_file, pairs
 from koi.things import output
 
 
@@ -16,8 +13,6 @@ def _role_file(args) -> tuple[str, Path]:
     from koi import prompts
 
     name = config_cmd._project_name(args)
-    if not args.name:
-        cli._missing("role", "NAME")
     try:
         role = prompts.check_role_name(args.name)
     except ValueError as e:
@@ -96,11 +91,26 @@ def _difference(role: str, path: Path, builtin: str | None) -> str:
     return text.rstrip("\n") or f"{role}: the override is the same as the built-in"
 
 
-def _role_set(role: str, path: Path, builtin: str | None, source: str | None) -> int:
+KEYS = {"skills": "A,B: the skills its runs get instead of the list it has (empty: no list), machine-wide or with -p NAME for one project"}
+
+
+def set_role(args) -> int:
+    """`koi set role NAME --from FILE`, `--default` or `skills=A,B`."""
+    usage = cli._SUBS["set role"].error
+    new = pairs.parse(args.pairs, KEYS, usage, may_be_empty=KEYS)
+    if (args.from_file is not None) + args.default + bool(new) != 1:
+        usage("say one thing to change: --from FILE (- = standard input), --default, or skills=A,B")
+    if new:
+        from koi import skills_cli
+
+        return skills_cli.set_role_skills(args, args.name, pairs.names(new["skills"]))
+    role, path = _role_file(args)
+    return _to_builtin(role, path) if args.default else _save(role, path, args.from_file)
+
+
+def _save(role: str, path: Path, source: str) -> int:
     from koi import prompts
 
-    if not source:
-        cli._missing("role", "--from FILE (- = standard input)")
     try:
         text = prompts.check_role_text(from_file.read_text(source))
     except ValueError as e:
@@ -108,44 +118,64 @@ def _role_set(role: str, path: Path, builtin: str | None, source: str | None) ->
         return 1
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
-    print(f"saved {role} to {path} ({'replaces the built-in' if builtin is not None else 'a custom role'}; "
+    print(f"saved {role} to {path} ({'replaces the built-in' if prompts.builtin_text(role) is not None else 'a custom role'}; "
           "used from its next run)")
     return 0
 
 
-def cmd_role(args) -> int:
-    import shlex
-
+def _to_builtin(role: str, path: Path) -> int:
     from koi import prompts
 
-    if args.from_file and args.action != "set":
-        cli._SUBS["role"].error("--from goes with set: koi role set NAME --from FILE")
-    role, path = _role_file(args)
     builtin = prompts.builtin_text(role)
-    if args.action == "set":
-        return _role_set(role, path, builtin, args.from_file)
-    if args.action == "edit":
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(builtin or "")
-            print(f"{'copied the built-in' if builtin is not None else 'new custom role'} {role} to {path}")
-        editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
-        rc = subprocess.call([*editor, str(path)])
-        if rc != 0:
-            print(f"koi: the editor exited with {rc}", file=sys.stderr)
-            return rc
-        if not path.read_text().strip():
-            print(f"koi: {role} is empty: agents of this role get no instructions (edit it again or `koi role reset {role}`)",
-                  file=sys.stderr)
-        return 0
     if not path.exists():
         if _in_use(role, path, builtin) is None:
             return 1
         print(_no_override(role))
         return 0
-    if builtin is None and not args.yes:
-        print(f"koi: {role} is a custom role with no built-in: resetting deletes it; add --yes to do it", file=sys.stderr)
+    if builtin is None:
+        print(f"koi: {role} is a custom role with no built-in; to delete it: koi delete role {role}", file=sys.stderr)
         return 1
     path.unlink()
-    print(f"reset {role}: {path} deleted, " + ("the built-in is used again" if builtin is not None else "the role is gone"))
+    print(f"reset {role}: {path} deleted, the built-in is used again")
+    return 0
+
+
+def edit_role(args) -> int:
+    from koi import prompts
+
+    role, path = _role_file(args)
+    builtin = prompts.builtin_text(role)
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(builtin or "")
+        print(f"{'copied the built-in' if builtin is not None else 'new custom role'} {role} to {path}")
+    rc = editor.run(path)
+    if rc != 0:
+        print(f"koi: the editor exited with {rc}", file=sys.stderr)
+        return rc
+    if not path.read_text().strip():
+        undo = f"koi delete role {role}" if builtin is None else f"koi set role {role} --default"
+        print(f"koi: {role} is empty: agents of this role get no instructions (edit it again or `{undo}`)", file=sys.stderr)
+    return 0
+
+
+def delete_role(args) -> int:
+    """Delete a custom role; a built-in one can only go back to its own text."""
+    from koi import prompts
+
+    role, path = _role_file(args)
+    if prompts.builtin_text(role) is not None:
+        print(f"koi: {role} is built in and stays; to use its built-in prompt again: koi set role {role} --default", file=sys.stderr)
+        return 1
+    if _in_use(role, path, None) is None:
+        return 1
+    if not args.yes:
+        if not prompt.interactive(args):
+            print(f"koi: {role} is a custom role with no built-in: its text is lost; add -y to delete it", file=sys.stderr)
+            return 1
+        if not prompt.confirm(f"Delete the custom role {role}? Its text is lost ({path})", False):
+            print("nothing was changed")
+            return 1
+    path.unlink()
+    print(f"deleted {role}: {path} is gone")
     return 0

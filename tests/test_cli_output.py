@@ -108,7 +108,7 @@ def test_kv_when_and_human():
     assert textfmt.plain("a \u2192 b \u2026 c \u2014 d") == "a -> b ... c - d"
 
 
-LONG = [("T-1001", "codes and checks of a long note " * 4, "1,234,567", "koi config set billing.pace " * 3, "a title " * 20),
+LONG = [("T-1001", "codes and checks of a long note " * 4, "1,234,567", "koi set config billing.pace " * 3, "a title " * 20),
         ("T-22", "short", "$10.50", "waits for T-461, T-4620 and T-46300 " * 3, "Ends with T-12345 " * 9)]
 
 

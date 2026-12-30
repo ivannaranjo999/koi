@@ -141,7 +141,7 @@ def check_setting(a: dict) -> tuple[str, Any]:
     scope, name = st.get("scope") or "", st.get("name") or None
     s = settings.find(st["key"])
     if s.secret:
-        raise ValueError(f"{s.key} is a secret: set it yourself with `koi config set`")
+        raise ValueError(f"{s.key} is a secret: set it yourself with `koi set config`")
     if s.key in settings_sections.OWNER_ONLY:
         raise ValueError(settings_sections.OWNER_ONLY[s.key].REFUSAL)
     settings._check_scope(s, scope)

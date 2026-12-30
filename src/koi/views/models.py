@@ -25,7 +25,7 @@ def _table(heads: list[str], short: list[str], rows: list[tuple], ids: int, righ
 
 def _suggestions(rep: dict) -> str:
     return section("Suggested effort changes", "\n".join(
-        f"{textwrap.fill(s['reason'], textfmt.width())}\n  koi config set {s['key']} {s['value']}" for s in rep["suggestions"]))
+        f"{textwrap.fill(s['reason'], textfmt.width())}\n  koi set config {s['key']} {s['value']}" for s in rep["suggestions"]))
 
 
 def _why(reason: str) -> str:

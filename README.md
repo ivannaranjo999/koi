@@ -36,13 +36,13 @@ First give koi the AI you use; you need only one of them:
 | **Codex** | run `codex login`, or add `OPENAI_API_KEY=...` to `~/.koi/config/secrets.env` |
 | **GitHub Copilot** | add `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`: a fine-grained GitHub token with the permission "Copilot Requests" ([details](docs/executors.md#copilot-specifics)) |
 | **Gemini** | add `GEMINI_API_KEY=...` to `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google ([details](docs/executors.md#gemini-specifics)) |
-| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi config set local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
+| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi set config local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
 
 Then, whichever you chose:
 
 ```sh
 koi system tool                   # shows your choice and its login step; `koi system tool codex` changes it
-koi project new habit-tracker --idea "A web app to track daily habits with streaks"
+koi create project habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777
@@ -60,7 +60,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 - **The builder is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits ([when an agent asks you](docs/workflow.md#when-an-agent-asks-you)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once the review and the tests of the merged code pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the builder) and releases are tagged for you ([merging](docs/merging.md)).
-- **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi config set architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
+- **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi set config architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
 - **No AI in the coordinator.** Plain code does the scheduling, git work and budgets.
 
 ## Documentation
@@ -78,7 +78,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
 - [Commands](docs/cli.md)
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
-- [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
+- [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi set config`
 - [Where koi keeps things](docs/storage.md)
 - [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
 

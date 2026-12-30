@@ -43,8 +43,8 @@ def own(repo, monkeypatch, named):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     projects.init_project(repo, "demo", work_branch=None)
     for name, text in ROLES.items():
-        _pipe(monkeypatch, "role", "set", named(name), "--from", "-", text=text)
-    _pipe(monkeypatch, "workflow", "set", "--from", "-", text=named(STAGES))
+        _pipe(monkeypatch, "set", "role", named(name), "--from", "-", text=text)
+    _pipe(monkeypatch, "set", "workflow", "--from", "-", text=named(STAGES))
     cfg = config_mod.load("demo", with_secrets=False)
     cfg.git.push = cfg.sweep.enabled = cfg.jobs.enabled = False
     return cfg

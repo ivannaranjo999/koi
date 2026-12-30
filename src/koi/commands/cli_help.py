@@ -1,13 +1,9 @@
-"""koi's help layout: the grouped command list (`koi -h`) and the verb aliases (remove -> rm) every noun
-group accepts."""
+"""koi's help layout: the grouped command list (`koi -h`)."""
 from __future__ import annotations
 
 import argparse
 
 from koi.things import table
-
-# Verb aliases accepted by every noun group: the long word -> the verb help shows.
-VERB_ALIASES = {"remove": "rm", "delete": "rm"}
 
 # The commands `koi -h` shows, in order, per section (name, one line); `sections` adds the verbs of the table.
 SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
@@ -25,19 +21,11 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("answer", "Answer an agent, or say what to change"),
     ]),
     ("Management commands", [
-        ("project", "Projects: new, add"),
-        ("config", "Settings: set, unset, edit"),
-        ("workflow", "The pipeline stages: set, edit, preset"),
-        ("role", "Agent prompts: set, edit, reset"),
-        ("rule", "House rules every change must follow: add, edit, rm"),
-        ("mcp", "MCP servers: add, edit, rm, enable, disable, assign, import, test"),
-        ("skill", "Skills: add, rm, assign"),
         ("job", "Run a routine, a deploy or a data fetch now: run"),
-        ("dash", "The dashboard and phone access: pair, revoke"),
+        ("dash", "The dashboard, also on your phone (--lan)"),
     ]),
     ("System", [
         ("init", "Set up koi for a git repository"),
-        ("release", "Release the work branch now"),
         ("doctor", "Check the setup and say what to fix"),
         ("update", "Update koi"),
         ("system", "service, image, tool, brain, ci-check, uninstall"),
@@ -54,36 +42,6 @@ def sections() -> list[tuple[str, list[tuple[str, str]]]]:
 def command_names() -> list[str]:
     """The commands help shows (not the internal `smoke`)."""
     return [name for _, rows in sections() for name, _ in rows]
-
-
-class _Choices(tuple):
-    """Choices that help lists (the current verbs) plus hidden aliases that are still accepted."""
-
-    def __new__(cls, shown, hidden=()):
-        obj = super().__new__(cls, shown)
-        obj.hidden = frozenset(hidden)
-        return obj
-
-    def __contains__(self, item) -> bool:
-        return tuple.__contains__(self, item) or item in self.hidden
-
-
-def _verbs(shown: list[str], handler_names: dict[str, str] | None = None) -> _Choices:
-    """`shown` verbs plus their long aliases (remove, delete) when the short one is shown."""
-    hidden = [k for k, v in VERB_ALIASES.items() if v in shown]
-    hidden += [v for v in (handler_names or {}).values() if v not in shown]
-    return _Choices(shown, hidden)
-
-
-def _with_verbs(fn, to_handler: dict[str, str], field: str = "action"):
-    """Wrap a handler written for long verbs (remove): map the verb the user typed to the handler's."""
-    def run(args):
-        v = getattr(args, field, None)
-        v = VERB_ALIASES.get(v, v)
-        setattr(args, field, to_handler.get(v, v))
-        return fn(args)
-    run.__wrapped__ = fn
-    return run
 
 
 def top_help() -> str:

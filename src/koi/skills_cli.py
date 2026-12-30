@@ -1,8 +1,8 @@
-"""`koi skill` (add, remove, assign), `koi get skills` and `koi describe skill`: skills from the terminal.
+"""`koi get skills`, `koi describe skill`, `koi delete skill` and `koi set role ROLE skills=A,B`: skills from the terminal.
 
 Works on the user skills folder (`config/skills/`, see `paths.skills_dir`) and on the `skills.roles` setting
 (machine-wide under `defaults:` in koi.yaml, or per project with -p NAME). Edits go through koi.yamledit so
-comments survive and the file is checked by the config loader before it is written. `add` is in
+comments survive and the file is checked by the config loader before it is written. `koi create skill` is in
 `koi.skills_add`; who gets a skill and how many runs opened it comes from `koi.skill_users`.
 """
 from __future__ import annotations
@@ -11,10 +11,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from koi import cli_scope, config as config_mod, paths, prompts, settings, skill_users, skills as sk, skills_add, textfmt, ui_work, workflow as w, yamledit
+from koi import cli_scope, config as config_mod, paths, prompts, settings, skill_users, skills as sk, textfmt, ui_work, workflow as w, yamledit
 from koi.things import output
-
-ACTIONS = ("add", "remove", "assign")
 
 
 def _roles_path(scope: str) -> list[str]:
@@ -59,7 +57,7 @@ def get_skills(args) -> int:
         output.show(args.output, rows[0] if args.name else rows, ident=lambda r: r["name"])
         return 0
     if not rows:
-        return textfmt.empty("No skills (add one with koi skill add PATH or a GitHub address).")
+        return textfmt.empty("No skills (add one with koi create skill PATH or a GitHub address).")
     print(textfmt.table(["NAME", "FROM", "USED BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"],
                         [(r["name"], _from(r), skill_users.words(_used_by(r)), *_counts(r),
                           textfmt.human(r["approx_tokens"]), textfmt.human(r["folder_bytes"], "B"),
@@ -170,10 +168,8 @@ def _references(name: str) -> list[str]:
     return out
 
 
-def cmd_remove(args) -> int:
-    if len(args.names) != 1:
-        raise cli_scope.fail("koi skill rm NAME: give one user skill's name (see `koi get skills`)")
-    name = args.names[0]
+def delete_skill(args) -> int:
+    name = args.name
     if not sk.NAME_RE.match(name):
         raise cli_scope.fail(f"skill name {name!r} must match [a-z0-9-]+")
     target = paths.skills_dir() / name
@@ -184,26 +180,23 @@ def cmd_remove(args) -> int:
     refs = _references(name)
     if refs:
         raise cli_scope.fail(f"{name!r} is still used by {'; '.join(refs)}; unassign it there first "
-                    f"(`koi skill assign ROLE ...` without it, or `koi workflow edit`). Nothing was removed.")
+                    f"(`koi set role ROLE skills=...` without it, or `koi edit workflow`). Nothing was removed.")
+    after = "; koi's built-in one takes its place" if name == ui_work.GUIDE else ""
+    if args.dry_run:
+        print(f"would remove user skill {name} ({len(sk.files(target))} files in {target}){after}; no role or stage uses it")
+        return 0
     shutil.rmtree(target)
-    print(f"removed user skill {name}" + ("; koi's built-in one takes its place" if name == ui_work.GUIDE else ""))
+    print(f"removed user skill {name}{after}")
     return 0
 
 
-def cmd_assign(args) -> int:
+def set_role_skills(args, role: str, wanted: list[str]) -> int:
+    """Set the list of skills a role gets, machine-wide or with -p NAME for one project; an empty list removes it."""
     scope, pname = cli_scope.scope(args)
-    names = list(args.names)
-    if not names:
-        raise cli_scope.fail("koi skill assign ROLE [NAME ...] [-p NAME] [--clear]: missing ROLE")
-    role, wanted = names[0], list(dict.fromkeys(names[1:]))
     try:
         prompts.check_role_name(role)
     except ValueError as e:
         raise cli_scope.fail(str(e))
-    if args.clear and wanted:
-        raise cli_scope.fail("koi skill assign --clear takes only ROLE (it removes the role's list)")
-    if not args.clear and not wanted:
-        raise cli_scope.fail(f"koi skill assign {role}: give skill names (see `koi get skills`), or --clear to remove the list")
     if ui_work.GUIDE in wanted and ui_work.GUIDE not in sk.discover():
         raise cli_scope.fail(ui_work.BUILT_IN)
     errs = sk.check_names(f"skills.roles.{role}", wanted) if wanted else []
@@ -215,7 +208,7 @@ def cmd_assign(args) -> int:
     except ValueError as e:
         raise cli_scope.fail(str(e))
     path = _roles_path(scope)
-    if args.clear:
+    if not wanted:
         if role not in roles:
             print("unchanged (no skills set for that role here)")
             return 0
@@ -231,16 +224,7 @@ def cmd_assign(args) -> int:
         raise cli_scope.fail(str(e))
     from koi.commands import config_cmd
 
+    where = f"in project {pname}" if pname else "machine-wide (-p NAME: for one project)"
+    print(f"{role} gets {', '.join(wanted)}, {where}" if wanted else f"{role} has no skill list any more, {where}")
     config_cmd._changed(settings.write_file(scope, pname, new), settings.find("skills.roles"), scope)
     return 0
-
-
-def run(args) -> int:
-    if args.action is None:
-        from koi import cli
-
-        short = {"remove": "rm"}
-        cli._missing("skill", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
-    if args.action == "add":
-        return skills_add.cmd_add(args)
-    return globals()[f"cmd_{args.action}"](args)

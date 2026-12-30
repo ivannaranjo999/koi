@@ -109,4 +109,4 @@ def test_init_flags_not_asked_and_cancel(repo, monkeypatch):
 
 def test_non_tty_never_prompts(repo, monkeypatch):
     monkeypatch.setattr(builtins, "input", lambda p: pytest.fail("prompted"))
-    assert cli.main(["project", "add", str(repo)]) == 0
+    assert cli.main(["create", "project", "--repo", str(repo)]) == 0

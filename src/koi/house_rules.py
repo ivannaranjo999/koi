@@ -118,10 +118,10 @@ def add(cfg, name: str, text: str) -> None:
     name, text = check(name, text)
     lines = _lines(cfg)
     if _at(lines, name):
-        raise ValueError(f"the rule {name} exists already; change it with `koi rule edit {name} TEXT`")
+        raise ValueError(f"the rule {name} exists already; change it with `koi set rule {name} TEXT`")
     if len(_parse("\n".join(lines))[0]) >= MAX_RULES:
         raise ValueError(f"a project has at most {MAX_RULES} rules, because every agent run reads them all; "
-                         "remove one first (`koi rule rm NAME`)")
+                         "remove one first (`koi delete rule NAME`)")
     while lines and not lines[-1].strip():
         lines.pop()
     _write(cfg, [*lines, f"- {name}: {text}"])

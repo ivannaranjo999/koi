@@ -11,8 +11,8 @@ from koi import (
 _GLOBAL = {
     "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
                          {"min": 1, "nullable": True}),
-    "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
-    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they "
+    "projects_root": ("path", "general", "where `koi create project` creates repositories", {}),
+    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi create project` and the dashboard's forms propose, and take when they "
                          "do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool`",
                          {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
@@ -110,7 +110,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "work_branch": ("str", "git", "agents branch from here and auto-merge lands here (null: release_branch)",
                         {"nullable": True}),
         "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
-        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
+        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi create release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
         "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "
@@ -185,7 +185,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "NAMES, headers, secret_headers = header -> variable NAME, description, enabled, "
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
-                    "Edit with `koi config edit`", {}),
+                    "Edit with `koi edit config`", {}),
         "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
         "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
         "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
@@ -251,7 +251,7 @@ _SECRETS = {
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
 LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide settings a job reads each time it runs
-# settings whose commands run on the host with the owner's keys: only `koi config edit` writes them, never an agent's
+# settings whose commands run on the host with the owner's keys: only `koi edit config` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}
 PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", *OWNER_ONLY}  # never written machine-wide

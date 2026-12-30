@@ -1,4 +1,4 @@
-"""House rules (T-471): the file, `koi rule`, and the rules place of `koi get config`."""
+"""House rules (T-471): the file, `koi create|set|edit|delete rule`, and the rules place of `koi get config`."""
 import sys
 
 import pytest
@@ -82,7 +82,7 @@ def test_unreadable_files_never_raise_and_are_never_damaged(proj):
     path.mkdir()
     rules, problems = house_rules.load(proj)
     assert rules == [] and "cannot read" in problems[0]
-    assert koi("rule", "add", "new", "x") == 1
+    assert koi("create", "rule", "new", "x") == 1
 
 
 def test_violated_keeps_only_real_rule_names():
@@ -91,15 +91,15 @@ def test_violated_keeps_only_real_rule_names():
     assert house_rules.violated("a", rules) == house_rules.violated(None, rules) == house_rules.violated({"a": 1}, rules) == []
 
 
-# ------------------------------------------------------------------ koi rule
+# ------------------------------------------------------------------ commands
 def test_cli(proj, capsys):
     assert koi("get", "rules") == 0
     assert "no house rules yet" in capsys.readouterr().err
-    assert koi("rule", "add", "one-text", "One function", "builds it.") == 0
+    assert koi("create", "rule", "one-text", "One function", "builds it.") == 0
     assert "added the house rule one-text" in capsys.readouterr().out
-    assert koi("rule", "edit", "one-text", "Changed.") == 0
-    assert koi("rule", "add", "gone", "Soon.") == 0
-    assert koi("rule", "remove", "gone") == 0
+    assert koi("set", "rule", "one-text", "Changed.") == 0
+    assert koi("create", "rule", "gone", "Soon.") == 0
+    assert koi("delete", "rule", "gone") == 0
     capsys.readouterr()
     assert koi("get", "rules") == 0
     lines = capsys.readouterr().out.splitlines()
@@ -107,15 +107,33 @@ def test_cli(proj, capsys):
 
 
 def test_cli_errors(proj, capsys):
-    assert koi("rule", "add", "Bad", "x") == 1
+    assert koi("create", "rule", "Bad", "x") == 1
     assert "koi: bad rule name 'Bad'" in capsys.readouterr().err
-    assert koi("rule", "edit", "nope", "x") == koi("rule", "rm", "nope") == 1
+    assert koi("set", "rule", "nope", "x") == koi("delete", "rule", "nope") == 1
     assert "no rule 'nope'" in capsys.readouterr().err
-    assert koi("rule", "rm", "a", "b") == 2 and koi("get", "rule", "a") == 1
-    for argv in (["add"], ["add", "name"], ["edit", "name"], ["rm"]):
+    assert koi("get", "rule", "a") == 1
+    for verb, *argv in (["create"], ["create", "name"], ["set", "name"], ["delete"], ["delete", "a", "b"], ["edit"]):
         with pytest.raises(SystemExit) as e:
-            koi("rule", *argv)
+            koi(verb, "rule", *argv)
         assert e.value.code == 2
+
+
+def test_edit_opens_the_text_and_checks_it(proj, monkeypatch, tmp_path, capsys):
+    koi("create", "rule", "one-text", "One function builds it.")
+    script = tmp_path / "ed.sh"
+    monkeypatch.setenv("EDITOR", f"sh {script}")
+    monkeypatch.delenv("VISUAL", raising=False)
+    script.write_text('printf "Two lines\\nbecome one.\\n" > "$1"\n')
+    capsys.readouterr()
+    assert koi("edit", "rule", "one-text") == 0
+    assert "changed the house rule one-text" in capsys.readouterr().out
+    assert house_rules.load(proj)[0] == [("one-text", "Two lines become one.")]
+    script.write_text(': > "$1"\n')
+    assert koi("edit", "rule", "one-text") == 1 and "nothing was changed" in capsys.readouterr().err
+    script.write_text("true\n")
+    assert koi("edit", "rule", "one-text") == 0 and capsys.readouterr().out == "no changes\n"
+    assert koi("edit", "rule", "nope") == 1 and "no rule 'nope'" in capsys.readouterr().err
+    assert house_rules.load(proj)[0] == [("one-text", "Two lines become one.")]
 
 
 def test_ls_names_bad_lines_on_stderr(proj, capsys):
@@ -128,11 +146,11 @@ def test_ls_names_bad_lines_on_stderr(proj, capsys):
 
 def test_config_ls_shows_the_rules(proj, capsys):
     assert koi("get", "config", "--place", "rules") == 0
-    assert "koi rule add NAME TEXT" in capsys.readouterr().out
-    koi("rule", "add", "one-text", "One function builds it.")
+    assert "koi create rule NAME TEXT" in capsys.readouterr().out
+    koi("create", "rule", "one-text", "One function builds it.")
     capsys.readouterr()
     assert koi("get", "config", "--place", "rules") == 0
     out = capsys.readouterr().out
-    assert out.startswith("Rules: ") and "one-text  One function builds it." in out and "koi rule add" not in out
+    assert out.startswith("Rules: ") and "one-text  One function builds it." in out and "koi create rule" not in out
     assert koi("get", "config") == 0
     assert "one-text  One function builds it." in capsys.readouterr().out

@@ -118,8 +118,8 @@ def test_ls_names_projects_idle_roles_and_counts(repo, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     projects.init_project(repo, "demo")
     add("pond")
-    assert cli.main(["skill", "assign", "uiux", "pond"]) == 0
-    assert cli.main(["skill", "assign", "programmer", "pond", "-p", "demo"]) == 0
+    assert cli.main(["set", "role", "uiux", "skills=pond"]) == 0
+    assert cli.main(["set", "role", "programmer", "skills=pond", "-p", "demo"]) == 0
     store = Store(config_mod.load("demo").db_path)
     for run in (1, 2, 3):
         store.add_skill_runs(run, ["pond"])

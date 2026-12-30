@@ -41,6 +41,7 @@ class Entry:
     examples: tuple[str, ...] = ()  # whole commands, for the help and the tests
     args: Callable[[argparse.ArgumentParser], None] = lambda s: None
     in_kai: bool = True  # works inside kAI's container
+    instead: str = ""  # when it does not: what does the same there
 
     def run(self, args: argparse.Namespace) -> int:
         module, name = self.handler.split(":")
@@ -54,6 +55,7 @@ class Thing:
     help: str  # one line
     verbs: dict[str, Entry] = field(default_factory=dict)
     short: tuple[str, ...] = ()
+    cannot: dict[str, str] = field(default_factory=dict)  # verb people try -> one line that says why not and what helps
 
     @property
     def words(self) -> tuple[str, ...]:

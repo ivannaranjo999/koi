@@ -1,9 +1,11 @@
-"""Command handlers: koi rule and koi get rules (the project's house rules)."""
+"""Command handlers of the thing `rule` (the project's house rules): koi get, create, set, edit and delete rule."""
 from __future__ import annotations
 
 import sys
+from typing import Callable
 
 from koi import cli, house_rules, textfmt
+from koi.commands import editor
 from koi.things import output
 
 
@@ -36,30 +38,51 @@ def get_rules(args) -> int:
         output.show(args.output, rows[0] if args.name else rows, ident=lambda r: r["name"])
         return 0
     if not rules:
-        return textfmt.empty("no house rules yet (add one: koi rule add NAME TEXT)")
+        return textfmt.empty("no house rules yet (add one: koi create rule NAME TEXT)")
     print(_table(rules))
     return 0
 
 
-def cmd_rule(args) -> int:
-    if not args.name:
-        cli._missing("rule", "NAME")
-    if args.action != "remove" and not args.text:
-        cli._missing("rule", "TEXT")
-    if args.action == "remove" and args.text:
-        print("koi: too many arguments for `koi rule rm NAME`", file=sys.stderr)
-        return 2
-    cfg = cli._cfg(args)
+def _change(done: str, name: str, change: Callable[[], None]) -> int:
     try:
-        if args.action == "add":
-            house_rules.add(cfg, args.name, " ".join(args.text))
-        elif args.action == "edit":
-            house_rules.edit(cfg, args.name, " ".join(args.text))
-        else:
-            house_rules.remove(cfg, args.name)
+        change()
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
-    done = {"add": "added", "edit": "changed", "remove": "removed"}[args.action]
-    print(f"{done} the house rule {args.name}; it applies to the next agent runs")
+    print(_said(done, name))
     return 0
+
+
+def _said(done: str, name: str) -> str:
+    return f"{done} the house rule {name}; it applies to the next agent runs"
+
+
+def create_rule(args) -> int:
+    cfg = cli._cfg(args)
+    return _change("added", args.name, lambda: house_rules.add(cfg, args.name, " ".join(args.text)))
+
+
+def set_rule(args) -> int:
+    cfg = cli._cfg(args)
+    return _change("changed", args.name, lambda: house_rules.edit(cfg, args.name, " ".join(args.text)))
+
+
+def delete_rule(args) -> int:
+    cfg = cli._cfg(args)
+    return _change("removed", args.name, lambda: house_rules.remove(cfg, args.name))
+
+
+def edit_rule(args) -> int:
+    """The text of one rule in the editor; lines are joined, because a rule is one line."""
+    cfg = cli._cfg(args)
+    rule = next((r for r in _load(cfg) if r.name == args.name), None)
+    if rule is None:
+        print(f"koi: {house_rules.unknown(args.name)}", file=sys.stderr)
+        return 1
+
+    def save(text: str) -> int:
+        house_rules.edit(cfg, args.name, " ".join(text.split()))
+        print(_said("changed", args.name))
+        return 0
+
+    return editor.edit_text(args, f"{args.name}.txt", rule.text + "\n", save)

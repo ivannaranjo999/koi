@@ -1,4 +1,4 @@
-"""Command handlers: `koi get|describe` of usage, cost, models, digest and release, and koi release/brain/logs."""
+"""Command handlers: `koi get|describe` of usage, cost, models, digest and release, koi create release, and koi brain/logs."""
 from __future__ import annotations
 
 import dataclasses
@@ -184,7 +184,7 @@ def get_models(args) -> int:
     return 0
 
 
-def cmd_release(args) -> int:
+def create_release(args) -> int:
     from koi.engine import Engine
     from koi.notify import Notifier
     from koi.store import Store

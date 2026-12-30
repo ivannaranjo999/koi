@@ -16,7 +16,7 @@ PLACES: dict[str, tuple[str, str]] = {
 
 # shown when a place has no rows, so every place always appears
 EMPTY_NOTE = {
-    "rules": "house rules, no settings (koi get rules; add one: koi rule add NAME TEXT)",
+    "rules": "house rules, no settings (koi get rules; add one: koi create rule NAME TEXT)",
     "gates": "none shown (project settings: pass -p NAME)",
 }
 

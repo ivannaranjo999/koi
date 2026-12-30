@@ -50,7 +50,6 @@ def test_invalid_choice_explains_choices(capsys):
 
 
 @pytest.mark.parametrize("argv, line, more", [
-    (["project"], "  add  add an existing git repository: `koi project add PATH`", "koi project -h"),
     (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
      "koi system image -h"),
     (["get", "cost", "year"], "  month  since the 1st of this month (default)", "koi get cost -h"),
@@ -143,7 +142,7 @@ def test_every_choice_has_an_explanation():
             missing = [c for c in a.choices if not cli.choice_help(name, a.dest, c)]
             assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
             checked += 1
-    assert checked >= 5
+    assert checked >= 4
 
 
 def _state(paths_mod, gate):

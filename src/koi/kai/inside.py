@@ -10,25 +10,18 @@ import os
 import shlex
 
 from koi import paths
-from koi.commands.cli_help import VERB_ALIASES
 from koi.things import table
 
-# Work on ~/.koi (tickets, settings, history), or only read. Every verb of `workflow` and `role` does; only their
-# `edit` needs an editor (`_needs_editor`), and `workflow set` / `role set --from -` do the same without one.
-WORKS = frozenset("""status idea logs retry pause resume approve answer config workflow role rule skill
-    doctor smoke""".split())
+# Work on ~/.koi (tickets, settings, history), or only read.
+WORKS = frozenset("status idea logs retry pause resume approve answer doctor smoke".split())
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host. `system tool` looks for the
-# AI tools of the machine it runs on; in the container `koi config set new_project_tool NAME` does the rest.
-HOST = frozenset("""up down chat dash init release update
+# AI tools of the machine it runs on; in the container `koi set config new_project_tool NAME` does the rest.
+HOST = frozenset("""up down chat dash init update
     system service image tool brain ci-check uninstall""".split())
 # Groups where it depends on the verb: verb -> works here.
 MIXED: dict[str, dict[str, bool]] = {
-    "project": {"new": False, "add": False},
     "job": {"run": False},
-    "mcp": {"add": True, "edit": True, "rm": True, "enable": True, "disable": True, "assign": True,
-            "import": True, "test": False},  # test starts the server in the agent image
 }
-SECRET_FILES = ("secrets", "project-secrets")  # `koi config edit FILE`
 
 # What `_pid_alive` answers for a running koi. The real pid belongs to another namespace, where the same number
 # can be one of kAI's own processes. No process can have this one, so signalling it always fails.
@@ -50,13 +43,6 @@ def supervisor_pid() -> int | None:
         return None
 
 
-def _needs_editor(args) -> bool:
-    """These open $VISUAL/$EDITOR; the container has no editor of its own."""
-    if getattr(args, "action", None) != "edit" or os.environ.get("VISUAL") or os.environ.get("EDITOR"):
-        return False
-    return args.cmd in ("config", "role") or (args.cmd == "workflow" and not (args.stage or args.tool))
-
-
 def works_here(args) -> bool:
     """Whether the parsed command can run in the container. An unknown command cannot."""
     action = getattr(args, "action", None)
@@ -66,15 +52,17 @@ def works_here(args) -> bool:
         return True  # no thing: it lists the things
     if args.cmd in MIXED:
         # no verb: the command prints its own usage error
-        return action is None or MIXED[args.cmd].get(VERB_ALIASES.get(action, action), False)
-    if args.cmd == "config" and action == "edit" and args.key in SECRET_FILES:
-        return False
-    return args.cmd in WORKS and not _needs_editor(args)
+        return action is None or MIXED[args.cmd].get(action, False)
+    return args.cmd in WORKS
 
 
 def refusal(args, argv: list[str]) -> str | None:
     """Why this command cannot run here, or None."""
-    return None if works_here(args) else on_host(shlex.join(["koi", *argv]))
+    if works_here(args):
+        return None
+    thing = getattr(args, "thing", None)
+    instead = table.find(thing).verbs[args.cmd].instead if thing else ""
+    return on_host(shlex.join(["koi", *argv])) + (f"\nhere: {instead}" if instead else "")
 
 
 def on_host(command: str) -> str:
@@ -85,7 +73,7 @@ def check_secret(key: str, project: str | None = None) -> None:
     """Raise ValueError inside the container: a secret is never written there (nor its value repeated)."""
     if inside():
         where = f"-p {shlex.quote(project)} " if project else ""
-        raise ValueError(f"secrets are hidden from kAI; run this on your computer: koi {where}config set {key}")
+        raise ValueError(f"secrets are hidden from kAI; run this on your computer: koi {where}set config {key}")
 
 
 def secret_state(is_set: bool, missing: str = "not set") -> str:
