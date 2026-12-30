@@ -11,6 +11,8 @@ import re
 from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 
+from koi import textfile
+
 DOC_SUFFIXES = {".md", ".markdown", ".rst", ".adoc"}
 KEEP_MIN = 0.6  # a side that rewrote more of the text than this leaves is not merged by word
 INSERT_WORDS = 3  # shorter insertions at the same spot are rival wordings, not two additions
@@ -79,7 +81,7 @@ def _both_lines(ours: list[str], theirs: list[str], end: str = "\n") -> list[str
         return None
     if any(sum(bool(_FENCE.match(x)) for x in side) % 2 for side in (ours, theirs)):
         return None
-    if ours and not ours[-1].endswith("\n"):  # the file had no newline at its end
+    if ours and not ours[-1].endswith(("\n", "\r")):  # the file had no newline at its end
         ours = [*ours[:-1], ours[-1] + end]
     return ours + theirs
 
@@ -121,11 +123,12 @@ def _merge(base: list[str], ours: list[Edit], theirs: list[Edit], both, conflict
 def merge(base: str, ours: str, theirs: str) -> str | None:
     """The text with both sides' changes, or None when they need judgement. Text inside code blocks that both
     sides changed at the same place always does."""
-    b, o, t = (x.splitlines(keepends=True) for x in (base, ours, theirs))
+    b, o, t = (textfile.lines(x) for x in (base, ours, theirs))
     eo, et = _edits(b, o), _edits(b, t)
     for start, _end, a, c in _groups(eo, et):
         if a and c and a != c and sum(bool(_FENCE.match(x)) for x in b[:start]) % 2:
             return None
-    end = "\r\n" if b and b[0].endswith("\r\n") else "\n"
-    merged = _merge(b, eo, et, lambda x, y: _both_lines(x, y, end), lambda x, y, z: _merge_words("".join(x), "".join(y), "".join(z)))
+    end = (b[0][len(b[0].rstrip("\r\n")):] if b else "") or "\n"
+    merged = _merge(b, eo, et, lambda x, y: _both_lines(x, y, end),
+                    lambda x, y, z: _merge_words("".join(x), "".join(y), "".join(z)))
     return None if merged is None else "".join(merged)

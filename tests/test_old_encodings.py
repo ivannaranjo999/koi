@@ -101,6 +101,14 @@ def test_docs_rule_keeps_every_byte(repo, tmp_path, char):
     assert data == top + b"ours adds " + char + b" one line\r\n" + b"theirs has another " + char + b"\r\n"
 
 
+def test_docs_rule_splits_lines_at_newlines_only(repo, tmp_path):
+    dots = b"\x85"  # … in Windows-1252; Python's str.splitlines ends a line there
+    top = b"# Wait" + dots + b"\r\n"
+    res, data = merge_doc(repo, tmp_path, top, top + b"ours adds" + dots + b" one line", top + b"theirs has another\r\n")
+    assert res.remaining == []
+    assert data == top + b"ours adds" + dots + b" one line\r\ntheirs has another\r\n"
+
+
 def test_docs_rule_leaves_two_encodings_to_the_resolver(repo, tmp_path):
     top = b"# Guide\r\n"
     res, _ = merge_doc(repo, tmp_path, top, top + b"ours adds caf" + E + b"\r\n", top + b"theirs has caf\xc3\xa9 too\r\n")
@@ -150,6 +158,14 @@ def test_release_keeps_an_old_changelog(cfg):
     data = blob(cfg.repo, "main", "CHANGELOG.md")
     assert data.startswith(b"# Changes\r\n\r\n## Unreleased\r\n\r\n## v0.1.1 (")
     assert data.endswith(b")\r\n\r\n- fix " + E + b"\r\n\r\n" + old)
+
+
+def test_changelog_repair_splits_lines_at_newlines_only():
+    entry = "- wait\x85 more\x0cfeed"  # … in Windows-1252 read as Latin-1, and a form feed
+    text = f"# Changes\n\n## Unreleased\n\n- new\n\n## v0.1.0 (2001-01-01)\n\n{entry}\n"
+    assert release.repair_changelog(text, text.replace("- new\n\n", "")) == (text, [])
+    late, moved = release.repair_changelog(text, text.replace(f"{entry}\n", ""))
+    assert moved == [entry] and f"\n{entry}\n" in late
 
 
 @pytest.mark.parametrize("old, change, new", [

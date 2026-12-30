@@ -2,8 +2,17 @@
 than UTF-8 and other line endings than LF, and koi must hand every such byte back."""
 from __future__ import annotations
 
+import re
 from collections import Counter
 from pathlib import Path
+
+_LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
+
+
+def lines(text: str) -> list[str]:
+    """The lines of a text with their endings, split where the bytes of the file have a line ending. `str.splitlines`
+    also ends a line at a form feed and at byte 0x85, the `…` of Windows-1252: never use it on text that is written back."""
+    return _LINE.findall(text)
 
 
 def codec_of(*blobs: bytes) -> str | None:

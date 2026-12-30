@@ -156,7 +156,7 @@ def unreleased_lines(changelog_text: str) -> list[str]:
     span = _section(changelog_text)
     if not span:
         return []
-    return [line for line in changelog_text[span[0]:span[1]].splitlines() if line.strip()]
+    return [line.rstrip("\n") for line in textfile.lines(changelog_text[span[0]:span[1]]) if line.strip()]
 
 
 def bump_kind(lines: list[str]) -> str:
@@ -196,11 +196,12 @@ def repair_changelog(text: str, tag_text: str) -> tuple[str, list[str]]:
     `## ` section other than Unreleased that the tag's changelog lacks was added after the release (a branch
     updated past a release can leave it below the new heading); it moves to `## Unreleased`. Returns
     (new text, moved lines). Released history is otherwise untouched."""
-    known = {line.strip() for line in tag_text.splitlines()}
+    known = {line.strip() for line in textfile.lines(tag_text)}
     out: list[str] = []
     moved: list[str] = []
     in_released = False
-    for line in text.splitlines():
+    for line in textfile.lines(text):
+        line = line.rstrip("\n")
         if line.startswith("## "):
             in_released = not UNRELEASED.match(line)
         elif in_released and line.strip() and line.strip() not in known:
