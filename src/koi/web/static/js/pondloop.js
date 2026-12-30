@@ -170,7 +170,7 @@ function pondDraw(now, dt){
   g.clearRect(0, 0, pondWidth, pondHeight);
   for (const [key, f] of pondKois){
     if (dt) fishSwim(f, dt, pondWidth);
-    if (fishGone(f, pondWidth)) pondKois.delete(key); else fishPaint(g, f);
+    if (fishGone(f, pondWidth)) pondKois.delete(key); else fishPaint(g, f, dt ? now / 1000 : null);
   }
   pondDrops = pondDrops.filter(d=>now - d[2] < 5000);
   if (pondGl) pondGl.draw({fish:pondShoal, width:pondWidth, height:pondHeight, scale:pondSharp, night:pondNight,
@@ -201,7 +201,10 @@ function pondShowAgents(rows){
       pondMarks.set(row.key, mark = {key:row.key, node, sig:"", prev:null, at:null, speed:[0,0], held:false, gone:null, full:[0,0], short:[0,0]});
       const old = pondKois.get(row.key);
       if (old) old.leaving = false;
-      else pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {fresh:true}));
+      else {
+        const taken = new Set([...pondKois.values()].filter(f=>!f.leaving).map(f=>f.look));
+        pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {look:fishLookFor(row.key, taken), fresh:true}));
+      }
     }
     if (mark.gone !== null){ mark.gone = null; mark.node.classList.remove("gone"); mark.node.disabled = false; pondKois.get(row.key).leaving = false; }
     mark.open = row.open;

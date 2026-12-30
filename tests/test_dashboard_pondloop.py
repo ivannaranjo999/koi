@@ -10,7 +10,7 @@ from webpage import page_source
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js", "pond.js", "summary.js")}
+FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fishlooks.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js", "pond.js", "summary.js")}
 
 
 def run_js(code):
@@ -45,7 +45,7 @@ ROW = "{key:'a/1', order:'x', title:'t', meta:'m', brief:'b', warned:false, open
 
 
 def loop(script):
-    code = PAGE + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES.get("pondflow.js", "") + FILES["water.js"] + FILES["pondloop.js"]
+    code = PAGE + FILES["fishlooks.js"] + FILES["fish.js"] + FILES["pondroom.js"] + FILES["pondlabels.js"] + FILES.get("pondflow.js", "") + FILES["water.js"] + FILES["pondloop.js"]
     return run_js(code + f"\nconst out = [];\npondShowAgents([{ROW}], 'say');\n{script}\nconsole.log(JSON.stringify(out));")
 
 
@@ -104,7 +104,7 @@ def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS
     assert parts.index("fish.js") < parts.index("pondloop.js") < parts.index("pond.js")
-    for name in ("water.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js"):
+    for name in ("water.js", "fishlooks.js", "fish.js", "pondroom.js", "pondlabels.js", "pondflow.js", "pondloop.js"):
         assert "innerHTML" not in FILES[name]
 
 
