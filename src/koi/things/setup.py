@@ -185,7 +185,7 @@ def _rule_text(s: argparse.ArgumentParser) -> None:
 
 THINGS = (
     Thing("project", "projects", "The projects koi works on", cannot={
-        "delete": "koi cannot delete a project: to let it rest, run koi -p NAME pause; its repository is yours"}, verbs={
+        "delete": "a project cannot be deleted: to let it rest, run koi -p NAME pause; its repository is yours"}, verbs={
         "get": Entry("Every project with its state, or one in short.", "koi.commands.project_get:get_projects",
                      args=_named("only this one"), examples=("koi get projects", "koi get project demo -o json")),
         "describe": Entry("The facts of a project, then the summary agents read.", "koi.commands.project_get:describe_project",
