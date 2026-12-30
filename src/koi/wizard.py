@@ -1,4 +1,4 @@
-"""Friendly questions for `koi init` / `koi project add` and the NEXT STEPS list. Never prints secret values."""
+"""Friendly questions for `koi init` / `koi create project --repo` and the NEXT STEPS list. Never prints secret values."""
 
 from __future__ import annotations
 

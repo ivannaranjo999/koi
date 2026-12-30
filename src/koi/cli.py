@@ -48,17 +48,10 @@ def _pid_alive() -> int | None:
 
 # ---------------------------------------------------------------- commands
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
-    """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS.
+    """Shared by `koi init` and `koi create project --repo`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
     from koi import first_tool, projects, wizard
 
-    if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
-        # Without a terminal (or with --yes) the current directory is used, as before.
-        here = Path.cwd()
-        repo_arg = prompt.ask("Path of the git repository", str(here) if (here / ".git").exists() else "")
-        if not repo_arg:
-            print("koi: no path given", file=sys.stderr)
-            return None
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
     interactive = prompt.interactive(args) and not args.yes and not kai
@@ -168,24 +161,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "uninstall": "stop and remove the login service",
         "status": "show whether the service is installed and running",
     }},
-    "project": {"action": {
-        "new": 'create a project from an idea: `koi project new NAME --idea "..."`',
-        "add": "add an existing git repository: `koi project add PATH`",
-    }},
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
-    "mcp": {"action": {
-        "add": "define a server: koi mcp add NAME --command CMD [--arg A] | --url URL [--secret-env VAR]",
-        "edit": "change a server defined at this level: koi mcp edit NAME --url URL ...",
-        "remove": "delete a server (refused while a stage uses it)",
-        "enable": "let stages use the server again",
-        "disable": "keep the definition but leave the server out of every run",
-        "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
-        "test": "probe a server (or every enabled one) without any AI call and record the result",
-    }},
-    "skill": {"action": {
-        "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
-        "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
-    }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
         "week": "the last 7 days",
@@ -194,14 +170,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
-# Short verbs share the explanations of the long ones.
-_LONG_VERB = {"rm": "remove"}
-
-
 def choice_help(cmd: str, dest: str, choice: str) -> str:
     """One line about a choice of `koi CMD`'s argument DEST ('' when there is none)."""
-    explained = CHOICE_HELP.get(cmd, {}).get(dest, {})
-    return explained.get(choice) or explained.get(_LONG_VERB.get(choice, ""), "")
+    return CHOICE_HELP.get(cmd, {}).get(dest, {}).get(choice, "")
 
 
 class _KoiParser(argparse.ArgumentParser):

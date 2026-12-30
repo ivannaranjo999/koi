@@ -215,27 +215,6 @@ def test_ci_check_passes_cpus_through(monkeypatch):
     assert got == [["--ref", "HEAD", "--repo", ".", "--cpus", "4"]]
 
 
-@pytest.mark.parametrize("argv, verb", [
-    (["skill", "rm", "x"], "remove"), (["skill", "delete", "x"], "remove"),
-    (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"), (["job", "run", "x"], "run"),
-])
-def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):
-    seen = []
-    for module, name in ((workflow_cmd, "cmd_skills"), (workflow_cmd, "cmd_mcp"), (job_cmd, "cmd_jobs")):
-        monkeypatch.setattr(module, name, lambda a: seen.append(a.action) or 0)
-    assert cli.main(argv) == 0
-    assert seen == [verb]
-
-
-def test_group_usage_error_lists_the_short_verbs(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["skill", "nope"])
-    err = capsys.readouterr().err
-    assert "  ls " not in err and "  add  copy a folder" in err
-    assert "  rm   delete one of your own skills: koi skill rm NAME" in err
-    assert "More: koi skill -h" in err
-
-
 def test_delete_todo_without_an_item_is_a_usage_error(proj, capsys):
     with pytest.raises(SystemExit) as e:
         koi("delete", "todo", "T-1")

@@ -63,7 +63,7 @@ def check_dashboard_lan(cfg: Config) -> list[Check]:
     if not on:
         return []
     return [Check("dashboard on the LAN", False, "dashboard reachable on the local network over plain HTTP",
-                  "use only a network you trust; turn off with `koi dash --no-lan`; `koi dash revoke --all` signs devices out",
+                  "use only a network you trust; turn off with `koi dash --no-lan`; `koi delete device --all` signs devices out",
                   required=False)]
 
 

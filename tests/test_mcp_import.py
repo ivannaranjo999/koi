@@ -1,4 +1,4 @@
-"""`koi mcp import` (T-193): parsing personal configs and copying only the picked servers."""
+"""`koi create mcp --import` (T-193): parsing personal configs and copying only the picked servers."""
 import json
 import re
 import stat
@@ -26,7 +26,7 @@ def home():
 
 def run(*argv):
     try:
-        return cli.main(["mcp", *argv])
+        return cli.main(["create", "mcp", "--import", *argv])
     except SystemExit as e:
         return e.code
 
@@ -72,7 +72,7 @@ def test_invalid_and_missing_files_are_skipped_with_note(home, repo):
 
 def test_import_only_picked_disabled_unassigned(proj, home, repo, capsys):
     fill(home, repo)
-    assert run("import", "docs", "--store-secrets") == 0
+    assert run("docs", "--store-secrets") == 0
     m = machine()
     assert set(m) == {"docs"} and m["docs"]["enabled"] is False
     assert m["docs"]["secret_headers"] == {"Authorization": "DOCS_AUTHORIZATION"}
@@ -85,7 +85,7 @@ def test_import_only_picked_disabled_unassigned(proj, home, repo, capsys):
 
 def test_secret_value_needs_confirmation(proj, home, repo, capsys):
     fill(home, repo)
-    assert run("import", "files") == 0  # non-interactive, no --store-secrets
+    assert run("files") == 0  # non-interactive, no --store-secrets
     assert "tok-123" not in paths.global_config().read_text()
     err = capsys.readouterr().err
     assert "not copied" in err
@@ -96,7 +96,7 @@ def test_secret_value_needs_confirmation(proj, home, repo, capsys):
 
 def test_store_secrets_writes_env_mode_600(proj, home, repo):
     fill(home, repo)
-    assert run("import", "files", "--store-secrets") == 0
+    assert run("files", "--store-secrets") == 0
     from koi import settings
     p = settings.file_for("secret_shared", None)
     assert "API_TOKEN=tok-123" in p.read_text()
@@ -106,10 +106,10 @@ def test_store_secrets_writes_env_mode_600(proj, home, repo):
 
 def test_unknown_name_and_existing_name(proj, home, repo, capsys):
     fill(home, repo)
-    assert run("import", "nope") == 1
-    assert run("import", "cx") == 0
+    assert run("nope") == 1
+    assert run("cx") == 0
     capsys.readouterr()
-    assert run("import", "cx") == 0
+    assert run("cx") == 0
     assert "already defined" in capsys.readouterr().out
     assert list(machine()) == ["cx"]
 
@@ -117,13 +117,13 @@ def test_unknown_name_and_existing_name(proj, home, repo, capsys):
 def test_project_scope_and_from_file(proj, home, repo, tmp_path):
     other = tmp_path / "x.json"
     other.write_text(json.dumps({"mcpServers": {"zed": {"command": "z"}}}))
-    assert run("import", "zed", "--from", str(other), "-p", "demo") == 0
+    assert run("zed", "--from", str(other), "-p", "demo") == 0
     assert yaml.safe_load(paths.project_config("demo").read_text())["mcp"]["servers"]["zed"]["enabled"] is False
     assert not paths.global_config().exists()
 
 
 def test_nothing_found_or_listing_only(proj, home, capsys):
-    assert run("import") == 0
+    assert run() == 0
     assert "no MCP servers found" in capsys.readouterr().out
 
 
@@ -139,7 +139,7 @@ def test_same_secret_name_different_values_skips_second(proj, home, repo, capsys
     (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {
         "a": {"command": "x", "env": {"API_TOKEN": "one"}},
         "b": {"command": "y", "env": {"API_TOKEN": "two"}}}}))
-    assert run("import", "a", "b", "--store-secrets") == 0
+    assert run("a", "b", "--store-secrets") == 0
     err = capsys.readouterr().err
     assert "skipped b" in err and "API_TOKEN" in err
     assert list(machine()) == ["a"]

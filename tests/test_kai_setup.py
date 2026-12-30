@@ -166,7 +166,7 @@ def test_claude_without_a_token_still_opens_kai(world, repo, monkeypatch):
 
 def test_project_add_never_opens_kai(world, repo):
     world.answers = ["p", "n", "", "", ""]
-    assert cli.main(["project", "add", str(repo)]) == 0
+    assert cli.main(["create", "project", "--repo", str(repo)]) == 0
     assert world.calls == [] and len(world.asked) == 5
 
 

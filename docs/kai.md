@@ -67,7 +67,7 @@ what it does, why it fits and which role gets it. "None needed" is a normal answ
 
 - **Public skills** are looked up at that moment: address, licence, scripts and the date of the last commit.
 - **Your own Claude skills and plugins**: kAI asks first, and it never sees `~/.claude`, because settings and keys are in the same
-  folder. It gives you a command that lists only the file names, and then the `koi skill add PATH` line for one that fits. After that it
+  folder. It gives you a command that lists only the file names, and then the `koi create skill PATH` line for one that fits. After that it
   tells you what the skill says before a role gets it.
 
 ### A new project from the dashboard
@@ -124,15 +124,15 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
-| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `project new`, `project add`, `job run` |
-| `skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `skill add` of a folder kAI cannot see |
-| `mcp`, without the health check after `add` and `edit` | `mcp test` |
+| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `system ...` |
+| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `create project`, `create release`, `create device`, `delete device`, `job run` |
+| `create skill`, `delete skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `create skill` of a folder kAI cannot see |
+| `create mcp`, `set mcp`, `delete mcp`, without the health check afterwards | `run mcp` |
 | `doctor`, for what can be checked there | setting a secret |
 
 - **Running or stopped** comes from the age of `state/state.json` (at most 60 seconds), because the container
   cannot see the host's processes. During a very long step of koi it can say "stopped" for a moment.
-- **Secrets** are shown as `hidden from kAI`, never as missing. `koi mcp add` saves the server without its
+- **Secrets** are shown as `hidden from kAI`, never as missing. `koi create mcp` saves the server without its
   secret value and names the file to put it in.
 - **`koi doctor`** says what it did not check (Docker, images, MCP servers, secrets) and does not change the
   health alerts of `koi status`.

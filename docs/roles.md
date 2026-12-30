@@ -80,7 +80,7 @@ Coding agents (builder, uiux) run what they changed the way a user would and lea
 
 ## Bring your own setup
 
-`koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.
+`koi init` and `koi create project --repo` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.
 
 | What | How it is found |
 | --- | --- |
@@ -120,7 +120,7 @@ git:
   release_branch: main
 ```
 
-On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release with `koi release`. koi's own checkout should stay on `main`. koi never edits this file for you.
+On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release with `koi create release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
 ## Skills
 
@@ -130,7 +130,7 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {builder: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error.
-- `koi skill` and `koi set role` manage them from the terminal; `koi chat` does the same when you ask [kAI](kai.md#skills). `koi skill rm NAME` is refused while a role or stage still uses the skill. `koi set role ROLE skills=A,B [-p NAME]` sets the whole list of a role, machine-wide or for one project, and says where it saved it; `skills=` removes it.
+- `koi create skill`, `koi delete skill` and `koi set role` manage them from the terminal; `koi chat` does the same when you ask [kAI](kai.md#skills). `koi delete skill NAME` is refused while a role or stage still uses the skill. `koi set role ROLE skills=A,B [-p NAME]` sets the whole list of a role, machine-wide or for one project, and says where it saved it; `skills=` removes it.
 - `koi doctor` has a `skills <role>` line per role: which skills it gets and whether each loads. A skill is broken when its folder is invalid, `SKILL.md` is unreadable, or a relative markdown link in `SKILL.md` points to a missing file or outside its folder. Broken skills are warnings, not failures.
 
 ## Design guide
@@ -145,7 +145,7 @@ A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no A
 - its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
 - it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
 
-To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi set config skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `koi skill rm` and `koi set role` with the built-in one only say how to switch it off or replace it.
+To use your own guide, add a skill named `frontend-design` (`koi create skill PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi set config skills.design_guide false` for one project, or with `--global` for all. `koi get skills` shows the guide as `built in`; `koi delete skill` and `koi set role` with the built-in one only say how to switch it off or replace it.
 
 ### Who gets a skill, and is it used: `koi get skills`
 
@@ -161,11 +161,11 @@ Many RUNS and no OPENED means the skill is not used: its `description:` may not 
 in their list but never get it (no stage of the workflow runs that role, or every such stage has its own `skills:`), and the
 address of skills from GitHub. Without `-p` it covers all projects; `-o json` has the same per project. `koi describe skill NAME` shows one skill with its files.
 
-### Add one: `koi skill add`
+### Add one: `koi create skill`
 
 ```sh
-koi skill add ~/src/my-skill                                             # a local folder, copied at once
-koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill    # a folder on GitHub: shown first
+koi create skill ~/src/my-skill                                          # a local folder, copied at once
+koi create skill https://github.com/OWNER/REPO/tree/main/skills/my-skill # a folder on GitHub: shown first
 ```
 
 The folder needs a `SKILL.md` with a `description:`. `--force` replaces a skill of the same name.
@@ -182,7 +182,7 @@ steers the agents that get the skill. koi runs nothing of it, but an agent may l
 
 Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email). `koi describe T-N` prints a `requested by: Name <email>` line when the ticket has one, and the dashboard ticket drawer shows the name with the email as a tooltip (the name is shown as plain text).
 
-`git.commit_identity` (`human-author` default, `koi-author`, `off`) decides who authors commits: `human-author` makes the requester the author (or `git.co_author`, or the repo's git user, when a ticket has none) with `Co-authored-by: koi <koi@localhost>`; `koi-author` keeps koi as author and credits the requester as co-author (the pre-0.3.3 behaviour); `off` adds no credit. It applies to agent commits (the container gets `GIT_AUTHOR_*` = the human, `GIT_COMMITTER_*` stay koi), merge commits, hotfix merges and merge-back. The `Release vX` commit is authored by the project human (the repo's git identity, i.e. whoever runs `koi release`) with koi and every requester of the released tickets as co-authors, once each. Without any git identity koi stays the author, nothing is invented. Old tickets without `requested_by` use the repo's git identity; history is never rewritten. The only emails that appear are from git config, settings, or `koi@localhost`. Helpers live in `coauthor.py`.
+`git.commit_identity` (`human-author` default, `koi-author`, `off`) decides who authors commits: `human-author` makes the requester the author (or `git.co_author`, or the repo's git user, when a ticket has none) with `Co-authored-by: koi <koi@localhost>`; `koi-author` keeps koi as author and credits the requester as co-author (the pre-0.3.3 behaviour); `off` adds no credit. It applies to agent commits (the container gets `GIT_AUTHOR_*` = the human, `GIT_COMMITTER_*` stay koi), merge commits, hotfix merges and merge-back. The `Release vX` commit is authored by the project human (the repo's git identity, i.e. whoever runs `koi create release`) with koi and every requester of the released tickets as co-authors, once each. Without any git identity koi stays the author, nothing is invented. Old tickets without `requested_by` use the repo's git identity; history is never rewritten. The only emails that appear are from git config, settings, or `koi@localhost`. Helpers live in `coauthor.py`.
 
 `git.co_author` is also the project's human, used when a ticket has no requester, and overrides the credit, machine-wide (`koi set config git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. 
 

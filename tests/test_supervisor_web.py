@@ -246,7 +246,7 @@ def test_new_project_request_is_queued(web, home):
     assert json.loads(queued[0].read_text())["type"] == "new_project"
 
 
-@pytest.mark.parametrize("kind, command", [("release", "koi release"), ("add_project", "koi project add PATH")])
+@pytest.mark.parametrize("kind, command", [("release", "koi create release"), ("add_project", "koi create project --repo PATH")])
 def test_a_waiting_request_of_an_older_dashboard_changes_nothing(home, tmp_path, kind, command):
     submit_request(kind, project="webby", version="1.2.3", repo=str(make_repo(tmp_path, "old")))
     supervisor()[0].process_requests()

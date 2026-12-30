@@ -102,12 +102,12 @@ def test_ask_repeats_until_known(capsys):
 
 def test_enter_accepts_the_detected_tool(repo, machine, terminal):
     machine("codex")
-    assert cli.main(["project", "add", str(repo)]) == 0
+    assert cli.main(["create", "project", "--repo", str(repo)]) == 0
     assert len(tool_questions(terminal[1])) == 1 and "[codex]" in terminal[1][0]
     assert config_mod.load("repo").tool == "codex"
 
 
-@pytest.mark.parametrize("argv", [["project", "add", "{repo}"], ["init", "{repo}"], ["project", "new", "fresh"]])
+@pytest.mark.parametrize("argv", [["create", "project", "--repo", "{repo}"], ["init", "{repo}"], ["create", "project", "fresh"]])
 @pytest.mark.parametrize("flags", [["--tool", "codex"], ["--yes"]])
 def test_flag_and_yes_skip_the_question(repo, machine, terminal, tmp_path, argv, flags):
     set_global(f"projects_root: {tmp_path / 'root'}\n")
@@ -121,7 +121,7 @@ def test_project_new_asks(machine, terminal, tmp_path, capsys):
     set_global(f"projects_root: {tmp_path / 'root'}\n")
     machine("claude", "codex")
     terminal[0].append("codex")
-    assert cli.main(["project", "new", "fresh"]) == 0
+    assert cli.main(["create", "project", "fresh"]) == 0
     assert len(terminal[1]) == 1 and config_mod.load("fresh").tool == "codex"
     assert "AI tool codex" in capsys.readouterr().out
 
@@ -135,7 +135,7 @@ def test_yes_takes_the_default(repo, machine, clis, tool):
     assert config_mod.load("repo").tool == tool
 
 
-@pytest.mark.parametrize("argv", [["init", "{repo}"], ["project", "add", "{repo}"], ["project", "new", "x"]])
+@pytest.mark.parametrize("argv", [["init", "{repo}"], ["create", "project", "--repo", "{repo}"], ["create", "project", "x"]])
 def test_an_unknown_tool_creates_nothing(repo, tmp_path, capsys, argv):
     set_global(f"projects_root: {tmp_path / 'root'}\n")
     with pytest.raises(SystemExit) as e:
@@ -154,7 +154,7 @@ def test_the_functions_refuse_an_unknown_tool_too(repo, tmp_path):
 
 
 # ------------------------------------------------------------------ local-ai
-@pytest.mark.parametrize("argv", [["init", "{repo}"], ["project", "add", "{repo}"], ["project", "new", "x"]])
+@pytest.mark.parametrize("argv", [["init", "{repo}"], ["create", "project", "--repo", "{repo}"], ["create", "project", "x"]])
 @pytest.mark.parametrize("flags, says", [
     ([], "--local-model"), (["--local-model", "m", "--local-url", "ftp://x"], "http://"),
     (["--local-model", "m", "--local-url", "http://me:pw@x/v1"], "KOI_LOCAL_API_KEY")])
@@ -235,7 +235,7 @@ def test_new_project_tool_is_only_proposed_in_a_terminal(repo, machine, terminal
     machine("claude")
     set_global("new_project_tool: codex\n")
     terminal[0].append("claude")
-    assert cli.main(["project", "add", str(repo)]) == 0
+    assert cli.main(["create", "project", "--repo", str(repo)]) == 0
     assert "[codex]" in terminal[1][0] and config_mod.load("repo").tool == "claude"
 
 

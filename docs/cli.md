@@ -5,7 +5,7 @@ The `koi` command reference and interactive mode.
 ## Commands
 
 Look at things with `koi VERB THING [NAME]`, like kubectl ([below](#verbs-and-things)). Next to it there are a few common
-commands and groups that use the same verbs everywhere (`add`, `edit`, `rm`; `remove` and `delete` work too). `koi -h` lists
+commands. `koi -h` lists
 them grouped; `koi COMMAND -h` explains one. `koi` alone shows the status. Global flags work with every
 command: `-p NAME` (the project; default: the one whose repo you are in), `--no-input` (never ask). Ticket
 ids can be written `T-143`, `t143` or `143`.
@@ -25,6 +25,11 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `workflow` | | a preset, `--from FILE`, or one stage: `--stage ID tool=NAME mcp=A,B` | the stages | |
 | `role` | | `--from FILE`, `--default`, or `skills=A,B` | its prompt | a custom role |
 | `rule` | `NAME "TEXT"` | `NAME "TEXT"` | its text | yes |
+| `project` | `NAME --idea "…"`, or `--repo PATH` | | | |
+| `skill` | a folder or a GitHub address | | | one of your own |
+| `mcp` | `NAME --command CMD` or `--url URL`, or `--import` | the same options, `enabled=true\|false` | its definition | yes |
+| `release` | release now | | | |
+| `device` | a pairing code | | | sign it out: `ID` or `--all` |
 
 What can be read:
 
@@ -53,7 +58,8 @@ What can be read:
 - `koi get ... -o json|yaml|id` prints data for scripts, or only the ids (of a todo item: ticket and item, `T-3 A1`; of a job, project, role, rule, skill or server: its name; of a setting: its key; of the workflow: its stages). One ticket is one object, a list is a list. Reports (`usage`, `cost`, `models`, `digest`, `release`) have no ids: `-o json|yaml`. `describe cost` and `describe job` take `-o json|yaml` too.
 - `-p NAME` may also stand after the verb: `koi get tickets -p shop`.
 - `get` and `describe` only read: they never change anything and never print a secret.
-- `koi run digest` prints the digest and starts the next one from now.
+- `koi run digest` prints the digest and starts the next one from now; `koi run mcp [NAME]` checks the MCP servers.
+- `koi delete skill|mcp|device --dry-run` runs every check and says what would go. Projects and releases cannot be deleted; koi says why.
 
 ### Common commands
 
@@ -61,7 +67,7 @@ What can be read:
 |---|---|
 | `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-get-tickets): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, how far each split idea is, the latest events (`-a` lists every open ticket instead of the first ones) |
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one) plus the dashboard. `koi down` also stops [kAI](kai.md). Stopping keeps the work. |
-| `koi chat` | Talk to [kAI](kai.md), the assistant for using koi, in this terminal. Starts its container when needed (Docker and your Claude login). Ctrl-b, then d leaves without stopping it. Inside that container, commands that need this machine (`up`, `init`, `project new`, …) refuse and print what to run here ([list](kai.md#koi-commands-inside-the-container)). |
+| `koi chat` | Talk to [kAI](kai.md), the assistant for using koi, in this terminal. Starts its container when needed (Docker and your Claude login). Ctrl-b, then d leaves without stopping it. Inside that container, commands that need this machine (`up`, `init`, `create project`, …) refuse and print what to run here ([list](kai.md#koi-commands-inside-the-container)). |
 | `koi idea "…" [--bug] [-P 1-5] [--details "…"]` · `koi create ticket "…"` (the same) | Give a project an idea; the builder takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` says the ticket is already planned: it is built and never split; `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
 | `koi get tickets [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-o FORMAT]` | Tickets as a table (ID, priority, stage, NOW, title; from 100 columns on also kind and cost). NOW is [one short word](#koi-status-and-koi-get-tickets) or the ticket it waits for. Open tickets only, the ones closest to done first; `-a` adds done and dropped ones, `-s dropped` lists only the dropped ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`; status names as in `-o json`). `-o id` prints only the ids (for scripts), `-o json` or `-o yaml` every field, with the whole sentence in `note` (`waits: Same-file cap`, `waits for your answer since 2026-12-23 10:00`). `--queue` prints the grouped queue view instead (running now, the merge queue with each ticket's position, stage and what it waits for, next up, waiting by reason; with `-o json` the raw snapshot; see [queue](queue.md)). |
 | `koi get T-3` | A short card, at most 12 lines: title, the stages of the project's workflow with the current one marked, why the ticket waits (one short word, or the ticket it waits for), cost and runs, and the next step: a command when it needs you, else when it goes on by itself. `proof  missing` or `broken` appears only when the proof of the last coding round is not there. The look: [glance.md](glance.md#koi-get-t-3). |
@@ -145,7 +151,7 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | Command | What it does |
 |---|---|
 | `koi get projects` · `koi describe project [NAME]` | Every project with its state, billing and who merges; the facts of one project, then the summary agents read |
-| `koi project new NAME --idea "…"` · `add PATH` | `new` creates a git repo under `projects_root`; `add` sets up an existing repo with short questions, without kAI (same flags as `koi init`). Both ask which AI tool the project uses; `--tool`, `--local-model`, `--local-url` and `--yes` work as for `koi init`. |
+| `koi create project NAME [--idea "…"] [--no-auto-merge]` · `koi create project [NAME] --repo PATH [--auto-merge] [--verify CMD] [--runner docker\|local] [--branch B]` | A new git repo under `projects_root` for an idea, or an existing repo with short questions, without kAI. Both ask which AI tool the project uses; `--tool`, `--local-model`, `--local-url` and `--yes` work as for `koi init`. An option of the other kind is an error |
 | `koi get config [-a] [--group G] [--place P]` · `koi get config KEY [--show-origin] [--global]` · `koi get config --path` · `koi describe config KEY` | What differs from the default (set by you or detected, or required and missing) grouped by [place](settings.md#the-six-places), with the number of hidden defaults; `-a` (every row, with when it applies), `--group` and `--place` show all their rows. With KEY its value; `--path`: where the files are. `describe`: what a setting does, its default, its value and where that comes from. Secrets only show whether they are set, also with `-o` |
 | `koi set config KEY [VALUE] [--stdin] [--global]` · `koi set config KEY --default` · `koi edit config [FILE]` | Change a setting safely, put it back to its default, or open a whole file in `$EDITOR`. `koi set config` alone opens a menu in a terminal ([settings](settings.md)) |
 | `koi get workflow [-o yaml]` | The project's pipeline: its stages and whether they are valid; `-o yaml`: the full text, ready for `koi set workflow --from -` (the same steps again change nothing: a preset stays a preset) |
@@ -157,12 +163,12 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | `koi get rules` · `koi create rule NAME "TEXT"` · `koi set rule NAME "TEXT"` · `koi edit rule NAME` · `koi delete rule NAME` | The project's house rules: every agent reads them, the reviewer sends back a change that breaks one ([house rules](roles.md#house-rules)) |
 | `koi get mcp [NAME]` | The MCP servers agents may use: where each is defined, its last health result (no probing), its stages, and whether its secrets are set ([settings](settings.md)). `-p NAME` or a project's repo: its servers and the machine-wide ones; elsewhere only the machine-wide ones |
 | `koi describe mcp [NAME] [--period today\|week\|month] [-o json\|yaml]` | Definition, stages, health with its fix, and usage per server and tool (calls, error rate, average result tokens, estimated tokens and cost share), with hints for enabled-but-unused servers |
-| `koi mcp add\|edit\|rm\|enable\|disable\|import` | Change the MCP servers |
-| `koi mcp test [NAME]` | Probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
+| `koi create mcp NAME …` · `koi set mcp NAME …` · `koi set mcp NAME enabled=true\|false` · `koi edit mcp NAME` · `koi delete mcp NAME [--dry-run]` · `koi create mcp --import [NAME …]` | Define, change, switch on or off, or delete an MCP server, or copy servers from your own configs ([settings](settings.md)). `koi edit mcp` opens the definition as YAML and saves it only when valid; values of `env` and `headers`, and what looks like a secret, show as `***` and stay as they are unless you write a new value |
+| `koi run mcp [NAME]` | Probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `koi create mcp`, `koi set mcp` and `koi edit mcp` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi get skills [NAME]` · `koi describe skill NAME` | Skills a role's runs get: who gets each and how many runs opened it, with koi's built-in design guide; one skill with its roles, runs and files |
-| `koi skill add PATH\|ADDRESS [--force] [--yes]` · `rm NAME` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
+| `koi create skill PATH\|ADDRESS [--force] [--yes]` · `koi delete skill NAME [--dry-run]` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
 | `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi job run NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi delete todo DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
-| `koi dash [--lan\|--no-lan\|--local\|--stop]` · `pair` · `devices` · `revoke ID\|--all` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
+| `koi dash [--lan\|--no-lan\|--local\|--stop]` · `koi create device` · `koi get devices` · `koi delete device ID\|--all [--dry-run]` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
 
 ### Reports (free, no AI)
 
@@ -187,7 +193,7 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | Command | What it does |
 |---|---|
 | `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local] [--tool NAME] [--local-model MODEL] [--local-url URL]` | Set up koi for a repo, also an empty one: asks which AI tool it uses (`--tool` skips the question; `local-ai` needs a model, and `--local-model` or `--local-url` alone means `local-ai`), registers it with what koi detects, then opens [kAI](kai.md#setup-mode-koi-init) to set up the rest in a chat. When kAI cannot start it asks short questions, checks the setup, prints NEXT STEPS and lists detected data paths to confirm ([data](data.md)). `--yes`: no questions and no AI, accepts what koi detects, data paths included ([getting started](getting-started.md#koi-init)) |
-| `koi release [--version X.Y.Z]` | Release the work branch now: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push ([merging](merging.md)) |
+| `koi create release [--version X.Y.Z]` | Release the work branch now: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push ([merging](merging.md)) |
 | `koi doctor [-a]` | Check the setup and say what to fix (problems first, each fix whole on its own line; passed checks are one line, `-a`/`--all` lists them): Docker, the agent image, the logins of your AI tools, MCP servers (a real probe), skills, routines, CI runtimes, runtime parity, every ticket file's header, the last [test results on GitHub](merging.md#tests-on-github), the size of the [runs folder](storage.md#how-long-run-folders-stay). For each other tool the project, a stage or `fallback_tool` uses (e.g. codex) it checks that the binary is in the agent image (on PATH with the local runner) and the login is set (`OPENAI_API_KEY` or `codex login`; `COPILOT_GITHUB_TOKEN` for copilot; `GEMINI_API_KEY` for gemini, or its Google login file: run `gemini` once and choose Login with Google), and gives the exact fix. For `local-ai` it also checks the server ([Local AI](local-ai.md)) |
 | `koi update [--version X.Y.Z]` | Update koi (installed by install.sh) ([getting started](getting-started.md#update)) |
 | `koi system service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
@@ -235,7 +241,7 @@ Run a command in a terminal **without** its required arguments and koi asks for 
 - **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "It is a bug" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The builder classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
 - `koi describe ticket`, `koi retry`, `koi set ticket`, `koi delete ticket`: pick a ticket from a numbered list (`set ticket` without a pair then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.
-- `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo). Without a terminal, with `--no-input` or with `--yes`, `koi project add` uses the current folder without asking, as before.
+- `koi create project`: first whether it is a new idea or a repository you already have. A new idea: name and first idea. A repository: its path (default: the current folder if it is a git repo), then the short questions. In a script name it: `koi create project --repo . --yes`.
 
 With all arguments given nothing is asked and the output is unchanged. When stdin is not a terminal (scripts, pipes, CI) or you pass the global `--no-input` flag (`koi --no-input retry`), koi never asks and a missing argument is the usual usage error (exit 2). Ctrl+C or Ctrl+D cancels with exit 130.
 

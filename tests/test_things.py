@@ -133,8 +133,8 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
 
 @pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"],
                                   ["drop", "T-3"], ["undrop", "T-3"], ["todo"], ["todo", "done", "T-3", "A1"], ["config"], ["config", "set", "git.push", "false"],
-                                  ["workflow", "preset", "design"], ["role", "reset", "uiux"], ["rule", "add", "a", "b"], ["mcp", "assign", "review", "a"],
-                                  ["skill", "assign", "uiux", "a"]])
+                                  ["workflow", "preset", "design"], ["role", "reset", "uiux"], ["rule", "add", "a", "b"], ["project"], ["project", "x"],
+                                  ["skill"], ["skill", "x"], ["mcp"], ["mcp", "x"], ["release"], ["dash", "x"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
