@@ -163,7 +163,7 @@ def test_smoke_is_hidden_from_the_command_list(capsys):
     with pytest.raises(SystemExit):
         cli.main(["nope"])
     err = capsys.readouterr().err
-    assert "\n  smoke" not in err and "  doctor " in err
+    assert "smoke" not in err and "\n  init, doctor  " in err
 
 
 # ---------------------------------------------------------- smoke_check rules

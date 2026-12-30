@@ -355,7 +355,7 @@ Current week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)
 The Budget Manager runs this **before starting each run** and at least every 5 minutes while runs are active. It parses the session % and weekly %, plus their reset times, and stores them in SQLite.
 
 - The text format is not a documented API. The parser must be strict and covered by tests, and if parsing fails koi falls back to safe behaviour: 1 agent at a time, plus back-off after a limit error.
-- `/usage` also lists what used the most (subagents, MCP servers, long sessions). koi shows this in `/cost`, because it's a free hint for cutting token use.
+- `/usage` also lists what used the most (subagents, MCP servers, long sessions). koi shows this with `koi get usage --full`, because it's a free hint for cutting token use.
 
 #### Behaviour
 
@@ -514,7 +514,7 @@ koi/
   deploy/
     compose.yaml
     helm/koi/
-  cli.py               # `koi up | down | status | goal "..."`
+  cli.py               # `koi VERB THING`, and `koi up | down | status | idea "..."`
   koi.example.yaml
   tests/
   DESIGN.md

@@ -105,11 +105,38 @@ def test_the_scan_leaves_prose_and_real_commands_alone(text):
     assert not bad(text, ".py")
 
 
-def test_every_command_koi_names_exists():
+def _files() -> list[Path]:
+    """Every file with texts of koi."""
     files = [p for d in ("src", "docs", "scripts") for p in (ROOT / d).rglob("*")
              if p.is_file() and p.suffix in SUFFIXES and "__pycache__" not in p.parts]
     files += [ROOT / n for n in ("install.sh", "README.md", "DESIGN.md", "CLAUDE.md")]
     assert len(files) > 200
+    return files
+
+
+# koi and kAI as names. Not one: a variable (`KOI_HOME`, `$KOI`, `KAI=`), a header (`X-Koi-Token`).
+WRONG_NAME = re.compile(r"(?<![\w$-])(?<!\$\{)(?:Koi|KOI|Kai|KAI)(?![\w=-])")
+
+
+@pytest.mark.parametrize("text, wrong", [
+    ("Koi red marks it", True), ("ask Kai", True), ("KOI's docs", True), ("koi and kAI", False), ("X-Koi-Token", False),
+    ("$KOI up -d", False), ("${KOI} up", False), ("KOI=koi", False), ("KOI_HOME", False)])
+def test_the_name_check_knows_names_from_variables(text, wrong):
+    assert bool(WRONG_NAME.search(text)) is wrong
+
+
+def test_koi_and_kai_are_written_one_way():
+    """koi is lower case, also at the start of a sentence; its assistant is kAI (T-613)."""
+    found = []
+    for p in _files():
+        for n, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if WRONG_NAME.search(line):
+                found.append(f"{p.relative_to(ROOT)}:{n}: {line.strip()[:100]}")
+    assert not found, "\n".join(found)
+
+
+def test_every_command_koi_names_exists():
+    files = _files()
     found, seen = [], 0
     for p in files:
         text = p.read_text(encoding="utf-8", errors="replace")
