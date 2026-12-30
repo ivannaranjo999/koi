@@ -28,6 +28,18 @@ def test_parse_real_sample():
     assert u.weeks[0].resets == dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)
 
 
+def test_a_reset_with_a_year():
+    """Seen at the end of 2026: without this the week had no reset time, so koi could not pace it."""
+    end = dt.datetime(2027, 1, 5, 19, 0, tzinfo=MADRID)
+    line = "Current week (all models): 16% used \u00b7 day 1 of 7 \u00b7 resets Jan 5{}, 7pm (Europe/Madrid)"
+    for now in (dt.datetime(2026, 12, 30, 7, 0, tzinfo=MADRID), dt.datetime(2027, 1, 2, 7, 0, tzinfo=MADRID)):
+        for year in (", 2027", " 2027", ""):
+            assert usage.parse(line.format(year), now).weeks[0].resets == end
+    assert usage.parse_reset("Jan 5, 2027 at 7:30am (UTC)", NOW) == dt.datetime(2027, 1, 5, 7, 30, tzinfo=dt.timezone.utc)
+    assert usage.parse_reset("Dec 8, 2026, 3pm (Europe/Madrid)", NOW.replace(day=30)).year == 2026  # never guessed
+    assert usage.parse_reset("Feb 30, 2027, 7pm (Europe/Madrid)", NOW) is None
+
+
 def test_parse_reset_variants():
     assert usage.parse_reset("3:10pm (Europe/Madrid)", NOW) == dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID)
     assert usage.parse_reset("9am (Europe/Madrid)", NOW) == dt.datetime(2026, 12, 9, 9, 0, tzinfo=MADRID)
