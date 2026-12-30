@@ -71,16 +71,16 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
         cli.main(["-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    for head in ("Common commands:", "Verbs (koi VERB THING", "Management commands:", "System:"):
+    for head in ("Verbs (", "Commands (", "Examples:", "Options:"):
         assert head in out
-    assert all(f"\n  {c} " in out for c in ("approve", "answer", "get", "set", "delete")) and "\n  show " not in out
-    assert "\n  smoke " not in out
+    assert all(f"\n  {c} " in out for c in ("get", "set", "delete")) and "approve, answer" in out
+    assert "smoke" not in out
 
 
 def test_unknown_command_lists_commands(capsys):
     err = usage_error(["nope"], capsys)
     assert "invalid choice: 'nope'" in err
-    assert "commands:" in err and "  status     What koi is doing" in err
+    assert "Commands (" in err and "  status, up, down " in err and "  get " in err
     assert "choose from" not in err  # argparse's flat list also has the internal `smoke`
 
 

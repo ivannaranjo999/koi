@@ -23,7 +23,7 @@ VERBS = {
     "describe": "Everything about one thing",
     "create": "Make a new one",
     "set": "Change a value",
-    "edit": "Change one",
+    "edit": "Change one in your editor",
     "delete": "Remove one",
     "run": "Start one now",
 }

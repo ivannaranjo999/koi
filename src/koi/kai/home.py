@@ -12,7 +12,8 @@ from pathlib import Path
 
 from koi import config as config_mod
 from koi import filewrite, paths
-from koi.kai import permissions
+from koi.kai import inside, permissions
+from koi.things import markdown
 
 PACKAGE = Path(__file__).resolve().parent.parent
 BRIEF = Path(__file__).resolve().parent / "brief.md"
@@ -38,8 +39,14 @@ def _repo_of(name: str) -> str:
 
 
 def brief_text(projects: list[str]) -> str:
+    """The brief with the projects, and with what works in the container and what does not, from the verb table."""
     listed = "\n".join(f"- {n}: {_repo_of(n)}" for n in projects) or "- no project yet"
-    return BRIEF.read_text().replace("{{projects}}", listed)
+    alone = "- " + ", ".join(f"`koi {c}`" for c in sorted(inside.HOST))
+    parts = {"{{things}}": markdown.kai_things(), "{{host}}": f"{alone}\n{markdown.host_only()}", "{{projects}}": listed}
+    text = BRIEF.read_text()
+    for mark, part in parts.items():
+        text = text.replace(mark, part)
+    return text
 
 
 def _read(path: Path) -> str | None:

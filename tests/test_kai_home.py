@@ -117,8 +117,8 @@ def test_pre_approved_commands_parse_and_change_nothing():
 
 
 def test_brief_names_only_commands_that_parse():
-    values = {"ROLE": "tester", "NAME": "demo", "KEY": "tick_seconds", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "default", "COMMAND": "status"}
-    found = re.findall(r"`(koi [^`]+)`", kai.home.BRIEF.read_text())
+    values = {"VERB": "get", "THING": "tickets", "[NAME]": "T-3", "[ITEM]": "G1", "STAGE": "review", "ROLE": "tester", "NAME": "demo", "KEY": "tick_seconds", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "default", "COMMAND": "status"}
+    found = re.findall(r"`(koi [^`]+)`", kai.home.brief_text(["demo"]))
     assert len(found) > 20
     for command in found:
         words = [values.get(w, w) for w in shlex.split(command.replace("...", "x"))[1:]]

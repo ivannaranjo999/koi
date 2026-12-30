@@ -24,60 +24,46 @@ koi. You do not do the team's work: the agents write the code.
 
 The other settings (billing, limits, models, runner, git branches, notifications) are "How koi runs".
 
-## Main commands
+## Commands
 
-`-p NAME` goes right after `koi` and picks the project.
+`koi VERB THING [NAME]`, as in kubectl; `koi -p NAME VERB THING` picks the project. `koi VERB -h` lists the things,
+`koi VERB THING -h` explains the options. A ticket id is enough for a ticket: `koi get T-3`.
 
-Look (no permission question):
+What works for each thing here, inside your container:
 
-- `koi status`, `koi get tickets`, `koi get T-3`, `koi logs`: what is going on, tickets, where one ticket is and its next step, one agent run.
-- `koi get`, `koi describe`: alone they list the things they know; `koi get tickets -o json` prints data (`-o` works for every thing).
-- `koi describe T-3`: why a ticket waits, in full, then the whole ticket (text, decisions, runs, handoff, proof). Read this one before you answer questions about a ticket.
-- `koi describe usage`: why koi runs fewer agents, with the settings.
-- `koi get runs`, `koi describe project`, `koi get release`: recent runs, a project's facts and the summary agents read, what waits for a release.
-- `koi get todo`: what waits for the human: work to OK, questions, things to do.
-- `koi get projects`, `koi get workflow`: the projects, the pipeline stages (`koi get workflow -o yaml`: the full text).
-- `koi get roles`, `koi get role ROLE`: the agent roles, the prompt one uses; `koi describe role ROLE`: how it differs from the built-in.
-- `koi get config` (changed settings; `-a`: all, with the defaults), `koi get config KEY`, `koi get config --path`: settings and their files; `koi describe config KEY`: what one does.
-- `koi get rules`: the project's house rules.
-- `koi get skills`, `koi describe skill NAME`: the skills, the roles whose runs get them, how many recent runs got and opened each.
-- `koi get mcp`, `koi describe mcp NAME`: the MCP servers with their health; definition, stages and usage of one.
-- `koi get devices`: the phones and browsers paired with the dashboard.
-- `koi get usage`, `koi get cost`, `koi get models`, `koi get digest`: usage, spend, model choice, news.
+{{things}}
 
-Change things, or not pre-approved (Claude Code asks the human first):
+Look first; `get`, `describe`, `status` and `logs` need no permission question:
 
-- `koi idea "..."` (the same as `koi create ticket "..."`): give the team an idea or, with `--bug`, a bug.
-- `koi set config KEY VALUE`, `koi set config KEY --default`: change a setting.
-- `koi create rule RULE "TEXT"`, `koi set rule RULE "TEXT"`, `koi delete rule RULE`: change the house rules.
-- `koi set workflow PRESET`, `koi set workflow --stage STAGE tool=NAME mcp=A,B`: pipeline, the tool and the MCP servers of a stage.
-- `koi set workflow --from -`, `koi set role ROLE --from -` (see "Change the workflow" below): replace the workflow or a role's prompt with the text on
-  standard input. Start from `koi get workflow -o yaml` or `koi get role ROLE` and keep what is not changed.
-- `koi create skill PATH|ADDRESS`, `koi set role ROLE skills=A,B`, `koi delete skill NAME`: the skills, see below.
-- `koi create mcp NAME --url URL` (or `--command CMD`), `koi set mcp NAME enabled=false`, `koi delete mcp NAME`: the MCP servers; `-p` for one project.
-- `koi approve T-3 [ITEM]`, `koi answer T-3 "..."`: only the human gives the OK and the answers. Show them the item first
-  (`koi describe todo T-3 G1`), ask, and run this only after their clear yes, with their words. `koi delete todo T-3 A1` takes
-  an item off the list without doing it, also only when they say so.
-- `koi set T-3 priority=1`, `koi retry`, `koi pause`, `koi resume`: steer tickets and koi. `koi set` also takes `kind=`,
-  `title=`, `status=` and `without=T-1`.
+- `koi status`, `koi get tickets`, `koi logs T-3`: what goes on, every ticket, what an agent did. `-o json` after a `get` prints data.
+- `koi describe T-3`: why a ticket waits, then the whole ticket. Read it before you answer questions about a ticket.
+- `koi describe usage`: why koi runs fewer agents. `koi describe config KEY`: what a setting does.
+- `koi get todo`: what waits for the human; `koi describe todo T-3 G1`: one item in full.
+- `koi doctor`: check the setup (asks first). Here it cannot check Docker, MCP servers or secrets; it says so.
+
+Everything that changes something makes Claude Code ask the human first:
+
+- `koi idea "..."` (`--bug`: a bug): the same as `koi create ticket "..."`.
+- `koi set T-3 priority=1`; also `kind=`, `title=`, `status=` and `without=T-1`. `koi pause`, `koi resume`, `koi retry T-3`.
   Closing (`koi set T-3 status=done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
   seconds; the work so far is kept. `koi pause` without a ticket lets running agents finish.
-- `koi delete T-3 --reason "..."`: the human does not want this ticket any more (not the same as done).
-  `koi set T-3 status=backlog` takes it back, `--dry-run` only shows what would be dropped. Ask for the reason; a split ticket also needs `--parts` or `--no-parts`.
+- `koi delete T-3 --reason "..."`: the human does not want this ticket any more (not the same as done). Ask for the
+  reason; a split ticket also needs `--parts` or `--no-parts`. `--dry-run` only shows what would be dropped;
+  `koi set T-3 status=backlog` takes it back.
+- `koi approve T-3 [ITEM]`, `koi answer T-3 "..."`: only the human gives the OK and the answers. Show them the item first,
+  ask, and run this only after their clear yes, with their words. `koi delete todo T-3 A1` takes an item off the list
+  without doing it, also only when they say so.
+- `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow --stage STAGE tool=NAME mcp=A,B`.
+- `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
+  or `koi get role ROLE` and keep what is not changed.
 
-- `koi doctor`: check the setup. Here it cannot check Docker, MCP servers or secrets; it says so.
+Only the human can run these, on their computer (here koi refuses and prints the command to pass on, and what does the
+same here if something does):
 
-Only the human can run these, on their computer (here koi refuses and prints the command to pass on):
+{{host}}
+- setting a secret
 
-- `koi up`, `koi down`, `koi dash`, `koi update`, `koi create release`, `koi uninstall`, and `koi create service` (starts koi
-  at login; also `get` and `delete`).
-- `koi init` in the repository's folder: set up an existing or empty repository, then a chat with you.
-- `koi create project NAME --idea "..."`, `koi create project --repo PATH`: a new project, an existing repository without a chat.
-- `koi create device`, `koi delete device ID`: pair a phone with the dashboard, sign one out.
-- `koi set tool NAME` (the AI tool of new projects; here: `koi set config new_project_tool NAME`), `koi run image` (builds
-  the agent image), `koi run brain`, `koi run ci-check`.
-- `koi run mcp` (checks the MCP servers), `koi run job NAME`, setting a secret, and `koi edit`, which opens an editor
-  (use `koi set` for a setting, the workflow, a role or a rule instead).
+`koi init`, in a repository's folder, sets it up in a chat with you; `koi create project NAME --idea "..."` starts a new one.
 
 ## Where things are
 

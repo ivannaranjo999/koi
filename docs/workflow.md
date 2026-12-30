@@ -128,6 +128,8 @@ koi set workflow --from wf.yaml
 ```
 
 - **By talking:** tell kAI "add a tester after the review"; it shows the steps before and after and [asks before it saves](kai.md#change-the-workflow).
+- **Saving:** an invalid list or an unknown role changes nothing (exit 1, with every error). Removing a stage that has tickets needs `--move-to STAGE`: they move, each with a log line. koi refuses while it runs one of them. The same steps again change nothing: a preset stays a preset.
+- **One stage:** `koi set workflow --stage ID tool=NAME mcp=A,B` changes its agent tool (`tool=default`: the project's) and its MCP servers (the whole list; `mcp=` clears it). A server that writes outside the repository needs your yes for each stage: koi asks, or `--approve`. A preset is then written out as its list of stages, and comments inside the workflow block are lost.
 - **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi get workflow -o yaml` prints the stages in use as a start for your own, and `koi edit workflow` opens them in your editor.
 - **Result:** a run of your own role passes, unless its `result.json` has a `verdict` other than `pass` or `approve`: then the ticket goes to `on_fail`. Its `out/handoff.md` goes to the next agent.
 - **Code:** only `builder` and `uiux` write code, so a stage that writes code uses one of them, with your own prompt if you like (`koi set role builder --from my-builder.md`). koi drops what a role of your own changes in the repository; a role you call `programmer` is such a role too.
@@ -172,7 +174,7 @@ You can also approve or answer in the dashboard, under **Needs you** or in the t
 
 ## Stage names
 
-Stage names are one set everywhere (board, `koi status`, `koi get workflow`): Ideas (`backlog`, waiting for the builder), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Your OK (`approve`, only in workflows with an [approval gate](workflow.md#approval-gates)), Merging (`ready_to_merge`), Done (merged); side lanes Needs you, Paused and Dropped (`dropped`: [will not be done](cli.md#dropping-a-ticket), hidden unless asked for). A ticket the builder splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status` and the board's Split column show each split idea with `1 of 2 done`, the drawer also names its parts, and koi moves it to `done`, once, when every child is `done` or `dropped` (to `dropped` when all of them were; a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `koi get workflow` prints the stages of a project.
+Stage names are one set everywhere (board, `koi status`, `koi get workflow`): Ideas (`backlog`, waiting for the builder), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Your OK (`approve`, only in workflows with an [approval gate](workflow.md#approval-gates)), Merging (`ready_to_merge`), Done (merged); side lanes Needs you, Paused and Dropped (`dropped`: [will not be done](tickets.md#dropping-a-ticket), hidden unless asked for). A ticket the builder splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status` and the board's Split column show each split idea with `1 of 2 done`, the drawer also names its parts, and koi moves it to `done`, once, when every child is `done` or `dropped` (to `dropped` when all of them were; a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `koi get workflow` prints the stages of a project.
 
 ## Pacing the usage windows
 
@@ -193,3 +195,21 @@ koi runs all agents up to a few points ahead, 1 agent a little further, and beyo
 | reset | 90% | 90% | 90% |
 
 After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment. A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers.
+
+## Reports: cost, models, digest
+
+Free, no AI. They show the top 10 rows; `-a` shows all.
+
+- `koi get cost [today|week|month]`: spend per role, the most expensive tickets and runs, the opus runs by cause, merge conflicts with their cost, an MCP estimate, tokens per run with and without the brain, and the [damage](roles.md#damage-what-a-change-broke-besides-its-job).
+- `koi describe cost`: what working with several agents costs on top: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, verify minutes saved by reusing a check, tickets that shared files at the same time, and the pipelines (below).
+- `koi get models [ROLE]`: the model per role and size with its reason, success rate and judged runs, then suggested effort changes with their commands. `-a` adds what `models.quality_bias` is expected to cost per week (`~` = from runs of other sizes), the learned scores, damage per model, effort levels, medium builds by the model that started them, and escalations. koi names the command for a cheaper choice and never switches by itself.
+- `koi get digest`: what merged since the last digest (else the last 24 h), what needs you, what comes next, and a forecast for the week. `get` changes nothing; `koi run digest` prints the same and starts the next digest from now. koi also records one when it pauses for usage and daily after 08:00 local time.
+- `koi get usage`: your windows as [bars](glance.md#koi-get-usage); `--full` adds Claude's own text. `koi describe usage`: how many agents koi runs now and why.
+
+### Compare pipelines
+
+`koi describe cost` shows a table per pipeline: tickets, $/ticket, runs/ticket, bounces, docs bounces, replans (averages per ticket) and reverts (total).
+
+- A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it, also when that name no longer exists. Tickets without the label count as `unlabelled`.
+- Only `done` tickets with a run in the period count, with the cost of all their runs. A split parent and its parts are one ticket, in the parent's pipeline.
+- A revert is a commit on the work branch whose subject starts with `Revert "T-xxx` (what `git revert` writes). If the repo or branch cannot be read, reverts show `n/a`.

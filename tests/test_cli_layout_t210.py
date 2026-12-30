@@ -1,5 +1,4 @@
-"""T-210: the koi command line, laid out like docker's: common commands, noun groups with the same verbs, and
-`koi` alone = status."""
+"""What the commands of the daily work do from the command line, end to end (T-210)."""
 import builtins
 import json
 import sys

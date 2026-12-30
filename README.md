@@ -67,6 +67,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 
 - [Getting started and upkeep](docs/getting-started.md): the agent image, `koi init`, update, uninstall
 - [Workflow](docs/workflow.md): planning, scheduling, models, pacing, idle jobs
+- [Tickets](docs/tickets.md): look at one, change, close or drop it, and what waits for you
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, hotfix lane, CI parity
 - [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
@@ -76,7 +77,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 - [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
-- [Commands](docs/cli.md)
+- [Commands](docs/cli.md): one pattern, `koi VERB THING [NAME]`, and the few commands beside it
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi set config`
 - [Where koi keeps things](docs/storage.md)

@@ -41,7 +41,7 @@ def _get_service(s: argparse.ArgumentParser) -> None:
 
 
 THINGS = (
-    Thing("tool", "tool", "The AI tool of new projects on this machine, and how to log in to it", short=("tools",), verbs={
+    Thing("tool", "tool", "The AI tool of new projects, and how to log in to it", short=("tools",), verbs={
         "get": Entry("The saved choice and its login step.", "koi.commands.first_tool_cmd:get_tool", args=output.add_option,
                      in_kai=False, instead="koi get config new_project_tool", examples=("koi get tool", "koi get tool -o json")),
         "set": Entry("Choose the AI tool of new projects (setting new_project_tool) and show its login step. Without NAMES a "
@@ -65,7 +65,7 @@ THINGS = (
                      "koi.commands.maintenance:run_ci_check", args=_run_ci_check, in_kai=False,
                      examples=("koi run ci-check", "koi run ci-check --ref main --python 3.12")),
     }),
-    Thing("service", "service", "Starting koi at login (Linux, a systemd user service)", verbs={
+    Thing("service", "service", "Starting koi at login (Linux, systemd)", verbs={
         "get": Entry("Whether koi starts at login and the service runs (exit 1 when it does not run).",
                      "koi.commands.daemon:get_service", args=_get_service, in_kai=False,
                      examples=("koi get service", "koi get service -o json")),
