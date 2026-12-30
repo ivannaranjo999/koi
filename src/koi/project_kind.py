@@ -69,8 +69,10 @@ def look(repo: Path) -> Look:
 
 def runs_from(repo: Path) -> bool:
     """Whether the koi that runs now is the code of this repository."""
+    import koi  # the package that runs (same folder as this module in a checkout)
+
     try:
-        top = _git(Path(__file__).resolve().parent, "rev-parse", "--show-toplevel").strip()
+        top = _git(Path(koi.__file__).resolve().parent, "rev-parse", "--show-toplevel").strip()
         return Path(top).resolve() == Path(repo).expanduser().resolve()
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
