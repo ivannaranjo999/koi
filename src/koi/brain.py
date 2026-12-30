@@ -17,9 +17,10 @@ from pathlib import Path
 
 from koi.brain_log import _append_lines, _archive_all, _write_atomic, record_merge
 from koi.brain_rules import (
-    APPEND_ONLY, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter, area_note,
-    valid_name, validate,
+    _WIKILINK, APPEND_ONLY, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter,
+    area_note, valid_name, validate,
 )
+from koi.mdcode import without_code
 
 
 def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: int) -> list[str]:
@@ -102,12 +103,11 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
         else:
             from . import brainsplit
             text = f.read_text()
-            keep = {c.name for c in ok}
-            for old in _own_subnotes(f.stem, pending):  # a re-run replaces its earlier sub-notes
-                if old.name not in keep:
-                    old.unlink(missing_ok=True)
-            live_subs = {n.name for n in _own_subnotes(f.stem, brain_dir)}
-            taken = {n.name for n in brain_dir.glob("*.md")} - live_subs if brain_dir and brain_dir.is_dir() else set()
+            fresh = {c.name: c for c in ok}
+            for old in _replaced(text, _own_subnotes(f.stem, pending), fresh):  # a re-run replaces its sub-notes
+                old.unlink(missing_ok=True)
+            free = {n.name for n in _replaced(text, _own_subnotes(f.stem, brain_dir), fresh)}
+            taken = {n.name for n in brain_dir.glob("*.md")} - free if brain_dir and brain_dir.is_dir() else set()
             taken |= {n.name for n in pending.glob("*.md")}
             taken |= {c.name for c in ok}
             taken.discard(f.name)
@@ -155,6 +155,21 @@ def _own_subnotes(stem: str, directory: Path | None) -> list[Path]:
     return out
 
 
+def _replaced(text: str, subs: list[Path], fresh: dict[str, Path]) -> list[Path]:
+    """The sub-notes in `subs` that an update of their parent note (new `text`) left behind.
+
+    A sub-note stays when `text`, an updated sub-note or another staying sub-note links it: an agent that
+    rewrites only the index still means the parts it names. `fresh` has the updated notes by file name."""
+    old = {n.stem: n for n in subs if n.name not in fresh}
+    todo = [text] + [fresh[n.name].read_text() for n in subs if n.name in fresh]
+    while todo:
+        for m in _WIKILINK.finditer(without_code(todo.pop())):
+            linked = old.pop(m.group(1).strip(), None)
+            if linked is not None:
+                todo.append(linked.read_text())
+    return list(old.values())
+
+
 def copy_staged(pending: Path, dest: Path) -> list[str]:
     """Copy a ticket's staged notes into a later run's ctx (`dest`, created only if something is copied).
     Skips symlinks and names that are not allowed. Returns the names copied."""
@@ -187,11 +202,11 @@ def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[st
                 else:
                     _write_atomic(brain_dir / f.name, f.read_text())
                 applied.append(f.name)
+        fresh = {name: brain_dir / name for name in applied}
         for name in list(applied):  # sub-notes of an earlier split that this update replaced
             if name not in append_only:
-                for old in _own_subnotes(name[:-3], brain_dir):
-                    if old.name not in applied:
-                        old.unlink(missing_ok=True)
+                for old in _replaced(fresh[name].read_text(), _own_subnotes(name[:-3], brain_dir), fresh):
+                    old.unlink(missing_ok=True)
         shutil.rmtree(pending, ignore_errors=True)
     if max_lines is not None:
         _archive_all(brain_dir, max_lines, day, archived)
