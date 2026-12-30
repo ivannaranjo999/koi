@@ -51,6 +51,35 @@ def test_fix_adds_once_and_is_idempotent(tmp_path):
     assert any("undescribed" in ln for ln in bm.attention(bm.check(b, repo, 60), b))
 
 
+def test_fix_drops_placeholders_that_are_described_elsewhere_or_gone(tmp_path):
+    """T-579: rows koi adds for new files leave the list again, so it does not grow until it is split."""
+    b, repo = _fixture(tmp_path)
+    (repo / "src/koi/c.py").write_text("x\n")
+    _git(repo, "add", "-A")
+    rows = "".join(bm._placeholder_row(f"src/koi/{n}.py") + "\n" for n in ("b", "c", "old"))
+    lst = b / "Map - List.md"
+    lst.write_text("---\nupdated: 2026-01-01\n---\n[[Map]]\n\n" + f"{bm.SECTION}\n| path | purpose |\n| --- | --- |\n"
+                   + rows + "| `src/koi/old2.py` | words of a person |\n")
+    core = b / "Map - Core.md"
+    core.write_text(core.read_text() + "| `src/koi/b.py` | does b |\n")
+    assert bm.fix(b, repo, "2026-12-30") == ["Map - List: dropped the placeholder of src/koi/b.py",
+                                             "Map - List: dropped the placeholder of src/koi/old.py"]
+    text = lst.read_text()
+    assert "updated: 2026-12-30" in text and "words of a person" in text and bm._placeholder_row("src/koi/c.py") in text
+    assert "`src/koi/b.py` | does b" in core.read_text()
+    assert bm.fix(b, repo, "2027-01-01") == []
+
+
+def test_fix_keeps_one_of_two_placeholders_for_a_file(tmp_path):
+    b, repo = _fixture(tmp_path)
+    row = bm._placeholder_row("src/koi/b.py")
+    for n in ("One", "Two"):
+        (b / f"Map - {n}.md").write_text(f"---\nupdated: 2026-01-01\n---\n[[Map]]\n\n{bm.SECTION}\n{row}\n{row}\n")
+    bm.fix(b, repo, "2026-12-30")
+    assert sum(f.read_text().count(row) for f in b.glob("Map*.md")) >= 1
+    assert bm.fix(b, repo, "2026-12-30") == []
+
+
 def test_attention_file(tmp_path):
     b, repo = _fixture(tmp_path)
     out = tmp_path / "att.md"

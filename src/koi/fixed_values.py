@@ -16,3 +16,13 @@ MAX_MERGING = 2  # more tickets than this waiting in Merging hold new builds: fi
 # ---- signs that a running agent hangs (`run_warnings.py`); koi only warns
 WARN_QUIET_MIN = 10  # it wrote nothing for this long; most test runs are shorter
 WARN_NO_CHANGE_MIN = 20  # it writes code but changed no file for this long; reading a large area takes less
+
+# ---- how often koi tries again before the next step; a limit that ends in a person's decision must stay small
+MAX_ATTEMPTS = 2  # failed runs per stage: one retry rides out a bad run, a second failure needs a new plan
+MAX_BOUNCES = 3  # rejections by a review or another step before the builder re-plans
+MAX_CONFLICT_RETRIES = 3  # merge conflicts in a row sent back for a rebase (not bounces) before a person is asked
+MAX_REPLANS = 1  # times the builder re-plans a stuck ticket before a person is asked: a second plan rarely helps
+MAX_RESOLVER_RUNS = 3  # conflict resolver runs per ticket, never reset: a ticket that needs more conflicts again and again
+
+# ---- turn cap of a run, learned from past runs (`modelstats.turn_cap`)
+TURN_CAP_FACTOR = 3  # highest learned cap, as a multiple of the role's max_turns: room to grow, no runaway run
