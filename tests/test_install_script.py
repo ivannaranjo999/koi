@@ -73,7 +73,7 @@ def test_uv_install(env):
     assert data["source"] == "https://example.invalid/koi.git"
     assert data["bin"] == str(home / ".local/bin/koi")
     assert "docker info" in " ".join(calls(log))
-    assert "koi system image build" in calls(log) and "koi doctor" in calls(log)  # doctor failing is not fatal
+    assert "koi run image" in calls(log) and "koi doctor" in calls(log)  # doctor failing is not fatal
     assert "koi up -d" in r.stdout and "http://localhost:7777" in r.stdout
 
 
@@ -98,7 +98,7 @@ def test_no_tags_uses_main_and_no_docker_skips_image(env):
     r = run(e)
     assert r.returncode == 0, r.stderr
     assert json.loads((home / ".koi/state/install.json").read_text())["version"] == "main"
-    assert "koi system image build" not in calls(log)
+    assert "koi run image" not in calls(log)
     assert "docker" in r.stderr
 
 
@@ -127,7 +127,8 @@ def test_git_required(env):
 
 # ------------------------------------------------------------------ the AI tool
 KOI_SHIM = """echo "koi $* [KOI_TOOLS=${KOI_TOOLS-unset}]" >> LOG
-[ "$1 $2" = "system tool" ] || exit 0
+if [ "$*" = "get tool -h" ]; then [ -z "$OLD_KOI" ]; exit; fi
+[ "$1 $2" = "set tool" ] || exit 0
 [ -n "$TOOL_FAILS" ] && exit 2
 if [ -t 0 ]; then printf 'which tool? '; read -r a; echo "answer=$a" >> LOG; fi
 """
@@ -155,22 +156,32 @@ def test_a_named_tool_reaches_the_command_and_the_image(koi_env, variable, args,
         e["KOI_TOOLS"] = variable
     r = run(e, *args)
     assert r.returncode == 0, r.stderr
-    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS={tools}]" for c in (f"system tool {tools}", "system image build", "doctor")]
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS={tools}]" for c in ("get tool -h", f"set tool {tools}", "run image", "doctor")]
 
 
 def test_no_choice_and_no_terminal(koi_env):
     e, log = koi_env
     r = run(e)
     assert r.returncode == 0 and "tty" not in r.stderr
-    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS=]" for c in ("system tool", "system image build", "doctor")]
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS=]" for c in ("get tool -h", "set tool", "run image", "doctor")]
 
 
-def test_an_older_koi_without_the_command_still_installs(koi_env):
+def test_an_unknown_tool_name_still_installs(koi_env):
     e, log = koi_env
     e.update(TOOL_FAILS="1", KOI_TOOLS="codex")
     r = run(e)
     assert r.returncode == 0 and "no AI tool was chosen" in r.stderr
-    assert "koi system image build [KOI_TOOLS=]" in calls(log)
+    assert "koi run image [KOI_TOOLS=]" in calls(log)
+
+
+def test_a_release_older_than_the_script_gets_a_clear_warning(koi_env):
+    """The commands of this script are unknown words there, so none of them is run or recommended."""
+    e, log = koi_env
+    e.update(OLD_KOI="1", KOI_VERSION="0.3.0", KOI_TOOLS="codex")
+    r = run(e)
+    assert r.returncode == 0 and "koi v0.3.0 is older than this installer" in r.stderr and "install.sh of v0.3.0" in r.stderr
+    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi get tool -h", "koi doctor"]
+    assert "koi v0.3.0 is installed" in r.stdout and "create project" not in r.stdout
 
 
 @pytest.mark.parametrize("args", [["--bogus"], ["codex"], ["--tool"], ["--tool", ""], ["--tool="]])
@@ -184,7 +195,7 @@ def test_without_docker_the_later_command_keeps_the_tools(koi_env, env):
     e, log = koi_env
     (env[1] / "docker").unlink()
     r = run(e, "--tool", "codex,claude")
-    assert "KOI_TOOLS=codex,claude koi system image build" in r.stderr
+    assert "KOI_TOOLS=codex,claude koi run image" in r.stderr
 
 
 def test_curl_pipe_sh_asks_once_in_a_terminal(koi_env):
@@ -210,4 +221,4 @@ def test_curl_pipe_sh_asks_once_in_a_terminal(koi_env):
             sent = True
     assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0, seen
     os.close(fd)
-    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi system tool", "answer=codex", "koi system image build", "koi doctor"]
+    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi get tool -h", "koi set tool", "answer=codex", "koi run image", "koi doctor"]

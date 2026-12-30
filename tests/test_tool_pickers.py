@@ -1,4 +1,4 @@
-"""T-099: agent image tools (`koi system image build --tools`), stage tool via `koi set workflow --stage`,
+"""T-099: agent image tools (`koi run image --tools`), stage tool via `koi set workflow --stage`,
 project `tool` setting round trips (CLI and dashboard). No Docker: build commands are only constructed."""
 import json
 
@@ -42,7 +42,7 @@ def _image_cli(monkeypatch, *argv):
     seen = []
     monkeypatch.setattr(docker_runner.subprocess, "call", lambda argv: seen.append(argv) or 0)
     monkeypatch.setattr(config_mod, "projects", lambda: [])
-    code = cli.main(["system", "image", "build", *argv])
+    code = cli.main(["run", "image", *argv])
     return code, seen
 
 

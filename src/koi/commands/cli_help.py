@@ -21,14 +21,13 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("answer", "Answer an agent, or say what to change"),
     ]),
     ("Management commands", [
-        ("job", "Run a routine, a deploy or a data fetch now: run"),
         ("dash", "The dashboard, also on your phone (--lan)"),
     ]),
     ("System", [
         ("init", "Set up koi for a git repository"),
         ("doctor", "Check the setup and say what to fix"),
         ("update", "Update koi"),
-        ("system", "service, image, tool, brain, ci-check, uninstall"),
+        ("uninstall", "Remove koi from this machine"),
     ]),
 ]
 

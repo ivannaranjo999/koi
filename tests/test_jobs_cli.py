@@ -1,4 +1,4 @@
-"""`koi get jobs`, `koi describe job` and `koi job run` (T-166)."""
+"""`koi get jobs`, `koi describe job` and `koi run job` (T-166)."""
 import pytest
 
 from koi import cli, config as config_mod, jobs, projects
@@ -22,17 +22,17 @@ def test_list_and_run(proj, capsys):
     assert cli.main(["get", "jobs"]) == 0
     out = capsys.readouterr().out
     assert "tidy" in out and "never" in out and "NEXT" in out
-    assert cli.main(["job", "run", "tidy"]) == 0
+    assert cli.main(["run", "job", "tidy"]) == 0
     assert "tidied" in capsys.readouterr().out
     assert cli.main(["describe", "job", "tidy"]) == 0
     assert "tidied" in capsys.readouterr().out
 
 
 def test_run_errors(proj, capsys):
-    assert cli.main(["job", "run", "nope"]) == 1
+    assert cli.main(["run", "job", "nope"]) == 1
     assert "unknown" in capsys.readouterr().err
-    assert cli.main(["job", "run"]) == 2
-    assert cli.main(["job", "run", "boom"]) == 1
+    assert cli.main(["run", "job"]) == 2
+    assert cli.main(["run", "job", "boom"]) == 1
     assert capsys.readouterr().err
 
 
@@ -41,7 +41,7 @@ def test_list_json_and_show(proj, capsys):
     assert cli.main(["get", "jobs", "-o", "json"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert {"tidy", "boom"} <= {r["name"] for r in rows} and all("chip" in r for r in rows)
-    assert cli.main(["job", "run", "tidy"]) == 0
+    assert cli.main(["run", "job", "tidy"]) == 0
     capsys.readouterr()
     assert cli.main(["describe", "job", "tidy"]) == 0
     out = capsys.readouterr().out
@@ -60,7 +60,7 @@ def test_list_shows_off_reason(proj, capsys):
 
 def test_list_is_short_and_show_has_the_long_text(proj, capsys, monkeypatch):
     from koi import textfmt
-    assert cli.main(["job", "run", "boom"]) == 1
+    assert cli.main(["run", "job", "boom"]) == 1
     for columns in (80, 120):
         monkeypatch.setattr(textfmt, "width", lambda: columns)
         capsys.readouterr()

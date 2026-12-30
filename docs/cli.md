@@ -30,6 +30,19 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `mcp` | `NAME --command CMD` or `--url URL`, or `--import` | the same options, `enabled=true\|false` | its definition | yes |
 | `release` | release now | | | |
 | `device` | a pairing code | | | sign it out: `ID` or `--all` |
+| `tool` | | `NAME[,NAME...]`, the AI tool of new projects | | |
+| `service` | start koi at login | | | don't start it at login |
+
+`koi run THING` starts something now:
+
+| Thing | What runs |
+|---|---|
+| `job NAME` | a routine, a deploy (`deploy-ENV`) or a data fetch (`data-NAME`) |
+| `mcp [NAME]` | the health check of the MCP servers |
+| `digest` | prints the digest and starts the next one from now |
+| `image` | builds the agent image |
+| `brain` | upkeep of the project's notes, without AI |
+| `ci-check` | the repository's CI, on this machine |
 
 What can be read:
 
@@ -52,13 +65,14 @@ What can be read:
 | `skills` | `skill` | who gets each skill, how often it was opened | one with its roles, runs and files |
 | `mcp` | | the MCP servers with their last health result | definition, stages, health and usage |
 | `devices` | `device` | phones and browsers paired with the dashboard | |
+| `tool` | `tools` | the AI tool of new projects and its login step | |
+| `service` | | whether koi starts at login and runs (`-o json\|yaml`) | |
 
 - A ticket id alone means that ticket: `koi get T-3` and `koi get 3` are `koi get ticket T-3`.
 - `koi get` alone lists the things it knows, and so does every other verb; `koi get tickets -h` explains the options.
-- `koi get ... -o json|yaml|id` prints data for scripts, or only the ids (of a todo item: ticket and item, `T-3 A1`; of a job, project, role, rule, skill or server: its name; of a setting: its key; of the workflow: its stages). One ticket is one object, a list is a list. Reports (`usage`, `cost`, `models`, `digest`, `release`) have no ids: `-o json|yaml`. `describe cost` and `describe job` take `-o json|yaml` too.
+- `koi get ... -o json|yaml|id` prints data for scripts, or only the ids (of a todo item: ticket and item, `T-3 A1`; of a job, project, role, rule, skill or server: its name; of a setting: its key; of the workflow: its stages; of the AI tool: its name). One ticket is one object, a list is a list. Reports (`usage`, `cost`, `models`, `digest`, `release`) have no ids: `-o json|yaml`. `describe cost` and `describe job` take `-o json|yaml` too.
 - `-p NAME` may also stand after the verb: `koi get tickets -p shop`.
 - `get` and `describe` only read: they never change anything and never print a secret.
-- `koi run digest` prints the digest and starts the next one from now; `koi run mcp [NAME]` checks the MCP servers.
 - `koi delete skill|mcp|device --dry-run` runs every check and says what would go. Projects and releases cannot be deleted; koi says why.
 
 ### Common commands
@@ -167,7 +181,7 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | `koi run mcp [NAME]` | Probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `koi create mcp`, `koi set mcp` and `koi edit mcp` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi get skills [NAME]` · `koi describe skill NAME` | Skills a role's runs get: who gets each and how many runs opened it, with koi's built-in design guide; one skill with its roles, runs and files |
 | `koi create skill PATH\|ADDRESS [--force] [--yes]` · `koi delete skill NAME [--dry-run]` | Add a local folder or one on GitHub, which koi shows before it asks. `--yes` copies without asking, for after you read what koi showed: it needs the GitHub address with the commit that koi printed ([skills](roles.md#skills)) |
-| `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi job run NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi delete todo DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
+| `koi get jobs [NAME] [-o FORMAT]` · `koi describe job NAME [-o json\|yaml]` · `koi run job NAME [--yes]` | Routines (free housekeeping without AI, and the [weekly architecture review](routines.md#weekly-architecture-review), which uses tokens) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi get todo`: `koi describe todo DEPLOY <env>`, `koi delete todo DEPLOY <env>`; fetches of [data on another machine](data.md#seeing-and-repeating-a-fetch) are `data-<source>` in the same way, failed ones are `DATA F-<source>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `get` shows each routine's name, state word (ok, off, failed, overdue, never ran, running), last and next run (from 100 columns also how long it took and what it is); `describe` adds the schedule, why it is off, the last result or error and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones. |
 | `koi dash [--lan\|--no-lan\|--local\|--stop]` · `koi create device` · `koi get devices` · `koi delete device ID\|--all [--dry-run]` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
 
 ### Reports (free, no AI)
@@ -196,14 +210,14 @@ holds for the dashboard and kAI. The answer says so when something was running.
 | `koi create release [--version X.Y.Z]` | Release the work branch now: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push ([merging](merging.md)) |
 | `koi doctor [-a]` | Check the setup and say what to fix (problems first, each fix whole on its own line; passed checks are one line, `-a`/`--all` lists them): Docker, the agent image, the logins of your AI tools, MCP servers (a real probe), skills, routines, CI runtimes, runtime parity, every ticket file's header, the last [test results on GitHub](merging.md#tests-on-github), the size of the [runs folder](storage.md#how-long-run-folders-stay). For each other tool the project, a stage or `fallback_tool` uses (e.g. codex) it checks that the binary is in the agent image (on PATH with the local runner) and the login is set (`OPENAI_API_KEY` or `codex login`; `COPILOT_GITHUB_TOKEN` for copilot; `GEMINI_API_KEY` for gemini, or its Google login file: run `gemini` once and choose Login with Google), and gives the exact fix. For `local-ai` it also checks the server ([Local AI](local-ai.md)) |
 | `koi update [--version X.Y.Z]` | Update koi (installed by install.sh) ([getting started](getting-started.md#update)) |
-| `koi system service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
-| `koi system image build [--tag T] [--no-browser] [--tools claude,codex,copilot,gemini]` | Build the agent image; without `--tools` it installs the tools in the variable `KOI_TOOLS`, the setting `new_project_tool` and the ones projects need (plus the image's current ones) |
-| `koi system tool [NAME[,NAME...]]` | Choose the AI tool of new projects and show its login step; without a name it shows the saved choice or asks once ([getting started](getting-started.md#the-ai-tool-of-this-machine)) |
-| `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
-| `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
-| `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
+| `koi create service [--no-start]` · `koi get service [-o json\|yaml]` · `koi delete service` | Start koi at login via a systemd user unit (Linux); whether it is installed and runs (exit 1 when not); remove it |
+| `koi run image [--tag T] [--no-browser] [--tools claude,codex,copilot,gemini]` | Build the agent image; without `--tools` it installs the tools in the variable `KOI_TOOLS`, the setting `new_project_tool` and the ones projects need (plus the image's current ones) |
+| `koi set tool [NAME[,NAME...]]` · `koi get tool [-o FORMAT]` | Choose the AI tool of new projects and show its login step; `set` without a name shows the saved choice or asks once, `get` only shows ([getting started](getting-started.md#the-ai-tool-of-this-machine)) |
+| `koi run brain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
+| `koi run ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
+| `koi uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
 
-A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi system service` explains `install`, `uninstall` and `status`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
+A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi get cost year` explains `today`, `week` and `month`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
 
 ### koi status and koi get tickets
 

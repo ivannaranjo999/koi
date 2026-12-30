@@ -156,7 +156,7 @@ def test_json_flag_is_gone(cfg7):
 
 def test_a_failed_tool_update_can_be_dismissed_in_the_dashboard(cfg7, monkeypatch):
     from koi import tool_update
-    failures = [{"id": "update", "blocking": False, "what": "agent tools were not updated: boom", "how": "koi job run tool_update"}]
+    failures = [{"id": "update", "blocking": False, "what": "agent tools were not updated: boom", "how": "koi run job tool_update"}]
     monkeypatch.setattr(tool_update, "failures", lambda cfg: failures)
     monkeypatch.setattr(tool_update, "dismiss", lambda cfg: failures.clear())
     url = cfg7[3]

@@ -44,7 +44,7 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
         elif c.name == "docker":
             steps.append(f"Start Docker (or switch to `runner.kind: local` in {cfg.config_path})")
         elif c.name == "agent image":
-            steps.append("Build the agent image: `koi system image build`")
+            steps.append("Build the agent image: `koi run image`")
         elif c.name == "remote":
             steps.append(f"Add a git remote (`git remote add {cfg.git.remote} <url>`) and check `git push` works, "
                          f"or set `git.push: false` in {cfg.config_path}")

@@ -9,7 +9,7 @@ import sys
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, paths, projects, usage
+from koi import cli, config as config_mod, paths, projects, service, usage
 from koi.board import Board
 from koi.commands import cli_help
 from koi.kai import inside, permissions
@@ -134,7 +134,7 @@ def test_a_wrong_pair_and_a_typo_get_one_line(capsys):
 @pytest.mark.parametrize("argv", [["ls"], ["show", "T-3"], ["why", "T-3"], ["logs", "--list"],
                                   ["drop", "T-3"], ["undrop", "T-3"], ["todo"], ["todo", "done", "T-3", "A1"], ["config"], ["config", "set", "git.push", "false"],
                                   ["workflow", "preset", "design"], ["role", "reset", "uiux"], ["rule", "add", "a", "b"], ["project"], ["project", "x"],
-                                  ["skill"], ["skill", "x"], ["mcp"], ["mcp", "x"], ["release"], ["dash", "x"]])
+                                  ["skill"], ["skill", "x"], ["mcp"], ["mcp", "x"], ["release"], ["dash", "x"], ["job"], ["system"]])
 def test_a_replaced_command_is_an_unknown_word(argv, capsys):
     err = refused(capsys, *argv)
     assert ("invalid choice" in err or "unrecognized arguments" in err) and "koi get" not in err and "did you mean" not in err
@@ -176,11 +176,6 @@ def test_todo(proj, capsys):
     assert "They wait" in koi(capsys, "get", "todo", "-v")
     assert "They wait" in koi(capsys, "describe", "todo", "T-3", "a1")
     assert "usage: koi describe todo" in refused(capsys, "describe", "todo", "T-3")
-
-
-def test_a_group_without_a_verb_says_what_it_can_do(proj, capsys):
-    out = koi(capsys, "job")
-    assert "koi get jobs" in out and "koi job run NAME" in out
 
 
 def test_jobs(proj, capsys):
@@ -250,9 +245,12 @@ def _state() -> dict:
 def test_get_and_describe_only_read(proj, capsys, monkeypatch, command):
     """kAI runs them without a question: nothing changes, nobody is asked and no secret is printed."""
     cli.main(["get", "tickets"])  # writes the README of ~/.koi once, as any command does
+    monkeypatch.setattr(service, "_unsupported", lambda: None)
+    monkeypatch.setattr(service, "state", lambda run=None: {"installed": True, "unit": "u", "enabled": "enabled", "active": "active"})
     before = _state()
     assert any(p.suffix == ".db" for p in before)
-    monkeypatch.setenv("KOI_KAI", "1")
+    if inside.works_here(cli.parse(shlex.split(command)[1:])):
+        monkeypatch.setenv("KOI_KAI", "1")
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     capsys.readouterr()
     assert cli.main(shlex.split(command)[1:]) == 0

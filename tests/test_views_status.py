@@ -75,7 +75,7 @@ def test_the_sample_fits_and_names_every_reason_once(sample, capsys, monkeypatch
                 assert "waits:" not in out and "billing." not in out and "pacing" not in out.lower(), at
         out = koi(capsys, "status")
         assert out.count("slow") == 1 and out.count("T-34") == 2  # it runs, and T-23 or T-24 waits for it
-        assert "koi job run deploy" in out and "more: koi get todo" in out and "more: koi get tickets" in out
+        assert "koi run job deploy" in out and "more: koi get todo" in out and "more: koi get tickets" in out
         assert ("■□ 1/2" if unicode else "#- 1/2") in out.splitlines()[0]
 
 
@@ -255,5 +255,5 @@ def test_recent_folds_repeats_and_logs_events_keeps_all(sample, capsys):
 
 def test_a_failed_deploy_has_its_command(one):
     from koi import needs
-    n = needs.Need("deploy", "DEPLOY", "dev", "deploy to dev failed: exit code 3", "koi job run deploy-dev")
-    assert status.problems([], [n], []) == "x deploy to dev failed: exit code 3   koi job run deploy-dev"
+    n = needs.Need("deploy", "DEPLOY", "dev", "deploy to dev failed: exit code 3", "koi run job deploy-dev")
+    assert status.problems([], [n], []) == "x deploy to dev failed: exit code 3   koi run job deploy-dev"

@@ -29,7 +29,7 @@ VERBS = {
 }
 READ_VERBS = ("get", "describe")
 LIST_VERB = "get"  # `koi get tickets`, but `koi describe ticket T-3`
-GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup")  # modules with a tuple THINGS
+GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup", "koi.things.machine")  # modules with a tuple THINGS
 
 
 @dataclass(frozen=True)

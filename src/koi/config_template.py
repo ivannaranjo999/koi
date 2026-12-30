@@ -28,7 +28,7 @@ billing:
 
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
-  image: koi-agent:latest    # build with: koi system image build
+  image: koi-agent:latest    # build with: koi run image
   tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
   package_cache_gb: 5        # pip and npm downloads shared by the runs of this project (0 = off)
   cpus: "2"

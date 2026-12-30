@@ -10,7 +10,7 @@ home/ (spec.auth_files).
 from __future__ import annotations
 
 import os
-import shutil
+import shlex
 import signal
 import subprocess
 import sys
@@ -25,10 +25,9 @@ from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 
 def _local_command(command: str) -> str:
-    """`koi system ci-check [args]` runs as `<this python> -m koi.ci_parity [args]` when `koi` is not on PATH."""
-    if shutil.which("koi"):
-        return command
-    return ci_parity.module_command(command, sys.executable) or command
+    """`koi run ci-check [args]` runs as `<this python> -P -m koi.ci_parity [args]`: the code of the running koi, whatever
+    `koi` is on PATH. -P: files of the repository (`json.py`) must not hide Python's own."""
+    return ci_parity.module_command(command, f"{shlex.quote(sys.executable)} -P") or command
 
 
 class LocalRunner:

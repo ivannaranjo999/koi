@@ -120,14 +120,14 @@ When tickets are in a step that goes away, kAI asks where to put them. By hand: 
 
 ## koi commands inside the container
 
-kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there.
+kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there; for the verbs the table in `src/koi/things/` says it per thing.
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `system ...` |
-| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `create project`, `create release`, `create device`, `delete device`, `job run` |
+| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `uninstall` |
+| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `create project`, `create release`, `create device`, `delete device`, `run job` |
 | `create skill`, `delete skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `create skill` of a folder kAI cannot see |
-| `create mcp`, `set mcp`, `delete mcp`, without the health check afterwards | `run mcp` |
+| `create mcp`, `set mcp`, `delete mcp`, without the health check afterwards | `run mcp`, `run image`, `run brain`, `run ci-check`, and everything about `tool` (there: `koi set config new_project_tool NAME`) and `service` |
 | `doctor`, for what can be checked there | setting a secret |
 
 - **Running or stopped** comes from the age of `state/state.json` (at most 60 seconds), because the container
@@ -170,7 +170,7 @@ only for running Claude. Agents never get it. Unlike agents, kAI also sends Anth
 statistics and error reports; set `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` to `1` under `env` in
 `~/.koi/kai/.claude/settings.json` to stop that (some features then stay off).
 
-`koi system uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
+`koi uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
 the dashboard container for kAI's terminal; no network port is opened.
 
 ## Terminal server
