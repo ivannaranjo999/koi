@@ -16,7 +16,7 @@ def _args_tool(s) -> None:
     s.add_argument("--local-url", metavar="URL", help="address of that server (default: http://localhost:11434/v1)")
 
 
-def _args_init(s, verb_note: str = "") -> None:
+def _args_init(s) -> None:
     s.add_argument("repo", nargs="?")
     s.add_argument("--name")
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription")

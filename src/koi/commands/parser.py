@@ -1,7 +1,6 @@
 """The koi argument parser.
 
-A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then `dash`,
-then system commands.
+`koi VERB THING [NAME]` comes from the verb table (`koi.things`); beside it stand the few commands of `cli_help.COMMANDS`.
 `koi` alone shows the status.
 The shared argument sets live in `argsets`, the help text in `cli_help`.
 """
@@ -44,12 +43,11 @@ def _build_parser() -> argparse.ArgumentParser:
     cli._SUBS.clear()
 
     def add(name: str, help: str | None = None, **kw) -> argparse.ArgumentParser:
-        """A visible command (in `koi -h`) when help is given, else one that no help or hint lists."""
+        """A visible command (add it to `cli_help.COMMANDS`) when help is given, else one that no help or hint lists."""
         if help is not None:
             kw.setdefault("description", help[0].upper() + help[1:] + ("" if help.endswith(".") else "."))
         return sub.add_parser(name, **kw)
 
-    # ---------------------------------------------------------------- common
     _args_status(add("status", "what koi is doing, why, and what needs you",
                      epilog="`koi` alone does the same. `koi get tickets` lists every ticket with what it waits for."))
 
@@ -108,7 +106,6 @@ def _build_parser() -> argparse.ArgumentParser:
     parse.project_option(s)
     s.set_defaults(fn=answer_cmd.cmd_answer)
 
-    # ---------------------------------------------------------------- management
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
             epilog="phone use: `koi dash --lan`, `koi create device` (new code), `koi get devices`, "
                    "`koi delete device ID|--all`")
@@ -123,7 +120,6 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=daemon.cmd_dash)
 
-    # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(
         "Set up koi for a git repository, also an empty one. In a terminal koi asks for the AI tool and opens kAI, which "
         "sets up the rest with you in a chat. When kAI cannot start (no Docker), or the project uses another tool than "

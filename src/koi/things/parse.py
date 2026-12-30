@@ -24,6 +24,13 @@ def things_help(verb: str) -> str:
     return "\n".join([*lines, f"Run 'koi {verb} THING -h' for its options."]) + "\n"
 
 
+class _LeafHelp(argparse.HelpFormatter):
+    """Keeps the lines of a text that has some, so no example breaks in the middle of a command."""
+
+    def _fill_text(self, text, width, indent):
+        return text if "\n" in text else super()._fill_text(text, width, indent)
+
+
 class _ThingsHelp(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         print(things_help(self.const), end="")
@@ -47,8 +54,9 @@ def add_verbs(add: Callable[..., argparse.ArgumentParser], parser_class: type, s
         for thing in table.with_verb(verb):
             entry, word = thing.verbs[verb], thing.word(verb)
             others = [w for w in thing.words if w != word]
-            also = f"Also: {', '.join(others)}. " if others else ""
-            leaf = sub.add_parser(word, description=entry.help, epilog=also + "Examples: " + " | ".join(entry.examples))
+            also = f"Also: {', '.join(others)}\n\n" if others else ""
+            leaf = sub.add_parser(word, description=entry.help, formatter_class=_LeafHelp,
+                                  epilog=also + "\n  ".join(("Examples:", *entry.examples)))
             entry.args(leaf)
             project_option(leaf)
             leaf.set_defaults(fn=entry.run, thing=thing.name)

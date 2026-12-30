@@ -261,7 +261,7 @@ THINGS = (
         "delete": Entry("Remove a rule.", "koi.commands.rule_cmd:delete_rule",
                         args=_named("a name from koi get rules", None, required=True), examples=("koi delete rule one-text-builder",)),
     }),
-    Thing("skill", "skills", "Skills: the folders with a SKILL.md that a role's runs get", verbs={
+    Thing("skill", "skills", "Folders with a SKILL.md that agents get to read", verbs={
         "get": Entry("Every skill with the roles whose runs get it, how many recent runs got and opened it, and its size.",
                      "koi.skills_cli:get_skills", args=_named("only this one"),
                      examples=("koi get skills", "koi get skills -o json")),
