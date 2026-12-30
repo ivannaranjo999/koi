@@ -115,7 +115,7 @@ And back:
 > **kAI:** Saved. The role `my-tester` is still there, but no step uses it.
 
 kAI gets both lists from `koi set workflow --from - --dry-run` or `koi set workflow default --dry-run`, which run every
-check and save nothing ([cli.md](cli.md)). Claude Code asks for permission for the preview and again for the command that saves.
+check and save nothing ([workflow](workflow.md#your-own-stages-and-roles)). Claude Code asks for permission for the preview and again for the command that saves.
 When tickets are in a step that goes away, kAI asks where to put them. By hand: [your own stages and roles](workflow.md#your-own-stages-and-roles).
 
 ## koi commands inside the container
@@ -138,7 +138,7 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
   health alerts of `koi status`.
 
 Closing or pausing a ticket here only changes the ticket; the koi on your computer then
-[stops its agent](cli.md#closing-or-pausing-a-ticket). kAI needs no access to Docker for that.
+[stops its agent](tickets.md#closing-or-pausing-a-ticket). kAI needs no access to Docker for that.
 
 ## The container: `koi-kai`
 

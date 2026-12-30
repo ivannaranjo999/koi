@@ -171,7 +171,7 @@ def test_a_project_without_claude_has_no_usage_line(one):
 
 def test_several_projects_share_usage_reason_and_machine_alerts(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
-    disk = json.dumps([{"key": "health:disk", "severity": "overdue", "text": "Disk is 91% full (fix: koi cleanup)"}])
+    disk = json.dumps([{"key": "health:disk", "severity": "overdue", "text": "Disk is 91% full (fix: koi doctor)"}])
     for name in ("one", "two"):
         projects.init_project(repo, name)
         cfg = config_mod.load(name)
