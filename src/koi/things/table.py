@@ -55,6 +55,7 @@ class Thing:
     help: str  # one line
     verbs: dict[str, Entry] = field(default_factory=dict)
     short: tuple[str, ...] = ()
+    cannot: dict[str, str] = field(default_factory=dict)  # verb people try -> one line that says why not and what helps
 
     @property
     def words(self) -> tuple[str, ...]:

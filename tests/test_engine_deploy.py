@@ -89,7 +89,7 @@ def test_after_a_release_the_tag_is_deployed_once(cfg, out):
     sha = commit(cfg.repo)
     e.deploy_tick()
     assert not out.exists()  # a commit is not a release
-    lock = ReleaseLock(cfg.release_lock_path, "koi release", 60)
+    lock = ReleaseLock(cfg.release_lock_path, "koi create release", 60)
     lock.acquire()
     git("tag", "-a", "v0.2.0", "-m", "x", cwd=cfg.repo)
     e.deploy_tick()

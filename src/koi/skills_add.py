@@ -1,4 +1,4 @@
-"""`koi skill add`: copy a skill from a local folder or from GitHub into config/skills/.
+"""`koi create skill`: copy a skill from a local folder or from GitHub into config/skills/.
 
 A skill from GitHub steers the agents with its text, so a person sees it first: in a terminal koi shows it and asks.
 Without a terminal (kAI) it shows it, copies nothing, and names the command for after the yes; that command holds the
@@ -21,10 +21,8 @@ from koi.kai import inside
 SHOWN_FILES = 40
 
 
-def cmd_add(args) -> int:
-    if len(args.names) != 1:
-        raise cli_scope.fail("koi skill add PATH|ADDRESS: give one folder that holds SKILL.md, or its address on GitHub")
-    given = args.names[0]
+def create_skill(args) -> int:
+    given = args.source
     if skill_github.is_address(given) and not Path(given).exists():
         return _add_github(args, given)
     return _add_folder(args, given)
@@ -35,7 +33,7 @@ def _add_folder(args, given: str) -> int:
     if not src.is_dir():
         if inside.inside():
             raise cli_scope.fail(f"{_on_host(src)} is not visible to kAI, which sees only ~/.koi and the projects' repositories; "
-                       f"run this on your computer: koi skill add {_quoted(_on_host(src))}")
+                       f"run this on your computer: koi create skill {_quoted(_on_host(src))}")
         raise cli_scope.fail(f"{src} is not a folder")
     src = src.resolve()
     root = paths.skills_dir()
@@ -98,7 +96,7 @@ def _add_github(args, given: str) -> int:
         if not prompt.interactive(args):
             force = " --force" if args.force else ""
             print("\nNothing was copied. Its text steers the agents that get it: add it only after a person said yes to "
-                  f"what is shown here, with\n  koi skill add {shlex.quote(found.url)} --yes{force}")
+                  f"what is shown here, with\n  koi create skill {shlex.quote(found.url)} --yes{force}")
             return 1
         if not prompt.confirm("\nIts text steers the agents that get it. Add this skill?", False):
             print("nothing changed")

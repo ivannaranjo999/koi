@@ -42,7 +42,7 @@ while you were not looking at the Pond are simply gone when you come back.
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
 - **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
   the project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
-  opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
+  opens to set it up with you. For code you already have, run `koi init` in its folder or `koi create project --repo PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
   The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
@@ -189,11 +189,11 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 | Data agents may use | `koi set config runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
 | The workflow | `koi get workflow`, `koi set workflow NAME`, `koi set workflow --from FILE`, `koi edit workflow` (`--move-to STAGE`) |
 | Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `koi edit role`, `koi delete role` |
-| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `test`, `koi set workflow --stage ID mcp=A,B` |
+| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi create mcp`, `koi set mcp`, `koi edit mcp`, `koi delete mcp`, `koi run mcp`, `koi set workflow --stage ID mcp=A,B` |
 | How models do | `koi get models` (`-a` for every table) |
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
-| Releases | `koi get release`, `koi release` |
+| Releases | `koi get release`, `koi create release` |
 | Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi job run NAME` |
 | Project summary | `koi describe project` |
 | Summary of what happened | `koi get digest` |
@@ -206,7 +206,7 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi create device` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi delete device ID` or `koi delete device --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
 Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 

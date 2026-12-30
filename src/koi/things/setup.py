@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import textwrap
+from pathlib import Path
 
 from koi.things import output
 from koi.things.table import Entry, Thing
@@ -97,18 +98,104 @@ def _delete_role(s: argparse.ArgumentParser) -> None:
     s.add_argument("-y", "--yes", action="store_true", help="don't ask")
 
 
+def _create_project(s: argparse.ArgumentParser) -> None:
+    from koi.commands.argsets import _args_tool
+
+    s.add_argument("name", nargs="?", metavar="NAME", help="project name (with --repo default: the folder name)")
+    s.add_argument("--repo", metavar="PATH", help="a git repository you already have")
+    s.add_argument("--idea", help="new idea: what the builder makes first")
+    s.add_argument("--no-auto-merge", action="store_true", help="new idea: you merge instead of koi")
+    s.add_argument("--auto-merge", action="store_true", help="--repo: koi merges by itself")
+    s.add_argument("--verify", help="--repo: test command run on merged code before pushing")
+    s.add_argument("--runner", choices=["docker", "local"], help="--repo: default docker if it is running, else local")
+    s.add_argument("--branch", help="--repo: release branch name (default: detected)")
+    _args_tool(s)
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
+
+
+def _dry_run(s: argparse.ArgumentParser) -> None:
+    s.add_argument("--dry-run", action="store_true", help="run every check and say what would go, delete nothing")
+
+
+def _create_skill(s: argparse.ArgumentParser) -> None:
+    s.add_argument("source", metavar="PATH|ADDRESS", help="one folder that holds SKILL.md, or its address on GitHub")
+    s.add_argument("--force", action="store_true", help="replace a skill of yours with the same name")
+    s.add_argument("-y", "--yes", action="store_true",
+                   help="copy from GitHub without asking; needs the address with the commit that koi printed")
+
+
+def _delete_skill(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", metavar="NAME", help="one of your own skills (koi get skills)")
+    _dry_run(s)
+
+
+def _mcp_options(s: argparse.ArgumentParser) -> None:
+    """The definition of a server, for create and set."""
+    s.add_argument("--transport", choices=["stdio", "http", "sse"], help="default stdio, or http with --url")
+    s.add_argument("--command", help="the program of a stdio server")
+    s.add_argument("--arg", action="append", help="one argument of the command (repeat; replaces the old list)")
+    s.add_argument("--url", help="the url of an http/sse server")
+    s.add_argument("--env", action="append", metavar="NAME=VALUE", help="plain environment value (repeat)")
+    s.add_argument("--header", action="append", metavar="NAME=VALUE", help="plain header (http/sse; repeat)")
+    s.add_argument("--secret-env", action="append", metavar="NAME", help="environment variable holding a secret (repeat)")
+    s.add_argument("--secret-header", action="append", metavar="HEADER=NAME", help="header filled from the secret variable NAME (repeat)")
+    s.add_argument("--secret-from-env", action="append", metavar="[NAME=]VAR",
+                   help="read a secret's value from the environment variable VAR instead of asking")
+    s.add_argument("--description", help="one line about the server")
+    s.add_argument("--writes-outside-repo", action=argparse.BooleanOptionalAction, default=None,
+                   help="the server can change things outside the repository (each stage needs a person's approval)")
+    s.add_argument("--no-test", action="store_true", help="skip the health check afterwards")
+
+
+def _create_mcp(s: argparse.ArgumentParser) -> None:
+    s.add_argument("names", nargs="*", metavar="NAME", help="server name (--import: the servers to copy, asked for in a terminal)")
+    _mcp_options(s)
+    s.add_argument("--import", dest="do_import", action="store_true",
+                   help="copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml "
+                        "(added disabled and unassigned)")
+    s.add_argument("--from", dest="from_file", metavar="FILE", type=Path,
+                   help="--import: read only this file (.toml = Codex style, otherwise JSON with mcpServers)")
+    s.add_argument("--store-secrets", action="store_true",
+                   help="--import: copy secret values found in the source into the .env file without asking")
+
+
+def _set_mcp(s: argparse.ArgumentParser) -> None:
+    from koi.mcp_cli import SET_KEYS
+
+    s.add_argument("name", nargs="?", metavar="NAME", help="a server defined at this level")
+    s.add_argument("pairs", nargs="*", metavar="KEY=VALUE", help=_pairs_help(SET_KEYS))
+    _mcp_options(s)
+
+
+def _delete_mcp(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", nargs="?", metavar="NAME", help="a server defined at this level")
+    _dry_run(s)
+
+
+def _delete_device(s: argparse.ArgumentParser) -> None:
+    s.add_argument("id", nargs="?", metavar="ID", help="its id in koi get devices")
+    s.add_argument("--all", action="store_true", help="every device")
+    _dry_run(s)
+
+
 def _rule_text(s: argparse.ArgumentParser) -> None:
     s.add_argument("name", metavar="NAME", help="rule name: lower case letters, digits and -")
     s.add_argument("text", nargs="+", metavar="TEXT", help="the rule, one line of at most 300 characters")
 
 
 THINGS = (
-    Thing("project", "projects", "The projects koi works on", verbs={
+    Thing("project", "projects", "The projects koi works on", cannot={
+        "delete": "koi cannot delete a project: to let it rest, run koi -p NAME pause; its repository is yours"}, verbs={
         "get": Entry("Every project with its state, or one in short.", "koi.commands.project_get:get_projects",
                      args=_named("only this one"), examples=("koi get projects", "koi get project demo -o json")),
         "describe": Entry("The facts of a project, then the summary agents read.", "koi.commands.project_get:describe_project",
                           args=_named("the project (default: the one whose repo you are in)", None),
                           examples=("koi describe project", "koi describe project demo")),
+        "create": Entry("Start a project: a new repository from an idea, or with --repo one you already have (short questions, "
+                        "no kAI; koi init opens the chat instead). Asks for what is missing, in a terminal.",
+                        "koi.commands.project_create:create_project", args=_create_project, in_kai=False,
+                        examples=('koi create project habit-tracker --idea "A web app to track habits"',
+                                  "koi create project --repo ~/src/shop", "koi create project shop --repo . --tool codex -y")),
     }),
     Thing("config", "config", "Settings: values, defaults and where they come from", verbs={
         "get": Entry("The settings that differ from their default, or the value of one KEY.",
@@ -181,6 +268,14 @@ THINGS = (
         "describe": Entry("One skill: its roles, runs and files.", "koi.skills_cli:describe_skill",
                           args=_named("a name from koi get skills", None, required=True),
                           examples=("koi describe skill frontend-design",)),
+        "create": Entry("Copy a folder with a SKILL.md into your skills. For one on GitHub koi shows its text, licence, files and "
+                        "scripts, asks, and keeps the commit. Then give it to a role: koi set role ROLE skills=NAME.",
+                        "koi.skills_add:create_skill", args=_create_skill,
+                        examples=("koi create skill ~/src/my-skill",
+                                  "koi create skill https://github.com/OWNER/REPO/tree/main/skills/my-skill")),
+        "delete": Entry("Delete one of your own skills (refused while a role or stage still uses it).",
+                        "koi.skills_cli:delete_skill", args=_delete_skill,
+                        examples=("koi delete skill my-skill", "koi delete skill my-skill --dry-run")),
     }),
     Thing("mcp", "mcp", "The MCP servers agents may use", verbs={
         "get": Entry("The servers: where each is defined, its last health result, stages and secrets (only whether they are "
@@ -189,9 +284,32 @@ THINGS = (
         "describe": Entry("Definition, stages, health and usage of the servers: calls, errors and estimated token cost per "
                           "server and tool.", "koi.mcp_get:describe_mcp", args=_describe_mcp,
                           examples=("koi describe mcp", "koi describe mcp --period month -o json")),
+        "create": Entry("Define a server, machine-wide or with -p NAME in that project, or copy servers with --import. Secret "
+                        "values are asked for with a hidden prompt (or --secret-from-env), stored only in secrets.env or "
+                        "projects/<n>.env (mode 600) and never shown. Stages get it with koi set workflow --stage ID mcp=A,B.",
+                        "koi.mcp_cli:create_mcp", args=_create_mcp,
+                        examples=("koi create mcp docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN",
+                                  "koi create mcp files --command npx --arg=-y --arg my-server -p demo", "koi create mcp --import")),
+        "set": Entry("Change a server where it is defined (-p NAME: in that project), or switch it on and off.",
+                     "koi.mcp_cli:set_mcp", args=_set_mcp,
+                     examples=("koi set mcp docs --url https://y.example/mcp", "koi set mcp docs enabled=false -p demo")),
+        "edit": Entry("Open a server's own definition as YAML in $VISUAL/$EDITOR; it is saved only when it is valid. Secret "
+                      "values are never shown.", "koi.mcp_edit:edit_mcp", in_kai=False, instead="koi set mcp NAME ...",
+                      args=_named("a server defined at this level", None, required=True), examples=("koi edit mcp docs -p demo",)),
+        "delete": Entry("Delete a server's definition (refused while a stage uses it). Secret values stay in the .env files.",
+                        "koi.mcp_cli:delete_mcp", args=_delete_mcp,
+                        examples=("koi delete mcp docs", "koi delete mcp docs -p demo --dry-run")),
+        "run": Entry("Start a server (or every enabled one) and ask for its tools, without any AI call; koi keeps the result.",
+                     "koi.mcp_health_cli:run_mcp", args=_named("only this server", None), in_kai=False,
+                     instead="koi get mcp shows the last result", examples=("koi run mcp", "koi run mcp docs -p demo")),
     }),
     Thing("device", "devices", "Phones and browsers paired with the dashboard", verbs={
         "get": Entry("The paired devices and when their access ends.", "koi.commands.device_cmd:get_devices",
                      args=output.add_option, examples=("koi get devices",)),
+        "create": Entry("Print a one-time code (valid 5 minutes) and the address to enter it on the phone. Needs koi dash --lan.",
+                        "koi.commands.device_cmd:create_device", in_kai=False, examples=("koi create device",)),
+        "delete": Entry("Sign a paired device out, or all of them.", "koi.commands.device_cmd:delete_device",
+                        args=_delete_device, in_kai=False,
+                        examples=("koi delete device ID", "koi delete device --all --dry-run")),
     }),
 )

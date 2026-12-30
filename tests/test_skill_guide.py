@@ -1,4 +1,4 @@
-"""The built-in design guide in `koi skill`, and the hint for skills no run opens (T-577)."""
+"""The built-in design guide in `koi get skills`, and the hint for skills no run opens (T-577)."""
 import json
 
 import pytest
@@ -54,7 +54,7 @@ def test_own_skill_replaces_it(demo, capsys):
     assert run("set", "role", "uiux", f"skills={ui_work.GUIDE}") == 0
     assert "yours uiux, every UI ticket" in guide(capsys)[0]
     assert run("set", "role", "uiux", "skills=") == 0
-    assert run("skill", "rm", ui_work.GUIDE) == 0
+    assert run("delete", "skill", ui_work.GUIDE) == 0
     assert "built-in one takes its place" in capsys.readouterr().out and guide(capsys)[2]["built_in"]
 
 
@@ -64,7 +64,7 @@ def test_own_skill_without_text_does_not_replace_it(demo, capsys):
     assert "your SKILL.md has no text" in guide(capsys)[1]
 
 
-@pytest.mark.parametrize("argv", [("skill", "rm", "frontend-design"), ("set", "role", "uiux", "skills=frontend-design")])
+@pytest.mark.parametrize("argv", [("delete", "skill", "frontend-design"), ("set", "role", "uiux", "skills=frontend-design")])
 def test_the_built_in_one_cannot_be_removed_or_assigned(demo, capsys, argv):
     capsys.readouterr()
     assert run(*argv) == 1
@@ -121,7 +121,7 @@ def test_kai_suggests_skills_only_when_they_fit(tmp_path):
     title = "Which skills would help here?"
     part = text.split(f'- "{title}"')[1].split('- "Add this skill"')[0]
     for said in ("at most three", "None needed", "never from memory alone", "ask first", "only after a clear yes",
-                 "`koi skill add PATH`"):
+                 "`koi create skill PATH`"):
         assert said in " ".join(part.split()), said
     for prompt in (setup.opening_prompt("demo", tmp_path), setup.idea_prompt("demo", tmp_path, "a shop", "T-1")):
         assert title in prompt and "only if one clearly fits" in prompt

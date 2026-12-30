@@ -54,7 +54,7 @@ def propose(name: str, repo: Path, args, input_fn=None) -> None:
 
 
 def add_project(args, repo_arg: str | None) -> int:
-    """`koi init` / `koi project add`: set the project up, then propose its data paths."""
+    """`koi init` / `koi create project --repo`: set the project up, then propose its data paths."""
     from koi import cli
 
     pdir = cli._add_project(args, repo_arg)

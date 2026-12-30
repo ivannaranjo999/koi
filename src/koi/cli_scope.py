@@ -1,4 +1,4 @@
-"""What `koi mcp` and `koi skill` share: how they stop with an error, and which level (`-p NAME` or the machine) they edit."""
+"""What the commands of MCP servers and skills share: how they stop with an error, and which level (`-p NAME` or the machine) they edit."""
 from __future__ import annotations
 
 import sys

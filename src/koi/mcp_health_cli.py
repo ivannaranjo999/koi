@@ -1,4 +1,4 @@
-"""`koi mcp test` and the check after `koi mcp add/edit`. Never prints secret values."""
+"""`koi run mcp` and the check after a server was made or changed. Never prints secret values."""
 from __future__ import annotations
 
 import sys
@@ -47,14 +47,12 @@ def _probe_all(cfg, names: list[str]) -> int:
     return bad
 
 
-def cmd_test(args) -> int:
+def run_mcp(args) -> int:
     from koi import cli
 
     cfg = cli._cfg(args)
     servers = cfg.mcp.parsed()
-    if len(args.names) > 1:
-        raise SystemExit("koi: koi mcp test takes at most one NAME")
-    names = args.names or [n for n, s in servers.items() if s.enabled]
+    names = [args.name] if args.name else [n for n, s in servers.items() if s.enabled]
     if not names:
         print("no enabled MCP servers")
         return 0
@@ -78,7 +76,7 @@ def after_change(args, name: str, pname: str | None) -> None:
     from koi.kai import inside
 
     if inside.inside():
-        print(f"(health check skipped; {inside.on_host(f'koi mcp test {name}' + (f' -p {pname}' if pname else ''))})")
+        print(f"(health check skipped; {inside.on_host(f'koi run mcp {name}' + (f' -p {pname}' if pname else ''))})")
         return
     try:
         cfg = config_mod.load(pname) if pname else cli._cfg(args)

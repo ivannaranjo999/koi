@@ -1,4 +1,4 @@
-"""`koi release` from another process tells the running supervisor to restart on the new tag (T-137)."""
+"""`koi create release` from another process tells the running supervisor to restart on the new tag (T-137)."""
 
 import json
 import types

@@ -125,9 +125,9 @@ fi
 cat <<EOT
 
 koi $REF is installed. Next:
-  $KOI system tool                                          # your AI tool and how to log in to it
-  $KOI project new my-app --idea "what you want built"     # or: $KOI project add ~/Code/your-repo
-  $KOI up -d                                                # starts the team and the dashboard
-  open http://localhost:7777                                # the dashboard
+  $KOI system tool                                            # your AI tool and how to log in to it
+  $KOI create project my-app --idea "what you want built"    # or: $KOI create project --repo ~/Code/your-repo
+  $KOI up -d                                                  # starts the team and the dashboard
+  open http://localhost:7777                                  # the dashboard
 Update later with '$KOI update'; remove with '$KOI system uninstall'. Your data lives in $KOI_HOME.
 EOT

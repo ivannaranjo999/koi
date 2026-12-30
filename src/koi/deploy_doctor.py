@@ -13,7 +13,7 @@ def check_deploy(cfg: Config) -> list[Check]:
     problems, fixes = [], []
     releases = [e.name for e in envs if e.after == "release"]
     if releases and cfg.git.release == "manual":
-        problems.append(f"{', '.join(releases)}: after release, but git.release is manual (only `koi release` releases)")
+        problems.append(f"{', '.join(releases)}: after release, but git.release is manual (only `koi create release` releases)")
         fixes.append("set git.release to auto, or keep it and release by hand")
     blind = [e.name for e in envs if not e.health]
     if blind:

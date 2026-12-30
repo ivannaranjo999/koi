@@ -56,12 +56,12 @@ def check_mcp(cfg) -> list:
         try:
             r = mcp_health.probe_server(cfg, s.name)
         except Exception as e:  # noqa: BLE001
-            out.append(Check(name, False, f"probe failed: {type(e).__name__}", "run `koi mcp test`", required=False))
+            out.append(Check(name, False, f"probe failed: {type(e).__name__}", "run `koi run mcp`", required=False))
             continue
         _record(cfg, r)
         warn = mcp_probe.localhost_warning(s, cfg.runner.kind)
         if r.status == "down":
-            fix = HINTS.get(r.error_kind or "", "run `koi mcp test " + s.name + "`")
+            fix = HINTS.get(r.error_kind or "", "run `koi run mcp " + s.name + "`")
             out.append(Check(name, False, f"{r.error_kind}: {r.error}", fix, required=False))
         else:
             d = f"{r.status}, {r.latency_ms} ms, {len(r.tools)} tools"

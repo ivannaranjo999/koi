@@ -67,7 +67,7 @@ class QueueStateMixin:
                            data={"action": last["action"], "blocked": bool(last.get("blocked"))})
             elif last and g.release != "auto":
                 self._hold("release_wait", "git.release is manual: " + str(last["reason"]), blocks="release",
-                           clears_when="you run koi release")
+                           clears_when="you run koi create release")
         except Exception:
             pass
 

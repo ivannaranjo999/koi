@@ -95,8 +95,8 @@ def test_every_command_is_classified():
 
 
 @pytest.mark.parametrize("argv", [
-    ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "pair"], ["chat"], ["init"], ["update"], ["release"],
-    ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
+    ["up"], ["up", "-d"], ["down"], ["dash"], ["create", "device"], ["delete", "device", "--all"], ["chat"], ["init"], ["update"],
+    ["job", "run", "selfcheck"],
     ["system", "service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
     ["-p", "demo", "system", "brain", "maintain"], ["system", "ci-check"]])
 def test_host_commands_refuse(proj, capsys, argv):
@@ -105,6 +105,15 @@ def test_host_commands_refuse(proj, capsys, argv):
     shown = " ".join(argv).replace("a b", "'a b'")
     assert err == ("koi: this does not work inside kAI's container; run this on your computer: "
                    f"koi {shown}\n") and out == ""
+
+
+@pytest.mark.parametrize("argv, here", [
+    (["create", "project", "x", "--idea", "a b"], ""), (["create", "project", "--repo", "/x"], ""), (["create", "release"], ""),
+    (["run", "mcp"], "koi get mcp"), (["edit", "mcp", "docs"], "koi set mcp NAME")])
+def test_verbs_that_need_the_host_refuse(proj, capsys, argv, here):
+    assert cli.main(argv) == 1
+    out, err = capsys.readouterr()
+    assert f"run this on your computer: koi {' '.join(argv).replace('a b', chr(39) + 'a b' + chr(39))}\n" in err and here in err and out == ""
 
 
 @pytest.mark.parametrize("editor", ["", "true"])
@@ -218,11 +227,11 @@ def test_lists_say_hidden(proj, capsys):
 
 def test_mcp_add_keeps_the_definition_only(proj, monkeypatch, capsys):
     monkeypatch.setenv("VALUE", "s3cret")
-    argv = ["mcp", "add", "docs", "--url", "https://x.example/mcp", "--secret-header", "Authorization=DOCS_TOKEN",
+    argv = ["create", "mcp", "docs", "--url", "https://x.example/mcp", "--secret-header", "Authorization=DOCS_TOKEN",
             "--secret-from-env", "VALUE", "-p", "demo"]
     assert cli.main(argv) == 0
     out, err = capsys.readouterr()
-    assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi mcp test docs -p demo" in out
+    assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi run mcp docs -p demo" in out
     assert "s3cret" not in out + err + paths.project_env("demo").read_text()
     assert cli.main(["get", "mcp", "-p", "demo"]) == 0
     assert "DOCS_TOKEN: hidden from kAI" in capsys.readouterr().out

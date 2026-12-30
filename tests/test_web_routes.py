@@ -34,7 +34,7 @@ def test_removed_actions_answer_404_and_need_the_token_first(web, home, path):  
 
 def test_a_repository_is_added_with_the_command(web, home, tmp_path):  # noqa: F811
     status, body = call(web + "/api/projects", {"mode": "add", "repo": str(tmp_path)})
-    assert status == 400 and "koi project add" in json.loads(body)["error"]
+    assert status == 400 and "koi create project --repo" in json.loads(body)["error"]
     assert not (home / "state" / "requests").exists()
 
 
