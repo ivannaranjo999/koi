@@ -80,7 +80,7 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
     d.needs_you = [{"id": n.ticket, "item": n.id, "text": times.localize(n.text),
                     "command": n.command} for n in mine]
     by_id = {t.id: t for t in tickets}
-    d.failed = sum(n.kind == "hold" and needs.gave_up(by_id[n.ticket], n.raw["reason"], cfg.limits.max_attempts)
+    d.failed = sum(n.kind == "hold" and needs.gave_up(by_id[n.ticket], n.raw["reason"])
                    for n in mine)
     d.alive, d.paused, d.max_agents = alive, pause_mod.pause_state(store, now), cfg.billing.max_parallel
     d.running = queue_places.agents([queue.load(store)]) if alive else 0

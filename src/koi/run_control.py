@@ -24,7 +24,7 @@ def restart(engine, run_id: int) -> str:
     if store.run(run_id)["status"] != "interrupted":  # saving its work failed, and the ticket says why
         raise ValueError(f"{tid}: {name} was stopped, but koi could not save its work; see `koi get {tid}`")
     if run["role"] == "resolver":
-        engine.uncount_resolver(run)  # a person's restart does not use up limits.max_resolver_runs
+        engine.uncount_resolver(run)  # a person's restart does not use up MAX_RESOLVER_RUNS
     store.event("run_restarted", f"{name}: a person stopped it so that it starts again", tid)
     return f"{tid}: {name} stopped, its work is kept. {_next(engine, run['role'])}"
 

@@ -162,8 +162,8 @@ def test_apply_changes_validates_all_before_writing(demo):
     before = path.read_text()
     with pytest.raises(ValueError) as e:
         settings.apply_changes("project", demo, {"billing.max_parallel": 3, "runner.kind": "vm",
-                                                 "limits.max_attempts": "0"})
-    assert "runner.kind" in str(e.value) and "limits.max_attempts" in str(e.value)
+                                                 "limits.run_timeout_min": "0"})
+    assert "runner.kind" in str(e.value) and "limits.run_timeout_min" in str(e.value)
     assert path.read_text() == before
     assert not paths.config_backups_dir().exists()
     settings.apply_changes("project", demo, {"billing.max_parallel": 3, "runner.kind": "local",
@@ -252,7 +252,7 @@ def test_shared_secret_created_600(home):
 
 def test_backups_pruned_to_20(demo):
     for i in range(23):
-        settings.set_value("project", demo, "limits.max_bounces", i + 1)
+        settings.set_value("project", demo, "limits.max_same_file", i + 1)
     names = [p.name for p in paths.config_backups_dir().iterdir()]
     assert len(names) == 20 and all(n.endswith("-projects__demo.yaml") for n in names)
     assert all(re.match(r"^\d{8}T\d{12}Z-", n) for n in names)
@@ -295,21 +295,21 @@ def test_tool_setting_is_validated_and_saved(demo):
 
 # ------------------------------------------------------------------ machine-wide scope (T-134)
 def test_global_default_roundtrip_and_origin(demo):
-    assert settings.resolve(demo, "limits.max_replans")["origin"] == "built-in default"
-    settings.set_value("global_default", None, "limits.max_replans", "5")
+    assert settings.resolve(demo, "code.max_file_lines")["origin"] == "built-in default"
+    settings.set_value("global_default", None, "code.max_file_lines", "500")
     assert "defaults:" in paths.global_config().read_text()
-    assert config_mod.load(demo).limits.max_replans == 5
-    r = settings.resolve(demo, "limits.max_replans")
-    assert (r["origin"], r["value"], r["machine_value"], r["set_in_machine"]) == ("machine-wide", 5, 5, True)
-    settings.set_value("project", demo, "limits.max_replans", 7)
-    r = settings.resolve(demo, "limits.max_replans")
-    assert (r["origin"], r["value"], r["project_value"], r["machine_value"]) == ("project", 7, 7, 5)
-    assert settings.overrides("limits.max_replans") == [demo]
-    settings.reset_to_default("project", demo, "limits.max_replans")
-    assert settings.resolve(demo, "limits.max_replans")["origin"] == "machine-wide"
-    assert settings.overrides("limits.max_replans") == []
-    settings.reset_to_default("global_default", None, "limits.max_replans")
-    assert settings.resolve(demo, "limits.max_replans")["origin"] == "built-in default"
+    assert config_mod.load(demo).code.max_file_lines == 500
+    r = settings.resolve(demo, "code.max_file_lines")
+    assert (r["origin"], r["value"], r["machine_value"], r["set_in_machine"]) == ("machine-wide", 500, 500, True)
+    settings.set_value("project", demo, "code.max_file_lines", 700)
+    r = settings.resolve(demo, "code.max_file_lines")
+    assert (r["origin"], r["value"], r["project_value"], r["machine_value"]) == ("project", 700, 700, 500)
+    assert settings.overrides("code.max_file_lines") == [demo]
+    settings.reset_to_default("project", demo, "code.max_file_lines")
+    assert settings.resolve(demo, "code.max_file_lines")["origin"] == "machine-wide"
+    assert settings.overrides("code.max_file_lines") == []
+    settings.reset_to_default("global_default", None, "code.max_file_lines")
+    assert settings.resolve(demo, "code.max_file_lines")["origin"] == "built-in default"
     assert config_mod.load_global().defaults == {}  # file stays valid, no empty `defaults:`
     assert "defaults" not in paths.global_config().read_text()
 

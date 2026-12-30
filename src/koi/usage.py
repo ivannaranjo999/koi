@@ -13,6 +13,7 @@ Example text (Claude Code 2.1.339):
 Newer versions put extra `·` segments between the percentage and the reset time:
     Current session: 72% used · 4h 23m of 5h · resets Dec 11, 6:40pm (Europe/Madrid)
     Current week (all models): 73% used · day 3 of 7 · resets Dec 15, 7pm (Europe/Madrid)
+A reset in another year names it: `resets Jan 5, 2027, 7pm (Europe/Madrid)`.
 The `resets` segment may sit anywhere after `% used`; unknown segments are ignored.
 
 A window starts at its first use. Until then the line has no timing at all:
@@ -38,7 +39,7 @@ _LINE = re.compile(
     re.I | re.M,
 )
 _RESET = re.compile(
-    r"^(?:(?P<mon>[A-Za-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2}),?\s+)?(?:at\s+)?"
+    r"^(?:(?P<mon>[A-Za-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2})(?:,?\s+(?P<year>\d{4}))?,?\s+)?(?:at\s+)?"
     r"(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ampm>am|pm)?\s*(?:\((?P<tz>[^)]+)\))?\s*$",
     re.I,
 )
@@ -122,8 +123,13 @@ def parse_reset(text: str, now: dt.datetime) -> dt.datetime | None:
         month = _MONTHS.get(m.group("mon").lower()[:3])
         if not month:
             return None
-        when = local_now.replace(month=month, day=int(m.group("day")), hour=hour, minute=minute, second=0, microsecond=0)
-        if when < local_now - dt.timedelta(days=1):  # "Jan 2" seen in late December
+        year = int(m.group("year") or local_now.year)
+        try:
+            when = local_now.replace(year=year, month=month, day=int(m.group("day")), hour=hour, minute=minute,
+                                     second=0, microsecond=0)
+        except ValueError:  # no such day
+            return None
+        if not m.group("year") and when < local_now - dt.timedelta(days=1):  # "Jan 2" seen in late December
             when = when.replace(year=when.year + 1)
     else:
         when = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)

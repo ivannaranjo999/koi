@@ -219,5 +219,5 @@ def test_learning_is_off_without_three_distinct_names(cfg, cost_bias, specs):
 def test_turn_cap_learns_per_tool(cfg, specs):
     e = engine(cfg, specs)
     history(e, "codex", "a", good=6, turns=60)
-    assert modelstats.turn_cap(e.store, "uiux", "medium", 30, cfg.limits)[1].startswith("no history")
-    assert modelstats.turn_cap(e.store, "uiux", "medium", 30, cfg.limits, tool="codex")[0] == 75
+    assert modelstats.turn_cap(e.store, "uiux", "medium", 30)[1].startswith("no history")
+    assert modelstats.turn_cap(e.store, "uiux", "medium", 30, tool="codex")[0] == 75

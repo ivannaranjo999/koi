@@ -3,6 +3,7 @@
 import datetime as dt
 import pytest
 
+from koi import fixed_values
 from koi import gitmerge, gitremote
 from koi.engine import Engine
 from koi.store import Store
@@ -89,7 +90,7 @@ def test_base_moving_twice_in_review_is_not_counted(cfg):
 def test_conflict_on_unchanged_base_is_counted_until_the_limit(cfg):
     e, tid = _review_ticket_with_conflict_setup(cfg)
     _move_base(cfg, 1)
-    for n in range(1, cfg.limits.max_conflict_retries):
+    for n in range(1, fixed_values.MAX_CONFLICT_RETRIES):
         e.board.update(tid, status="review")
         e.sync_remote(force=True)
         assert e.board.get(tid).status == "in_progress"
@@ -101,7 +102,7 @@ def test_conflict_on_unchanged_base_is_counted_until_the_limit(cfg):
 
 def test_uncounted_races_have_a_hard_cap(cfg):
     e, tid = _review_ticket_with_conflict_setup(cfg)
-    cap = 3 * cfg.limits.max_conflict_retries
+    cap = 3 * fixed_values.MAX_CONFLICT_RETRIES
     for n in range(1, cap + 2):
         e.board.update(tid, status="review")
         _move_base(cfg, n)
@@ -115,7 +116,6 @@ def test_uncounted_races_have_a_hard_cap(cfg):
 def test_resolver_on_leaves_review_conflicts_to_merge(cfg):
     e, tid = _review_ticket_with_conflict_setup(cfg)
     cfg.git.auto_merge = True
-    cfg.limits.conflict_resolver = True
     e.board.update(tid, status="review")
     _move_base(cfg, 1)
     e.sync_remote(force=True)

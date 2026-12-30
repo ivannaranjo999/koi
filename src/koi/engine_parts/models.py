@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 
-from koi import damage_report, effort, escalation, executors, fix_rounds, modelstats
+from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.config_models import shown
@@ -66,7 +66,7 @@ class ModelsMixin:
             plain_step = (nfail - docs) // step
             # a stage always escalates at least once before it uses up its attempts
             attempts = int(t.meta.get("attempts") or 0)
-            last_chance = attempts >= 1 and attempts >= self.cfg.limits.max_attempts - 1
+            last_chance = attempts >= 1 and attempts >= fixed_values.MAX_ATTEMPTS - 1
             code_tier = tier + (max(plain_step, 1) if last_chance else plain_step)
             # docs-only bounces count too, but never lift the tier above medium
             docs_tier = min(tier + nfail // step, max(tier, TIERS.index("medium")))
