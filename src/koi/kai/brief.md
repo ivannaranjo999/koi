@@ -57,8 +57,8 @@ Everything that changes something makes Claude Code ask the human first:
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
   or `koi get role ROLE` and keep what is not changed.
 
-Only the human can run these, on their computer (here koi refuses and prints the command to pass on, and what does the
-same here if something does):
+Only the human can run these, on their computer (here koi refuses, prints the command to pass on and
+says what to use instead, if there is something):
 
 {{host}}
 - setting a secret
