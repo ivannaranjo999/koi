@@ -1,7 +1,7 @@
 """Argument sets of the commands with many flags, one function per command (`parser` calls them)."""
 from __future__ import annotations
 
-from koi import executors
+from koi import executors, project_kind
 from koi.commands import daemon, maintenance, reports, todo_cmd
 
 
@@ -16,6 +16,13 @@ def _args_tool(s) -> None:
     s.add_argument("--local-url", metavar="URL", help="address of that server (default: http://localhost:11434/v1)")
 
 
+def _args_changes(s, only: str = "") -> None:
+    """What kind of project it is (`koi init`, `koi create project --repo`)."""
+    s.add_argument("--changes", choices=project_kind.CHOICES,
+                   help=f"{only}small: only small changes, koi files no ideas of its own; normal: changes of any size "
+                        "(default: small for a repository with code and a history, else normal)")
+
+
 def _args_init(s) -> None:
     s.add_argument("repo", nargs="?")
     s.add_argument("--name")
@@ -24,6 +31,7 @@ def _args_init(s) -> None:
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
+    _args_changes(s)
     _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
     s.set_defaults(fn=daemon.cmd_init)

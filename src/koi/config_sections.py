@@ -121,6 +121,7 @@ class KnowledgeConfig:
 
 @dataclass
 class CodeConfig:
+    small_changes: bool = False  # a project that already has a history: small changes only (see koi.project_kind)
     max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
     max_test_file_lines: int = 800  # same for test files (0 = no limit)
     max_unrelated_lines: int = 40  # removing this many lines outside the plan's files goes back before review (0 = off)

@@ -4,26 +4,18 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
-from koi import paths
+from koi import paths, project_kind
 
 PROMPT = Path(__file__).resolve().parent / "setup_prompt.md"
 REPO_PART = PROMPT.with_name("setup_repo.md")  # what to build: for a repository of the human
 IDEA_PART = PROMPT.with_name("setup_idea.md")  # the same for a project koi made from an idea
 MAX_IDEA = 1500  # characters: tmux refuses commands over 16 KB, and the ticket has the whole text
-# Files that say nothing about how to build or test: a repository with only these is still empty.
-NOT_CODE = (".git", ".gitattributes", ".gitignore", ".ds_store")
-NOT_CODE_STEMS = ("readme", "license", "licence")
 
 
 def is_empty(repo: Path) -> bool:
-    return all(p.name.lower() in NOT_CODE or p.name.lower().split(".")[0] in NOT_CODE_STEMS for p in repo.iterdir())
-
-
-def has_commits(repo: Path) -> bool:
-    return subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
+    return not any(project_kind.is_code(p.name) for p in repo.iterdir())
 
 
 def _data(text: object) -> str:
@@ -45,12 +37,15 @@ def _prompt(name: str, repo: Path, began: str, facts: list[str], part: Path, **v
                         "env": _data(paths.project_env(name)), "path": _data(repo), **values})
 
 
-def opening_prompt(name: str, repo: Path, data_paths: int = 0, committed: bool = True) -> str:
-    """`name` is a checked project name. `committed`: the repository had commits before koi's own first one."""
+def opening_prompt(name: str, repo: Path, data_paths: int = 0, small: str = "") -> str:
+    """`name` is a checked project name. `small`: `project_kind.sentence` of a project with small changes only."""
     empty = is_empty(repo)
     facts = ["The repository is empty: there is no code yet." if empty else "The repository has files."]
-    if not empty and not committed:
-        facts.append("Its files are not committed yet, and agents only see committed files: ask the human to commit them.")
+    if project_kind.uncommitted(repo):
+        facts.append(f"{project_kind.NOT_COMMITTED} Ask the human to do it.")
+    if small:
+        facts.append(f"The project is set up as \"{small}\". Propose only how koi works with the code as it is: do not "
+                     "propose to modernise, restructure or restyle it, unless the human asks.")
     if data_paths:
         facts.append(f"koi found data the project seems to use ({data_paths} path{'s' if data_paths > 1 else ''}): "
                      "handle the open item \"Choose data for agents\" in the Data step.")

@@ -143,6 +143,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "the text notes; the originals never change. See docs/knowledge.md", {}),
     }),
     "code": (config_mod.CodeConfig, {
+        "small_changes": ("bool", "code", "an existing project: small changes only. `koi init` turns it on for a repository with code and a history", {}),
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
         "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),

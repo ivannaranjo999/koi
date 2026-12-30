@@ -99,7 +99,7 @@ def _delete_role(s: argparse.ArgumentParser) -> None:
 
 
 def _create_project(s: argparse.ArgumentParser) -> None:
-    from koi.commands.argsets import _args_tool
+    from koi.commands.argsets import _args_changes, _args_tool
 
     s.add_argument("name", nargs="?", metavar="NAME", help="project name (with --repo default: the folder name)")
     s.add_argument("--repo", metavar="PATH", help="a git repository you already have")
@@ -109,6 +109,7 @@ def _create_project(s: argparse.ArgumentParser) -> None:
     s.add_argument("--verify", help="--repo: test command run on merged code before pushing")
     s.add_argument("--runner", choices=["docker", "local"], help="--repo: default docker if it is running, else local")
     s.add_argument("--branch", help="--repo: release branch name (default: detected)")
+    _args_changes(s, "--repo: ")
     _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
 

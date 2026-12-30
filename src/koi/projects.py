@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import coauthor, config as config_mod, config_template, executors, paths, yamledit
+from koi import coauthor, config as config_mod, config_template, executors, paths, project_kind, yamledit
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -97,8 +97,9 @@ def _with_tool(text: str, tool: str, local: dict | None) -> str:
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
                  auto_merge: bool = False, verify: str | None = None, base_branch: str = "main",
                  work_branch: str | None = "koi/dev", tool: str = executors.DEFAULT,
-                 local: dict | None = None) -> Path:
-    """`tool`: the AI tool the project runs on. `local`: values of its `local:` section (tool local-ai)."""
+                 local: dict | None = None, changes: str | None = None) -> Path:
+    """`tool`: the AI tool the project runs on. `local`: values of its `local:` section (tool local-ai).
+    `changes`: what `project_kind.choose` answered. Commits only to a repository without commits and files."""
     _check_tool(tool)
     repo = repo.expanduser().resolve()
     if not (repo / ".git").exists():
@@ -112,13 +113,16 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
         work_branch=work_branch or base_branch,
         auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"),
         tool, local)
+    for key, value in project_kind.settings(changes).items():
+        text = yamledit.set_value(text, key, value)
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     cfg_path.write_text(text)
     paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
     paths.ensure_secret_file(paths.secrets_env(), SHARED_ENV)
     pdir = paths.project_dir(name)
     Board(pdir / "board").ensure()
-    ensure_union_changelog(repo)
+    if project_kind.is_blank(repo):
+        ensure_union_changelog(repo)  # agents branch from a commit
     return pdir
 
 
@@ -159,7 +163,7 @@ def new_project(name: str, idea: str | None = None, root: Path | None = None, ki
     (repo / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- Project created by koi.\n")
     g("add", "-A")
     subprocess.run(["git", "-c", "user.name=koi", "-c", "user.email=koi@localhost", "commit", "-q", "-m",
-                    "Start project (created by koi)"], cwd=repo, check=True, capture_output=True)
+                    project_kind.START_SUBJECT], cwd=repo, check=True, capture_output=True)
     kwargs.setdefault("auto_merge", True)
     pdir = init_project(repo, name, **kwargs)
     if idea:

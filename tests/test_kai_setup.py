@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from conftest import git
-from koi import cli, config as config_mod, paths, projects, settings
+from koi import cli, config as config_mod, paths, project_kind, projects, settings
 from koi.board import Board
 from koi.commands import chat_cmd, init_cmd
 from koi.doctor import Check
@@ -86,6 +86,14 @@ def test_registers_first_then_opens_a_new_chat(world, repo, capsys):
     assert "`repo`" in w[11] and str(repo) in w[11] and "The repository has files." in w[11]
     out = capsys.readouterr().out
     assert "Detected:" in out and "NEXT STEPS" not in out and "koi up -d" in out
+
+
+def test_kai_hears_that_the_project_exists_already(world, repo, monkeypatch, capsys):
+    monkeypatch.setattr(project_kind, "look", lambda r: project_kind.Look(commits=20, days=400, code=True))
+    assert cli.main(["init", str(repo)]) == 0
+    said = project_kind.sentence(config_mod.load("repo"))
+    assert "small changes only" in said and said in world.window[11] and said in capsys.readouterr().out
+    assert world.asked == []
 
 
 def test_flags_are_kept(world, repo):
@@ -220,7 +228,7 @@ def test_uncommitted_files_are_left_alone_and_named(world, tmp_path):
     (r / "app.py").write_text("x")
     git("add", "app.py", cwd=r)
     assert cli.main(["init", str(r)]) == 0
-    assert git("ls-tree", "--name-only", "trunk", cwd=r) == ".gitattributes"
+    assert git("rev-list", "--all", "--count", cwd=r) == "0" and not (r / ".gitattributes").exists()
     assert git("status", "--short", cwd=r) == "A  app.py"
     assert "not committed yet" in world.window[-1]
 

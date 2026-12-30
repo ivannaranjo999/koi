@@ -111,6 +111,9 @@ brain:                       # project brain: short markdown notes agents read f
 #   run_command: ""          # how a user runs the product, e.g. koi --help
 #   url: ""                  # page to screenshot once run_command serves it
 
+# code:                      # koi init sets this for a repository with code and a history
+#   small_changes: true      # existing project: small changes only (default false)
+
 # workflow: default          # default (builder + diff review) | design (default, with your OK on design work) | a list of stages
 # sweep:                     # test sweeps while paused (on by default)
 #   enabled: false           # false = never sweep
