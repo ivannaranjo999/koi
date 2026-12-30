@@ -41,7 +41,7 @@ def test_read_state_missing_file():
 
 
 def test_heartbeat_advances_while_tick_blocks():
-    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(tick_seconds=0.01))
+    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig())
     sup.heartbeat_seconds = 0.02
     gate, entered = threading.Event(), threading.Event()
 

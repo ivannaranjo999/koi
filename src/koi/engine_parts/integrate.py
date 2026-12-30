@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import shutil
 
-from koi import finished_branches, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
+from koi import finished_branches, fixed_values, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses, run_role
 
@@ -157,7 +157,7 @@ class IntegrateMixin:
         now = dt.datetime.now(dt.timezone.utc)
         ready = {t.id for t in self.board.tickets() if t.status == "ready_to_merge"}
         changed, self._ready_seen = ready != self._ready_seen, ready  # one arrived or landed: look now
-        if not force and not changed and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+        if not force and not changed and now - self._last_remote_sync < dt.timedelta(minutes=fixed_values.REMOTE_SYNC_MINUTES):
             return
         self._last_remote_sync = now
         g = self.cfg.git

@@ -37,7 +37,6 @@ def test_slow_verify_does_not_block_the_loop_and_merges_later(cfg, tmp_path):
     assert "merging: running tests" in e.board.get(t.id).path.read_text()
     assert e.background_state() == [{"kind": "merge", "ticket": t.id, "state": "running tests"}]  # one entry per ticket
     assert e.project_state()[0] == "working"
-    cfg.limits.max_background = 1
     other = e.board.create("Second", status="ready_to_merge", branch="koi/none")
     assert e.merge(e.board.get(other.id)) is False  # the limit is reached: waits, not even looked at
     e.tick()  # returns while the verify is still gated

@@ -205,7 +205,7 @@ def test_an_unreachable_remote_changes_nothing(cfg, tmp_path):
     assert len(told(e, "release_unsettled")) == 1
     assert "cannot tell yet" in e.release_text()
     (tmp_path / "away").rename(where)
-    e._settle_failed_at = None  # `remote_sync_minutes` later
+    e._settle_failed_at = None  # `REMOTE_SYNC_MINUTES` later
     assert e.settle_release() and tags(cfg.repo) == []
 
 
