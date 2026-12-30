@@ -1,5 +1,5 @@
 # koi agent image: the unmodified Claude Code CLI plus common toolchains.
-# Build with: koi system image build
+# Build with: koi run image
 FROM node:22-bookworm-slim
 
 RUN apt-get update \
@@ -9,7 +9,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Headless Chromium + the `koi-shot` helper (screenshots / page text of pages served inside the container).
-# Skip with: koi system image build --no-browser  (KOI_BROWSER=0). Playwright uses the system Chromium, no browser download.
+# Skip with: koi run image --no-browser  (KOI_BROWSER=0). Playwright uses the system Chromium, no browser download.
 ARG KOI_BROWSER=1
 COPY koi-shot koi_strip.py /tmp/koi-shot/
 RUN if [ "$KOI_BROWSER" = "1" ]; then \
@@ -24,7 +24,7 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
  && rm -rf /tmp/koi-shot
 
 # Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex, copilot, gemini). Default: claude only.
-# Pick with: koi system image build --tools claude,codex
+# Pick with: koi run image --tools claude,codex
 ARG KOI_TOOLS=claude
 # Official Claude Code CLI, unmodified, pinned so every install builds the same image.
 # Bump with: docker build --build-arg CLAUDE_CODE_VERSION=<version> ... (or edit the default).
@@ -44,7 +44,7 @@ ARG GEMINI_VERSION=latest
 RUN case ",$KOI_TOOLS," in *,gemini,*) \
       npm install -g @google/gemini-cli@${GEMINI_VERSION} && npm cache clean --force ;; esac
 
-# NOTE: `koi system ci-check` (default check when CI is found) runs here as `python3 -m koi.ci_parity`: koi mounts its own package read-only at /opt/koi-src (PYTHONPATH). CI Pythons the image lacks (e.g. 3.13) come from `uv python install` when the network allows; otherwise the check reports "parity not verified" and merge verifies. Extend this image for projects that need more runtimes.
+# NOTE: `koi run ci-check` (default check when CI is found) runs here as `python3 -m koi.ci_parity`: koi mounts its own package read-only at /opt/koi-src (PYTHONPATH). CI Pythons the image lacks (e.g. 3.13) come from `uv python install` when the network allows; otherwise the check reports "parity not verified" and merge verifies. Extend this image for projects that need more runtimes.
 # Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.
 RUN pip3 install --no-cache-dir --break-system-packages pytest pytest-xdist PyYAML uv
 

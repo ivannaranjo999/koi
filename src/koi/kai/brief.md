@@ -69,11 +69,14 @@ Change things, or not pre-approved (Claude Code asks the human first):
 
 Only the human can run these, on their computer (here koi refuses and prints the command to pass on):
 
-- `koi up`, `koi down`, `koi dash`, `koi update`, `koi create release`, and the `system` commands (service, image, uninstall).
+- `koi up`, `koi down`, `koi dash`, `koi update`, `koi create release`, `koi uninstall`, and `koi create service` (starts koi
+  at login; also `get` and `delete`).
 - `koi init` in the repository's folder: set up an existing or empty repository, then a chat with you.
 - `koi create project NAME --idea "..."`, `koi create project --repo PATH`: a new project, an existing repository without a chat.
 - `koi create device`, `koi delete device ID`: pair a phone with the dashboard, sign one out.
-- `koi run mcp` (checks the MCP servers), `koi job run NAME`, setting a secret, and `koi edit`, which opens an editor
+- `koi set tool NAME` (the AI tool of new projects; here: `koi set config new_project_tool NAME`), `koi run image` (builds
+  the agent image), `koi run brain`, `koi run ci-check`.
+- `koi run mcp` (checks the MCP servers), `koi run job NAME`, setting a secret, and `koi edit`, which opens an editor
   (use `koi set` for a setting, the workflow, a role or a rule instead).
 
 ## Where things are
@@ -143,7 +146,7 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   copy may hold personal data: propose a command that exports only what agents need.
   Each source is the job `data-SOURCE` (`koi -p NAME describe job data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
   `koi -p NAME get todo`: `describe todo` gives the end of the log, `delete todo` dismisses it. The human fetches again with
-  `koi -p NAME job run data-SOURCE` on their computer, or with Fetch again in the dashboard.
+  `koi -p NAME run job data-SOURCE` on their computer, or with Fetch again in the dashboard.
 
 ## Change the workflow
 

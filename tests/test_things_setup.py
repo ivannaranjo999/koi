@@ -110,10 +110,3 @@ def test_options_that_do_not_fit_are_usage_errors(proj, capsys):
         with pytest.raises(SystemExit) as e:
             cli.main(argv)
         assert e.value.code == 2
-
-
-def test_the_group_job_only_runs(capsys):
-    """Reading has one spelling: the verbs of the table."""
-    with pytest.raises(SystemExit) as e:
-        cli.main(["job", "get"])
-    assert e.value.code == 2 and "invalid choice: 'get'" in capsys.readouterr().err

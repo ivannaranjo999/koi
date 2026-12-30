@@ -209,7 +209,7 @@ def create_release(args) -> int:
     return 0
 
 
-def cmd_brain(args) -> int:
+def run_brain(args) -> int:
     from koi.engine import Engine
     from koi.notify import Notifier
     from koi.store import Store

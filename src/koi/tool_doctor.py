@@ -79,10 +79,10 @@ def check_versions(cfg: Config) -> list[Check]:
         newest = tool_versions.newest(tool) if ver else None
         if newest and tool_versions.newer(newest, tool_versions.find(ver)):
             detail += f"; newer: {newest} " + ("(not installed: runner.tool_versions is pinned)" if pinned else
-                                               "(koi updates weekly; now: `koi job run tool_update`)")
+                                               "(koi updates weekly; now: `koi run job tool_update`)")
         elif newest:
             detail += "; newest"
-        out.append(doctor.Check(f"{tool} version", ver is not None, detail, "rebuild with `koi system image build`",
+        out.append(doctor.Check(f"{tool} version", ver is not None, detail, "rebuild with `koi run image`",
                                 required=False))
     return out
 
@@ -90,7 +90,7 @@ def check_versions(cfg: Config) -> list[Check]:
 def _build_fix(cfg: Config, tool: str, binary: str) -> str:
     """The image build command that adds `tool` and keeps every tool the image and the projects already need."""
     if tool not in image_tools.IMAGE_TOOLS:
-        return f"add `{binary}` to the agent image (`koi system image build`)"
+        return f"add `{binary}` to the agent image (`koi run image`)"
     label = _image_label(cfg.runner.image, "koi.tools")
     wanted = {*image_tools.configured_tools(label), *image_tools.tools_for(cfg)}
     hint = image_tools.build_hint([t for t in image_tools.IMAGE_TOOLS if t in wanted])
