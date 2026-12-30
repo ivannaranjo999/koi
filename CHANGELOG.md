@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Dashboard: distant fish labels get a line to their fish, one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
+
+## v0.14.24 (2026-12-30)
 - T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.
 
 ## v0.14.23 (2026-12-30)
