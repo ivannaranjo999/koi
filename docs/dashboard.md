@@ -6,7 +6,7 @@ A local web page to send ideas, answer koi and see the results.
 
 Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves both fonts itself, so nothing is loaded from
 outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
-water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
+water by night; koi follows the system setting until you press the theme button. The red of the koi marks the current place, urgent
 tickets, danger and what needs you. The pairing page looks the same.
 A pressed button or card is tinted inside its own shape; tabs and links only change colour.
 
@@ -66,7 +66,7 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 "Today so far": everything to read or answer.
 
 - **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
-  blocks, and the cards that block something come first ([what it means](cli.md#what-koi-get-todo-lists)).
+  blocks, and the cards that block something come first ([what it means](tickets.md#what-waits-for-you-koi-get-todo)).
 - **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
   state and the reset time.
 - **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
@@ -170,7 +170,7 @@ They only act on the run you look at: when it has already ended, koi says so and
 the same moment keeps its result. In the terminal, use `koi pause T-3` and `koi resume T-3`.
 
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
-**Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
+**Undrop** puts it back in Ideas ([what dropping does](tickets.md#dropping-a-ticket)).
 
 The full text, handoffs and `.md` proof files are shown formatted (headings, lists, checkboxes, tables, code, links); HTML in agent text stays plain text.
 

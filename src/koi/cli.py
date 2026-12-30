@@ -12,7 +12,7 @@ from koi.board import Board
 from koi.broken_tickets import BrokenTicketError
 from koi.dropped import StillDropped
 from koi.commands import init_cmd
-from koi.commands.cli_help import commands_hint
+from koi.commands.cli_help import command_names, commands_hint
 from koi.commands.parser import _build_parser, _hint_for
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
@@ -177,9 +177,8 @@ class _KoiParser(argparse.ArgumentParser):
 
     def error(self, message: str) -> None:
         if self.prog == "koi" and "invalid choice" in message:
-            # not argparse's flat list, which also has the internal `smoke`: name the bad command, then the grouped command list
+            # not argparse's flat list, which also has the internal `smoke`: name the bad command, then the commands
             message = message.split(" (choose from")[0]
-            from koi.commands.cli_help import command_names
             from koi.things.table import nearest
 
             if guess := nearest(message.rsplit("invalid choice: ", 1)[1].strip("'\""), command_names()):
@@ -189,8 +188,6 @@ class _KoiParser(argparse.ArgumentParser):
 
     def _what_to_do(self) -> str:
         if self.prog == "koi":  # the top-level parser: list the commands
-            from koi.commands.cli_help import commands_hint
-
             return commands_hint()
         cmd = self.prog.split()[-1]
         lines = []

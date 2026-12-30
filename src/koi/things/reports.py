@@ -76,7 +76,7 @@ def _create_release(s: argparse.ArgumentParser) -> None:
 
 
 THINGS = (
-    Thing("todo", "todo", "What waits for you: held tickets, questions, approvals, actions (Needs you)", verbs={
+    Thing("todo", "todo", "What waits for you: questions, approvals, actions", verbs={
         "get": Entry("What waits for you, what holds up work first, each with the command that deals with it.",
                      "koi.commands.todo_cmd:get_todo", args=_get_todo,
                      examples=("koi get todo", "koi get todo -v", "koi get todo -o json")),
@@ -91,7 +91,7 @@ THINGS = (
                         "koi.commands.todo_cmd:delete_todo", args=_todo_item,
                         examples=("koi delete todo T-3 A1", "koi delete todo DEPLOY dev")),
     }),
-    Thing("usage", "usage", "Your Claude subscription usage, and how many agents koi runs because of it", verbs={
+    Thing("usage", "usage", "Your Claude usage, and how many agents it allows", verbs={
         "get": Entry("Your Claude subscription usage (free).", "koi.commands.reports:get_usage", args=_get_usage,
                      examples=("koi get usage", "koi get usage --full")),
         "describe": Entry("How many agents koi runs now and why, with the settings that change it.",
@@ -127,7 +127,7 @@ THINGS = (
                         "koi.commands.reports:create_release", args=_create_release, in_kai=False,
                         examples=("koi create release", "koi create release --version 1.4.0")),
     }),
-    Thing("job", "jobs", "Routines (housekeeping, architecture review), deploys and data fetches", verbs={
+    Thing("job", "jobs", "Routines, deploys and data fetches", verbs={
         "get": Entry("Every job with its state, last and next run. Deploys are named deploy-ENV, fetches of data.remote "
                      "data-NAME.", "koi.commands.job_cmd:get_jobs", args=_get_jobs,
                      examples=("koi get jobs", "koi get job selfcheck", "koi get jobs -o json")),

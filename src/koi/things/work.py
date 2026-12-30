@@ -62,7 +62,7 @@ def _delete_ticket(s: argparse.ArgumentParser) -> None:
 
 
 THINGS = (
-    Thing("ticket", "tickets", "Ideas and bugs the team works on, and what each one waits for", short=("t",), verbs={
+    Thing("ticket", "tickets", "Ideas and bugs the team works on", short=("t",), verbs={
         "get": Entry("Open tickets, the ones closest to done first; with TICKET its short card: where it is, why it "
                      "waits and what to do.", "koi.commands.get_cmd:get_tickets", args=_get_tickets,
                      examples=("koi get tickets --bug", "koi get tickets -s backlog -P 1", "koi get tickets --parent T-3",
@@ -82,7 +82,7 @@ THINGS = (
                         "status=backlog puts it back in Ideas.", "koi.commands.drop_cmd:delete_ticket", args=_delete_ticket,
                         examples=('koi delete ticket T-3 -r "nobody needs it"', "koi delete T-3 --dry-run")),
     }),
-    Thing("run", "runs", "What agents did: one row per run (koi logs RUN shows one)", verbs={
+    Thing("run", "runs", "What agents did, one row per run", verbs={
         "get": Entry("Recent runs, newest first.", "koi.commands.get_cmd:get_runs", args=_get_runs,
                      examples=("koi get runs", "koi get runs T-3 -n 5", "koi get runs -o json")),
     }),

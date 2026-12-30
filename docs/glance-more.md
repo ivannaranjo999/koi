@@ -1,6 +1,21 @@
-# At a glance: doctor, jobs and dashboard
+# At a glance: status, doctor, jobs and dashboard
 
 The rules, symbols, bar and words are in [glance.md](glance.md).
+
+## koi status
+
+`koi status` shows, in this order:
+
+- the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi get tickets --queue` has the numbers and the setting;
+- problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, failing tests on GitHub, health alerts;
+- usage bars, as in `koi get usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
+- `NOW` what runs (work without AI by name: `merge tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi get todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
+- `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you (`! you: T-75 +1`: one more does);
+- the open tickets by stage, and `RECENT`: runs that started, ended or failed, merges, releases, deploys, pauses and what needed you. Repeats are one line (`paused x3`).
+
+With several projects (outside a project's folder) state, usage and the reason stand once at the top, then one block per project.
+
+A ticket waits for one word (`usage`, `role limit`, `same files`, `merge queue`), a ticket id (`T-034`) or you (`! you`). `koi get T-3` and `koi describe T-3` say more.
 
 ## koi doctor
 
