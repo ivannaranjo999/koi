@@ -3,6 +3,7 @@
 import datetime as dt
 import sqlite3
 
+from koi import fixed_values
 from koi import modelstats
 from koi.config import ModelsConfig
 from koi.config_models import LearningConfig
@@ -231,26 +232,27 @@ def add_turns(store, turns, role="uiux", cx="medium", model="sonnet", outcome="s
 def test_turn_cap_without_history_uses_complexity_factor(tmp_path):
     from koi.config import LimitsConfig
     s, lim = Store(tmp_path / "k.db"), LimitsConfig()
-    assert modelstats.turn_cap(s, "reviewer", "small", 30, lim, NOW)[0] == 30
-    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 38
-    assert modelstats.turn_cap(s, "uiux", "small", 30, lim, NOW)[0] == 45
+    assert modelstats.turn_cap(s, "reviewer", "small", 30, NOW)[0] == 30
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, NOW)[0] == 38
+    assert modelstats.turn_cap(s, "uiux", "small", 30, NOW)[0] == 45
 
 
-def test_turn_cap_grows_with_p90_and_is_bounded(tmp_path):
+def test_turn_cap_grows_with_p90_and_is_bounded(tmp_path, monkeypatch):
     from koi.config import LimitsConfig
     s, lim = Store(tmp_path / "k.db"), LimitsConfig()
     add_turns(s, [20, 22, 24, 26, 28, 30, 32, 34, 36, 40], role="reviewer")
-    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 45  # ceil(1.25 * 36)
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, NOW)[0] == 45  # ceil(1.25 * 36)
     add_turns(s, [200] * 5, outcome="max_turns", role="reviewer")  # ran-out runs count with their turns...
-    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 90  # ...but 3x base is the ceiling
-    assert modelstats.turn_cap(s, "reviewer", "medium", 30, LimitsConfig(max_turns_cap=60), NOW)[0] == 60
-    assert modelstats.turn_cap(s, "reviewer", "medium", 30, LimitsConfig(learn_turns=False), NOW)[0] == 30
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, NOW)[0] == 90  # ...but 3x base is the ceiling
+    monkeypatch.setattr(fixed_values, "TURN_CAP_FACTOR", 2)
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, NOW)[0] == 60
+    monkeypatch.undo()
     s2 = Store(tmp_path / "k2.db")
     add_turns(s2, [5] * 6, role="reviewer")
-    assert modelstats.turn_cap(s2, "reviewer", "medium", 30, lim, NOW)[0] == 30  # never below base
+    assert modelstats.turn_cap(s2, "reviewer", "medium", 30, NOW)[0] == 30  # never below base
     old = Store(tmp_path / "k3.db")
     add_turns(old, [50] * 6, days_ago=90, role="reviewer")
-    assert modelstats.turn_cap(old, "reviewer", "medium", 30, lim, NOW)[0] == 38  # too old: no history
+    assert modelstats.turn_cap(old, "reviewer", "medium", 30, NOW)[0] == 38  # too old: no history
 
 
 def test_out_of_turns_runs_do_not_lower_quality(tmp_path):

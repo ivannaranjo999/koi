@@ -2,6 +2,7 @@
 
 import sqlite3
 
+from koi import fixed_values
 from koi.store import Store
 
 from conftest import git, settle, write_result
@@ -60,12 +61,12 @@ def test_split_records_children(cfg):
     assert d["choice"] == "split" and d["data"]["children"]
 
 
-def test_failure_retry_and_needs_human(cfg):
+def test_failure_retry_and_needs_human(cfg, monkeypatch):
     def failing(role, spec):
         if role == "builder":
             write_result(spec, {"status": "failed", "summary": "nope"})
 
-    cfg.limits.max_attempts = 2
+    monkeypatch.setattr(fixed_values, "MAX_ATTEMPTS", 2)
     e = make_engine(cfg, failing)
     t = e.board.create("Doomed")
     run_until_quiet(e, 12)

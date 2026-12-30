@@ -9,7 +9,7 @@ import fnmatch
 import json
 from pathlib import Path
 
-from koi import escalation, pipeline_compare, streamfile, ticket_ids
+from koi import escalation, fixed_values, pipeline_compare, streamfile, ticket_ids
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -190,7 +190,7 @@ def models(rows) -> dict:
             "escalated_opus_cost": sum(m["escalated_cost"] for k, m in per.items() if "opus" in k)}
 
 
-def ticket_resolver(store, tid: str, max_runs: int = 0) -> dict | None:
+def ticket_resolver(store, tid: str) -> dict | None:
     """Resolver effort of one ticket (None without runs): counter `resolver_runs:<id>`, else resolver `runs` rows."""
     import json
     try:
@@ -205,8 +205,8 @@ def ticket_resolver(store, tid: str, max_runs: int = 0) -> dict | None:
         n, cost = int(rows[0]), float(rows[1])
     if n <= 0:
         return None
-    of = str(max_runs) if max_runs > 0 else "unlimited"
-    return {"runs": n, "max": max_runs, "cost": round(cost, 4),
+    of = fixed_values.MAX_RESOLVER_RUNS
+    return {"runs": n, "max": of, "cost": round(cost, 4),
             "text": f"resolver runs {n} of {of} (${cost:.2f})"}
 
 

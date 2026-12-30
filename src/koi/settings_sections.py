@@ -75,22 +75,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
-        "max_attempts": ("int", "limits", "failed runs per stage before a human is asked", {"min": 1}),
-        "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
-        "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
-                                 {"min": 0}),
-        "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
-                        "(the role's max_turns is the floor); off = fixed cap", {}),
-        "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
-        "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
-                              "before the builder", {}),
-        "max_resolver_runs": ("int", "limits", "conflict resolver runs per ticket, successful ones included, never "
-                              "reset; at the limit the ticket merges first without a resolver and a remaining "
-                              "conflict goes to a human (0 = unlimited)", {"min": 0}),
-        "max_replans": ("int", "limits", "times the builder re-plans a stuck ticket before a human is asked",
-                        {"min": 0}),
         "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file; new projects get 1", {"min": 1}),
     }),
     "git": (config_mod.GitConfig, {
