@@ -160,7 +160,12 @@ def _write(path: Path, text: str) -> Path | None:
     if not os.access(target.parent, os.W_OK) or not os.access(target, os.W_OK):
         raise PermissionError(f"{path} cannot be written")  # before the copy: each one pushes out an older copy
     copy = filewrite.backup(path)
-    filewrite.atomic_write(target, text)
+    try:
+        filewrite.atomic_write(target, text)
+    except OSError:
+        if copy:
+            copy.unlink(missing_ok=True)  # nothing changed, and the next command would leave another one
+        raise
     return copy
 
 

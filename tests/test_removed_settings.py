@@ -240,15 +240,17 @@ def test_a_file_koi_cannot_edit_loads_and_is_named(home, capsys):
     assert config_mod.load("alpha").limits.max_attempts == 1
 
 
-@pytest.mark.parametrize("fails", ["backup", "atomic_write"])
+@pytest.mark.parametrize("fails", ["backup", "atomic_write", "shutil.copyfileobj"])
 def test_a_file_koi_cannot_write_stays_whole(home, monkeypatch, capsys, fails):
     def refuse(*a, **k):
-        raise PermissionError("read-only")
+        raise OSError("disk full")
 
-    monkeypatch.setattr(removed_settings.filewrite, fails, refuse)
+    monkeypatch.setattr(f"koi.filewrite.{fails}", refuse)
     before = snapshot()
-    removed_settings.clean_files()
-    assert snapshot() == before and capsys.readouterr().err.count("by hand") == 2
+    for _ in range(2):  # every command tries again, and must not leave a copy each time
+        removed_settings.clean_files()
+        assert snapshot() == before and capsys.readouterr().err.count("by hand") == 2
+        assert not copies()
 
 
 def test_no_copy_when_the_folder_is_read_only(home, monkeypatch, capsys):
