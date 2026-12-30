@@ -19,7 +19,7 @@ class OutcomesMixin:
         mapping: dict[str, str] = {}
         pending: list[tuple[str, dict, str]] = []
         for f in files:
-            meta, body = parse_ticket(f.read_text())
+            meta, body = parse_ticket(f.read_text(errors="replace"))
             key = f.stem.split("-", 1)[0]
             pending.append((key, meta, body))
         for key, meta, body in pending:

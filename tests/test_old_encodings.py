@@ -72,6 +72,14 @@ def test_agent_files_that_are_not_utf8(tmp_path):
     assert read_result(tmp_path) == {"status": "success", "summary": "caf\ufffd"}
 
 
+def test_a_split_ticket_that_is_not_utf8(cfg, tmp_path):
+    e = make_engine(cfg, happy_agent)
+    f = tmp_path / "01-menu.md"
+    f.write_bytes(b"---\ntitle: Fix caf" + E + b"\nkind: bug\n---\n## Goal\ncaf" + E + b"\n")
+    [tid] = e._import_tickets(_planned(e), [f])
+    assert e.board.get(tid).title == "Fix caf\ufffd"
+
+
 # ------------------------------------------------------------------ merges
 def test_union_merge_keeps_every_byte(repo, tmp_path):
     head = b"# Changes caf" + E + b"\r\n\r\n## Unreleased\r\n\r\n"
