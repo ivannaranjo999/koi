@@ -5,7 +5,6 @@ import json
 import pytest
 
 from koi import feed, run_warnings
-from koi.run_warnings import Limits
 
 from test_run_signals import answer, edit, use
 
@@ -93,8 +92,8 @@ def test_an_ordinary_error_is_not_a_refusal(tmp_path, text, error):
     assert found(tmp_path, *bash("a", "x 1", text, error), *bash("b", "x 2", text, error), *bash("c", "x 3", text, error)) == {}
 
 
-def clock(seen=None, quiet=0, unchanged=0, writes=True, limits=Limits(10, 20)):
-    return {w["code"]: w["text"] for w in run_warnings.from_clock(seen or {}, quiet, unchanged, writes, limits)}
+def clock(seen=None, quiet=0, unchanged=0, writes=True):
+    return {w["code"]: w["text"] for w in run_warnings.from_clock(seen or {}, quiet, unchanged, writes)}
 
 
 def test_no_output_names_the_open_command(tmp_path):
@@ -111,10 +110,6 @@ def test_no_change_only_for_roles_that_write_code_and_not_at_the_end(tmp_path):
     handoff = run_warnings.from_feed(read(tmp_path, *edit("h", "/work/out/handoff.md")))
     commit = run_warnings.from_feed(read(tmp_path, *bash("c", "git commit -m x")))
     assert clock(handoff, unchanged=1260) == clock(commit, unchanged=1260) == {}
-
-
-def test_zero_turns_the_time_rules_off():
-    assert clock(quiet=1e6, unchanged=1e6, limits=Limits(0, 0)) == {}
 
 
 def test_only_edits_of_the_project_count(tmp_path):

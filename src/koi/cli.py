@@ -215,7 +215,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     typed = sys.argv[1:] if argv is None else argv
     args = parse(typed)
-    from koi import home_layout
+    from koi import home_layout, removed_settings
     from koi.kai import inside
 
     in_kai = inside.inside()
@@ -226,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports, `run ci-check` is a merge check
     if not in_kai and args.cmd not in ("down", "doctor", "smoke") and getattr(args, "thing", None) != "ci-check":
         home_layout.write_readme()
+        removed_settings.clean_files(events=args.cmd == "up")
     try:
         return int(args.fn(args) or 0)
     except BrokenTicketError as e:

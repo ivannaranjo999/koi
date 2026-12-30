@@ -142,7 +142,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `mcp_wait` | an MCP server of its stage is being checked or is down |
 | `start_retry` | the start itself did not work; koi tries again next tick |
 | `resolver_reserved` | the free slot is kept for the conflict resolver |
-| `wip_full` | more than `limits.max_merging` tickets in Merging |
+| `wip_full` | more than 2 tickets in Merging |
 | `depends_on` | open `depends_on` tickets |
 | `same_files` | `limits.max_same_file` tickets already hold a file it touches; `text` names the file and the ticket, e.g. `src/a.py (T-003 has it first)` (`data`: `files`, `holders`, `cap`) |
 | `pingpong` | files of a pair that conflicted twice |
