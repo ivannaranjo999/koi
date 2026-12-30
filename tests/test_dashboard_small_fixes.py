@@ -1,4 +1,4 @@
-"""T-595: which label belongs to which fish, one pair of Pause and Stop, and plain words in the ticket view."""
+"""T-595: one pair of Pause and Stop, and plain words in the ticket view."""
 import json
 import shutil
 import subprocess
@@ -18,26 +18,6 @@ def node(script):
         pytest.skip("node is not installed")
     out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
-
-
-def ties(boxes_and_fish):
-    source = (JS / "pondlabels.js").read_text()
-    return node(f"{source}\nconsole.log(JSON.stringify({json.dumps(boxes_and_fish)}.map(([b, f])=>labelTie(b, f))));")
-
-
-def test_a_label_at_its_fish_has_no_line_and_a_distant_one_is_tied_from_its_edge():
-    box = {"x0": 100, "y0": 100, "x1": 260, "y1": 144}
-    near, above, beside = ties([[box, [180, 80]], [box, [180, 20]], [box, [360, 120]]])
-    assert near is None
-    assert (above["x"], above["y"], above["length"]) == (180, 100, 80) and round(above["angle"], 3) == -1.571
-    assert (beside["x"], beside["y"], beside["length"], beside["angle"]) == (260, 120, 100, 0)
-
-
-def test_the_tie_is_drawn_only_with_several_fish_and_lies_under_the_labels():
-    loop = (JS / "pondloop.js").read_text()
-    assert "pondMarks.size > 1" in loop and 'class:"pondtie", "aria-hidden":"true"' in loop
-    css = (assets.CSS_DIR / "pond.css").read_text()
-    assert ".pondtie[hidden]{display:none}" in css and ".fishtag{position:absolute;z-index:1" in css
 
 
 def bar(projects, paused=False):

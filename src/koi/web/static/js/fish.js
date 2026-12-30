@@ -73,11 +73,9 @@ function fishSwim(f, dt, width){
 // Where this fish's label wants to be: under its middle. Taken from the mean of the spine and the heading, not
 // from the lowest point, so the label does not tremble with each stroke of the tail (T-616).
 function fishAnchor(f){
-  const [x, y] = fishMiddle(f);
-  return [x, y + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
+  const mean = i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length;
+  return [mean(0), mean(1) + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
 }
-// The middle of the fish, where the line from a distant label ends.
-function fishMiddle(f){ return [0, 1].map(i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length); }
 // The box a label should leave to the fish itself.
 function fishBox(f){
   const xs = f.sp.map(p=>p[0]), ys = f.sp.map(p=>p[1]), m = 20 * f.k;

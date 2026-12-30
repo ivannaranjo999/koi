@@ -48,7 +48,6 @@ while you were not looking at the Pond are simply gone when you come back.
   opens to set it up with you. For code you already have, run `koi init` in its folder or `koi create project --repo PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
-  With several fish, a label that has to stand away from its fish is tied to it by a thin line.
   The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
   (they may overlap for a moment while two fish pass) and turn short, or full again, only after room has been missing or
   free for some seconds. Under the pointer or with the keyboard focus a label holds still.

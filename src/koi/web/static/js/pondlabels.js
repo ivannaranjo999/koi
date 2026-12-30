@@ -1,5 +1,6 @@
 // ---- Where the pond's labels go. Pure: boxes in, places out. Labels never cover each other or the text.
 const LABEL_GAP = 4;
+const FISH_ASIDE = 60;  // the farthest a label steps aside only to leave a fish uncovered
 function labelFree(x, y, w, h, taken){
   const e = .01;
   return taken.every(r=>x + w + LABEL_GAP <= r.x0 + e || x + e >= r.x1 + LABEL_GAP || y + h + LABEL_GAP <= r.y0 + e || y + e >= r.y1 + LABEL_GAP);
@@ -21,14 +22,6 @@ function labelSpot(item, [w, h], area, taken, reach){
   }
   return best;
 }
-const TIE_FROM = 36;  // a label this far from its fish's middle gets a line to it
-// The line from a label (box) to its fish (its middle): {x, y, length, angle}, from the label's edge; null when
-// the label is near enough to speak for itself.
-function labelTie(box, [fx, fy]){
-  const x = Math.max(box.x0, Math.min(box.x1, fx)), y = Math.max(box.y0, Math.min(box.y1, fy));
-  const length = Math.hypot(fx - x, fy - y);
-  return length > TIE_FROM ? {x, y, length, angle:Math.atan2(fy - y, fx - x)} : null;
-}
 // items: {x, y (wanted top centre), full:[w,h], short:[w,h], prev:[x,y]|null,
 // body (the box of its fish, optional)}; blocked: boxes {x0,y0,x1,y1}.
 // All labels are full when each finds room near its fish, else all are short (ticket and role).
@@ -37,8 +30,8 @@ function placeLabels(items, area, blocked){
   const pass = (size, reach, from = items)=>{
     const taken = blocked.slice();
     return from.map(item=>{
-      // first a place that covers no fish either; near its own fish, else the fish give way to the words only
-      const at = bodies.length && labelSpot(item, item[size], area, taken.concat(bodies), Math.min(reach, 150))
+      // first a place that covers no fish either; if that is not close by, a fish gives way, never words or labels
+      const at = bodies.length && labelSpot(item, item[size], area, taken.concat(bodies), Math.min(reach, FISH_ASIDE))
         || labelSpot(item, item[size], area, taken, reach);
       if (at) taken.push({x0:at[0], y0:at[1], x1:at[0] + item[size][0], y1:at[1] + item[size][1]});
       return at ? {x:at[0], y:at[1], short:size === "short", hidden:false} : {x:0, y:0, short:true, hidden:true};
