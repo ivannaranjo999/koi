@@ -103,9 +103,10 @@ def _diff(repo: Path, span: str, *args: str) -> str:
     return p.stdout.decode(errors="replace")
 
 
-def _numstat(text: str) -> list[tuple[str, str, int, int]]:
-    """(old path, new path, added, removed) from `git diff --numstat -z`; binary files count 0 lines."""
-    parts, out, i = text.split("\0"), [], 0
+def numstat(repo: Path, span: str, *args: str) -> list[tuple[str, str, int, int]]:
+    """(old path, new path, added, removed) of each file `span` changed; binary files count 0 lines. `args`: more
+    options of `git diff`."""
+    parts, out, i = _diff(repo, span, "--numstat", "-z", *args).split("\0"), [], 0
     while i < len(parts) and parts[i]:
         added, removed, path = parts[i].split("\t", 2)
         old = path
@@ -147,7 +148,7 @@ def measure(repo: Path, base: str, head: str, plan: list[str], own: list[str] | 
     scope = plan or own or []
     self_planned = not plan and own is not None
     span = f"{base}...{head}"
-    stats = _numstat(_diff(repo, span, "--numstat", "-z"))
+    stats = numstat(repo, span)
     gone = {p for p in _diff(repo, span, "--name-only", "--diff-filter=D", "-z").split("\0") if p}
     lost = _lost_tests(_diff(repo, span, "-U0"))
     generated = codesize.vendored(repo, [new for _, new, _, _ in stats])

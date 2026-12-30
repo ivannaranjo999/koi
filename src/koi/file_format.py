@@ -119,7 +119,7 @@ def changes(repo: Path, base: str, head: str) -> list[Change]:
     """The files `base...head` modified (or moved) whose format changed as a whole. Raises GitError when git cannot
     tell. Generated and vendored files do not count, nor line endings that `.gitattributes` leaves to git."""
     start = gitcore.git("merge-base", base, head, cwd=repo)
-    rows = damage._numstat(damage._diff(repo, f"{base}...{head}", "--numstat", "-z", "--diff-filter=MR"))
+    rows = damage.numstat(repo, f"{base}...{head}", "--diff-filter=MR")
     paths = [new for _, new, _, _ in rows]
     generated, attrs = codesize.vendored(repo, paths), gitcore.attributes(repo, paths, "text", "eol")
     out = []
