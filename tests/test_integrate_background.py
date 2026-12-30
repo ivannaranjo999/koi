@@ -102,7 +102,6 @@ def test_refresh_runs_in_the_background_and_applies_in_poll(cfg, tmp_path):
 
 
 def test_refresh_respects_max_background_and_queues(cfg, tmp_path):
-    cfg.limits.max_background = 1
     e, c, k = _refresh_setup(cfg, tmp_path)
     e.background = type(e.background)(1)
     gate = threading.Event()

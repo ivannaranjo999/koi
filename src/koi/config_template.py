@@ -28,7 +28,7 @@ billing:
 
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
-  image: koi-agent:latest    # build with: koi system image build
+  image: koi-agent:latest    # build with: koi run image
   tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
   package_cache_gb: 5        # pip and npm downloads shared by the runs of this project (0 = off)
   cpus: "2"
@@ -36,14 +36,10 @@ runner:
 
 limits:
   run_timeout_min: 45
-  warn_quiet_min: 10        # warn (never stop) when a running agent wrote nothing for this long (0 = off)
-  warn_no_change_min: 20    # warn when an agent that writes code changed no file for this long (0 = off)
   max_attempts: 2
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
-  max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
-  max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the builder
   max_resolver_runs: 3      # resolver runs per ticket (successes count too); then a conflict needs a human (0 = unlimited)
   max_same_file: 1          # tickets that may work on the same file at once; the others wait until it merged (CHANGELOG.md never counts)
@@ -54,7 +50,7 @@ git:
   remote: origin
   work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
-  release: auto              # auto | manual: koi decides after each merge whether to release (koi release = by hand)
+  release: auto              # auto | manual: koi decides after each merge whether to release (koi create release = by hand)
   release_every: 5           # merged tickets that justify a release on their own (0 = off)
   release_idle_blocked_hours: 24  # no open tickets, only ones waiting for you older than this: release (0 = off)
   release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)

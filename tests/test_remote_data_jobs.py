@@ -67,7 +67,7 @@ def test_ls_and_show(proj, capsys):
     assert "HISTORY" in out and "stats: exit code 3" in out and "boom" not in out
 
 
-@pytest.mark.parametrize("verb", [["describe", "job"], ["job", "run"]])
+@pytest.mark.parametrize("verb", [["describe", "job"], ["run", "job"]])
 def test_unknown_source(proj, capsys, verb):
     assert koi(*verb, "data-nope") == 1
     assert "unknown data source 'nope' (data sources: stats, db)" in capsys.readouterr().err
@@ -76,14 +76,14 @@ def test_unknown_source(proj, capsys, verb):
 def test_run_queues_once_and_starts_nothing(proj, capsys, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: pytest.fail("a process was started"))
     store = Store(proj.db_path)
-    assert koi("job", "run", "data-stats") == 0
+    assert koi("run", "job", "data-stats") == 0
     assert "koi is not running: it fetches when koi starts" in capsys.readouterr().out
     assert remote_data.pending_request(store, "stats", {}) and remote_data.load(store, "stats") == {}
-    assert koi("job", "run", "data-stats") == 1 and "already queued" in capsys.readouterr().err
+    assert koi("run", "job", "data-stats") == 1 and "already queued" in capsys.readouterr().err
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 42)
-    assert koi("job", "run", "data-db") == 0 and "within seconds" in capsys.readouterr().out
+    assert koi("run", "job", "data-db") == 0 and "within seconds" in capsys.readouterr().out
     remote_data.save(store, "db", {"state": "running"})
-    assert koi("job", "run", "data-db") == 1 and "already running" in capsys.readouterr().err
+    assert koi("run", "job", "data-db") == 1 and "already running" in capsys.readouterr().err
 
 
 def test_todo_status_show_done(proj, capsys):
@@ -94,19 +94,19 @@ def test_todo_status_show_done(proj, capsys):
     assert out.count("F-stats") == 1 and "fetching stats failed: exit code 3" in out
     assert koi("get", "todo", "-v") == 0
     out = capsys.readouterr().out
-    assert "agents keep using the copy from Sun 09:00" in out and "koi job run data-stats" in out
+    assert "agents keep using the copy from Sun 09:00" in out and "koi run job data-stats" in out
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert "needs you 1" in out and "fetching stats failed" in out and "koi job run data-stats" in out
+    assert "needs you 1" in out and "fetching stats failed" in out and "koi run job data-stats" in out
     assert koi("describe", "todo", "data", "f-STATS") == 0
     out = capsys.readouterr().out
     assert "boom here" in out and "2026-12-23 10:00" in out and "2026-12-20 09:00" in out
-    assert koi("todo", "apply", "DATA", "F-stats") == 1
-    assert "nothing to apply; to fetch again: koi job run data-stats" in capsys.readouterr().err
-    assert koi("todo", "done", "DATA", "F-stats") == 0
+    assert koi("approve", "DATA", "F-stats") == 1
+    assert "nothing to approve; to fetch again: koi run job data-stats; to take it off the list: koi delete todo DATA F-stats" in capsys.readouterr().err
+    assert koi("delete", "todo", "DATA", "F-stats") == 0
     assert remote_data_jobs.failures(proj, store) == []
     assert remote_data.pending_request(store, "stats", {}) is None
-    assert koi("todo", "done", "DATA", "F-stats") == 1
+    assert koi("delete", "todo", "DATA", "F-stats") == 1
     fail(proj, finished="2026-12-23T11:00:00+00:00")  # a later failure shows again
     assert len(remote_data_jobs.failures(proj, store)) == 1
 
@@ -142,7 +142,7 @@ def test_one_notice_per_new_failure(cfg, monkeypatch):
 
     e.remote_data_tick()
     finish(e)
-    assert len(told()) == 1 and "agents have no copy yet" in told()[0] and "job run data-stats" in told()[0]
+    assert len(told()) == 1 and "agents have no copy yet" in told()[0] and "run job data-stats" in told()[0]
     assert "row" not in told()[0] and rows()[0]["output"] == "*** row"
     refetch(e)  # a retry of the same open failure
     assert len(told()) == 1 and len(rows()) == 1

@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from koi.things import output
+
 UNIT_NAME = "koi.service"
 
 
@@ -52,9 +54,9 @@ def _systemctl(*args: str, run=subprocess.run):
 
 def _unsupported() -> str | None:
     if not sys.platform.startswith("linux"):
-        return "koi system service needs Linux with systemd; this platform is not supported."
+        return "starting koi at login needs Linux with systemd; this platform is not supported."
     if not shutil.which("systemctl"):
-        return "systemctl not found: koi system service needs systemd."
+        return "systemctl not found: starting koi at login needs systemd."
     return None
 
 
@@ -91,7 +93,7 @@ def install(start: bool = True, run=subprocess.run, running_pid: int | None = No
     else:
         print("koi will start at login" + (" and is starting now." if start else "."))
     print("Tip: `loginctl enable-linger $USER` starts it at boot without logging in. "
-          "Logs: `journalctl --user -u koi -n 50`. Re-run install if PATH or tools change.")
+          "Logs: `journalctl --user -u koi -n 50`. Run `koi create service` again if PATH or tools change.")
     return 0
 
 
@@ -102,7 +104,7 @@ def uninstall(run=subprocess.run) -> int:
         return 1
     p = unit_path()
     if not p.exists():
-        print("koi system service is not installed.")
+        print("The login service is not installed.")
         return 0
     _systemctl("disable", "--now", UNIT_NAME, run=run)
     p.unlink(missing_ok=True)
@@ -111,17 +113,27 @@ def uninstall(run=subprocess.run) -> int:
     return 0
 
 
-def status(run=subprocess.run) -> int:
+def state(run=subprocess.run) -> dict:
+    """What systemd says about the unit; `enabled` and `active` are None when it is not installed."""
+    p = unit_path()
+    if not p.exists():
+        return {"installed": False, "unit": str(p), "enabled": None, "active": None}
+    enabled, active = ((_systemctl(q, UNIT_NAME, run=run).stdout or "").strip() or "unknown" for q in ("is-enabled", "is-active"))
+    return {"installed": True, "unit": str(p), "enabled": enabled, "active": active}
+
+
+def status(fmt: str | None = None, run=subprocess.run) -> int:
+    """`fmt`: print the state as json or yaml. 1 when the service does not run."""
     err = _unsupported()
     if err:
         print(err, file=sys.stderr)
         return 1
-    p = unit_path()
-    if not p.exists():
-        print("koi system service: not installed (`koi system service install`)")
-        return 1
-    enabled = (_systemctl("is-enabled", UNIT_NAME, run=run).stdout or "").strip() or "unknown"
-    active = (_systemctl("is-active", UNIT_NAME, run=run).stdout or "").strip() or "unknown"
-    print(f"koi system service: installed ({p})\n  enabled: {enabled}\n  active:  {active}\n"
-          "  logs:    journalctl --user -u koi -n 50")
-    return 0 if active == "active" else 1
+    now = state(run)
+    if fmt:
+        output.show(fmt, now)
+    elif not now["installed"]:
+        print("login service: not installed (`koi create service`)")
+    else:
+        print(f"login service: installed ({now['unit']})\n  enabled: {now['enabled']}\n  active:  {now['active']}\n"
+              "  logs:    journalctl --user -u koi -n 50")
+    return 0 if now["active"] == "active" else 1

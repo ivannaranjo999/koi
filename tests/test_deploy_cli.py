@@ -1,4 +1,4 @@
-"""Deploys in `koi get jobs`, `koi describe job`, `koi job run`, `koi get todo` and `koi status` (T-462)."""
+"""Deploys in `koi get jobs`, `koi describe job`, `koi run job`, `koi get todo` and `koi status` (T-462)."""
 import json
 import subprocess
 import sys
@@ -58,7 +58,7 @@ def test_ls_and_show(proj, capsys):
     assert "HISTORY" in out and "deploy-dev: failed: exit code 3" in out
 
 
-@pytest.mark.parametrize("verb", [["describe", "job"], ["job", "run"]])
+@pytest.mark.parametrize("verb", [["describe", "job"], ["run", "job"]])
 def test_unknown_environment(proj, capsys, verb):
     assert koi(*verb, "deploy-nope") == 1
     assert "unknown environment 'nope' (deploy environments: dev, prod)" in capsys.readouterr().err
@@ -70,21 +70,21 @@ def test_run_queues_once_and_starts_nothing(proj, capsys, monkeypatch):
 
     store = Store(proj.db_path)
     monkeypatch.setattr(subprocess, "Popen", boom)
-    assert koi("job", "run", "deploy-dev") == 0
+    assert koi("run", "job", "deploy-dev") == 0
     assert "koi is not running: it deploys when koi starts" in capsys.readouterr().out
     first = store.get("deploy_request:dev")
     assert first and deploys.load(store, "dev") == {}
-    assert koi("job", "run", "deploy-dev") == 1
+    assert koi("run", "job", "deploy-dev") == 1
     assert "already queued" in capsys.readouterr().err
     assert store.get("deploy_request:dev") == first
 
 
 def test_run_while_koi_runs(proj, capsys, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 42)
-    assert koi("job", "run", "deploy-dev") == 0
+    assert koi("run", "job", "deploy-dev") == 0
     assert "deploy-dev queued: koi starts it within seconds" in capsys.readouterr().out
     deploys.save(Store(proj.db_path), "prod", {"state": "running"})
-    assert koi("job", "run", "deploy-prod", "--yes") == 1
+    assert koi("run", "job", "deploy-prod", "--yes") == 1
     assert "already running" in capsys.readouterr().err
 
 
@@ -92,10 +92,10 @@ def test_release_environment_asks(proj, capsys, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda *_: "n")
     store = Store(proj.db_path)
-    assert koi("job", "run", "deploy-prod") == 1
+    assert koi("run", "job", "deploy-prod") == 1
     assert store.get("deploy_request:prod") is None
-    assert koi("job", "run", "deploy-prod", "--yes") == 0 and store.get("deploy_request:prod")
-    assert koi("job", "run", "deploy-dev") == 0  # after: merge does not ask
+    assert koi("run", "job", "deploy-prod", "--yes") == 0 and store.get("deploy_request:prod")
+    assert koi("run", "job", "deploy-dev") == 0  # after: merge does not ask
 
 
 def test_todo_status_show_done(proj, capsys):
@@ -105,17 +105,17 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("get", "todo") == 0
     out = capsys.readouterr().out
     assert "DEPLOY" in out and "deploy to dev failed: exit code 3" in out
-    assert koi("get", "todo", "-v") == 0 and "koi job run deploy-dev" in capsys.readouterr().out
+    assert koi("get", "todo", "-v") == 0 and "koi run job deploy-dev" in capsys.readouterr().out
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert "x deploy to dev failed: exit code 3   koi job run deploy-dev" in out and "needs you 1" in out
+    assert "x deploy to dev failed: exit code 3   koi run job deploy-dev" in out and "needs you 1" in out
     assert koi("describe", "todo", "deploy", "dev") == 0
     out = capsys.readouterr().out
     assert "abcdef1" in out and "boom here" in out and "/tmp/x.log" in out
-    assert koi("todo", "apply", "DEPLOY", "dev") == 1
-    assert koi("todo", "done", "DEPLOY", "dev") == 0
+    assert koi("approve", "DEPLOY", "dev") == 1
+    assert koi("delete", "todo", "DEPLOY", "dev") == 0
     assert deploy_jobs.failures(proj, store) == [] and store.get("deploy_request:dev") is None
-    assert koi("todo", "done", "DEPLOY", "dev") == 1
+    assert koi("delete", "todo", "DEPLOY", "dev") == 1
     assert "no failed deploy 'dev'" in capsys.readouterr().err
     fail(proj, finished="2026-12-23T11:00:00+00:00")  # a new failure shows again
     assert [f["id"] for f in deploy_jobs.failures(proj, store)] == ["dev"]

@@ -35,7 +35,7 @@ class ArchitectureMixin:
             routines.report(self, arch_review.NAME, False, f"failed: {type(e).__name__}: {e}")
 
     def architecture_review(self) -> str:
-        """By hand (`koi job run architecture_review`, the dashboard): ignores the week, not the skips."""
+        """By hand (`koi run job architecture_review`, the dashboard): ignores the week, not the skips."""
         if not self.cfg.architecture_review.enabled:
             return "architecture review did not run (architecture_review.enabled is false)"
         head = self._review_head()

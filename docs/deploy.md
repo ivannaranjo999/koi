@@ -4,7 +4,7 @@ koi can deploy your project after a merge or a release: it runs your command on 
 
 ## Settings
 
-Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME config edit`:
+Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME edit config`:
 
 ```yaml
 commands:
@@ -24,7 +24,7 @@ commands:
 | key | default | meaning |
 | --- | --- | --- |
 | `run` | (required) | shell command that deploys the environment |
-| `after` | `manual` | `merge`: after a merge to the work branch; `release`: after a koi release; `manual`: only when you ask |
+| `after` | `manual` | `merge`: after a merge to the work branch; `release`: after a release; `manual`: only when you ask |
 | `health` | none | shell command that checks the deployed environment; exit 0 = healthy |
 | `health_wait_s` | `60` | seconds to keep trying `health` |
 | `timeout_min` | `15` | minutes `run` may take |
@@ -45,9 +45,9 @@ koi -p NAME doctor                       # check "deploy"
 
 While `koi up` runs, it compares the newest commit or release with the last one it handled:
 
-- `after: merge`: a new commit on the work branch (`git.work_branch`). It does not matter how it got there: a merge by koi, a merge by hand and **a push by a person all count**, and so does the commit of a release. koi sees a push at its next fetch (`limits.remote_sync_minutes`).
+- `after: merge`: a new commit on the work branch (`git.work_branch`). It does not matter how it got there: a merge by koi, a merge by hand and **a push by a person all count**, and so does the commit of a release. koi sees a push at its next fetch (every 5 minutes).
 - `after: release`: a new highest `vX.Y.Z` tag, by koi or by a person. It waits until a running release is published. If koi died while it published one, it first finds out whether that release got out: a tag that was never published is removed and not deployed, and while the remote cannot be reached the deploy waits (see [Merging](merging.md)). A deleted tag never brings back an older release.
-- `after: manual`: only when you ask (`koi job run deploy-<env>`).
+- `after: manual`: only when you ask (`koi run job deploy-<env>`).
 
 **First run.** A new environment, or one whose `after` you changed, does not deploy what is already there. It starts with the next merge or release. An environment you removed and added again counts as new.
 
@@ -60,16 +60,16 @@ Each environment is a job named `deploy-<env>`. koi has no command of its own fo
 ```sh
 koi get jobs                 # every environment with its last result
 koi describe job deploy-dev  # details and history
-koi job run deploy-dev       # deploy the newest commit (or release) again
+koi run job deploy-dev       # deploy the newest commit (or release) again
 ```
 
-`job run` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container.
+`koi run job` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container.
 
 A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi get todo` and `koi status`:
 
 ```sh
 koi describe todo DEPLOY dev  # commit, times and the end of the output
-koi todo done DEPLOY dev      # dismiss it without deploying
+koi delete todo DEPLOY dev    # dismiss it without deploying
 ```
 
 It disappears when a later deploy of that environment succeeds.
@@ -110,7 +110,7 @@ The commands run on your machine, as you, with your own SSH keys and logins.
 
 Only you set the commands:
 
-- An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi todo apply`.
+- An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi approve`.
 - The dashboard cannot change the environments.
 - [kAI](kai.md) proposes the text and you add it. Claude Code asks you before kAI could change a settings file.
 - They are read from the project's own file only. `commands.deploy` under `defaults:` in `config/koi.yaml` is ignored.

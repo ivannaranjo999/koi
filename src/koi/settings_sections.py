@@ -11,8 +11,8 @@ from koi import (
 _GLOBAL = {
     "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
                          {"min": 1, "nullable": True}),
-    "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
-    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they "
+    "projects_root": ("path", "general", "where `koi create project` creates repositories", {}),
+    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi create project` and the dashboard's forms propose, and take when they "
                          "do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool`",
                          {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
@@ -22,7 +22,6 @@ _GLOBAL = {
     "dashboard_lan_bind": ("str", "general", "private IP to serve on; empty = detect automatically (never 0.0.0.0 or public)", {}),
     "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
     "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
-    "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
     "backup_keep": ("int", "general", "how many daily backups of settings, boards and brains stay in state/backups; 0 = make none", {"min": 0}),
     "backup_secrets": ("bool", "general", "also put the .env files with your tokens into the backups (readable by you only)", {}),
     "home_max_gb": ("float", "general", "when ~/.koi is bigger than this many GB, delete the oldest run folders of done and dropped tickets; "
@@ -55,7 +54,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "runner": (config_mod.RunnerConfig, {
         "kind": ("enum", "runner", "docker (isolated, recommended) or local (runs on this machine)",
                  {"choices": ("docker", "local")}),
-        "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
+        "image": ("str", "runner", "agent image (build with `koi run image`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
         "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex, copilot, gemini) into the image, "
@@ -76,10 +75,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
-        "warn_quiet_min": ("int", "limits", "warn when a running agent has written nothing for this many minutes; "
-                           "koi does not stop it (0 = off)", {"min": 0}),
-        "warn_no_change_min": ("int", "limits", "warn when a running agent that writes code has changed no file for this "
-                               "many minutes; koi does not stop it (0 = off)", {"min": 0}),
         "max_attempts": ("int", "limits", "failed runs per stage before a human is asked", {"min": 1}),
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
@@ -87,13 +82,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
                         "(the role's max_turns is the floor); off = fixed cap", {}),
         "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
-        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background "
-                           "(merges are always tested one at a time)",
-                           {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
-        "max_merging": ("int", "limits", "tickets waiting in Merging above which no new builder/uiux run starts "
-                        "(finish before starting)", {"min": 0}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the builder", {}),
         "max_resolver_runs": ("int", "limits", "conflict resolver runs per ticket, successful ones included, never "
@@ -102,15 +92,13 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_replans": ("int", "limits", "times the builder re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
         "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file; new projects get 1", {"min": 1}),
-        "tick_seconds": ("int", "limits", "seconds between engine ticks", {"min": 1}),
-        "remote_sync_minutes": ("int", "limits", "minutes between fetches of the remote", {"min": 0}),
     }),
     "git": (config_mod.GitConfig, {
         "remote": ("str", "git", "git remote koi pushes to", {}),
         "work_branch": ("str", "git", "agents branch from here and auto-merge lands here (null: release_branch)",
                         {"nullable": True}),
         "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
-        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
+        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi create release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
         "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "
@@ -185,7 +173,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "NAMES, headers, secret_headers = header -> variable NAME, description, enabled, "
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
-                    "Edit with `koi config edit`", {}),
+                    "Edit with `koi edit config`", {}),
         "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
         "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
         "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
@@ -251,7 +239,7 @@ _SECRETS = {
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
 LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide settings a job reads each time it runs
-# settings whose commands run on the host with the owner's keys: only `koi config edit` writes them, never an agent's
+# settings whose commands run on the host with the owner's keys: only `koi edit config` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}
 PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", *OWNER_ONLY}  # never written machine-wide

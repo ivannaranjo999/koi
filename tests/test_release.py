@@ -24,7 +24,7 @@ def make_engine(cfg, script):
 @pytest.mark.parametrize("lines, last, want", [
     (["- Fix a typo"], None, "0.1.0"),
     (["- Fix a typo"], "v1.2.3", "1.2.4"),
-    (["- Fix a typo", "- Add `koi release`"], "v1.2.3", "1.3.0"),
+    (["- Fix a typo", "- Add `koi create release`"], "v1.2.3", "1.3.0"),
     (["- **New** dashboard"], "v1.2.3", "1.3.0"),
     (["- feat: x"], "v1.2.3", "1.3.0"),
     (["- Supports Cargo"], "v1.2.3", "1.3.0"),
@@ -387,7 +387,7 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     for _ in range(5):
         e.tick()
         settle(e)  # its tests run beside the loop
-    assert len(e.runner.verified) == n + 1  # one attempt, then wait remote_sync_minutes
+    assert len(e.runner.verified) == n + 1  # one attempt, then wait REMOTE_SYNC_MINUTES
     e.store.set("release_failed_at", "2000-01-01T00:00:00+00:00")
     e.tick()
     settle(e)

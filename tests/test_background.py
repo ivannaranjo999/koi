@@ -57,10 +57,6 @@ def test_cancel_all_stops_running_and_drops_queued():
     assert not pool.is_running("b")
 
 
-def test_limits_default_and_yaml():
-    assert config_mod.LimitsConfig().max_background == 2
-
-
 def test_docker_stop_command_and_named_container():
     r = DockerRunner(config_mod.RunnerConfig(), "demo")
     j1 = f"koi-verify-{r.owner}-j1"

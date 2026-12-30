@@ -6,7 +6,7 @@ A local web page to send ideas, answer koi and see the results.
 
 Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves both fonts itself, so nothing is loaded from
 outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
-water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
+water by night; koi follows the system setting until you press the theme button. The red of the koi marks the current place, urgent
 tickets, danger and what needs you. The pairing page looks the same.
 A pressed button or card is tinted inside its own shape; tabs and links only change colour.
 
@@ -42,7 +42,7 @@ while you were not looking at the Pond are simply gone when you come back.
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
 - **New project**: the page asks "What do you want to build?" when there is no project; later choose **+ New project…** in
   the project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
-  opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
+  opens to set it up with you. For code you already have, run `koi init` in its folder or `koi create project --repo PATH`.
 - **The fish**: one koi for each running agent of all projects. A new agent swims in, an ended one swims out. Each fish has
   a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`).
   The label flows along under its fish, a little behind it, and swims in and out with it. Labels move around each other
@@ -61,7 +61,7 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 "Today so far": everything to read or answer.
 
 - **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
-  blocks, and the cards that block something come first ([what it means](cli.md#what-koi-get-todo-lists)).
+  blocks, and the cards that block something come first ([what it means](tickets.md#what-waits-for-you-koi-get-todo)).
 - **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
   state and the reset time.
 - **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
@@ -139,8 +139,8 @@ Badges with `!` at the top say that the agent may be stuck. koi finds this witho
 | `Same command 3 times, no edit between: ...` | the same shell command 3 times or more in the last 10 steps, without an edit in between |
 | `5 of the last 8 steps failed` | 5 or more of the last 8 finished steps failed |
 | `2 tool calls not allowed for the reviewer; it goes on another way` | the agent's tool refused 2 or more calls in this run; they do not count as failed steps |
-| `No output for 12 min, still running: pytest -q` | nothing new for `limits.warn_quiet_min` minutes (default 10); a long test run is the usual harmless reason |
-| `No file changed for 21 min` | a role that writes code edited nothing for `limits.warn_no_change_min` minutes (default 20), unless it commits or writes its handoff |
+| `No output for 12 min, still running: pytest -q` | nothing new for 10 minutes; a long test run is the usual harmless reason |
+| `No file changed for 21 min` | a role that writes code edited nothing for 20 minutes, unless it commits or writes its handoff |
 
 Set either limit to 0 to turn its warning off. Edits made by a script the agent runs may not be recognized. The owner gets one
 message per run and kind of warning, and `koi status` shows a [short word](glance.md#words) after the running
@@ -165,7 +165,7 @@ They only act on the run you look at: when it has already ended, koi says so and
 the same moment keeps its result. In the terminal, use `koi pause T-3` and `koi resume T-3`.
 
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
-**Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
+**Undrop** puts it back in Ideas ([what dropping does](tickets.md#dropping-a-ticket)).
 
 The full text, handoffs and `.md` proof files are shown formatted (headings, lists, checkboxes, tables, code, links); HTML in agent text stays plain text.
 
@@ -184,17 +184,17 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 
 | You want | Command |
 |---|---|
-| Change a setting or secret | `koi get config`, `koi config set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
-| Skills per role | `koi get skills`, `koi skill assign ROLE NAME…` (`--clear`) |
-| Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
-| The workflow | `koi get workflow`, `koi workflow set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
-| Role prompts | `koi get roles`, `koi describe role NAME`, `koi role set`, `edit`, `reset` |
-| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi mcp add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test` |
+| Change a setting or secret | `koi get config`, `koi set config KEY VALUE`, `koi set config KEY --default`, `koi edit config` (`--project NAME` or `--global`); secrets with `koi set config KEY --stdin` |
+| Skills per role | `koi get skills`, `koi set role ROLE skills=A,B` (`skills=` removes the list) |
+| Data agents may use | `koi set config runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi get todo` |
+| The workflow | `koi get workflow`, `koi set workflow NAME`, `koi set workflow --from FILE`, `koi edit workflow` (`--move-to STAGE`) |
+| Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `koi edit role`, `koi delete role` |
+| MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi create mcp`, `koi set mcp`, `koi edit mcp`, `koi delete mcp`, `koi run mcp`, `koi set workflow --stage ID mcp=A,B` |
 | How models do | `koi get models` (`-a` for every table) |
 | Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
-| Releases | `koi get release`, `koi release` |
-| Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi job run NAME` |
+| Releases | `koi get release`, `koi create release` |
+| Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi run job NAME` |
 | Project summary | `koi describe project` |
 | Summary of what happened | `koi get digest` |
 
@@ -206,7 +206,7 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi create device` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi delete device ID` or `koi delete device --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
 Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 

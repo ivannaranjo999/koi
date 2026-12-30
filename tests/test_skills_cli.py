@@ -1,4 +1,4 @@
-"""`koi skill` (T-243) and the doctor's per-role skill check. Nothing real runs: KOI_HOME is temporary."""
+"""`koi create|delete skill` (T-243) and the doctor's per-role skill check. Nothing real runs: KOI_HOME is temporary."""
 import json
 
 import pytest
@@ -33,9 +33,16 @@ def proj(repo, monkeypatch, folder):
     return "demo"
 
 
+def set_role(*argv):
+    try:
+        return cli.main(["set", "role", *argv])
+    except SystemExit as e:
+        return e.code
+
+
 def run(*argv):
     try:
-        return cli.main(["skill", *argv])
+        return cli.main([*argv])
     except SystemExit as e:  # koi exits through SystemExit for refusals
         return e.code
 
@@ -56,7 +63,7 @@ def listing(capsys, *extra):
 
 def test_add_then_list_json_shows_roles_and_size(proj, tmp_path, capsys):
     src = mk(tmp_path, "my-skill", desc="Writes release notes")
-    assert run("add", str(src)) == 0
+    assert run("create", "skill", str(src)) == 0
     assert (paths.skills_dir() / "my-skill" / "SKILL.md").is_file()
     assert not (paths.skills_dir() / "my-skill" / "__pycache__").exists()  # caches are not copied
     capsys.readouterr()
@@ -84,53 +91,53 @@ def test_add_refuses_bad_folders_and_keeps_existing(proj, tmp_path, capsys):
     nodesc = tmp_path / "nodesc"
     nodesc.mkdir()
     (nodesc / "SKILL.md").write_text("---\nname: nodesc\n---\nno description\n")
-    assert run("add", str(nodesc)) == 1
+    assert run("create", "skill", str(nodesc)) == 1
     assert "description" in capsys.readouterr().err
-    assert run("add", str(tmp_path / "missing")) == 1
-    assert run("add", str(mk(tmp_path, "bad_name"))) == 1  # underscore is not allowed in skill names
+    assert run("create", "skill", str(tmp_path / "missing")) == 1
+    assert run("create", "skill", str(mk(tmp_path, "bad_name"))) == 1  # underscore is not allowed in skill names
     good = mk(tmp_path, "keep", desc="first")
-    assert run("add", str(good)) == 0
+    assert run("create", "skill", str(good)) == 0
     other = mk(tmp_path / "other", "keep", desc="second")
-    assert run("add", str(other)) == 1  # exists: needs --force
+    assert run("create", "skill", str(other)) == 1  # exists: needs --force
     assert "first" in (paths.skills_dir() / "keep" / "SKILL.md").read_text()
-    assert run("add", str(other), "--force") == 0
+    assert run("create", "skill", str(other), "--force") == 0
     assert "second" in (paths.skills_dir() / "keep" / "SKILL.md").read_text()
 
 
 def test_add_refuses_symlink_escape_and_own_folder(proj, tmp_path, capsys):
     src = mk(tmp_path, "linky")
     (src / "out").symlink_to(tmp_path)  # points outside the folder
-    assert run("add", str(src)) == 1
+    assert run("create", "skill", str(src)) == 1
     assert "symlink" in capsys.readouterr().err
     assert not (paths.skills_dir() / "linky").exists()
-    assert run("add", str(paths.skills_dir())) == 1  # the skills folder itself
+    assert run("create", "skill", str(paths.skills_dir())) == 1  # the skills folder itself
 
 
 def test_assign_machine_wide_and_project_and_clear(proj, tmp_path, folder, capsys):
     mk(folder, "lint", desc="Lints")
-    assert run("assign", "programmer", "lint") == 0
+    assert set_role("programmer", "skills=lint") == 0
+    assert "programmer gets lint, machine-wide" in capsys.readouterr().out
     assert machine() == {"programmer": ["lint"]}
-    assert run("assign", "reviewer", "lint", "-p", "demo") == 0
+    assert set_role("reviewer", "skills=lint", "-p", "demo") == 0
+    assert "reviewer gets lint, in project demo" in capsys.readouterr().out
     assert project() == {"reviewer": ["lint"]}
     capsys.readouterr()
     rows = listing(capsys, "-p", "demo")
     assert rows["lint"]["roles"] == ["reviewer"]
     assert rows["lint"]["idle"] == {"demo": ["programmer"]}  # the default workflow builds with `builder`
-    assert run("assign", "reviewer", "--clear", "-p", "demo") == 0
+    assert set_role("reviewer", "skills=", "-p", "demo") == 0
     assert project() == {}
     assert "skills" not in yaml.safe_load(paths.project_config("demo").read_text())
-    assert run("assign", "reviewer", "--clear", "-p", "demo") == 0  # already clear: no change
+    assert set_role("reviewer", "skills=", "-p", "demo") == 0  # already clear: no change
     assert "unchanged" in capsys.readouterr().out
 
 
 def test_assign_refusals_write_nothing(proj, folder, capsys):
     before = paths.project_config("demo").read_text()
-    assert run("assign", "programmer", "no-such-skill", "-p", "demo") == 1
+    assert set_role("programmer", "skills=no-such-skill", "-p", "demo") == 1
     assert "unknown skill" in capsys.readouterr().err
-    assert run("assign", "../evil", "x") == 1
-    assert run("assign", "programmer") == 1  # no names and no --clear
-    assert run("assign", "programmer", "x", "--clear") == 1
-    assert run("assign", "programmer", "x", "-p", "nope") == 1
+    assert set_role("../evil", "skills=x") == 1
+    assert set_role("programmer", "skills=x", "-p", "nope") == 1
     assert paths.project_config("demo").read_text() == before
 
 
@@ -138,30 +145,30 @@ def test_assign_keeps_comments_in_project_file(proj, folder):
     mk(folder, "lint")
     p = paths.project_config("demo")
     p.write_text(p.read_text() + "\n# keep me\n")
-    assert run("assign", "programmer", "lint", "-p", "demo") == 0
+    assert set_role("programmer", "skills=lint", "-p", "demo") == 0
     assert "# keep me" in p.read_text()
     assert project() == {"programmer": ["lint"]}
 
 
 def test_remove_user_skill_and_refusals(proj, tmp_path, folder, capsys):
-    assert run("add", str(mk(tmp_path, "temp"))) == 0
-    assert run("assign", "programmer", "temp") == 0
-    assert run("remove", "temp") == 1  # still assigned: nothing removed
+    assert run("create", "skill", str(mk(tmp_path, "temp"))) == 0
+    assert set_role("programmer", "skills=temp") == 0
+    assert run("delete", "skill", "temp") == 1  # still assigned: nothing removed
     assert "programmer" in capsys.readouterr().err
     assert (paths.skills_dir() / "temp").is_dir()
-    assert run("assign", "programmer", "--clear") == 0
-    assert run("remove", "temp") == 0
+    assert set_role("programmer", "skills=") == 0
+    assert run("delete", "skill", "temp") == 0
     assert not (paths.skills_dir() / "temp").exists()
 
 
 def test_remove_unknown(proj):
-    assert run("remove", "ghost") == 1
-    assert run("remove", "Bad_Name") == 1
+    assert run("delete", "skill", "ghost") == 1
+    assert run("delete", "skill", "Bad_Name") == 1
 
 
-def test_no_action_is_usage_error(proj):
+def test_no_name_is_a_usage_error(proj):
     with pytest.raises(SystemExit) as e:
-        cli.main(["skill"])
+        cli.main(["delete", "skill"])
     assert e.value.code != 0
 
 

@@ -89,7 +89,7 @@ def test_after_a_release_the_tag_is_deployed_once(cfg, out):
     sha = commit(cfg.repo)
     e.deploy_tick()
     assert not out.exists()  # a commit is not a release
-    lock = ReleaseLock(cfg.release_lock_path, "koi release", 60)
+    lock = ReleaseLock(cfg.release_lock_path, "koi create release", 60)
     lock.acquire()
     git("tag", "-a", "v0.2.0", "-m", "x", cwd=cfg.repo)
     e.deploy_tick()
@@ -223,7 +223,7 @@ def failed_once(e, cfg, env="dev"):
         e.deploy_tick()
     assert len(results(e)) == 1 and len(kinds(e, "deploy_failed")) == 1  # no retry, one notification
     kind, text = kinds(e, "deploy_failed")[0]
-    assert env in text and state["sha"][:7] in text and f"job run deploy-{env}" in text
+    assert env in text and state["sha"][:7] in text and f"run job deploy-{env}" in text
     assert not list(cfg.runs_dir.glob("deploy-*"))
     return text
 

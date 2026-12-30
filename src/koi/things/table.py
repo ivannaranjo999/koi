@@ -23,13 +23,13 @@ VERBS = {
     "describe": "Everything about one thing",
     "create": "Make a new one",
     "set": "Change a value",
-    "edit": "Change one",
+    "edit": "Change one in your editor",
     "delete": "Remove one",
     "run": "Start one now",
 }
 READ_VERBS = ("get", "describe")
 LIST_VERB = "get"  # `koi get tickets`, but `koi describe ticket T-3`
-GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup")  # modules with a tuple THINGS
+GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup", "koi.things.machine")  # modules with a tuple THINGS
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,7 @@ class Entry:
     examples: tuple[str, ...] = ()  # whole commands, for the help and the tests
     args: Callable[[argparse.ArgumentParser], None] = lambda s: None
     in_kai: bool = True  # works inside kAI's container
+    instead: str = ""  # when it does not: what does the same there
 
     def run(self, args: argparse.Namespace) -> int:
         module, name = self.handler.split(":")
@@ -54,6 +55,7 @@ class Thing:
     help: str  # one line
     verbs: dict[str, Entry] = field(default_factory=dict)
     short: tuple[str, ...] = ()
+    cannot: dict[str, str] = field(default_factory=dict)  # verb people try -> one line that says why not and what helps
 
     @property
     def words(self) -> tuple[str, ...]:

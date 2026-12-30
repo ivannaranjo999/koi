@@ -30,8 +30,39 @@ def _get_runs(s: argparse.ArgumentParser) -> None:
     output.add_option(s)
 
 
+def idea_args(s: argparse.ArgumentParser) -> None:
+    """The arguments of `koi idea` and `koi create ticket`."""
+    s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
+    s.add_argument("--details", help="more text for the builder")
+    s.add_argument("--details-file", dest="body_file", metavar="FILE", help="read the ticket body from FILE")
+    s.add_argument("-P", "--priority", type=int, default=3, help="1 (most urgent) to 5; default 3")
+    s.add_argument("--bug", action="store_true", help="a bug: released on its own as a hotfix when done")
+    s.add_argument("--ready", action="store_true", help="already planned: it is built, never split")
+    s.add_argument("--role", default="auto", help="--ready: who builds it (default: koi decides)")
+    s.add_argument("--depends", metavar="IDS", help="comma-separated ticket ids it must wait for")
+    s.add_argument("--hotfix", action="store_true",
+                   help="hotfix lane: branch from the release branch, merge there and release a patch")
+
+
+def _set_ticket(s: argparse.ArgumentParser) -> None:
+    from koi.commands.ticket_set import KEYS, STATUS_HELP
+
+    s.add_argument("id", nargs="?", metavar="TICKET", help="ticket (a list to pick from is shown when missing)")
+    s.add_argument("pairs", nargs="*", metavar="KEY=VALUE",
+                   help="; ".join(f"{k}: {v}" for k, v in KEYS.items()) + f". Statuses: {', '.join(STATUS_HELP)}. "
+                        "Without a pair, in a terminal, koi asks for the status")
+
+
+def _delete_ticket(s: argparse.ArgumentParser) -> None:
+    s.add_argument("id", nargs="?", metavar="TICKET", help="ticket (a list to pick from is shown when missing)")
+    s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
+    s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
+                   help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
+    s.add_argument("--dry-run", action="store_true", help="only say what would be dropped")
+
+
 THINGS = (
-    Thing("ticket", "tickets", "Ideas and bugs the team works on, and what each one waits for", short=("t",), verbs={
+    Thing("ticket", "tickets", "Ideas and bugs the team works on", short=("t",), verbs={
         "get": Entry("Open tickets, the ones closest to done first; with TICKET its short card: where it is, why it "
                      "waits and what to do.", "koi.commands.get_cmd:get_tickets", args=_get_tickets,
                      examples=("koi get tickets --bug", "koi get tickets -s backlog -P 1", "koi get tickets --parent T-3",
@@ -39,8 +70,19 @@ THINGS = (
         "describe": Entry("Why a ticket waits, in full, then everything about it: its text, decisions, runs, times, "
                           "handoff and proof.", "koi.commands.get_cmd:describe_ticket", args=_describe_ticket,
                           examples=("koi describe ticket T-3", "koi describe T-3 -n 20")),
+        "create": Entry("Give the team an idea or a bug; the builder takes it from there. The same as koi idea.",
+                        "koi.commands.tickets:cmd_idea", args=idea_args,
+                        examples=('koi create ticket "Dark mode" -P 2', 'koi create ticket "Login fails on Safari" --bug')),
+        "set": Entry("Change its priority, kind, title, status, or what it waits for. All pairs are checked first: one wrong "
+                     "pair changes nothing.", "koi.commands.ticket_set:set_ticket", args=_set_ticket,
+                     examples=("koi set T-3 priority=1 kind=bug", 'koi set ticket T-3 title="Shorter title"',
+                               "koi set T-3 status=done", "koi set T-3 without=T-1")),
+        "delete": Entry("Say that a ticket will not be done: its agent stops and the board shows it in Done as dropped. Nothing "
+                        "is lost: it keeps its log and runs, its branch becomes the git tag dropped/T-3, and koi set T-3 "
+                        "status=backlog puts it back in Ideas.", "koi.commands.drop_cmd:delete_ticket", args=_delete_ticket,
+                        examples=('koi delete ticket T-3 -r "nobody needs it"', "koi delete T-3 --dry-run")),
     }),
-    Thing("run", "runs", "What agents did: one row per run (koi logs RUN shows one)", verbs={
+    Thing("run", "runs", "What agents did, one row per run", verbs={
         "get": Entry("Recent runs, newest first.", "koi.commands.get_cmd:get_runs", args=_get_runs,
                      examples=("koi get runs", "koi get runs T-3 -n 5", "koi get runs -o json")),
     }),

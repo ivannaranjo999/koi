@@ -84,22 +84,15 @@ def _subparsers(parser):
 
 
 def test_every_command_is_classified():
-    top = _subparsers(cli._build_parser())
-    names = set(top) | set(_subparsers(top["system"]))
-    groups = [inside.WORKS, inside.HOST, set(inside.MIXED), set(table.verbs())]
+    names = set(_subparsers(cli._build_parser()))
+    groups = [inside.WORKS, inside.HOST, set(table.verbs())]
     assert names == set().union(*groups), "classify the new command in koi/kai/inside.py"
     assert sum(map(len, groups)) == len(names), "a command is in two groups"
-    for name, verbs in inside.MIXED.items():
-        choices = next(a.choices for a in top[name]._actions if a.dest == "action")
-        assert set(choices) == set(verbs), f"classify the verbs of koi {name}"
 
 
 @pytest.mark.parametrize("argv", [
-    ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "pair"], ["chat"], ["init"], ["update"], ["release"],
-    ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
-    ["system", "service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
-    ["-p", "demo", "system", "brain", "maintain"], ["system", "ci-check"],
-    ["config", "edit"], ["config", "edit", "secrets"], ["role", "edit", "tester"], ["workflow", "edit"]])
+    ["up"], ["up", "-d"], ["down"], ["dash"], ["create", "device"], ["delete", "device", "--all"], ["chat"], ["init"], ["update"],
+    ["uninstall"], ["get", "service"], ["create", "service"], ["delete", "service"], ["run", "image"], ["-p", "demo", "run", "brain"], ["run", "ci-check"]])
 def test_host_commands_refuse(proj, capsys, argv):
     assert cli.main(argv) == 1
     out, err = capsys.readouterr()
@@ -108,18 +101,33 @@ def test_host_commands_refuse(proj, capsys, argv):
                    f"koi {shown}\n") and out == ""
 
 
-def test_an_editor_makes_edit_work_but_never_for_secrets(proj, monkeypatch, capsys):
-    monkeypatch.setenv("EDITOR", "true")
-    assert cli.main(["role", "edit", "tester"]) == 0
-    assert cli.main(["config", "edit"]) == 0
-    assert cli.main(["config", "edit", "project-secrets"]) == 1
+@pytest.mark.parametrize("argv, here", [
+    (["create", "project", "x", "--idea", "a b"], ""), (["create", "project", "--repo", "/x"], ""), (["create", "release"], ""),
+    (["run", "mcp"], "koi get mcp"), (["run", "job", "selfcheck"], "koi get jobs"),
+    (["set", "tool", "codex"], "koi set config new_project_tool NAME"), (["get", "tool"], "koi get config new_project_tool"), (["edit", "mcp", "docs"], "koi set mcp NAME")])
+def test_verbs_that_need_the_host_refuse(proj, capsys, argv, here):
+    assert cli.main(argv) == 1
+    out, err = capsys.readouterr()
+    assert f"run this on your computer: koi {' '.join(argv).replace('a b', chr(39) + 'a b' + chr(39))}\n" in err and here in err and out == ""
+
+
+@pytest.mark.parametrize("editor", ["", "true"])
+@pytest.mark.parametrize("argv, here", [
+    (["config"], "koi set config KEY VALUE"), (["config", "secrets"], "not for secrets"), (["role", "tester"], "koi set role NAME --from -"),
+    (["workflow"], "koi set workflow --from -"), (["rule", "x"], "koi set rule NAME")])
+def test_edit_is_refused_and_names_what_works_here(proj, monkeypatch, capsys, editor, argv, here):
+    """Also with $EDITOR: the files it opens hold commands koi runs on the host, which only a person may change."""
+    monkeypatch.setenv("EDITOR", editor)
+    assert cli.main(["edit", *argv]) == 1
+    err = capsys.readouterr().err
+    assert f"run this on your computer: koi edit {' '.join(argv)}\nhere: " in err and here in err
 
 
 def test_tickets(proj, capsys):
     assert cli.main(["-p", "demo", "idea", "Dark mode", "--details", "please"]) == 0
     board = Board.for_config(proj)
     assert board.get("T-001").title == "Dark mode"
-    for argv in (["edit", "T-1", "-P", "1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
+    for argv in (["set", "T-1", "priority=1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
                  ["pause"], ["resume"], ["get", "tickets"], ["get", "T-1"], ["get", "jobs"], ["get", "projects"], ["get", "digest"]):
         assert cli.main(argv) == 0, argv
     assert board.get("T-001").priority == 1
@@ -131,26 +139,26 @@ def test_todo(proj, capsys):
     board.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "status": "open"}])
     assert cli.main(["get", "todo"]) == 0
     assert "Flip a switch" in capsys.readouterr().out
-    assert cli.main(["todo", "done", t.id, "A1"]) == 0
+    assert cli.main(["approve", t.id, "A1"]) == 0
     assert "resolved" in capsys.readouterr().out
 
 
 def test_gates(proj, capsys):
     board = Board.for_config(proj)
-    assert cli.main(["-p", "demo", "workflow", "preset", "design"]) == 0
+    assert cli.main(["-p", "demo", "set", "workflow", "design"]) == 0
     ids = [board.create("Card", "", status="approve").id for _ in range(2)]
     for tid in ids:
         board.update(tid, gate=gates.new_gate(None, "approve", [], None, "2026-12-23T10:00:00+00:00"))
-    for argv in (["get", "todo"], ["describe", "todo", ids[0], "G1"], ["todo", "done", ids[0], "G1"],
-                 ["todo", "answer", ids[1], "G1", "smaller"]):
+    for argv in (["get", "todo"], ["describe", "todo", ids[0], "G1"], ["approve", ids[0], "G1"],
+                 ["answer", ids[1], "smaller"]):
         assert cli.main(["-p", "demo", *argv]) == 0, argv
     assert [board.get(i).meta["gate"]["state"] for i in ids] == ["approved", "answered"]
 
 
 def test_settings(proj):
-    assert cli.main(["config", "set", "kai.model", "sonnet"]) == 0
-    assert cli.main(["-p", "demo", "config", "set", "billing.max_parallel", "2"]) == 0
-    assert cli.main(["workflow", "preset", "default"]) == 0 and cli.main(["get", "workflow"]) == 0
+    assert cli.main(["set", "config", "kai.model", "sonnet"]) == 0
+    assert cli.main(["-p", "demo", "set", "config", "billing.max_parallel", "2"]) == 0
+    assert cli.main(["set", "workflow", "default"]) == 0 and cli.main(["get", "workflow"]) == 0
     assert cli.main(["get", "roles"]) == 0 and cli.main(["get", "skills"]) == 0
     assert config_mod.load_global().kai.model == "sonnet"
     cfg = config_mod.load("demo")
@@ -171,39 +179,39 @@ def test_add_a_tester_and_go_back(proj, monkeypatch, capsys):
     stages.insert(stages.index(review) + 1, {"id": "testing", "title": "Testing", "roles": ["my-tester"],
                                              "on_pass": "ready_to_merge", "on_fail": "in_progress"})
     text, before = yaml.safe_dump(stages, sort_keys=False), file.read_bytes()
-    assert koi("workflow", "set", "--from", "-", "--dry-run", text=text)[0] == 1  # the role comes first
-    assert koi("role", "set", "my-tester", "--from", "-", text="# Role: my tester\n\nYou test one change.\n")[0] == 0
-    code, out = koi("workflow", "set", "--from", "-", "--dry-run", text=text)
+    assert koi("set", "workflow", "--from", "-", "--dry-run", text=text)[0] == 1  # the role comes first
+    assert koi("set", "role", "my-tester", "--from", "-", text="# Role: my tester\n\nYou test one change.\n")[0] == 0
+    code, out = koi("set", "workflow", "--from", "-", "--dry-run", text=text)
     old, new = out.split("after (custom):")
     assert code == 0 and "my-tester" not in old and "my-tester" in new and file.read_bytes() == before
-    assert koi("workflow", "set", "--from", "-", text=text)[0] == 0
+    assert koi("set", "workflow", "--from", "-", text=text)[0] == 0
     assert "validation: ok" in koi("get", "workflow")[1]
     assert config_mod.load("demo").workflow.get("testing").roles == ["my-tester"]
 
     before = file.read_bytes()
-    code, out = koi("workflow", "preset", "default", "--dry-run")
+    code, out = koi("set", "workflow", "default", "--dry-run")
     assert code == 0 and "after (default):" in out and file.read_bytes() == before
-    assert koi("workflow", "preset", "default")[0] == 0
+    assert koi("set", "workflow", "default")[0] == 0
     assert config_mod.load("demo").workflow == default_workflow()
 
 
 def test_the_brief_previews_a_workflow_before_it_saves():
     brief = home.BRIEF.read_text().split("## Change the workflow")[1].split("\n## ")[0]
     assert "before and after" in brief and "ask" in brief
-    assert brief.index("workflow set --from - --dry-run") < brief.index("without `--dry-run`")
-    assert brief.index("preset default --dry-run`") < brief.index("preset default`")
+    assert brief.index("set workflow --from - --dry-run") < brief.index("without `--dry-run`")
+    assert brief.index("set workflow default --dry-run`") < brief.index("set workflow default`")
     rules = permissions.allow_rules(["demo"])
-    assert not [r for r in rules if "workflow set" in r or "workflow preset" in r]
+    assert not [r for r in rules if "koi set" in r or "demo set" in r]
 
 
 # ------------------------------------------------------------------ secrets
 def test_secrets_are_not_written(proj, capsys):
     before = paths.secrets_env().read_text()
-    assert cli.main(["config", "set", "GEMINI_API_KEY", "s3cret"]) == 1
+    assert cli.main(["set", "config", "GEMINI_API_KEY", "s3cret"]) == 1
     err = capsys.readouterr().err
-    assert "run this on your computer: koi config set GEMINI_API_KEY\n" in err and "s3cret" not in err.split("koi: ")[-1]
-    assert cli.main(["-p", "demo", "config", "unset", "GEMINI_API_KEY"]) == 1
-    assert "koi -p demo config set" in capsys.readouterr().err
+    assert "run this on your computer: koi set config GEMINI_API_KEY\n" in err and "s3cret" not in err.split("koi: ")[-1]
+    assert cli.main(["-p", "demo", "set", "config", "GEMINI_API_KEY", "--default"]) == 1
+    assert "koi -p demo set config" in capsys.readouterr().err
     assert paths.secrets_env().read_text() == before
 
 
@@ -214,11 +222,11 @@ def test_lists_say_hidden(proj, capsys):
 
 def test_mcp_add_keeps_the_definition_only(proj, monkeypatch, capsys):
     monkeypatch.setenv("VALUE", "s3cret")
-    argv = ["mcp", "add", "docs", "--url", "https://x.example/mcp", "--secret-header", "Authorization=DOCS_TOKEN",
+    argv = ["create", "mcp", "docs", "--url", "https://x.example/mcp", "--secret-header", "Authorization=DOCS_TOKEN",
             "--secret-from-env", "VALUE", "-p", "demo"]
     assert cli.main(argv) == 0
     out, err = capsys.readouterr()
-    assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi mcp test docs -p demo" in out
+    assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi run mcp docs -p demo" in out
     assert "s3cret" not in out + err + paths.project_env("demo").read_text()
     assert cli.main(["get", "mcp", "-p", "demo"]) == 0
     assert "DOCS_TOKEN: hidden from kAI" in capsys.readouterr().out

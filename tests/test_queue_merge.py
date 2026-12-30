@@ -2,6 +2,7 @@
 
 import json
 
+from koi import fixed_values
 from test_engine import happy_agent, make_engine
 
 
@@ -39,9 +40,9 @@ def test_ships_with_partner_not_ready(cfg):
     assert r["data"]["partners"] == [p.id]
 
 
-def test_merge_in_flight_and_lane(cfg):
+def test_merge_in_flight_and_lane(cfg, monkeypatch):
     cfg.git.auto_merge = True
-    cfg.limits.max_background = 1
+    monkeypatch.setattr(fixed_values, "MAX_BACKGROUND", 1)
     e = make_engine(cfg, happy_agent)
     a, b = _ready(e, "A"), _ready(e, "B")
     e._merges[a.id] = {"members": [a.id]}

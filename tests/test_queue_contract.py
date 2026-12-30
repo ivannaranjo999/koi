@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from koi import queue
+from koi import fixed_values, queue
 from test_engine import FixedBudget, happy_agent, make_engine
 
 
@@ -62,10 +62,10 @@ def s_role_limit(cfg):
 
 def s_wip_full(cfg):
     _wide(cfg)
-    cfg.limits.max_merging = 0
     cfg.git.auto_merge = False
     e = make_engine(cfg, happy_agent, FixedBudget(3))
-    e.board.create("M", status="ready_to_merge", role="programmer")
+    for n in range(fixed_values.MAX_MERGING + 1):
+        e.board.create(f"M{n}", status="ready_to_merge", role="programmer")
     e.board.create("A", status="planned", role="programmer")
     return e, "wip_full"
 

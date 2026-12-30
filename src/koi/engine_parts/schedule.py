@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from koi import dropped, gates, limit_reasons, ticket_ids, times
+from koi import dropped, fixed_values, gates, limit_reasons, ticket_ids, times
 from koi import (
     budget as budget_mod, executors, fallback, jobs, quiet_events, routines, runner_health, same_files,
     ops_brain,
@@ -43,7 +43,7 @@ class ScheduleMixin:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets.
 
         Finish before starting: conflict resolvers for parked merges are not candidates; `schedule()`
-        starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
+        starts them first and reserves their slot. More than `fixed_values.MAX_MERGING` tickets in Merging hold new builds."""
         self.file_capped = 0  # tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
@@ -90,7 +90,7 @@ class ScheduleMixin:
             return ""
 
         merging = sum(1 for x in tickets if x.status == "ready_to_merge")
-        wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
+        wip_full = merging > fixed_values.MAX_MERGING
         out = []
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
         remaining = []
@@ -147,9 +147,9 @@ class ScheduleMixin:
                 continue
             if wip_full and role in BUILD_ROLES:
                 self._hold("wip_full", tid=t.id, stage=self._first_coding_status(),
-                           **limit_reasons.reason("wip_full", merging, self.cfg.limits.max_merging))
+                           **limit_reasons.reason("wip_full", merging, fixed_values.MAX_MERGING))
                 self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
-                             f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
+                             f"(limit {fixed_values.MAX_MERGING})", t.id, once=True)
                 continue
             if self.image_rebuild_holds(role):
                 self._hold("image_rebuild", f"{role} waits: the agent image is stale and is being rebuilt", t.id,
@@ -344,7 +344,7 @@ class ScheduleMixin:
                 ops_brain.settle_brain(self.cfg, self.store, self.board.get(t.id))
 
     def _settle_brain_pending(self) -> None:
-        """Settle brain notes still pending for done or dropped tickets (older runs, `koi edit --status done`, drops)."""
+        """Settle brain notes still pending for done or dropped tickets (older runs, `koi set T-3 status=done`, drops)."""
         if not self.cfg.brain.enabled:
             return
         for t in ops_brain.settled_pending(self.cfg, self.board):

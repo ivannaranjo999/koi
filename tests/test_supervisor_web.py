@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from koi import config as config_mod
-from koi import paths
+from koi import fixed_values, paths
 from koi import projects, streamfile, usage
 from koi.engine import Engine
 from koi.store import Store
@@ -246,7 +246,7 @@ def test_new_project_request_is_queued(web, home):
     assert json.loads(queued[0].read_text())["type"] == "new_project"
 
 
-@pytest.mark.parametrize("kind, command", [("release", "koi release"), ("add_project", "koi project add PATH")])
+@pytest.mark.parametrize("kind, command", [("release", "koi create release"), ("add_project", "koi create project --repo PATH")])
 def test_a_waiting_request_of_an_older_dashboard_changes_nothing(home, tmp_path, kind, command):
     submit_request(kind, project="webby", version="1.2.3", repo=str(make_repo(tmp_path, "old")))
     supervisor()[0].process_requests()
@@ -712,10 +712,10 @@ def test_supervisor_reserved_slot_not_counted_twice_once_resolver_runs(home, tmp
     assert e.store.get("resolver_reserved") is None
 
 
-def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path):
+def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path, monkeypatch):
     sup, started, merged = _fin_sup(home, tmp_path, total=3, max_parallel=3)
     e = sup.engines["alpha"]
-    e.cfg.limits.max_merging = 0
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", 0)
     e.board.create("Merging", status="ready_to_merge", role="programmer", branch="koi/m")
     e.board.create("Build", status="planned", role="programmer", priority=1)
     e.board.create("Idea", status="backlog", priority=3)

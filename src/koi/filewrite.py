@@ -55,8 +55,12 @@ def backup(path: Path) -> Path | None:
     dest = d / f"{stamp}-{name}"
     secret = path.suffix == ".env"
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if secret else 0o644)
-    with os.fdopen(fd, "wb") as f, open(path, "rb") as src:
-        shutil.copyfileobj(src, f)
+    try:
+        with os.fdopen(fd, "wb") as f, open(path, "rb") as src:
+            shutil.copyfileobj(src, f)
+    except OSError:
+        dest.unlink(missing_ok=True)  # half a copy (disk full) is no copy
+        raise
     if secret:
         dest.chmod(0o600)
     prune_backups(name)

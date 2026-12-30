@@ -65,9 +65,9 @@ def test_a_run_gives_one_row_and_one_notification(cfg):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
     [n] = needs.items(cfg, e.store, e.board.tickets())
-    assert (n.kind, n.ticket, n.id, n.waits, n.command) == ("rule", "RULES", "one-text", False, "koi todo apply RULES one-text")
+    assert (n.kind, n.ticket, n.id, n.waits, n.command) == ("rule", "RULES", "one-text", False, "koi approve RULES one-text")
     [(_, tid, text)] = [x for x in sent if x[0] == "human_action"]
-    assert tid == t.id and ONE["text"] in text and "koi todo done RULES one-text" in text
+    assert tid == t.id and ONE["text"] in text and "koi delete todo RULES one-text" in text
     assert house_rules.load(cfg) == ([], [])
 
 
@@ -106,22 +106,22 @@ def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     cfg, store, board, _ = proposed
     assert koi("get", "todo") == 0
     out = capsys.readouterr()
-    assert "RULES" in out.out and "one-text" in out.out and "koi todo apply RULES NAME accepts" in out.err
+    assert "RULES" in out.out and "one-text" in out.out and "koi approve RULES NAME accepts" in out.err
     assert koi("get", "todo", "-v") == koi("status") == 0
     out = capsys.readouterr().out
-    assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi todo apply RULES one-text" in out
+    assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi approve RULES one-text" in out
     assert koi("describe", "todo", "RULES", "one-text") == 0
     assert ONE["text"] in capsys.readouterr().out
     monkeypatch.setattr("koi.prompt.confirm", lambda *a: False)
-    assert koi("todo", "apply", "RULES", "one-text") == 1 and house_rules.load(cfg)[0] == []
-    assert koi("todo", "apply", "rules", "One-Text", "--yes") == 0
-    assert koi("todo", "apply", "RULES", "one-text", "--yes") == 1
+    assert koi("approve", "RULES", "one-text") == 1 and house_rules.load(cfg)[0] == []
+    assert koi("approve", "rules", "One-Text", "--yes") == 0
+    assert koi("approve", "RULES", "one-text", "--yes") == 1
     capsys.readouterr()
     assert koi("get", "rules") == 0 and ONE["text"] in capsys.readouterr().out
-    assert koi("todo", "done", "RULES", "other") == 0 and koi("todo", "done", "RULES", "other") == 1
-    assert koi("todo", "done", "RULES", "nope") == 1
+    assert koi("delete", "todo", "RULES", "other") == 0 and koi("delete", "todo", "RULES", "other") == 1
+    assert koi("delete", "todo", "RULES", "nope") == 1
     with pytest.raises(SystemExit):
-        koi("todo", "done", "RULES")
+        koi("delete", "todo", "RULES")
     assert needs.items(cfg, store, board.tickets()) == [] and [r.name for r in house_rules.load(cfg)[0]] == ["one-text"]
 
 
@@ -129,7 +129,7 @@ def test_a_full_list_keeps_the_proposal_open(proposed, capsys):
     cfg, store, *_ = proposed
     for i in range(house_rules.MAX_RULES):
         house_rules.add(cfg, f"r{i}", "x")
-    assert koi("todo", "apply", "RULES", "one-text", "--yes") == 1
+    assert koi("approve", "RULES", "one-text", "--yes") == 1
     assert "at most 20 rules" in capsys.readouterr().err
     assert len(rule_proposals.open_items(store)) == 2
 

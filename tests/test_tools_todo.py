@@ -24,14 +24,14 @@ def test_todo_status_show_done(failed, capsys):
     assert "TOOLS" in out and "agent tools were not updated" in out
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert "needs you 1" in out and "koi job run tool_update" in out
+    assert "needs you 1" in out and "koi run job tool_update" in out
     store, board = Store(failed.db_path), Board.for_config(failed)
     assert koi("describe", "todo", "TOOLS", "update") == 0
     assert "2.1.400" in capsys.readouterr().out
-    assert koi("todo", "apply", "TOOLS", "update") == 1
-    assert koi("todo", "done", "TOOLS", "nope") == 1
-    assert koi("todo", "done", "TOOLS", "update") == 0
-    assert koi("todo", "done", "TOOLS", "update") == 1
+    assert koi("approve", "TOOLS", "update") == 1
+    assert koi("delete", "todo", "TOOLS", "nope") == 1
+    assert koi("delete", "todo", "TOOLS", "update") == 0
+    assert koi("delete", "todo", "TOOLS", "update") == 1
     capsys.readouterr()
     koi("get", "todo")
     assert "TOOLS" not in capsys.readouterr().out

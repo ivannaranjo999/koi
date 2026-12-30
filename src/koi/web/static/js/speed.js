@@ -55,7 +55,7 @@ function fillSpeed(sp){
   fillSpeedSettings(sp && sp.settings || []);
 }
 // The settings behind the speed, each as the command that changes it. Redrawn only when they change: the panel refreshes every 4 s.
-function setCommand(key){ return `koi config set ${key} VALUE${key.includes(".") && state.selected ? ` --project ${state.selected}` : ""}`; }
+function setCommand(key){ return `koi set config ${key} VALUE${key.includes(".") && state.selected ? ` --project ${state.selected}` : ""}`; }
 function fillSpeedSettings(keys){
   const box = $("#speedSet"), cmds = keys.map(setCommand), shown = JSON.stringify(cmds);
   if (box.dataset.shown===shown) return;

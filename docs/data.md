@@ -21,7 +21,7 @@ Relative paths are relative to the project repo; `~` is your home.
 ## Detection at `koi init`
 When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi describe todo DATA A1`), and kAI goes through it with you.
 
-`koi init` (and `koi project add`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
+`koi init` (and `koi create project --repo`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
 - untracked and ignored files: SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, checked by their header) and folders named `data`, `var`, `instance`, `storage`, `uploads` or `media` (at most 2000 files looked at);
 - strings in tracked `*.py`, `*.js`, `*.ts`, `*.toml`, `*.yaml`, `*.yml`, `*.json` and `*.ini` files (at most 300 files of up to 200 KB): `sqlite:///...`, `file:....db`, bind volumes in `docker-compose*.yml`, and absolute paths that exist on this machine.
 
@@ -35,9 +35,9 @@ A project where `runner.mounts` was never set gets one item in Needs you, `DATA 
 ```sh
 koi get todo                       # DATA rows come after the ticket rows
 koi describe todo DATA A1          # the paths, numbered, with size and where koi saw them
-koi todo apply DATA A1             # allow all (asks first; --yes skips the question)
-koi todo apply DATA A1 --only 1,3  # allow only these (`none` = no data)
-koi todo done DATA A1              # no, and never ask again
+koi approve DATA A1               # allow all (asks first; --yes skips the question)
+koi approve DATA A1 --only 1,3    # allow only these (`none` = no data)
+koi delete todo DATA A1           # no, and never ask again
 ```
 
 The dashboard has the same: Allow and Skip in Needs you ([dashboard](dashboard.md#summary)).
@@ -51,7 +51,7 @@ An agent that misses a database or folder can name it in `result.json` and keeps
 "data_paths": [{"path": "~/data/shop.db", "why": "the report needs real orders"}]
 ```
 
-Each new path becomes an item `DATA R1`, `R2`, ...: `koi todo apply DATA R1` adds it to `runner.mounts`, `koi todo done DATA R1` skips it. This also works with `runner.mounts: []`.
+Each new path becomes an item `DATA R1`, `R2`, ...: `koi approve DATA R1` adds it to `runner.mounts`, `koi delete todo DATA R1` skips it. This also works with `runner.mounts: []`.
 
 - Each path is asked once, whichever ticket or agent names it. koi remembers skipped paths, dismissed proposals and paths left out with `--only`, and does not ask for them again; add one to `runner.mounts` yourself if you change your mind.
 - Not listed: secret paths (below), paths missing on this machine, the repo itself or a folder above it, koi's own folder, paths already in `runner.mounts` or in the open proposal, malformed entries, and more than 10 paths from one run.
@@ -75,7 +75,7 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
 ## Data on another machine
-`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME config edit`:
+`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME edit config`:
 
 ```yaml
 data:
@@ -111,7 +111,7 @@ ssh -o BatchMode=yes myserver "sqlite3 /srv/app/bot.db '.backup /tmp/koi-bot.db'
 - The command runs with `bash -c` in the project's repo folder, without a terminal. **`ssh` must work without a prompt:** check it with `ssh -o BatchMode=yes HOST true`, and keep `BatchMode=yes` in the command so a missing key fails at once. As a service koi may not see your ssh agent (see [Deploys](deploy.md)).
 - It gets koi's environment and `KOI_DATA_DIR`, but none of koi's secrets: no API keys, and nothing named in koi's own `.env` files.
 - The fetch is good when the command exits 0 and wrote at least one file. In a pipe only the last command counts, so start with `set -o pipefail;` there.
-- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, `koi job run data-NAME` fetches at once.
+- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, `koi run job data-NAME` fetches at once.
 - A fetch goes on when koi restarts; koi then picks up its result.
 
 ### Seeing and repeating a fetch
@@ -120,14 +120,14 @@ Each source is a [job](routines.md) named `data-<name>`:
 ```sh
 koi get jobs                 # last and next fetch, last result
 koi describe job data-stats  # the same with the history
-koi job run data-stats       # queue a fetch now; the running koi does it
+koi run job data-stats       # queue a fetch now; the running koi does it
 ```
 
 A failed fetch is a row in Needs you (`koi get todo`, `koi status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
 
 ```sh
 koi describe todo DATA F-stats  # what failed, which copy agents use, the end of the log (koi's secrets hidden)
-koi todo done DATA F-stats      # dismiss it; a later failure shows again
+koi delete todo DATA F-stats    # dismiss it; a later failure shows again
 ```
 
 The dashboard row has **Fetch again** and **Dismiss**; `koi get jobs` shows when each source was last fetched.

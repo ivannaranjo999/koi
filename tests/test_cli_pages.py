@@ -1,5 +1,5 @@
 """The commands that replace the old dashboard pages (T-476), run without a terminal, an editor, or a host:
-`get workflow -o yaml`, `workflow set`, `get role`, `role set`, `get runs`, `describe project`, `get release`."""
+`get workflow -o yaml`, `set workflow`, `get role`, `set role`, `get runs`, `describe project`, `get release`."""
 import io
 import json
 import sys
@@ -45,10 +45,10 @@ def saved() -> str:
 def test_workflow_set_from_a_file_and_from_stdin(proj, tmp_path, monkeypatch):
     f = tmp_path / "wf.yaml"
     f.write_text(STAGES)
-    assert koi("workflow", "set", "--from", str(f)) == 0
+    assert koi("set", "workflow", "--from", str(f)) == 0
     assert config_mod.load("demo").workflow.ids == ["backlog", "in_progress", "done"]
     pipe(monkeypatch, "design\n")
-    assert koi("workflow", "set", "--from", "-") == 0
+    assert koi("set", "workflow", "--from", "-") == 0
     assert settings.read_path("project", "demo", ["workflow"]) == (True, "design")
 
 
@@ -59,7 +59,7 @@ def test_workflow_set_from_a_file_and_from_stdin(proj, tmp_path, monkeypatch):
 def test_workflow_set_invalid_changes_nothing(proj, monkeypatch, capsys, text, says):
     before = saved()
     pipe(monkeypatch, text)
-    assert koi("workflow", "set", "--from", "-") == 1
+    assert koi("set", "workflow", "--from", "-") == 1
     err = capsys.readouterr().err
     assert "the workflow was not changed" in err and "\n  - " in err and says in err
     assert saved() == before
@@ -67,56 +67,48 @@ def test_workflow_set_invalid_changes_nothing(proj, monkeypatch, capsys, text, s
 
 def test_workflow_set_does_not_strand_tickets(proj, monkeypatch, capsys):
     pipe(monkeypatch, STAGES.replace("on_pass: done", "on_pass: testing\n- id: testing\n  roles: [reviewer]"))
-    assert koi("workflow", "set", "--from", "-") == 0
+    assert koi("set", "workflow", "--from", "-") == 0
     board = Board.for_config(proj)
     t = board.create("Being tested", "", status="testing")
     before = saved()
     pipe(monkeypatch, STAGES)
     with pytest.raises(SystemExit) as e:
-        koi("workflow", "set", "--from", "-")
+        koi("set", "workflow", "--from", "-")
     assert "--move-to" in str(e.value) and saved() == before and board.get(t.id).status == "testing"
     pipe(monkeypatch, STAGES)
-    assert koi("workflow", "set", "--from", "-", "--move-to", "in_progress") == 0
+    assert koi("set", "workflow", "--from", "-", "--move-to", "in_progress") == 0
     assert board.get(t.id).status == "in_progress"
 
 
 @pytest.mark.parametrize("preset", w.PRESETS)
 def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, capsys, preset):
-    assert koi("workflow", "preset", preset) in (0, None)
+    assert koi("set", "workflow", preset) in (0, None)
     want = config_mod.load("demo").workflow
     capsys.readouterr()
     assert koi("get", "workflow", "-o", "yaml") == 0
     out, err = capsys.readouterr()
     assert isinstance(yaml.safe_load(out), list) and preset in err
     pipe(monkeypatch, out)
-    assert koi("workflow", "set", "--from", "-") == 0
+    assert koi("set", "workflow", "--from", "-") == 0
     assert config_mod.load("demo").workflow.stages == want.stages
     capsys.readouterr()
     assert koi("get", "workflow", "-o", "yaml") == 0 and capsys.readouterr().out == out
 
 
 @pytest.mark.parametrize("argv", [
-    ["workflow", "set"], ["workflow", "set", "--from", "x", "--stage", "review"], ["get", "workflow", "--from", "x"],
-    ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "reset"],
-    ["role", "reset", "reviewer", "--from", "x"]])
+    ["set", "workflow"], ["set", "workflow", "--from", "x", "--stage", "review"], ["get", "workflow", "--from", "x"],
+    ["set", "workflow", "default", "--from", "x"], ["set", "role", "reviewer"], ["set", "role"], ["set", "role", "--default"],
+    ["set", "role", "reviewer", "--default", "--from", "x"], ["edit", "workflow", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):
     with pytest.raises(SystemExit) as e:
         koi(*argv)
     assert e.value.code == 2
 
 
-def test_from_goes_only_with_set(repo, monkeypatch, capsys):
-    projects.init_project(repo, "demo")
-    monkeypatch.chdir(repo)
-    with pytest.raises(SystemExit) as e:  # on the host: kAI's container has no editor
-        cli.main(["workflow", "edit", "--from", "x"])
-    assert e.value.code == 2 and "--from goes with set" in capsys.readouterr().err
-
-
 def test_a_file_that_cannot_be_read(proj, tmp_path):
     (tmp_path / "bin").write_bytes(b"\xff\xfe\x00")
     for name in ("missing", "bin"):
-        for argv in (["workflow", "set"], ["role", "set", "reviewer"]):
+        for argv in (["set", "workflow"], ["set", "role", "reviewer"]):
             with pytest.raises(SystemExit, match="cannot read"):
                 koi(*argv, "--from", str(tmp_path / name))
 
@@ -127,7 +119,7 @@ def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
     out, err = capsys.readouterr()
     assert out == prompts.builtin_text("reviewer") and "built-in" in err
     pipe(monkeypatch, "Test it.")
-    assert koi("role", "set", "reviewer", "--from", "-") == 0
+    assert koi("set", "role", "reviewer", "--from", "-") == 0
     capsys.readouterr()
     assert koi("get", "role", "reviewer") == 0
     out, err = capsys.readouterr()
@@ -138,16 +130,16 @@ def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
 def test_role_set_makes_a_custom_role(proj, tmp_path):
     f = tmp_path / "docs.md"
     f.write_text("Write docs.\n")
-    assert koi("role", "set", "docs", "--from", str(f)) == 0
+    assert koi("set", "role", "docs", "--from", str(f)) == 0
     assert prompts.role_kind("docs", paths.project_roles_dir("demo")) == "custom"
     with pytest.raises(SystemExit, match="bad role name"):
-        koi("role", "set", "../evil", "--from", str(f))
+        koi("set", "role", "../evil", "--from", str(f))
 
 
 @pytest.mark.parametrize("text", ["", " \n", "x" * 200_001])
 def test_role_set_refuses_empty_and_huge_text(proj, monkeypatch, capsys, text):
     pipe(monkeypatch, text)
-    assert koi("role", "set", "reviewer", "--from", "-") == 1
+    assert koi("set", "role", "reviewer", "--from", "-") == 1
     assert "reviewer was not changed" in capsys.readouterr().err
     assert not (paths.project_roles_dir("demo") / "reviewer.md").exists()
 
@@ -192,18 +184,18 @@ def test_show_release_lists_what_waits(proj, capsys):
 
 
 # ------------------------------------------------------------------ the whole table
-@pytest.mark.parametrize("command", """get config|get config tick_seconds|config set tick_seconds 5|config unset tick_seconds
-config set runner.mounts []|get skills|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
-dash pair|get devices|dash revoke x|get workflow|workflow preset default|workflow edit --stage in_progress --tool codex
-get roles|describe role tester|role reset tester|get mcp|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
-mcp assign in_progress x --approve|mcp test x|describe mcp x|get models|describe cost|get digest|release|get jobs|describe job selfcheck
-job run selfcheck""".replace("\n", "|").split("|"))
+@pytest.mark.parametrize("command", """get config|get config dashboard_device_days|set config dashboard_device_days 5|set config dashboard_device_days --default
+set config runner.mounts []|get skills|set role tester skills=|approve DATA A1|delete todo DATA A1|dash --lan|dash --no-lan
+create device|get devices|delete device x|get workflow|set workflow default|set workflow --stage in_progress tool=codex
+get roles|describe role tester|set role tester --default|get mcp|create mcp x|set mcp x|edit mcp x|delete mcp x|set mcp x enabled=true
+set workflow --stage in_progress mcp=x --approve|run mcp x|describe mcp x|get models|describe cost|get digest|create release|get jobs|describe job selfcheck
+run job selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
     assert cli.parse(command.split()).fn
 
 
 def test_help_names_the_new_verbs(capsys):
-    for argv, words in ((["workflow", "-h"], ("--from", "koi get workflow")), (["role", "-h"], ("set", "--from")),
+    for argv, words in ((["set", "workflow", "-h"], ("--from", "--stage", "one builder session")), (["set", "role", "-h"], ("skills", "--from")),
                         (["logs", "-h"], ("--events",)), (["get", "config", "-h"], ("--path", "--show-origin"))):
         with pytest.raises(SystemExit):
             cli.main(argv)

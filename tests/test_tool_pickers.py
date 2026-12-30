@@ -1,4 +1,4 @@
-"""T-099: agent image tools (`koi system image build --tools`), stage tool via `koi workflow edit --stage --tool`,
+"""T-099: agent image tools (`koi run image --tools`), stage tool via `koi set workflow --stage`,
 project `tool` setting round trips (CLI and dashboard). No Docker: build commands are only constructed."""
 import json
 
@@ -42,7 +42,7 @@ def _image_cli(monkeypatch, *argv):
     seen = []
     monkeypatch.setattr(docker_runner.subprocess, "call", lambda argv: seen.append(argv) or 0)
     monkeypatch.setattr(config_mod, "projects", lambda: [])
-    code = cli.main(["system", "image", "build", *argv])
+    code = cli.main(["run", "image", *argv])
     return code, seen
 
 
@@ -89,41 +89,44 @@ def proj(repo, monkeypatch):
 
 
 def _wf(*argv):
-    return cli.main(["-p", "demo", "--no-input", "workflow", *argv])
+    return cli.main(["-p", "demo", "--no-input", argv[0], "workflow", *argv[1:]])
 
 
 def test_stage_tool_set_show_and_reset(proj, capsys):
-    assert _wf("edit", "--stage", "in_progress", "--tool", "codex") == 0
+    assert _wf("set", "--stage", "in_progress", "tool=codex") == 0
     assert config_mod.load("demo").workflow.get("in_progress").tool == "codex"
     capsys.readouterr()
     assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     out = capsys.readouterr().out
     assert "TOOL" in out and "codex" in out
-    assert _wf("edit", "--stage", "in_progress", "--tool", "default") == 0
+    assert _wf("set", "--stage", "in_progress", "tool=default") == 0
     assert config_mod.load("demo").workflow.get("in_progress").tool is None
 
 
-def test_stage_tool_invalid_rejected_and_nothing_written(proj):
+def test_stage_tool_invalid_rejected_and_nothing_written(proj, capsys):
     f = paths.project_config(proj.name)
     before = f.read_text()
-    with pytest.raises(SystemExit, match="unknown tool 'gpt'"):
-        _wf("edit", "--stage", "in_progress", "--tool", "gpt")
-    with pytest.raises(SystemExit, match="no stage 'nope'"):
-        _wf("edit", "--stage", "nope", "--tool", "codex")
-    with pytest.raises(SystemExit, match="needs a command"):  # validation from workflow.validate
-        _wf("edit", "--stage", "in_progress", "--tool", "command")
+    with pytest.raises(SystemExit):
+        _wf("set", "--stage", "in_progress", "tool=gpt")
+    assert "unknown tool 'gpt'" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        _wf("set", "--stage", "nope", "tool=codex")
+    assert "no stage 'nope'" in capsys.readouterr().err
+    with pytest.raises(SystemExit):  # validation from workflow.validate
+        _wf("set", "--stage", "in_progress", "tool=command")
+    assert "needs a command" in capsys.readouterr().err
     assert f.read_text() == before
 
 
 def test_stage_and_tool_go_together(proj, capsys):
     with pytest.raises(SystemExit):
-        _wf("edit", "--stage", "in_progress")
+        _wf("set", "--stage", "in_progress")
     with pytest.raises(SystemExit):
-        _wf("set", "--tool", "codex")
+        _wf("set", "tool=codex")
 
 
 def test_project_tool_setting_cli_round_trip(proj):
-    assert cli.main(["-p", "demo", "--no-input", "config", "set", "tool", "codex"]) == 0
+    assert cli.main(["-p", "demo", "--no-input", "set", "config", "tool", "codex"]) == 0
     assert config_mod.load("demo").tool == "codex"
-    assert cli.main(["-p", "demo", "--no-input", "config", "set", "tool", "command"]) != 0  # stage-only
+    assert cli.main(["-p", "demo", "--no-input", "set", "config", "tool", "command"]) != 0  # stage-only
     assert config_mod.load("demo").tool == "codex"

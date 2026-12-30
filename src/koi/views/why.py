@@ -47,7 +47,7 @@ def setting_lines(project: str | None, keys: list[str]) -> str:
         out.append(f"{'' if out else 'setting':<9}{key}{value}")
     if not out:
         return "setting  none changes this"
-    return "\n".join([*out, f"change   koi config set {keys[0] if len(keys) == 1 else 'KEY'} VALUE"])
+    return "\n".join([*out, f"change   koi set config {keys[0] if len(keys) == 1 else 'KEY'} VALUE"])
 
 
 def _reasons(cfg, st, gate_info) -> list[str]:
@@ -68,7 +68,7 @@ def _needs(cfg, st) -> list[str]:
     parts = []
     for n in [n for n in st.needs if n.waits] or st.needs[:1]:
         parts.append(f"{_wrap(_sentence(n.raw.get('reason') or n.text))}\ndo       {n.command}")
-    key = next((k for k in re.findall(r"koi config set (\S+)", parts[-1]) if k), "")
+    key = next((k for k in re.findall(r"koi set config (\S+)", parts[-1]) if k), "")
     return [*parts, setting_lines(cfg.name, [key] if key else [])]
 
 
@@ -98,7 +98,7 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
     elif st.kind in ("waits", "stopped") and st.reasons:
         parts += _reasons(cfg, st, gate_info)
     elif st.kind == "dropped":
-        parts.append(_wrap(dropped.sentence(t)) + f"\ndo       koi undrop {t.id}")
+        parts.append(_wrap(dropped.sentence(t)) + f"\ndo       {dropped.undrop_command(t.id)}")
     elif st.kind in _PLAIN and (alive or st.kind != "running"):
         parts.append(_wrap(_PLAIN[st.kind]) + (f"\ndo       koi resume {t.id}" if st.kind == "paused" else ""))
     return "\n\n".join(p for p in parts if p)

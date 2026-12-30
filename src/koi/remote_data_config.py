@@ -11,7 +11,7 @@ from typing import Any
 
 KEY = "data.remote"
 REFUSAL = (f"{KEY} runs commands on this machine with your own keys, so only you can set it: "
-           "use `koi config edit` in a terminal")
+           "use `koi edit config` in a terminal")
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")  # the same rule as deploy environment names
 
 

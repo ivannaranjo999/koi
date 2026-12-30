@@ -23,7 +23,7 @@ def home(tmp_path, monkeypatch):
     home = tmp_path / "koi"
     monkeypatch.setenv("KOI_HOME", str(home))
     for rel in KEPT:
-        write(home / rel, "tick_seconds: 5\n" if rel == "config/koi.yaml" else "text\n")
+        write(home / rel, "backup_keep: 5\n" if rel == "config/koi.yaml" else "text\n")
     for rel in ("config/secrets.env", "config/projects/a.env", "config/secrets.env~", "config/notes.txt",
                 "config/skills/s/.env", "projects/a/board/x.env", "projects/a/other/big", "state/koi.db"):
         write(home / rel)
@@ -102,10 +102,10 @@ def test_links_planted_on_a_board_are_not_followed_but_linked_settings_are_saved
     (home / "projects/a/board/link.md").symlink_to(outside)
     (home / "projects/a/board/dir").symlink_to(tmp_path)
     (home / "config/koi.yaml").unlink()
-    (home / "config/koi.yaml").symlink_to(write(tmp_path / "dotfiles.yaml", "tick_seconds: 7\n"))
+    (home / "config/koi.yaml").symlink_to(write(tmp_path / "dotfiles.yaml", "backup_keep: 7\n"))
     home_backup.job(now=NOW)
     found = content(home_backup.archives()[0][1])
-    assert found["config/koi.yaml"] == "tick_seconds: 7\n"
+    assert found["config/koi.yaml"] == "backup_keep: 7\n"
     assert found["projects/a/board/link.md"] is found["projects/a/board/dir"] is None
     assert SECRET not in "".join(v or "" for v in found.values())
 

@@ -1,6 +1,6 @@
-"""Find MCP server definitions in the user's own configs so `koi mcp import` can offer them.
+"""Find MCP server definitions in the user's own configs so `koi create mcp --import` can offer them.
 
-Pure parsing, stdlib only (json, tomllib): no koi state is read or written here. Only `koi mcp import` calls it;
+Pure parsing, stdlib only (json, tomllib): no koi state is read or written here. Only `koi create mcp --import` calls it;
 runs never read personal configs (the engine and executors must not import this module).
 
 Sources: the repo's `.mcp.json`, `~/.claude.json` (top-level and the repo's own `projects[...]` entry),

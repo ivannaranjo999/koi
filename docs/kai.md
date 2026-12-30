@@ -37,7 +37,7 @@ chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux k
 
 1. kAI reads the settings and the repository (CLAUDE.md, package.json, pyproject.toml, Makefile, CI, `.env.example`).
 2. It asks what it cannot detect, and shows each change with the reason.
-3. After your yes it runs koi commands such as `koi config set`; Claude Code asks for permission each time.
+3. After your yes it runs koi commands such as `koi set config`; Claude Code asks for permission each time.
 4. It ends with the project's settings and a short summary.
 
 If the project has a UI, or will have one, it also asks: "Do you want to see design changes before they merge?" The default is no. With yes
@@ -47,7 +47,7 @@ In an empty repository it also asks what the project is, proposes a stack and fi
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 
 There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
-Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi rule add` after
+Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi create rule` after
 your yes. It can also show you the rules agents propose (`koi get todo`) and accept or dismiss them as you say. [Deploys](deploy.md) are settings you add yourself; kAI proposes the text.
 
 To change the steps a ticket goes through, see [Change the workflow](#change-the-workflow). To turn the OK for design changes on or off
@@ -67,7 +67,7 @@ what it does, why it fits and which role gets it. "None needed" is a normal answ
 
 - **Public skills** are looked up at that moment: address, licence, scripts and the date of the last commit.
 - **Your own Claude skills and plugins**: kAI asks first, and it never sees `~/.claude`, because settings and keys are in the same
-  folder. It gives you a command that lists only the file names, and then the `koi skill add PATH` line for one that fits. After that it
+  folder. It gives you a command that lists only the file names, and then the `koi create skill PATH` line for one that fits. After that it
   tells you what the skill says before a role gets it.
 
 ### A new project from the dashboard
@@ -114,31 +114,31 @@ And back:
 >
 > **kAI:** Saved. The role `my-tester` is still there, but no step uses it.
 
-kAI gets both lists from `koi workflow set --from - --dry-run` or `koi workflow preset default --dry-run`, which run every
-check and save nothing ([cli.md](cli.md)). Claude Code asks for permission for the preview and again for the command that saves.
+kAI gets both lists from `koi set workflow --from - --dry-run` or `koi set workflow default --dry-run`, which run every
+check and save nothing ([workflow](workflow.md#your-own-stages-and-roles)). Claude Code asks for permission for the preview and again for the command that saves.
 When tickets are in a step that goes away, kAI asks where to put them. By hand: [your own stages and roles](workflow.md#your-own-stages-and-roles).
 
 ## koi commands inside the container
 
-kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there.
+kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there; for the verbs the table in `src/koi/things/` says it per thing.
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
-| `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add`, `job run` |
-| `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set; `skill add` of a folder kAI cannot see |
-| `mcp`, without the health check after `add` and `edit` | `mcp test` |
-| `doctor`, for what can be checked there | setting a secret, `config edit secrets` |
+| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `uninstall` |
+| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `create project`, `create release`, `create device`, `delete device`, `run job` |
+| `create skill`, `delete skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `create skill` of a folder kAI cannot see |
+| `create mcp`, `set mcp`, `delete mcp`, without the health check afterwards | `run mcp`, `run image`, `run brain`, `run ci-check`, and everything about `tool` (there: `koi set config new_project_tool NAME`) and `service` |
+| `doctor`, for what can be checked there | setting a secret |
 
 - **Running or stopped** comes from the age of `state/state.json` (at most 60 seconds), because the container
   cannot see the host's processes. During a very long step of koi it can say "stopped" for a moment.
-- **Secrets** are shown as `hidden from kAI`, never as missing. `koi mcp add` saves the server without its
+- **Secrets** are shown as `hidden from kAI`, never as missing. `koi create mcp` saves the server without its
   secret value and names the file to put it in.
 - **`koi doctor`** says what it did not check (Docker, images, MCP servers, secrets) and does not change the
   health alerts of `koi status`.
 
 Closing or pausing a ticket here only changes the ticket; the koi on your computer then
-[stops its agent](cli.md#closing-or-pausing-a-ticket). kAI needs no access to Docker for that.
+[stops its agent](tickets.md#closing-or-pausing-a-ticket). kAI needs no access to Docker for that.
 
 ## The container: `koi-kai`
 
@@ -170,7 +170,7 @@ only for running Claude. Agents never get it. Unlike agents, kAI also sends Anth
 statistics and error reports; set `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` to `1` under `env` in
 `~/.koi/kai/.claude/settings.json` to stop that (some features then stay off).
 
-`koi system uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
+`koi uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
 the dashboard container for kAI's terminal; no network port is opened.
 
 ## Terminal server
@@ -293,7 +293,7 @@ alone and reports a warning.
 `kai.model` (machine-wide, default `opus`):
 
 ```sh
-koi config set kai.model sonnet
+koi set config kai.model sonnet
 koi get config kai.model
 ```
 

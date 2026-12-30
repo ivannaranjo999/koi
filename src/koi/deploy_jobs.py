@@ -87,7 +87,7 @@ def failures(cfg, store: Store) -> list[dict]:
             out.append({"id": env.name, "blocking": False,
                         "what": f"deploy to {env.name} failed: {state.get('result') or 'no reason recorded'}",
                         "why": "koi does not try this commit again by itself",
-                        "how": f"koi job run {PREFIX}{env.name}"})
+                        "how": f"koi run job {PREFIX}{env.name}"})
     return out
 
 

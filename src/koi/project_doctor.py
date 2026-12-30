@@ -63,7 +63,7 @@ def check_dashboard_lan(cfg: Config) -> list[Check]:
     if not on:
         return []
     return [Check("dashboard on the LAN", False, "dashboard reachable on the local network over plain HTTP",
-                  "use only a network you trust; turn off with `koi dash --no-lan`; `koi dash revoke --all` signs devices out",
+                  "use only a network you trust; turn off with `koi dash --no-lan`; `koi delete device --all` signs devices out",
                   required=False)]
 
 
@@ -97,4 +97,4 @@ def check_routines(cfg: Config) -> list[Check]:
     bad = [f"{r['name']} ({r['chip']})" for r in rows if r["chip"] in ("overdue", "never ran")]
     if not bad:
         return []
-    return [Check("routines", False, ", ".join(bad), "see `koi get jobs`; run one with `koi job run NAME`", required=False)]
+    return [Check("routines", False, ", ".join(bad), "see `koi get jobs`; run one with `koi run job NAME`", required=False)]

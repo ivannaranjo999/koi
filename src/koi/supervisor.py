@@ -28,7 +28,7 @@ import threading
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import gone, parity, run_control, run_load, shared_budget, tool_offer
+from koi import fixed_values, gone, parity, run_control, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RestartMixin, _run_smoke
@@ -38,7 +38,7 @@ from koi.supervisor_parts.state_file import StateMixin, pid_path, requests_dir, 
 
 RESTART_EXIT = 75
 # A request file of an older dashboard may still wait: it is answered with the command and changes nothing.
-GONE_REQUESTS = {"release": "koi release", "add_project": "koi project add PATH"}
+GONE_REQUESTS = {"release": "koi create release", "add_project": "koi create project --repo PATH"}
 HEARTBEAT_SECONDS = 15  # state.json is refreshed this often while a long step blocks the loop
 
 
@@ -122,7 +122,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
                     for e in self.engines.values():
                         self._guard(e, e.stop_background)
                     return RESTART_EXIT  # agent runs keep going; the new process adopts them
-                self.stop_event.wait(self.gcfg.tick_seconds)
+                self.stop_event.wait(fixed_values.TICK_SECONDS)
             for e in self.engines.values():
                 e.shutdown()
             return 0
@@ -240,7 +240,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
             if name not in self.engines:
                 raise ValueError(f"no such project: {name}")
             return run_control.restart(self.engines[name], int(req["run"]))
-        if kind == "self_update":  # a release made by `koi release` (another process): restart on it
+        if kind == "self_update":  # a release made by `koi create release` (another process): restart on it
             name = req.get("project")
             if name not in self.engines:
                 raise ValueError(f"no such project: {name}")

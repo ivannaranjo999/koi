@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import cli, ops
+from koi import cli, fixed_values, ops
 from koi.board import Ticket
 from koi.cli import main
 from koi.engine_parts.common import building_status, role_for, stage_of
@@ -233,9 +233,9 @@ def test_max_merging_holds_builds_from_ideas(cfg):
     e, _ = start(cfg, builder_agent([]))
     idea = e.board.create("Next", status="backlog", priority=3)
     assert [t.id for t, _ in e.candidates()] == [idea.id]
-    for n in range(cfg.limits.max_merging + 1):
+    for n in range(fixed_values.MAX_MERGING + 1):
         e.board.create(f"Ready {n}", status="ready_to_merge")
-    assert e.candidates() == []  # max_merging holds builds from Ideas
+    assert e.candidates() == []  # MAX_MERGING holds builds from Ideas
 
 
 def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):

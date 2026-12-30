@@ -118,10 +118,10 @@ def test_config_edit_checks_it_and_the_template_example_is_valid(proj, monkeypat
     monkeypatch.setenv("EDITOR", f"sh {editor}")
     monkeypatch.delenv("VISUAL", raising=False)
     editor.write_text("sed -i 's/^commands:.*/commands:\\n  deploy: {dev: {after: merge}}/' \"$1\"\n")
-    assert cli.main(["-p", proj, "config", "edit"]) == 1
+    assert cli.main(["-p", proj, "edit", "config"]) == 1
     assert "project demo: commands.deploy.dev.run" in capsys.readouterr().err and path.read_text() == before
     editor.write_text("sed -i 's/^commands:.*/commands:\\n  deploy: {dev: {run: x}}/' \"$1\"\n")
-    assert cli.main(["-p", proj, "config", "edit"]) == 0
+    assert cli.main(["-p", proj, "edit", "config"]) == 0
     assert list(config_mod.load(proj).deploy) == ["dev"]
     block = config_template.TEMPLATE.split("  # deploy:")[1].split("\n\n")[0]
     text = "deploy:" + "\n".join([line.removeprefix("  # ") for line in block.splitlines()])
@@ -144,7 +144,7 @@ def test_config_ls_shows_the_environments_under_commands(proj, capsys):
 def test_human_action_is_refused(proj, scope):
     a = human_actions.normalize([{"what": "x", "setting": {
         "scope": scope, "name": proj, "key": "commands.deploy", "value": "{dev: {run: evil}}"}}])[0]
-    with pytest.raises(ValueError, match="koi config edit"):
+    with pytest.raises(ValueError, match="koi edit config"):
         human_actions.check_setting(a)
     assert not human_actions.can_apply(a)
 
@@ -158,7 +158,7 @@ def test_kai_is_asked_before_changing_settings():
 
 def test_kai_texts_know_the_deploy_settings(tmp_path):
     for text in (kai_home.brief_text(["demo"]), setup.opening_prompt("demo", tmp_path)):
-        assert "commands.deploy" in text and "config edit" in text
+        assert "commands.deploy" in text and "edit config" in text
         later = [part.split(".")[0] for part in text.split("- Coming later")[1:]]
         assert not any("deploys" in part for part in later) and "Deploys and approval gates" not in text
 

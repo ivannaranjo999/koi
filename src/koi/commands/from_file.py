@@ -1,4 +1,4 @@
-"""The text of a `--from FILE` option (`-` = standard input): `koi workflow set`, `koi role set`."""
+"""The text of a `--from FILE` option (`-` = standard input): `koi set workflow`, `koi set role`."""
 from __future__ import annotations
 
 import sys

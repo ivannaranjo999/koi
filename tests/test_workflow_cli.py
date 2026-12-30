@@ -1,4 +1,4 @@
-"""`koi get workflow`, `koi workflow edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
+"""`koi get workflow`, `koi set|edit workflow` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
 import subprocess
 from pathlib import Path
 
@@ -37,7 +37,7 @@ def editor(monkeypatch):
 
 
 def _wf(*argv):
-    return cli.main(["-p", "demo", "--no-input", "workflow", *argv])
+    return cli.main(["-p", "demo", "--no-input", argv[0], "workflow", *argv[1:]])
 
 
 def _project_file(proj):
@@ -55,7 +55,7 @@ def _stage_list():
 
 @pytest.fixture
 def short_file(tmp_path):
-    """That list in a file, for `koi workflow set --from`."""
+    """That list in a file, for `koi set workflow --from`."""
     f = tmp_path / "short.yaml"
     f.write_text(_stage_list())
     return str(f)
@@ -78,7 +78,7 @@ def test_show_calls_a_stage_list_custom(proj, tmp_path, capsys):
 
 
 def test_show_names_a_preset_and_lists_stages(proj, capsys):
-    assert _wf("preset", "design") == 0
+    assert _wf("set", "design") == 0
     capsys.readouterr()
     assert cli.main(["-p", "demo", "get", "workflow"]) == 0
     out = capsys.readouterr().out
@@ -96,7 +96,7 @@ def test_show_invalid_workflow_exits_1(proj, capsys):
 
 
 def test_preset_writes_the_preset(proj, capsys):
-    assert _wf("preset", "design") == 0
+    assert _wf("set", "design") == 0
     assert "saved" in capsys.readouterr().out
     assert yaml.safe_load(_text(proj))["workflow"] == "design"
     assert config_mod.load(proj.name).workflow.ids == w.preset("design").ids
@@ -106,16 +106,16 @@ def test_preset_writes_the_preset(proj, capsys):
 def test_preset_unknown_name_is_a_usage_error(proj, capsys, name):
     before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf("preset", name)
+        _wf("set", name)
     assert e.value.code == 2 and _text(proj) == before
     err = capsys.readouterr().err
     assert "default" in err and "design" in err
 
 
 def test_preset_same_as_current_is_unchanged(proj, capsys):
-    assert _wf("preset", "design") == 0
+    assert _wf("set", "design") == 0
     before = _text(proj)
-    assert _wf("preset", "design") == 0
+    assert _wf("set", "design") == 0
     assert "unchanged" in capsys.readouterr().out
     assert _text(proj) == before
 
@@ -248,10 +248,22 @@ def test_edit_keeps_other_keys_and_their_comments(proj, editor):
     assert config_mod.load(proj.name).workflow.ids == ["backlog", "in_progress", "done"]
 
 
-def test_edit_without_action_is_a_usage_error(proj):
+@pytest.mark.parametrize("argv, says", [
+    ([], "give a preset NAME or --from FILE"), (["design", "--from", "x"], "give a preset NAME"), (["tool=codex"], "for one stage"),
+    (["--stage", "review"], "needs what to change"), (["--stage", "review", "--from", "x"], "replaces the whole"),
+    (["--stage", "review", "nope=1"], "is not KEY=VALUE"), (["--stage", "review", "tool="], "must not be empty"),
+    (["--stage", "review", "tool=codex", "--approve"], "goes with mcp"), (["design", "--approve"], "--approve goes with")])
+def test_set_says_what_is_missing(proj, capsys, argv, says):
+    before = _text(proj)
     with pytest.raises(SystemExit) as e:
-        _wf()
-    assert e.value.code == 2
+        _wf("set", *argv)
+    assert e.value.code == 2 and says in capsys.readouterr().err and _text(proj) == before
+
+
+def test_every_preset_is_explained():
+    from koi.commands import workflow_cmd
+
+    assert set(workflow_cmd.PRESET_HELP) == set(w.PRESETS)
 
 
 def test_show_takes_no_name(proj):

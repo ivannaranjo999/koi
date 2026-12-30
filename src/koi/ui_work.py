@@ -18,8 +18,8 @@ from koi.workflow import BUILD_ROLES
 
 GUIDE = "frontend-design"
 BUNDLED = Path(__file__).resolve().parent / "skills" / GUIDE
-BUILT_IN = (f"{GUIDE} is koi's built-in design guide for UI tickets: `koi config set skills.design_guide false` "
-            "(--global: all projects) switches it off, your own skill of that name (`koi skill add PATH`) replaces it")
+BUILT_IN = (f"{GUIDE} is koi's built-in design guide for UI tickets: `koi set config skills.design_guide false` "
+            "(--global: all projects) switches it off, your own skill of that name (`koi create skill PATH`) replaces it")
 
 UI_SUFFIXES = frozenset(".css .scss .sass .less .styl .pcss .html .htm .tsx .jsx .vue .svelte .astro .qml .xaml "
                         ".storyboard .xib".split())

@@ -1,12 +1,11 @@
-"""T-210: the koi command line, laid out like docker's: common commands, noun groups with the same verbs, and
-`koi` alone = status."""
+"""What the commands of the daily work do from the command line, end to end (T-210)."""
 import builtins
 import json
 import sys
 
 import pytest
 
-from koi.commands import config_cmd, daemon, job_cmd, maintenance, reports, role_cmd, rule_cmd, workflow_cmd
+from koi.commands import config_cmd, daemon, job_cmd, maintenance, reports, role_cmd, workflow_cmd
 from koi import cli, config as config_mod, projects
 from koi.board import Board
 
@@ -123,35 +122,35 @@ def test_ls_queue(proj, capsys):
     assert "No queue yet" in capsys.readouterr().out
 
 
-# ------------------------------------------------------------------ edit (was move and done, plus priority/kind/title)
-def test_edit_priority_kind_title(proj, capsys):
+# ------------------------------------------------------------------ set ticket
+def test_set_priority_kind_title(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "t1", "-P", "1", "--kind", "bug", "--title", "  New   title ") == 0
+    assert koi("set", "t1", "priority=1", "kind=bug", "title=  New   title ") == 0
     t = board(proj).get("T-1")
     assert (t.priority, t.kind, t.title) == (1, "bug", "New title")
     out = capsys.readouterr().out
     assert "T-1 title: New title" in out and "T-1 priority 1 (urgent)" in out and "T-1 marked as bug" in out
 
 
-def test_edit_priority_only_before_work_starts(proj, capsys):
+def test_set_priority_only_before_work_starts(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "T-3", "-P", "1") == 1
+    assert koi("set", "T-3", "priority=1") == 1
     assert "priority can only change while a ticket is backlog or planned" in capsys.readouterr().err
     assert board(proj).get("T-3").priority == 2
 
 
-def test_edit_status_and_done(proj, capsys):
+def test_set_status_and_done(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "1", "--status", "paused") == 0
+    assert koi("set", "1", "status=paused") == 0
     assert board(proj).get("T-1").status == "paused"
-    assert koi("edit", "2", "--status", "done") == 0
+    assert koi("set", "2", "status=done") == 0
     assert board(proj).get("T-2").status == "done"
 
 
-def test_edit_bad_input_is_a_usage_error(proj, capsys):
+def test_set_bad_input_is_a_usage_error(proj, capsys):
     _tickets(proj)
-    for argv, msg in ((["edit", "1"], "say what to change"), (["edit", "1", "--status", "bogus"], "invalid status: 'bogus'"),
-                      (["edit", "1", "-P", "9"], "from 1 (most urgent) to 5")):
+    for argv, msg in ((["set", "1"], "say what to change"), (["set", "1", "status=bogus"], "invalid status: 'bogus'"),
+                      (["set", "1", "priority=9"], "from 1 (most urgent) to 5")):
         with pytest.raises(SystemExit) as e:
             koi(*argv)
         assert e.value.code == 2
@@ -166,8 +165,8 @@ def _with_action(proj):
     return t.id
 
 
-@pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["todo", "resolve", "T-1", "A1"]])
-def test_todo_done_and_its_long_form(proj, argv, capsys):
+@pytest.mark.parametrize("argv", [["approve", "T-1", "A1"], ["delete", "todo", "T-1", "A1"]])
+def test_an_action_leaves_the_list(proj, argv, capsys):
     _with_action(proj)
     assert koi("get", "todo") == 0
     assert ["T-1", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
@@ -194,52 +193,42 @@ def test_describe_shows_as_many_decisions_as_asked(proj, capsys):
 
 
 # ------------------------------------------------------------------ groups and verbs
-def test_system_commands_reach_their_handlers(monkeypatch):
+def test_machine_commands_reach_their_handlers(monkeypatch):
     seen = []
-    for module, name in ((daemon, "cmd_service"), (maintenance, "cmd_image"), (reports, "cmd_brain"),
-                         (maintenance, "cmd_uninstall"), (maintenance, "cmd_ci_check")):
-        monkeypatch.setattr(module, name, lambda a, n=name: seen.append((n, a.cmd)) or 0)
-    for argv in (["service", "status"], ["image", "build"], ["brain", "maintain"], ["uninstall", "--dry-run"], ["ci-check"]):
-        assert cli.main(["system", *argv]) == 0
-    assert seen == [("cmd_service", "service"), ("cmd_image", "image"), ("cmd_brain", "brain"),
-                    ("cmd_uninstall", "uninstall"), ("cmd_ci_check", "ci-check")]
+    for module, name in ((daemon, "get_service"), (daemon, "create_service"), (daemon, "delete_service"), (maintenance, "run_image"),
+                         (reports, "run_brain"), (maintenance, "cmd_uninstall"), (maintenance, "run_ci_check")):
+        monkeypatch.setattr(module, name, lambda a, n=name: seen.append(n) or 0)
+    for argv in (["get", "service"], ["create", "service"], ["delete", "service"], ["run", "image"], ["run", "brain"],
+                 ["uninstall", "--dry-run"], ["run", "ci-check"]):
+        assert cli.main(argv) == 0
+    assert seen == ["get_service", "create_service", "delete_service", "run_image", "run_brain", "cmd_uninstall", "run_ci_check"]
+
+
+def test_ci_check_leaves_the_home_of_koi_alone(monkeypatch):
+    """It runs as the test command of a merge."""
+    from koi import home_layout
+
+    wrote = []
+    monkeypatch.setattr(home_layout, "write_readme", lambda: wrote.append(1))
+    monkeypatch.setattr(maintenance, "run_ci_check", lambda a: 4)
+    monkeypatch.setattr(maintenance, "run_image", lambda a: 0)
+    assert cli.main(["run", "ci-check"]) == 4 and wrote == []
+    assert cli.main(["run", "image"]) == 0 and wrote == [1]
 
 
 def test_ci_check_passes_cpus_through(monkeypatch):
-    """`koi system ci-check --cpus N`: with the local runner and koi on PATH that is this CLI."""
+    """`koi run ci-check --cpus N`."""
     from koi import ci_parity
 
     got = []
     monkeypatch.setattr(ci_parity, "main", lambda argv: got.append(argv) or 0)
-    assert cli.main(["system", "ci-check", "--cpus", "4"]) == 0
+    assert cli.main(["run", "ci-check", "--cpus", "4"]) == 0
     assert got == [["--ref", "HEAD", "--repo", ".", "--cpus", "4"]]
 
 
-@pytest.mark.parametrize("argv, verb", [
-    (["skill", "rm", "x"], "remove"), (["rule", "rm", "x"], "remove"), (["rule", "delete", "x"], "remove"),
-    (["mcp", "rm", "x"], "remove"), (["mcp", "remove", "x"], "remove"), (["job", "run", "x"], "run"),
-])
-def test_short_and_long_verbs_reach_the_handler_in_its_words(monkeypatch, argv, verb):
-    seen = []
-    for module, name in ((workflow_cmd, "cmd_skills"), (workflow_cmd, "cmd_mcp"), (job_cmd, "cmd_jobs"),
-                         (rule_cmd, "cmd_rule")):
-        monkeypatch.setattr(module, name, lambda a: seen.append(a.action) or 0)
-    assert cli.main(argv) == 0
-    assert seen == [verb]
-
-
-def test_group_usage_error_lists_the_short_verbs(capsys):
-    with pytest.raises(SystemExit):
-        cli.main(["skill", "nope"])
-    err = capsys.readouterr().err
-    assert "  ls " not in err and "  add     copy a folder" in err
-    assert "  rm      delete one of your own skills: koi skill rm NAME" in err
-    assert "More: koi skill -h" in err
-
-
-def test_todo_done_without_ids_is_a_usage_error(proj, capsys):
+def test_delete_todo_without_an_item_is_a_usage_error(proj, capsys):
     with pytest.raises(SystemExit) as e:
-        koi("todo", "done")
+        koi("delete", "todo", "T-1")
     assert e.value.code == 2
     err = capsys.readouterr().err
-    assert "the following arguments are required: ticket, action id" in err and "usage: koi todo" in err
+    assert "the following arguments are required: ticket, item id" in err and "usage: koi delete todo" in err

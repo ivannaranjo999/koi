@@ -126,7 +126,7 @@ def test_failure_keeps_the_image_and_needs_you(cfg, answers, build, why):
         go(cfg, d, claude="2.1.400")
     assert d.images == {IMAGE: d.images[IMAGE]} and d.images[IMAGE]["id"] == "sha-old"
     item, = tool_update.failures(cfg)
-    assert why in item["what"] and "2.1.355 -> 2.1.400" in item["what"] and item["how"] == "koi job run tool_update"
+    assert why in item["what"] and "2.1.355 -> 2.1.400" in item["what"] and item["how"] == "koi run job tool_update"
     tool_update.dismiss(cfg)
     assert tool_update.failures(cfg) == []
     with pytest.raises(KeyError):

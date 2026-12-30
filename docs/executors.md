@@ -3,18 +3,18 @@
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
 Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `gemini` (Google Gemini CLI), `local-ai` (the
 Codex CLI on your own OpenAI-compatible server), and the stage-only `command` (no AI).
-Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` for
-the project, `koi workflow edit --stage ID --tool NAME` for one stage.
+Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi set config tool codex` for
+the project, `koi set workflow --stage ID tool=NAME` for one stage.
 
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
-`koi system image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
+`koi run image --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
 list. The tools come from config: every enabled project's `tool`, `fallback_tool` and stage `tool` (`src/koi/image_tools.py`),
 always joined with the tools the image already has, so a rebuild never drops one. The first build has no image to join
 with: it installs only the chosen tools and what the projects need, and claude when that names nothing. kAI needs claude
-in the image. Without `--tools`, `image build` uses that list plus the setting `new_project_tool` and the tools in the
+in the image. Without `--tools`, `koi run image` uses that list plus the setting `new_project_tool` and the tools in the
 variable `KOI_TOOLS` (`install.sh` sets it), and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
-idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi system image build --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
+idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi run image --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
 `src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`; one that runs on another
 tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user image set in
 `runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.
@@ -30,16 +30,16 @@ work, it asks the npm registry for the newest version of every tool in the image
 3. gives it the image's tag. Running agents keep the image they started with; new runs use the new one.
 
 If the build or the check fails, the old image stays and `koi get todo` and `koi status` show a `TOOLS` item with the error
-(`koi describe todo TOOLS update`, `koi todo done TOOLS update`). koi tries again a week later; `koi job run tool_update` tries at once.
+(`koi describe todo TOOLS update`, `koi delete todo TOOLS update`). koi tries again a week later; `koi run job tool_update` tries at once.
 No network, no Docker or a reached usage limit is not a failure: koi tries again after 24 hours. The job does not start by
 itself while koi is paused. Projects that share an image share the result.
 
 - Prompts that cost money or quota are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex, copilot and gemini always
   (a Copilot prompt takes a premium request of your plan). Allow them with
   `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
-- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex, copilot and gemini have
+- `runner.tool_versions: pinned` stops the updates. Run `koi run image` to go back to the versions in the Dockerfile (codex, copilot and gemini have
   no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
-- Rebuilds (`koi update`, `image_rebuild`, `koi system image build`) keep an updated version, recorded in the image label
+- Rebuilds (`koi update`, `image_rebuild`, `koi run image`) keep an updated version, recorded in the image label
   `koi.tool_versions`, unless the Dockerfile names a newer one.
 - `koi doctor` shows `<tool> version` with the newest release. `jobs.disabled: [tool_update]` turns off only the job.
 
@@ -53,13 +53,13 @@ While koi waits for tokens, at most once a day, the job `image_refresh` does the
   the temporary tag (`koi-agent:latest-tools`). The new versions are not used yet: their check needs tokens, so
   `tool_update` checks and swaps them after the pause, with the build taken from Docker's cache. Never with `tool_versions: pinned`.
 
-Without network koi tries again after 6 hours. An image koi did not build is never touched. `koi job run image_refresh` runs it now;
+Without network koi tries again after 6 hours. An image koi did not build is never touched. `koi run job image_refresh` runs it now;
 `jobs.disabled: [image_refresh]` turns it off.
 
 ### Package cache
 Every run starts with an empty home folder. So that it does not download the same packages again, the runs of a project share a folder with
 pip's and npm's downloads (`PIP_CACHE_DIR`, `npm_config_cache`), with the docker and the local runner. It is
-`~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and `koi system ci-check` does not use it. `run_cleanup` deletes
+`~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and `koi run ci-check` does not use it. `run_cleanup` deletes
 once a day what was not used for longest until the folder is under `runner.package_cache_gb` (default 5; 0 turns the cache off and empties it).
 
 ### Variables of the test command
@@ -131,7 +131,7 @@ it, also with `billing.mode: subscription`. Changing the tool while koi runs tak
 In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
 
 ## What `koi doctor` checks per tool
-`koi doctor` and the NEXT STEPS of `koi init` / `koi project add` name only the tools a project uses: its `tool`,
+`koi doctor` and the NEXT STEPS of `koi init` / `koi create project --repo` name only the tools a project uses: its `tool`,
 `fallback_tool` and each stage's `tool`. Docker, image and git checks are for everyone.
 
 | tool | checks | step when it is missing |
@@ -157,7 +157,7 @@ models:
     codex: {small: NAME, medium: NAME, large: NAME}
 ```
 
-or `koi config set models.tools.codex.small NAME`. Routing, escalation, a stage's `model:` and fallback runs then use these
+or `koi set config models.tools.codex.small NAME`. Routing, escalation, a stage's `model:` and fallback runs then use these
 names, and koi learns from Codex runs apart from Claude's; learning needs three different names. A tier you leave out uses
 Codex's default. A ticket or role `model` may be a tier (`large` = the tool's large model) or a name, passed as written
 (a Claude name such as `opus` is left out). Older configs that put Codex names in `models.small|medium|large` still work
@@ -179,10 +179,10 @@ run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
 - **Login:** create a fine-grained personal access token on GitHub with the permission "Copilot Requests" and add it as
   `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`. It is passed by name. koi cannot use the login the CLI keeps
   on your machine, and it never gives a run your `GITHUB_TOKEN`, which has rights on the repository.
-- **Use it:** `koi config set tool copilot`, `koi config set fallback_tool copilot` or
-  `koi workflow edit --stage ID --tool copilot`; for Docker add it to the image: `koi system image build --tools claude,copilot`.
+- **Use it:** `koi set config tool copilot`, `koi set config fallback_tool copilot` or
+  `koi set workflow --stage ID tool=copilot`; for Docker add it to the image: `koi run image --tools claude,copilot`.
 - **Models:** without a name Copilot picks its default model (`copilot default` in the run row). Name one per tier with
-  `koi config set models.tools.copilot.small NAME` (also `medium`, `large`). Names are passed as written, `claude-...` too,
+  `koi set config models.tools.copilot.small NAME` (also `medium`, `large`). Names are passed as written, `claude-...` too,
   because Copilot serves Claude models under its own names; only the bare `haiku`, `sonnet`, `opus` and `fable` are left out.
 - **Usage:** billing is `subscription`: runs use the premium requests of your Copilot plan. koi cannot read what is left and records
   cost 0, and only the tokens the CLI reports. Cap the runs with `tool_limits: {copilot: {runs_per_day: 20}}`.
@@ -207,10 +207,10 @@ run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
   `GOOGLE_GENAI_USE_GCA=true`. When both are there, the key is used. The terms of your Google account apply to these runs.
 - **Expired login:** a run cannot save a refreshed Google login. When runs fail at the login, run `gemini` on this machine
   again, or use a key.
-- **Use it:** `koi config set tool gemini`, `koi config set fallback_tool gemini` or
-  `koi workflow edit --stage ID --tool gemini`; for Docker add it to the image: `koi system image build --tools claude,gemini`.
+- **Use it:** `koi set config tool gemini`, `koi set config fallback_tool gemini` or
+  `koi set workflow --stage ID tool=gemini`; for Docker add it to the image: `koi run image --tools claude,gemini`.
 - **Models:** without a name Gemini picks its default model (`gemini default` in the run row). Name one per tier with
-  `koi config set models.tools.gemini.small NAME` (also `medium`, `large`). Claude names are left out.
+  `koi set config models.tools.gemini.small NAME` (also `medium`, `large`). Claude names are left out.
 - **Usage:** tokens come from the `stats` of the last event; `input_tokens` includes the cached ones. The CLI reports no cost, so
   koi records 0 and a budget in dollars cannot stop these runs, although Google bills a paid key. Cap them with
   `tool_limits: {gemini: {runs_per_day: 20}}`. A quota error holds the tool like any usage limit.
@@ -236,11 +236,11 @@ local:
   wire_api: responses                   # responses | chat (only old Codex versions)
 ```
 
-Set the model first (`koi config set local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
-- **Main tool:** `koi config set tool local-ai`.
+Set the model first (`koi set config local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
+- **Main tool:** `koi set config tool local-ai`.
 - **Fallback while Claude is paused:** `fallback_tool: local-ai`, limited by `fallback_stages` and
   `fallback_max_complexity`; `risk: sensitive` tickets never fall back.
-- **Chosen stages:** `koi workflow edit --stage ID --tool local-ai`.
+- **Chosen stages:** `koi set workflow --stage ID tool=local-ai`.
 
 Good to know:
 - Every local-ai run uses `local.model`, unless `models.tools.local-ai.<tier>` names another model of the same server
@@ -256,5 +256,5 @@ Good to know:
   so use a firewall or bind it to the gateway address (often `172.17.0.1`).
 - **Key:** only if the server asks for one, set `KOI_LOCAL_API_KEY` in `~/.koi/config/secrets.env`. It is passed by
   name; `base_url` must not contain a login.
-- The agent image needs the codex CLI; `koi system image build` adds it when a project uses `local-ai`.
+- The agent image needs the codex CLI; `koi run image` adds it when a project uses `local-ai`.
 - Agents need a model that handles tool calls and a large context window; small models often fail to finish a ticket.

@@ -136,7 +136,7 @@ def test_four_space_indent():
     ("a: !!str 1\n", "a"),
 ])
 def test_unsupported_shapes_raise_and_point_to_edit(text, path):
-    with pytest.raises(UnsupportedYaml, match="koi config edit"):
+    with pytest.raises(UnsupportedYaml, match="koi edit config"):
         y.set_value(text, path, 5)
 
 
@@ -213,3 +213,31 @@ def _tmp_yaml(text: str):
     p = d / "demo.yaml"
     p.write_text(text)
     return p
+
+
+# ------------------------------------------------------------------ deleting from a mapping on one line
+@pytest.mark.parametrize("text,path,new", [
+    ("roles:\n  builder: { model: opus, max_parallel: 1 }   # mine\n", "roles.builder.max_parallel",
+     "roles:\n  builder: { model: opus }                    # mine\n"),
+    ("git:   {open_pr: false, push: true}\r\nx: 1\r\n", "git.open_pr", "git:   {push: true}\r\nx: 1\r\n"),
+    ("d: {limits: {a: 1}, b: [1, 2], 'c': \"x, }#\"}\n", "d.b", "d: {limits: {a: 1}, 'c': \"x, }#\"}\n"),
+    ("d: {limits: {a: 1, z: 2}, b: 1}\n", "d.limits.a", "d: {limits: {z: 2}, b: 1}\n"),
+    ("g: {a: 'it''s, x', b: 2,}\n", "g.b", "g: {a: 'it''s, x',}\n"),
+    ("g: {a: 1}  # only\n", "g.a", "g:         # only\n"),
+    ("g: {a: 1}\n", "g.a", "g:\n"),
+    ("g: {a: 1}\n", "g.missing", "g: {a: 1}\n"),
+])
+def test_delete_from_a_one_line_mapping(text, path, new):
+    assert y.delete_key(text, path) == new
+
+
+@pytest.mark.parametrize("text,path", [
+    ("g: {a: 1,\n  b: 2}\n", "g.b"),  # goes on in the next line
+    ("g: {a: &x 1, b: *x}\n", "g.a"),
+    ("g: &k {a: 1}\n", "g.a"),
+    ("g: {a: 1, ? b : 2}\n", "g.a"),
+    ("{a: 1}\n", "a"),
+])
+def test_delete_refuses_other_flow_mappings(text, path):
+    with pytest.raises(UnsupportedYaml, match="koi edit config"):
+        y.delete_key(text, path)

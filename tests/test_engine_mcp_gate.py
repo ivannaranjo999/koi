@@ -71,7 +71,7 @@ def test_notices_once_also_from_cli(cfg, monkeypatch):
     e = _setup(cfg, monkeypatch, [_res()])
     cfg.mcp.health_interval_min = 0
     mcp_health.record(e.store, _res())
-    mcp_health.record(e.store, _res(status="down", kind="timeout"))  # as `koi mcp test` would
+    mcp_health.record(e.store, _res(status="down", kind="timeout"))  # as `koi run mcp` would
     _ticks(e, 4)
     mcp_health.record(e.store, _res())
     _ticks(e, 4)

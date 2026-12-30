@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import deploy_config, executors, local_ai, paths, remote_data_config, skills as skills_mod
+from koi import deploy_config, executors, local_ai, paths, remote_data_config, removed_settings, skills as skills_mod
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (
@@ -129,8 +129,8 @@ class GlobalConfig:
 
     max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
     defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
-    projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
-    new_project_tool: str = ""  # AI tool `koi init` and `koi project new|add` propose; "" = what this machine has
+    projects_root: str = "~/Code/koi-projects"  # where `koi create project` creates repositories
+    new_project_tool: str = ""  # AI tool `koi init` and `koi create project` propose; "" = what this machine has
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
     dashboard_image: str = "koi-dash:latest"
@@ -138,7 +138,6 @@ class GlobalConfig:
     dashboard_lan_bind: str = ""  # "" = auto-detect private addresses; an explicit private IP overrides
     dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
     dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
-    tick_seconds: int = 5
     backup_keep: int = 7  # daily archives of settings, boards and brains that stay; 0 = make none
     backup_secrets: bool = False  # also put the .env files into them
     home_max_gb: float = 0  # delete the oldest run folders of closed tickets when ~/.koi is bigger; 0 = no limit
@@ -153,6 +152,7 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     """config/koi.yaml (or `path`, e.g. a candidate copy being validated before it is written)."""
     path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
+    raw, _ = removed_settings.clean(raw, machine=True)
     g = _build(GlobalConfig, raw)
     kai = (raw or {}).get("kai")
     if kai is not None and not isinstance(kai, dict):
@@ -207,7 +207,7 @@ def layers(project: str | Path) -> tuple[dict, dict]:
     raw = yaml.safe_load(path.read_text()) or {}
     gpath = paths.global_config()
     graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
-    return _global_defaults(graw), raw
+    return _global_defaults(removed_settings.clean(graw, machine=True)[0]), removed_settings.clean(raw)[0]
 
 
 def load(project: str | Path, *, with_secrets: bool = True) -> Config:

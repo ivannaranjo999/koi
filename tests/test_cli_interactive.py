@@ -55,7 +55,7 @@ def test_idea_decline(proj, monkeypatch, capsys):
     assert board(proj).tickets() == []
 
 
-@pytest.mark.parametrize("argv", [["idea"], ["describe", "ticket"], ["retry"], ["edit", "--status", "done"], ["logs"], ["project", "new"]])
+@pytest.mark.parametrize("argv", [["idea"], ["describe", "ticket"], ["retry"], ["set", "ticket", "status=done"], ["delete", "ticket"], ["logs"], ["create", "project"]])
 def test_non_tty_and_no_input_usage_error(proj, monkeypatch, argv, capsys):
     no_prompts(monkeypatch, False)
     with pytest.raises(SystemExit) as e:
@@ -106,7 +106,7 @@ def test_show_retry_done_pick(proj, monkeypatch, capsys):
     assert cli.main(["retry"]) == 0  # needs_human listed first
     assert b.get("T-2").status != "needs_human"
     tty(monkeypatch, "1")
-    assert cli.main(["edit", "--status", "done"]) == 0
+    assert cli.main(["set", "ticket", "status=done"]) == 0
     assert b.get("T-1").status == "done"
 
 
@@ -121,10 +121,10 @@ def test_move_interactive(proj, monkeypatch):
     from koi.board import STATUSES
 
     tty(monkeypatch, "1", str(STATUSES.index("planned") + 1))
-    assert cli.main(["edit"]) == 0
+    assert cli.main(["set", "ticket"]) == 0
     assert board(proj).get("T-1").status == "planned"
     tty(monkeypatch, str(STATUSES.index("backlog") + 1))
-    assert cli.main(["edit", "T-1"]) == 0
+    assert cli.main(["set", "T-1"]) == 0
     assert board(proj).get("T-1").status == "backlog"
 
 
@@ -145,31 +145,31 @@ def test_logs_pick(proj, monkeypatch, capsys, tmp_path):
 def test_project_new_interactive(repo, monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.setattr(config_mod, "load_global", lambda: config_mod.GlobalConfig(projects_root=str(tmp_path / "pr")))
-    tty(monkeypatch, "Bad Name!", "cool", "build it", "", "")
-    assert cli.main(["project", "new"]) == 0
+    tty(monkeypatch, "", "Bad Name!", "cool", "build it", "", "")
+    assert cli.main(["create", "project"]) == 0
     pdir = paths.project_dir("cool")
     assert Board(pdir / "board").get("T-1").title == "build it"
 
 
-def test_project_add_non_tty_uses_cwd(repo, monkeypatch):
+def test_create_project_with_a_repo_asks_nothing_without_a_terminal(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.chdir(repo)
     no_prompts(monkeypatch, False)
-    assert cli.main(["project", "add", "--yes"]) == 0
+    assert cli.main(["create", "project", "--repo", ".", "--yes"]) == 0
     assert config_mod.projects()
 
 
-def test_project_add_no_input_uses_cwd(repo, monkeypatch):
+def test_create_project_with_a_repo_and_no_input(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.chdir(repo)
     no_prompts(monkeypatch, True)
-    assert cli.main(["--no-input", "project", "add"]) == 0
+    assert cli.main(["--no-input", "create", "project", "--repo", "."]) == 0
     assert config_mod.projects()
 
 
 def test_project_add_default_cwd(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.chdir(repo)
-    tty(monkeypatch, "", "", "", "n", "", "", "local")
-    assert cli.main(["project", "add"]) == 0
+    tty(monkeypatch, "2", "", "", "", "n", "", "", "local")
+    assert cli.main(["create", "project"]) == 0
     assert config_mod.projects()

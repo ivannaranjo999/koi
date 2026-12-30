@@ -72,7 +72,7 @@ def test_codex_docker_runner_never_names_claude(cfg, monkeypatch, image):
 def test_image_without_the_tool_gives_the_build_command(cfg, monkeypatch):
     cfg.runner.kind = "docker"
     docker_with(monkeypatch, ["claude"])
-    assert "Add `codex` to the agent image: `koi system image build --tools claude,codex`" in steps(cfg)
+    assert "Add `codex` to the agent image: `koi run image --tools claude,codex`" in steps(cfg)
 
 
 @pytest.mark.parametrize("how", ["key", "file"])
@@ -130,7 +130,7 @@ def test_local_ai_server_down_names_server_and_model(cfg, monkeypatch):
     calls = local_ai(cfg, monkeypatch, local_probe.ProbeError("Connection refused"))
     text = steps(cfg)
     assert len(calls) == 1  # the doctor's probe is reused
-    assert cfg.local.base_url in text and "qwen:14b" in text and "koi config set local.model" in text
+    assert cfg.local.base_url in text and "qwen:14b" in text and "koi set config local.model" in text
     assert not any(w in text.lower() for w in ("claude", "token", "api_key", "codex login"))
 
 

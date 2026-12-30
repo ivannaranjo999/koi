@@ -33,9 +33,9 @@ koi init --tool local-ai --local-model qwen2.5-coder:14b    # --local-url for a 
 ```
 For an existing project:
 ```sh
-koi config set local.model qwen2.5-coder:14b
+koi set config local.model qwen2.5-coder:14b
 ```
-or in the project's settings file (`koi config edit`):
+or in the project's settings file (`koi edit config`):
 ```yaml
 local:
   base_url: http://localhost:11434/v1   # as seen from this machine; this is Ollama's default
@@ -44,7 +44,7 @@ local:
 ```
 The server must offer `/v1/responses` (recent Ollama versions do), because current Codex CLI versions refuse `chat`.
 
-With the Docker runner the agent image needs the Codex CLI: `koi system image build` adds it once a project uses
+With the Docker runner the agent image needs the Codex CLI: `koi run image` adds it once a project uses
 `local-ai`.
 
 ## 3. Choose where it runs
@@ -54,8 +54,8 @@ With the Docker runner the agent image needs the Codex CLI: `koi system image bu
   fallback_stages: [in_progress]      # required: ids of the stages that may fall back (in_progress = Building); empty = none
   fallback_max_complexity: small      # only small tickets (the default)
   ```
-- **Chosen stages:** `koi workflow edit --stage ID --tool local-ai`.
-- **Everything:** `koi config set tool local-ai`.
+- **Chosen stages:** `koi set workflow --stage ID tool=local-ai`.
+- **Everything:** `koi set config tool local-ai`.
 
 Limit the runs per day, fallback runs included, with `tool_limits: {local-ai: {runs_per_day: 20}}`.
 
@@ -98,7 +98,7 @@ Any server with an OpenAI-compatible `/v1` address works; set `local.base_url` a
 | vLLM (`vllm serve MODEL`) | `http://localhost:8000/v1` |
 
 If the server asks for a key, put `KOI_LOCAL_API_KEY=...` in `~/.koi/config/secrets.env`
-(or run `koi config set KOI_LOCAL_API_KEY --stdin --global`). koi sends it only when it is
+(or run `koi set config KOI_LOCAL_API_KEY --stdin --global`). koi sends it only when it is
 set and never shows it.
 
 How the executor works inside: [Executors](executors.md#local-ai).

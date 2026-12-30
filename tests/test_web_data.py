@@ -92,7 +92,7 @@ def test_bad_posts_change_nothing(seeded):
     assert post(seeded, "allow", {"id": "A1", "paths": ["/etc/other"]})[0] == 400
     assert post(seeded, "skip", {"id": "R9"})[0] == 404
     assert post(seeded, "allow", {"id": "R1"}, project="nope")[0] == 404
-    assert post(seeded, "mounts", {"mounts": ["shop.db"]})[0] == 404  # the list is changed with koi config
+    assert post(seeded, "mounts", {"mounts": ["shop.db"]})[0] == 404  # the list is changed with koi set config
     assert saved() is None and len(needs(seeded)) == 3
 
 

@@ -7,7 +7,7 @@ import json
 import shutil
 from typing import Any, Callable
 
-from koi import gitcore, gitops, limit_reasons, routines
+from koi import fixed_values, gitcore, gitops, limit_reasons, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -203,7 +203,7 @@ class AutoReleaseMixin:
     def auto_release(self) -> None:
         """Decide after the work branch or the set of merged tickets changed whether to release (see
         `release_decide.decide`); `git.release: manual` records the decision but never acts. Releasing uses a scratch
-        checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
+        checkout, so it may happen while agents run. A failure is retried after `fixed_values.REMOTE_SYNC_MINUTES` and notified
         once per distinct error."""
         g = self.cfg.git
         if self._release_job:
@@ -224,7 +224,7 @@ class AutoReleaseMixin:
             return
         failed = self.store.get("release_failed_at")
         now = dt.datetime.now(dt.timezone.utc)
-        if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+        if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=fixed_values.REMOTE_SYNC_MINUTES):
             return  # waiting to retry: keep the last (failing) report
         self._auto_released(lambda: self._start_release(d.reason), d.reason)
 
@@ -247,7 +247,7 @@ class AutoReleaseMixin:
                             kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
             same = msg == self.store.get("release_failed_msg")
             if not same:  # log once per state change, not on every retry
-                self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
+                self._decide("release", "failed", msg, None, {"retry_minutes": fixed_values.REMOTE_SYNC_MINUTES})
             self.store.set("release_failed_at", _now())
             if not same:
                 self.store.set("release_failed_msg", msg)
@@ -300,7 +300,7 @@ class AutoReleaseMixin:
             job["lock"].release()
 
     def release_text(self, version: str | None = None, by: str = "manual") -> str:
-        """For `koi release`: release and say what happened, never raises."""
+        """For `koi create release`: release and say what happened, never raises."""
         from koi.release import ReleaseBusy, ReleaseError
 
         try:

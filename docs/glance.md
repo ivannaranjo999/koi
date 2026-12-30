@@ -1,7 +1,7 @@
 # At a glance: how koi looks
 
 The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi get T-3` and `koi describe T-3` (T-488) and `koi status`, `koi get tickets` and `koi get usage` (T-487) look like this; later tickets build the rest from this page.
-`koi doctor`, `koi get jobs`, and the dashboard: [glance-more.md](glance-more.md).
+What each row of `koi status` means, `koi doctor`, `koi get jobs`, and the dashboard: [glance-more.md](glance-more.md).
 A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
 
 ## Rules
@@ -122,8 +122,8 @@ Widths are terminal columns: a wide character (CJK, most emoji) counts as two.
 koi shop  ● running   agents ■□ 1/2   needs you 4
 
 ✗ Deploy to production failed: health check returned 502
-  fix: koi job run deploy
-! disk: 91% full   fix: koi cleanup
+  fix: koi run job deploy
+! disk: 91% full   fix: koi doctor
 
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok    resets Thu
@@ -152,8 +152,8 @@ RECENT  2026-12-24 23:48  T-063  done x2
 ```text w120
 koi shop  ● running   agents ■□ 1/2   needs you 4
 
-✗ Deploy to production failed: health check returned 502   fix: koi job run deploy
-! disk: 91% full   fix: koi cleanup
+✗ Deploy to production failed: health check returned 502   fix: koi run job deploy
+! disk: 91% full   fix: koi doctor
 
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok    resets Thu
@@ -300,7 +300,7 @@ Session pacing: 1 of 2 agents.
 Ends when session catches up.
 
 setting  billing.pace (even)
-change   koi config set billing.pace VALUE
+change   koi set config billing.pace VALUE
 ```
 
 ```text w120
@@ -315,7 +315,7 @@ Session pacing: 1 of 2 agents.
 Ends when session catches up.
 
 setting  billing.pace (even)
-change   koi config set billing.pace VALUE
+change   koi set config billing.pace VALUE
 ```
 
 ### koi get usage
