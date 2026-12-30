@@ -15,7 +15,8 @@ def _refuse_options(args) -> None:
     if args.repo:
         given, needs = {"--idea": args.idea, "--no-auto-merge": args.no_auto_merge}, "goes without --repo: it is for a new idea"
     else:
-        given = {"--auto-merge": args.auto_merge, "--verify": args.verify, "--runner": args.runner, "--branch": args.branch}
+        given = {"--auto-merge": args.auto_merge, "--verify": args.verify, "--runner": args.runner, "--branch": args.branch,
+                 "--changes": args.changes}
         needs = "needs --repo PATH: it is for a repository you already have"
     if wrong := [option for option, value in given.items() if value]:
         cli._SUBS["create project"].error(f"{wrong[0]} {needs}")

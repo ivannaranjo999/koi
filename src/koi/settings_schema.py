@@ -23,7 +23,7 @@ GROUPS = {
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "knowledge": "notes from outside the repo that agents read first (e.g. an Obsidian vault)",
-    "code": "code size limits (advisory file size check)",
+    "code": "small changes only, and code size limits (advisory file size check)",
     "proof": "proof before review (agents run the change like a user and leave the output)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
     "skills": "skills (SKILL.md folders) each role gets in its runs",

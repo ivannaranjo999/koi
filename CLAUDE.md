@@ -65,6 +65,7 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/config.py`: project config; the rest is in `config_*.py` (sections and defaults in `config_sections.py`, secrets in `config_secrets.py`).
 - `src/koi/supervisor.py`: the one `koi up` loop; mixins in `supervisor_parts/`.
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents).
+- `src/koi/project_kind.py`: is a repository an existing project (`look`, read-only git, only during setup), the values setup writes for it (`settings`) and the sentence about it; later code asks `small(cfg)`, never git.
 - `src/koi/first_tool.py`: which AI tool a new project gets (flag, question, `new_project_tool`, detection); `koi init` and `koi create project` call `resolve` before anything is created.
 - `src/koi/tool_offer.py`: the same choice for the dashboard: the supervisor looks for the tools on a thread and writes `ai_tools` to state.json, the dashboard offers and checks them, the request file carries the answer (`static/js/toolpick.js` draws both forms). `commands/first_tool_cmd.py` is `koi set tool`, run by install.sh, and `koi get tool`.
 - `src/koi/local_probe.py`: `koi doctor` checks of the `local-ai` server; `checks` is quick (the hourly health scan runs it), `prompt_checks` loads the model (only `koi doctor`).

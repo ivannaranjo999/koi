@@ -50,7 +50,7 @@ def _pid_alive() -> int | None:
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     """Shared by `koi init` and `koi create project --repo`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
-    from koi import first_tool, projects, wizard
+    from koi import first_tool, project_kind, projects, wizard
 
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
@@ -99,9 +99,10 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
                 if runner in ("docker", "local"):
                     break
                 print("  please answer docker or local")
+    changes = project_kind.choose(repo, args.changes)
     try:
         pdir = projects.init_project(repo, name, args.billing, runner or found.runner, auto_merge, verify, branch,
-                                     tool=tool, local=local,
+                                     tool=tool, local=local, changes=changes,
                                      **({"work_branch": found.work_branch} if found.work_branch else {}))
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
@@ -111,6 +112,11 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     print(f"\nCreated koi project {pdir.name!r}\n  config: {paths.project_config(pdir.name)}\n"
           f"  secrets: {paths.secrets_env()} (shared), {paths.project_env(pdir.name)} (this project)\n"
           f"  board: {pdir / 'board'}\n  AI tool: {tool}")
+    cfg = config_mod.load(pdir.name, with_secrets=False)
+    if changes or project_kind.small(cfg):  # small may also come from the machine-wide level
+        print(f"\n{project_kind.sentence(cfg)}\n  {project_kind.change_hint(cfg)}")
+    if project_kind.uncommitted(repo):
+        print(f"\n{project_kind.NOT_COMMITTED}")
     if not kai:
         wizard.report(pdir, bool(_pid_alive()))
     return pdir
