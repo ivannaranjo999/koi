@@ -133,5 +133,7 @@ def test_local_ci_check_always_runs_this_koi(monkeypatch, tmp_path, command):
     assert local_mod._local_command(f"{command} --ref X") == f"{shlex.quote(sys.executable)} -P -m koi.ci_parity --ref X"
     assert local_mod._local_command("make test") == "make test"
     (tmp_path / "json.py").write_text("raise SystemExit('a file of the repository was imported')\n")
+    # Absolute: the check starts in tmp_path, where the `PYTHONPATH=src` of a test run finds no koi.
+    monkeypatch.setenv("PYTHONPATH", str(Path(koi.__file__).resolve().parent.parent))
     code, out = local_mod.LocalRunner().run_command(tmp_path, f"{command} -h", 60, name="x")
     assert code == 0 and "usage: koi run ci-check" in out
