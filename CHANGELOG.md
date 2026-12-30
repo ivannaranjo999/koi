@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The brain's list of undescribed files gets shorter by itself: brain upkeep takes a `(new file, describe me)` row out once a map note names the file or the file is deleted, so the list no longer grows until it must be split (T-579).
 
 ## v0.14.21 (2026-12-30)
 - Fewer settings to think about: `tick_seconds`, `limits.tick_seconds`, `limits.warn_quiet_min`, `limits.warn_no_change_min`, `limits.max_background`, `limits.max_merging` and `limits.remote_sync_minutes` are gone; koi always uses what was the default. Old config files keep loading: koi takes the keys out once, keeps your comments and a copy of the file, and names every value that was different ([docs](docs/settings.md#settings-koi-no-longer-has)) (T-621).
