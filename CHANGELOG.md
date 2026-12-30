@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The brain's list of undescribed files gets shorter by itself: brain upkeep takes a `(new file, describe me)` row out once a map note names the file or the file is deleted, so the list no longer grows until it must be split (T-579).
 
 ## v0.14.21 (2026-12-30)
 - Removed 8 `limits` settings. koi now always uses 2 attempts, 3 bounces, 3 conflict retries, 1 re-plan and 3 resolver runs per ticket, always runs the conflict resolver, and always learns turn caps (at most 3x the role's turns). Old config files still load and are cleaned once. A ticket whose resolver runs are spent is retried with `koi retry T-x --to in_progress`.
