@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from koi import config as config_mod
-from koi import data_requests, datadetect, first_tool, paths, projects, prompt, wizard
+from koi import data_requests, datadetect, first_tool, paths, project_kind, projects, prompt, wizard
 from koi.commands import chat_cmd, data_init
 from koi.kai import container, mounts, opening, setup
 
@@ -91,14 +91,15 @@ def _save_data_proposal(cfg) -> int:
     return len(found)
 
 
-def _open_kai(pdir: Path, committed: bool) -> int:
+def _open_kai(pdir: Path) -> int:
     """The project is registered; whatever goes wrong here, it stays."""
     from koi import cli
 
     code = 1
     try:
         cfg = config_mod.load(pdir.name)
-        text = setup.opening_prompt(cfg.name, cfg.repo, data_paths=_save_data_proposal(cfg), committed=committed)
+        text = setup.opening_prompt(cfg.name, cfg.repo, data_paths=_save_data_proposal(cfg),
+                                    small=project_kind.sentence(cfg) if project_kind.small(cfg) else "")
         print("\nkAI sets up the rest with you.", flush=True)
         chat_cmd.start()
         container.new_window(cfg.name, text)
@@ -142,6 +143,5 @@ def run(args) -> int:
         return data_init.add_project(args, args.repo)
     if args.name is None:
         args.name = _choose_name(repo.name)
-    committed = setup.has_commits(repo)
     pdir = cli._add_project(args, args.repo, kai=True)
-    return _open_kai(pdir, committed) if pdir else 1
+    return _open_kai(pdir) if pdir else 1

@@ -5,6 +5,8 @@
 ## v0.14.24 (2026-12-30)
 - T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.
 
+- `koi init` and `koi create project --repo` recognise a repository that already has code and a history, say `existing project: small changes only`, and turn koi's own ideas and the weekly architecture review off for it; `--changes small|normal` overrules the guess. Setup no longer commits a `.gitattributes` to your repository: only an empty one without commits still gets koi's first commit ([docs](docs/getting-started.md#an-existing-project)) (T-634).
+
 ## v0.14.23 (2026-12-30)
 - The pond's koi come in 13 colours instead of 3, patches vary from fish to fish, and about 1 agent in 40 is a golden koi with small sparks ([docs](docs/dashboard.md#pond)) (T-593).
 

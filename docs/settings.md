@@ -230,6 +230,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
 | `knowledge.sources` | list | `[]` |  | no | project and machine-wide | notes from outside the repo that agents read first: paths (`~/notes/style.md`) or `{path, read_first}` with files of that folder to read before the work. Each run gets its own copy of the text notes; the originals never change. See docs/knowledge.md |
+| `code.small_changes` | bool | `false` |  | no | project and machine-wide | an existing project: small changes only. `koi init` turns it on for a repository with code and a history |
 | `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
 | `code.max_unrelated_lines` | int | `40` | ≥ 0 | no | project and machine-wide | a diff that removes this many lines outside the files the plan named goes back before review (0 = off) |
