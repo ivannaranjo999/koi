@@ -103,13 +103,22 @@ def test_init_adds_union_line_once_and_keeps_content(tmp_path):
     assert git("rev-list", "--count", "HEAD", cwd=r) == "3"
 
 
-def test_init_survives_failed_commit(tmp_path, monkeypatch):
-    r = _repo(tmp_path, attrs=False)
+def test_init_survives_failed_commit(tmp_path):
+    r = tmp_path / "r"
+    r.mkdir()
+    git("init", "-q", "-b", "main", cwd=r)
     hook = r / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\nexit 1\n")
     hook.chmod(0o755)
-    assert projects.ensure_union_changelog(r) is False
     projects.init_project(r, "hooked")
+    assert git("rev-list", "--all", "--count", cwd=r) == "0"
+
+
+def test_init_leaves_a_repository_with_commits_alone(tmp_path):
+    r = _repo(tmp_path, attrs=False)
+    before = git("rev-parse", "HEAD", cwd=r)
+    projects.init_project(r, "kept")
+    assert git("rev-parse", "HEAD", cwd=r) == before and not (r / ".gitattributes").exists()
 
 
 def test_new_project_has_attribute_in_first_commit(tmp_path):

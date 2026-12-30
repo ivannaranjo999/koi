@@ -7,11 +7,10 @@ here: priority table, title, body, dedupe and caps (`decide`), the koi-project t
 from __future__ import annotations
 
 import re
-import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
+from koi import project_kind
 from koi.board import CLOSED
 from koi.brain_rules import is_append_only
 
@@ -110,16 +109,7 @@ def is_koi_project(cfg: Any) -> bool:
     flag = cfg.auto_ideas.koi_project
     if flag is not None:
         return bool(flag)
-    try:
-        import koi
-        here = Path(koi.__file__).resolve().parent
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=here, capture_output=True,
-                             text=True, timeout=10)
-        if out.returncode != 0:
-            return False
-        return Path(out.stdout.strip()).resolve() == Path(cfg.repo).expanduser().resolve()
-    except (OSError, subprocess.SubprocessError):
-        return False
+    return project_kind.runs_from(cfg.repo)
 
 
 HEALTH_KEY = "health_alerts"  # store key: the last health scan, JSON list of {key, text, severity}

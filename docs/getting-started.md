@@ -66,6 +66,8 @@ With no projects yet, the Pond asks "What do you want to build?". One answer cre
 | Situation | What `koi init` does |
 |---|---|
 | empty repository, also one without commits | works; kAI asks what the project is and proposes a stack, settings and a first "project skeleton" ticket |
+| repository with code and a history | sets it up as [an existing project](#an-existing-project): small changes only |
+| files but no commit yet | works, commits nothing and says that you must commit them first |
 | empty folder without git | offers to run `git init` |
 | folder with files but without git | stops and prints the `git init` command |
 | `--yes`, `--no-input` or no terminal | detected defaults and your flags, no questions, no AI |
@@ -86,6 +88,19 @@ Runner: docker (isolated) or local [docker]:
 ```
 
 **The AI tool.** The default is the setting `new_project_tool` when you set it (`koi set config new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex`, `copilot` or `gemini` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi set config tool NAME`. `new_project_tool` never changes existing projects.
+
+#### An existing project
+
+A repository is an existing project when it has code and at least 20 commits, or a first commit at least 30 days old (a shallow clone counts too). koi's own source and projects koi started from an idea never are. Setup then prints one line and how to change it:
+
+```
+existing project: small changes only
+```
+
+- **Your repository stays as it is.** Setup commits nothing, writes no file and makes no branch in a repository that has commits or files, also with uncommitted work in it. Only an empty repository without commits gets a first commit, because agents need one to start from. Files that were never committed are yours to commit first; koi says so.
+- **koi looks for no work of its own.** It writes `code.small_changes: true`, `auto_ideas.enabled: false` and `architecture_review.enabled: false` into the project's yaml. kAI is told not to propose to modernise the code.
+
+`--changes small` or `--changes normal` (`koi init`, `koi create project --repo PATH`) overrules the guess for all these values. Later, change them one by one: `koi set config code.small_changes --default`, and the same for the other two. `koi get project NAME` shows `small` or `normal` under CHANGES. koi looks only during setup: projects you already had keep their settings.
 
 If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi describe todo DATA A1`.
 

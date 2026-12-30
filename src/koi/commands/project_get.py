@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from koi import cli, config as config_mod, paths, textfmt
+from koi import cli, config as config_mod, paths, project_kind, textfmt
 from koi.board import Board
 from koi.things import output
 
@@ -24,9 +24,10 @@ def _row(name: str, states: dict) -> dict:
     try:
         cfg = config_mod.load(name, with_secrets=False)
     except Exception as e:  # noqa: BLE001 - one broken file must not hide the other projects
-        return {"name": name, "state": "error", "billing": None, "merges": None, "repo": None, "error": str(e)}
+        return {"name": name, "state": "error", "billing": None, "merges": None, "changes": None, "repo": None, "error": str(e)}
     return {"name": cfg.name, "state": _state(cfg.name, states), "billing": cfg.billing.mode,
-            "merges": "koi" if cfg.git.auto_merge else "you", "repo": str(cfg.repo), "error": None}
+            "merges": "koi" if cfg.git.auto_merge else "you", "changes": project_kind.word(cfg), "repo": str(cfg.repo),
+            "error": None}
 
 
 def get_projects(args) -> int:
@@ -40,8 +41,8 @@ def get_projects(args) -> int:
         return 0
     if not rows:
         return textfmt.empty("No projects yet: koi create project NAME --idea \"...\", or koi init in a repo.")
-    print(textfmt.table(["NAME", "STATE", "BILLING", "MERGES", "REPO"],
-                        [(r["name"], r["state"], r["billing"] or "-", r["merges"] or "-",
+    print(textfmt.table(["NAME", "STATE", "BILLING", "MERGES", "CHANGES", "REPO"],
+                        [(r["name"], r["state"], r["billing"] or "-", r["merges"] or "-", r["changes"] or "-",
                           r["repo"] or textfmt.plain(r["error"])) for r in rows]))
     return 0
 
@@ -52,7 +53,8 @@ def describe_project(args) -> int:
     print(textfmt.kv([
         ("Name", cfg.name), ("State", _state(cfg.name, _states())), ("Repository", cfg.repo),
         ("Branches", f"work on {cfg.git.work_branch}, release from {cfg.git.release_branch}"),
-        ("Merges", "koi" if cfg.git.auto_merge else "you"), ("Test command", cfg.commands.verify or "-"),
+        ("Changes", project_kind.sentence(cfg)), ("Merges", "koi" if cfg.git.auto_merge else "you"),
+        ("Test command", cfg.commands.verify or "-"),
         ("AI tool", cfg.tool), ("Runner", cfg.runner.kind), ("Billing", cfg.billing.mode),
         ("Workflow", f"{cfg.workflow.name} ({', '.join(cfg.workflow.ids)})"),
         ("Settings", paths.project_config(cfg.name)), ("Board", cfg.board_dir)]))
