@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-## v0.14.22 (2026-12-30)
+## v0.14.23 (2026-12-30)
 - The pond's koi come in 13 colours instead of 3, patches vary from fish to fish, and about 1 agent in 40 is a golden koi with small sparks ([docs](docs/dashboard.md#pond)) (T-593).
+
+## v0.14.22 (2026-12-30)
 - The brain's list of undescribed files gets shorter by itself: brain upkeep takes a `(new file, describe me)` row out once a map note names the file or the file is deleted, so the list no longer grows until it must be split (T-579).
 
 - Fixed: koi reads a weekly reset with a year in it ("Jan 5, 2027, 7pm"). At the turn of the year it showed "reset time unknown" and did not pace the week.
