@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fewer settings to think about: `tick_seconds`, `limits.tick_seconds`, `limits.warn_quiet_min`, `limits.warn_no_change_min`, `limits.max_background`, `limits.max_merging` and `limits.remote_sync_minutes` are gone; koi always uses what was the default. Old config files keep loading: koi takes the keys out once, keeps your comments and a copy of the file, and names every value that was different ([docs](docs/settings.md#settings-koi-no-longer-has)) (T-621).
 - How koi works on a project answers the same verbs: `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow design|--from FILE`, `koi set workflow --stage ID tool=NAME mcp=A,B`, `koi set role NAME --from FILE|--default|skills=A,B`, `koi create|set|delete rule`, `koi delete role`, and `koi edit config|workflow|role|rule` in your editor. They replace `koi config`, `workflow`, `role`, `rule`, `mcp assign` and `skill assign`, which are gone. Options may stand anywhere: `koi set T-3 -p shop priority=1` ([docs](docs/cli.md#verbs-and-things)) (T-610).
 
 ## v0.14.20 (2026-12-29)

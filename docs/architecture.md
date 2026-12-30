@@ -28,7 +28,9 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `skills_add.py`, `skill_github.py`, `skill_users.py`, `skill_runs.py`, `store_skills.py` | behind `skills_cli.py` (`koi skill`): `add`; a skill folder on GitHub, fetched with git and never run; who gets each skill, by the engine's own `role_for` and `run_stage`; what a run got and opened, and its table |
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
 | `ui_work.py` | which tickets are design work (`is_design`, for `when: design` gates) or change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
-| `envedit.py`, `filewrite.py` | behind `yamledit.py`: edits of `.env` text (no file access); atomic writes and config backups |
+| `fixed_values.py` | values koi decides itself that were settings once, with the reason; read as `fixed_values.NAME` when used |
+| `removed_settings.py` | the table of settings koi no longer has; `clean` takes them out of the yaml of one file (pure; every load calls it), `clean_files` edits the files once when a command starts. Temporary |
+| `yamlflow.py`, `envedit.py`, `filewrite.py` | behind `yamledit.py`: deletes from mappings on one line (pure text); edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |

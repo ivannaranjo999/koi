@@ -387,7 +387,7 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     for _ in range(5):
         e.tick()
         settle(e)  # its tests run beside the loop
-    assert len(e.runner.verified) == n + 1  # one attempt, then wait remote_sync_minutes
+    assert len(e.runner.verified) == n + 1  # one attempt, then wait REMOTE_SYNC_MINUTES
     e.store.set("release_failed_at", "2000-01-01T00:00:00+00:00")
     e.tick()
     settle(e)

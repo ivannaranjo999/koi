@@ -15,7 +15,7 @@ from pathlib import Path
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitcore, gitremote, gitworkspace, ops, routines, runner_health, times
+from koi import fixed_values, gitcore, gitremote, gitworkspace, ops, routines, runner_health, times
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
@@ -76,7 +76,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.set_budget(budget or budget_mod.make(cfg, self.store))
         self.notify = notifier or Notifier(self.store)
         self.stop_event = threading.Event()
-        self.background = BackgroundPool(cfg.limits.max_background)
+        self.background = BackgroundPool(fixed_values.MAX_BACKGROUND)
         self._sweep_jobs: dict[str, tuple[str, str, str]] = {}  # sweep:<branch> -> (sha, command, branch)
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._ready_seen: set[str] = set()  # the ready_to_merge tickets of the last `sync_remote`

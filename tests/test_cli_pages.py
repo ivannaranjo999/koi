@@ -184,7 +184,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 
 
 # ------------------------------------------------------------------ the whole table
-@pytest.mark.parametrize("command", """get config|get config tick_seconds|set config tick_seconds 5|set config tick_seconds --default
+@pytest.mark.parametrize("command", """get config|get config dashboard_device_days|set config dashboard_device_days 5|set config dashboard_device_days --default
 set config runner.mounts []|get skills|set role tester skills=|approve DATA A1|delete todo DATA A1|dash --lan|dash --no-lan
 dash pair|get devices|dash revoke x|get workflow|set workflow default|set workflow --stage in_progress tool=codex
 get roles|describe role tester|set role tester --default|get mcp|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x

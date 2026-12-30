@@ -1,0 +1,291 @@
+"""Settings koi no longer has: they never stop a file from loading, and leave the files once (T-621)."""
+
+import copy
+import json
+
+import pytest
+import yaml
+
+from koi import cli, config as config_mod, fixed_values, paths, removed_settings, settings, upkeep_lock, yamledit
+from koi.removed_settings import Removed, clean
+from koi.store import Store
+
+MACHINE = """\
+# my machine
+max_agents_total: 4   # both projects
+tick_seconds: 3       # quicker
+defaults:
+  # the plan
+  billing:
+    mode: subscription
+    max_parallel: 3   # enough
+  limits:
+    max_attempts: 3
+    max_background: 2         # beside the agents
+    # keep this note
+    max_merging: 4            # more than usual
+dashboard: false
+"""
+MACHINE_AFTER = """\
+# my machine
+max_agents_total: 4   # both projects
+defaults:
+  # the plan
+  billing:
+    mode: subscription
+    max_parallel: 3   # enough
+  limits:
+    max_attempts: 3
+    # keep this note
+dashboard: false
+"""
+PROJECT = """\
+project:
+  name: alpha
+  repo: {repo}
+
+limits:
+  run_timeout_min: 60
+  warn_quiet_min: 10        # warn (never stop)
+  warn_no_change_min: 45
+  verify_cpus: "6"          # this machine
+  tick_seconds: 5
+  remote_sync_minutes: 5
+
+git:
+  release_branch: main      # releases
+  push: false
+models:
+  small: haiku
+  # my routing
+  routing:
+    builder: {{ medium: large }}   # better code
+"""
+
+
+@pytest.fixture
+def home(tmp_path):
+    """A koi.yaml and a project file like those of a real machine, with keys of an older koi."""
+    paths.projects_config_dir().mkdir(parents=True)
+    paths.global_config().write_text(MACHINE)
+    paths.project_config("alpha").write_text(PROJECT.format(repo=tmp_path / "repo"))
+    (tmp_path / "repo").mkdir()
+    paths.board_dir("alpha").mkdir(parents=True)
+    return tmp_path
+
+
+def copies():
+    d = paths.config_backups_dir()
+    return sorted(p for p in d.iterdir()) if d.is_dir() else []
+
+
+def snapshot():
+    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in paths.config_dir().rglob("*") if p.is_file()}
+
+
+# ------------------------------------------------------------------ the data
+def test_clean_takes_the_rows_out_and_leaves_its_input_alone():
+    raw = {"limits": {"max_merging": 4, "max_background": 2, "max_attempts": 3}, "git": {}}
+    before = copy.deepcopy(raw)
+    data, edits = clean(raw)
+    assert data == {"limits": {"max_attempts": 3}, "git": {}} and raw == before
+    assert [e.key for e in edits] == ["limits.max_background", "limits.max_merging"]
+    assert [e.lost for e in edits] == ["", "limits.max_merging was 4, now always 2"]
+    assert clean(data) == (data, [])
+
+
+@pytest.mark.parametrize("raw", [None, [], "x", {}, {"limits": None}, {"limits": 5}, {"tick_seconds": 3}])
+def test_nothing_to_clean(raw):
+    assert clean(raw) == (raw, [])
+
+
+def test_koi_yaml_has_its_own_keys_and_the_defaults():
+    data, edits = clean({"tick_seconds": 3, "defaults": {"limits": {"max_merging": 4}}}, machine=True)
+    assert data == {}  # sections it was the only content of go too
+    assert [e.lost for e in edits] == ["tick_seconds was 3, now always 5",
+                                       "defaults.limits.max_merging was 4, now always 2"]
+
+
+def test_unused_keys_and_empty_values_lose_nothing():
+    _, edits = clean({"limits": {"tick_seconds": 77, "max_merging": None}})
+    assert [e.lost for e in edits] == ["", ""]
+
+
+def test_a_star_stands_for_any_name(monkeypatch):
+    monkeypatch.setattr(removed_settings, "PROJECT", (Removed("roles.*.max_parallel", 1),))
+    data, edits = clean({"roles": {"uiux": {"max_parallel": 1}, "builder": {"model": "opus", "max_parallel": 3}}})
+    assert data == {"roles": {"builder": {"model": "opus"}}}
+    assert [e.lost for e in edits] == ["", "roles.builder.max_parallel was 3, now always 1"]
+
+
+def test_a_value_can_move_to_another_key(monkeypatch, home):
+    monkeypatch.setattr(removed_settings, "PROJECT", (
+        Removed("limits.run_timeout_min", carry=lambda v: ("limits.max_attempts", v // 30)),))
+    assert clean({"limits": {"run_timeout_min": 60}})[0] == {"limits": {"max_attempts": 2}}
+    assert clean({"limits": {"run_timeout_min": 60, "max_attempts": 9}})[0] == {"limits": {"max_attempts": 9}}
+    removed_settings.clean_files()
+    limits = yaml.safe_load(paths.project_config("alpha").read_text())["limits"]
+    assert limits["max_attempts"] == 2 and "run_timeout_min" not in limits
+
+
+def test_the_table_names_no_setting_koi_still_has():
+    for row in (*removed_settings.PROJECT, *removed_settings.MACHINE):
+        with pytest.raises(ValueError):
+            settings.find(row.key)
+    assert settings.find("limits.verify_cpus")
+
+
+# ------------------------------------------------------------------ loading
+def test_files_with_removed_keys_load_without_being_changed(home):
+    before = snapshot()
+    cfg = config_mod.load("alpha")
+    assert cfg.limits.max_attempts == 3 and cfg.limits.verify_cpus == "6" and cfg.billing.max_parallel == 3
+    assert config_mod.load_global().max_agents_total == 4
+    assert snapshot() == before and not copies()
+
+
+@pytest.mark.parametrize("extra", ["limits:\n  no_such_key: 1\n", "limits: {max_merging: 2, max_mergin: 2}\n"])
+def test_an_unknown_key_is_still_an_error(home, extra):
+    paths.project_config("alpha").write_text(f"project: {{repo: {home}}}\n{extra}")
+    with pytest.raises(ValueError, match="unknown LimitsConfig keys"):
+        config_mod.load("alpha")
+    paths.global_config().write_text("tick_secs: 3\n")
+    with pytest.raises(ValueError, match="unknown GlobalConfig keys"):
+        config_mod.load_global()
+
+
+# ------------------------------------------------------------------ the files
+def test_a_command_cleans_the_files_once(home, capsys):
+    project = paths.project_config("alpha")
+    old = {p.name: p.read_bytes() for p in (project, paths.global_config())}
+    env = paths.project_env("alpha")
+    env.write_text("max_merging=9\n")
+    env.chmod(0)  # reading or copying it would fail
+    assert cli.main(["get", "projects", "-o", "json"]) == 0
+    out, err = capsys.readouterr()
+    json.loads(out)  # nothing of it on stdout
+    assert paths.global_config().read_text() == MACHINE_AFTER
+    gone = ("warn_quiet_min", "warn_no_change_min", "tick_seconds", "remote_sync_minutes")
+    assert project.read_bytes() == b"".join(
+        line for line in old["alpha.yaml"].splitlines(True) if not any(k in line.decode() for k in gone))
+    assert {p.name.split("-", 1)[1].split("__")[-1]: p.read_bytes() for p in copies()} == old
+    machine, alpha = err.splitlines()
+    assert "koi.yaml" in machine and str(copies()[0].parent) in machine
+    assert "removed defaults.limits.max_background; " in machine
+    assert "tick_seconds was 3, now always 5" in machine and "defaults.limits.max_merging was 4, now always 2" in machine
+    assert "limits.warn_no_change_min was 45, now always 20" in alpha and "warn_quiet_min was" not in alpha
+    env.chmod(0o600)
+    assert env.read_text() == "max_merging=9\n"
+    before, count = snapshot(), len(copies())
+    assert cli.main(["get", "projects"]) == 0
+    assert capsys.readouterr().err == "" and snapshot() == before and len(copies()) == count
+    assert config_mod.load("alpha").limits.run_timeout_min == 60
+
+
+@pytest.mark.parametrize("command", ["smoke", "doctor"])
+def test_commands_that_only_look_change_nothing(home, capsys, command):
+    before = snapshot()
+    code = cli.main([command])
+    out, err = capsys.readouterr()
+    assert snapshot() == before and not copies() and "no longer has" not in err
+    if command == "smoke":
+        assert code == 0 and json.loads(out) == {"projects": {"alpha": "ok"}}
+
+
+def test_not_inside_kai(home, monkeypatch, capsys):
+    from koi.kai import inside
+
+    monkeypatch.setattr(inside, "inside", lambda: True)
+    before = snapshot()
+    cli.main(["get", "projects"])
+    assert snapshot() == before
+
+
+def test_koi_up_writes_it_in_the_event_log_too(home, monkeypatch, capsys):
+    monkeypatch.setattr("koi.commands.daemon.cmd_up", lambda args: 0)
+    assert cli.main(["up"]) == 0
+    said = [e["message"] for e in Store(paths.project_db("alpha")).events_of_kind("settings_removed")]
+    assert len(said) == 2 and sorted(f"koi: {m}" for m in said) == sorted(capsys.readouterr().err.splitlines())
+
+
+def test_a_file_without_removed_keys_is_not_touched(home, capsys):
+    paths.global_config().write_text("# max_merging: 4\ndashboard: false\n")
+    before = snapshot()[paths.global_config()]
+    removed_settings.clean_files()
+    assert snapshot()[paths.global_config()] == before and len(copies()) == 1  # the project file's
+
+
+def test_one_line_mappings_and_emptied_sections(home, capsys):
+    f = paths.project_config("alpha")
+    f.write_bytes(b"project: {repo: /x}\r\nlimits: { max_attempts: 3, max_merging: 2 }   # mine\r\ngit: {push: false}\r\n")
+    paths.global_config().write_text("defaults: {limits: {max_merging: 2}, billing: {max_parallel: 3}}\n")
+    removed_settings.clean_files()
+    assert f.read_bytes() == \
+        b"project: {repo: /x}\r\nlimits: { max_attempts: 3 }                   # mine\r\ngit: {push: false}\r\n"
+    assert paths.global_config().read_text() == "defaults: {billing: {max_parallel: 3}}\n"
+    f.write_text("project: {repo: /x}\n# before\nlimits:\n  max_merging: 2\n# after\n")
+    removed_settings.clean_files()
+    assert f.read_text() == "project: {repo: /x}\n# before\n# after\n"
+
+
+def test_a_file_koi_cannot_edit_loads_and_is_named(home, capsys):
+    f = paths.project_config("alpha")
+    text = "project: {repo: /x}\nlimits: &mine\n  max_merging: 4\n  max_attempts: 1\n"
+    f.write_text(text)
+    paths.global_config().unlink()
+    removed_settings.clean_files()
+    err = capsys.readouterr().err
+    assert str(f) in err and "by hand" in err and "limits.max_merging was 4, now always 2" in err
+    assert f.read_text() == text and not copies()
+    assert config_mod.load("alpha").limits.max_attempts == 1
+
+
+@pytest.mark.parametrize("fails", ["backup", "atomic_write"])
+def test_a_file_koi_cannot_write_stays_whole(home, monkeypatch, capsys, fails):
+    def refuse(*a, **k):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(removed_settings.filewrite, fails, refuse)
+    before = snapshot()
+    removed_settings.clean_files()
+    assert snapshot() == before and capsys.readouterr().err.count("by hand") == 2
+
+
+def test_no_copy_when_the_folder_is_read_only(home, monkeypatch, capsys):
+    monkeypatch.setattr(removed_settings.os, "access", lambda *a: False)
+    removed_settings.clean_files()
+    assert not copies() and capsys.readouterr().err.count("by hand") == 2
+
+
+def test_a_link_stays_a_link(home):
+    real = home / "dotfiles.yaml"
+    real.write_text("tick_seconds: 5\ndashboard: false\n")
+    paths.global_config().unlink()
+    paths.global_config().symlink_to(real)
+    removed_settings.clean_files()
+    assert paths.global_config().is_symlink() and real.read_text() == "dashboard: false\n"
+
+
+def test_two_koi_at_once_and_broken_files(home, capsys):
+    before = snapshot()
+    with upkeep_lock.hold("removed-settings"):
+        removed_settings.clean_files()
+    assert snapshot() == before and capsys.readouterr().err == ""
+    paths.global_config().write_text("limits: [max_merging\n")  # loading reports it, this step does not
+    removed_settings.clean_files()
+    assert "koi.yaml" not in capsys.readouterr().err
+
+
+def test_the_fixed_values_are_the_old_defaults():
+    assert (fixed_values.TICK_SECONDS, fixed_values.REMOTE_SYNC_MINUTES, fixed_values.MAX_BACKGROUND,
+            fixed_values.MAX_MERGING, fixed_values.WARN_QUIET_MIN, fixed_values.WARN_NO_CHANGE_MIN) == (5, 5, 2, 2, 10, 20)
+
+
+def test_yaml_editor_is_only_trusted_after_a_check(home, monkeypatch, capsys):
+    """An edit that would change anything else is refused by the editor's own check."""
+    monkeypatch.setattr(yamledit.yamlflow, "without", lambda text, path: "{max_attempts: 99}")
+    f = paths.project_config("alpha")
+    text = f"project: {{repo: {home}}}\nlimits: {{max_attempts: 1, max_merging: 2}}\n"
+    f.write_text(text)
+    removed_settings.clean_files()
+    assert f.read_text() == text and "by hand" in capsys.readouterr().err

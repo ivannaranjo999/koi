@@ -116,8 +116,12 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
     assert "start_retry" not in [h["code"] for h in _facts(e)["held"]]
 
 
-def test_merge_slot_and_merging_limit_name_their_setting():
-    assert limit_reasons.reason("wip_full", 3, 2)["text"].endswith("limit 2 (limits.max_merging)")
+def test_the_merging_limit_names_no_setting():
+    assert limit_reasons.reason("wip_full", 3, 2)["text"].endswith("limit 2")  # no setting changes it
+    new = {"code": "wip_full", "project": "a", "role": "", "used": 3, "limit": 2, "setting": "", "text": "", "count": 1}
+    old = {**new, "project": "b", "setting": "limits.max_merging"}  # a snapshot saved before the setting went
+    assert limit_reasons.summary([new])["text"] == "Merging limit: a 3/2" and limit_reasons.summary([new])["settings"] == []
+    assert limit_reasons.summary([new, old])["text"] == "Merging limit: a 3/2, b 3/2"
 
 
 GATE = {"kind": "week_pace", "allowed": 3, "max": 5, "message": "Slowed", "numbers": "week 38% used", "cause": "week_pace"}

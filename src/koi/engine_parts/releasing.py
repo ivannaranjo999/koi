@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Callable
 
 from koi import (
-    coauthor, gitops, release_recover, routines, runner_health, releases_log, gitcore, gitremote, gitworkspace,
-    gitmerge,
+    coauthor, fixed_values, gitops, release_recover, routines, runner_health, releases_log, gitcore, gitremote,
+    gitmerge, gitworkspace,
 )
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
@@ -137,14 +137,14 @@ class ReleaseMixin:
     # ------------------------------------------------------------ a release that was cut off
     def settle_release(self, now: bool = False) -> bool:
         """Settle what a release left that died while publishing (see `release_recover`). True: every tag here can be
-        trusted. False: a release is running, or git cannot tell yet; asked again after `remote_sync_minutes`
+        trusted. False: a release is running, or git cannot tell yet; asked again after `fixed_values.REMOTE_SYNC_MINUTES`
         (`now`: at once)."""
         from koi.release import ReleaseBusy
 
         if release_recover.load(self.store) is None:
             return True
         clock = dt.datetime.now(dt.timezone.utc)
-        wait = dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes)
+        wait = dt.timedelta(minutes=fixed_values.REMOTE_SYNC_MINUTES)
         if not now and self._settle_failed_at and clock - self._settle_failed_at < wait:
             return False
         try:

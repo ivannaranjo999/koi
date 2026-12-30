@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from koi import config as config_mod
-from koi import paths
+from koi import fixed_values, paths
 from koi import projects, streamfile, usage
 from koi.engine import Engine
 from koi.store import Store
@@ -712,10 +712,10 @@ def test_supervisor_reserved_slot_not_counted_twice_once_resolver_runs(home, tmp
     assert e.store.get("resolver_reserved") is None
 
 
-def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path):
+def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path, monkeypatch):
     sup, started, merged = _fin_sup(home, tmp_path, total=3, max_parallel=3)
     e = sup.engines["alpha"]
-    e.cfg.limits.max_merging = 0
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", 0)
     e.board.create("Merging", status="ready_to_merge", role="programmer", branch="koi/m")
     e.board.create("Build", status="planned", role="programmer", priority=1)
     e.board.create("Idea", status="backlog", priority=3)

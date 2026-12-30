@@ -28,7 +28,7 @@ import threading
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import gone, parity, run_control, run_load, shared_budget, tool_offer
+from koi import fixed_values, gone, parity, run_control, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RestartMixin, _run_smoke
@@ -122,7 +122,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
                     for e in self.engines.values():
                         self._guard(e, e.stop_background)
                     return RESTART_EXIT  # agent runs keep going; the new process adopts them
-                self.stop_event.wait(self.gcfg.tick_seconds)
+                self.stop_event.wait(fixed_values.TICK_SECONDS)
             for e in self.engines.values():
                 e.shutdown()
             return 0
