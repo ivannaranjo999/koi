@@ -53,7 +53,7 @@ def needed_tools(cfgs, label: str | None) -> list[str]:
 
 
 def build_tools(label: str | None, chosen: list[str]) -> list[str]:
-    """Tools for a `koi system image build` without `--tools`: `chosen` (executor names) plus what the enabled projects
+    """Tools for a `koi run image` without `--tools`: `chosen` (executor names) plus what the enabled projects
     need. `label` is None only when there is NO image: then nothing else is added, and claude only when nothing is
     named. An existing image ("" = one without the label) keeps every tool it has."""
     cfgs = load_configs()
@@ -92,7 +92,7 @@ def missing_tools(label: str | None, needed: list[str]) -> list[str]:
 
 
 def build_hint(tools: list[str]) -> str:
-    return f"koi system image build --tools {','.join(tools)}"
+    return f"koi run image --tools {','.join(tools)}"
 
 
 def missing_text(missing: list[str], needed: list[str]) -> str:

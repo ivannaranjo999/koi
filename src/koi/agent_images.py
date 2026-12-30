@@ -22,8 +22,8 @@ def image_label(image: str, run=subprocess.run, key: str = "koi.code") -> str | 
 
 _IMAGE_CACHE: dict[str, tuple[float, dict]] = {}
 IMAGE_CACHE_SECONDS = 60
-STALE_IMAGE_TEXT = "agent image is older than the code: run `koi system image build`"
-STALE_LABEL_TEXT = "agent image has no koi.browser label (built by an older koi): run `koi system image build`"
+STALE_IMAGE_TEXT = "agent image is older than the code: run `koi run image`"
+STALE_LABEL_TEXT = "agent image has no koi.browser label (built by an older koi): run `koi run image`"
 _BROWSER_PROBE: dict[str, bool] = {}  # image id -> has koi-shot; only probed when the koi.browser label is missing
 _PROBE_FAILED_AT: dict[str, float] = {}  # image id -> when a probe last gave no answer
 PROBE_RETRY_SECONDS = 300
@@ -151,7 +151,7 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
         return f"{image}: another image build is running; nothing done"
     try:
         if build(tmp, browser, **kw) != 0:
-            raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi system image build` to see why)")
+            raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi run image` to see why)")
         p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
     finally:
         BUILD_LOCK.release()
@@ -208,7 +208,7 @@ def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]
         if versions:
             kw["versions"] = versions
         if build(tag, **kw) != 0:
-            say(f"agent image {tag}: build failed; run `koi system image build --tag {tag}`")
+            say(f"agent image {tag}: build failed; run `koi run image --tag {tag}`")
         else:
             rebuilt.append(tag)
     return rebuilt

@@ -44,7 +44,7 @@ local:
 ```
 The server must offer `/v1/responses` (recent Ollama versions do), because current Codex CLI versions refuse `chat`.
 
-With the Docker runner the agent image needs the Codex CLI: `koi system image build` adds it once a project uses
+With the Docker runner the agent image needs the Codex CLI: `koi run image` adds it once a project uses
 `local-ai`.
 
 ## 3. Choose where it runs

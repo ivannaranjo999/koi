@@ -30,36 +30,12 @@ def usage_error(argv, capsys) -> str:
     return capsys.readouterr().err
 
 
-def test_service_without_action_explains_choices(capsys):
-    err = usage_error(["system", "service"], capsys)
-    lines = err.splitlines()
-    assert lines[0].startswith("usage: koi system service")
-    assert lines[1] == "koi system service: error: the following arguments are required: action"
-    assert lines[2] == "action is one of:"
-    assert "  install    start koi at login (systemd user unit) and start it now" in lines
-    assert "  uninstall  stop and remove the login service" in lines
-    assert "  status     show whether the service is installed and running" in lines
-    assert lines[-1] == "More: koi system service -h"
-
-
 def test_invalid_choice_explains_choices(capsys):
-    err = usage_error(["system", "service", "foo"], capsys)
-    assert "invalid choice: 'foo'" in err
-    assert "  install    start koi at login" in err
-    assert "More: koi system service -h" in err
-
-
-@pytest.mark.parametrize("argv, line, more", [
-    (["project"], "  add  add an existing git repository: `koi project add PATH`", "koi project -h"),
-    (["system", "image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)",
-     "koi system image -h"),
-    (["get", "cost", "year"], "  month  since the 1st of this month (default)", "koi get cost -h"),
-])
-def test_other_subcommands_explain_choices(argv, line, more, capsys):
-    err = usage_error(argv, capsys)
-    assert "is one of:" in err
-    assert line in err.splitlines()
-    assert err.rstrip().endswith(f"More: {more}")
+    lines = usage_error(["get", "cost", "year"], capsys).splitlines()
+    assert lines[0].startswith("usage: koi get cost") and any("invalid choice: 'year'" in ln for ln in lines)
+    assert "period is one of:" in lines and "  month  since the 1st of this month (default)" in lines
+    assert "  today  since midnight (UTC)" in lines and "  week   the last 7 days" in lines
+    assert lines[-1] == "More: koi get cost -h"
 
 
 def test_set_without_pairs_says_what_to_change(proj, monkeypatch, capsys):
@@ -104,13 +80,13 @@ def test_help_groups_the_commands_and_hides_smoke(capsys):
 def test_unknown_command_lists_commands(capsys):
     err = usage_error(["nope"], capsys)
     assert "invalid choice: 'nope'" in err
-    assert "commands:" in err and "  status    What koi is doing" in err
+    assert "commands:" in err and "  status     What koi is doing" in err
     assert "choose from" not in err  # argparse's flat list also has the internal `smoke`
 
 
 def test_help_output_unchanged(capsys):
     with pytest.raises(SystemExit) as e:
-        cli.main(["system", "service", "-h"])
+        cli.main(["get", "cost", "-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
     assert "is one of" not in out and "More:" not in out
@@ -131,19 +107,17 @@ def test_unknown_ticket_prints_next_step_and_exits_1(proj, capsys):
 
 
 def test_every_choice_has_an_explanation():
-    """A new command or choice must come with its explanation in CHOICE_HELP."""
-    parser = cli._build_parser()
-    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    system = next(a for a in sub.choices["system"]._actions if isinstance(a, argparse._SubParsersAction))
+    """A new command or choice must come with its explanation: in CHOICE_HELP, or in the help of its command."""
+    cli._build_parser()
     checked = 0
-    for name, child in [*sub.choices.items(), *system.choices.items()]:
-        for a in child._actions:
+    for name, parser in cli._SUBS.items():
+        for a in parser._actions:
             if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
                 continue
-            missing = [c for c in a.choices if not cli.choice_help(name, a.dest, c)]
+            missing = [c for c in a.choices if not cli.choice_help(name.split()[-1], a.dest, c) and f"  {c} " not in (parser.epilog or "")]
             assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
             checked += 1
-    assert checked >= 5
+    assert checked >= 3  # get cost, describe cost, edit config
 
 
 def _state(paths_mod, gate):
@@ -171,7 +145,7 @@ def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
     assert cli.main(["get", "digest"]) == 0
 
 
-@pytest.mark.parametrize("argv", [["issues", "sync"], ["system", "issues", "sync"]])
+@pytest.mark.parametrize("argv", [["issues", "sync"]])
 def test_the_removed_board_copy_is_an_unknown_command(proj, capsys, argv):
     """T-570: no alias and no transition message."""
     assert "invalid choice: 'issues'" in usage_error(argv, capsys)

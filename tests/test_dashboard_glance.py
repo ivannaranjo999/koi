@@ -69,8 +69,8 @@ def test_merge_line_words_and_alert_lines():
     for stage in merge_queue.STAGES:  # no stage borrows the background check's word
         assert glance.line_word(stage) != "verifying" and f"| {glance.line_word(stage)} |" in page, stage
     a = glance.alert({"key": "deploy:production", "severity": "error",
-                      "text": "Deploy to production failed: health check returned 502 (fix: koi job run deploy)"})
+                      "text": "Deploy to production failed: health check returned 502 (fix: koi run job deploy)"})
     assert (a["name"], a["fact"]) == ("deploy production", "health check returned 502")
-    assert a["text"].endswith("(fix: koi job run deploy)")  # nothing is lost
+    assert a["text"].endswith("(fix: koi run job deploy)")  # nothing is lost
     long = glance.alert({"key": "health:x", "text": "x: one two three four five six seven eight nine"})
     assert long["fact"] == "one two three four five six seven..."

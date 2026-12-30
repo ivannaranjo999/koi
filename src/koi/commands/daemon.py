@@ -1,4 +1,4 @@
-"""Command handlers: koi init/up/down/dash/service/project/status."""
+"""Command handlers: koi init/up/down/dash/service/status."""
 from __future__ import annotations
 
 import os
@@ -9,9 +9,8 @@ import time
 
 from koi import config as config_mod
 from koi import paths
-from koi import prompt
-from koi import cli, first_tool
-from koi.commands import data_init, init_cmd
+from koi import cli
+from koi.commands import device_cmd, init_cmd
 from koi.commands import reports
 
 
@@ -52,14 +51,22 @@ def cmd_up(args) -> int:
     return code
 
 
-def cmd_service(args) -> int:
+def create_service(args) -> int:
     from koi import service
 
-    if args.action == "install":
-        return service.install(start=not args.no_start, running_pid=cli._pid_alive())
-    if args.action == "uninstall":
-        return service.uninstall()
-    return service.status()
+    return service.install(start=not args.no_start, running_pid=cli._pid_alive())
+
+
+def delete_service(args) -> int:
+    from koi import service
+
+    return service.uninstall()
+
+
+def get_service(args) -> int:
+    from koi import service
+
+    return service.status(args.output)
 
 
 def _start_dashboard(gcfg, quiet: bool = False) -> None:
@@ -114,34 +121,10 @@ def cmd_down(args) -> int:
     return 1
 
 
-def _dash_lan_info(gcfg) -> list[str]:
-    from koi import dashboard
-
-    return dashboard.lan_urls(gcfg, dashboard.lan_addresses(gcfg))
-
-
 def cmd_dash(args) -> int:
-    from koi import dashboard, devices, settings
+    from koi import dashboard, settings
 
-    sub = getattr(args, "dash_cmd", None)
     gcfg = config_mod.load_global()
-    if sub == "revoke":
-        if args.all:
-            print(f"revoked {devices.revoke_all()} device(s)")
-            return 0
-        if not args.id:
-            print("koi: give a device ID or --all (see `koi get devices`)", file=sys.stderr)
-            return 2
-        if devices.revoke(args.id):
-            print(f"revoked {args.id}")
-            return 0
-        print(f"koi: no device {args.id}", file=sys.stderr)
-        return 1
-    if sub == "pair":
-        if not gcfg.dashboard_lan:
-            print("koi: the dashboard is not on the local network. Run `koi dash --lan` first.", file=sys.stderr)
-            return 1
-        return _dash_pair(gcfg)
     if args.stop:
         print("dashboard stopped" if dashboard.stop() else "dashboard was not running")
         return 0
@@ -167,62 +150,9 @@ def cmd_dash(args) -> int:
         return 1
     if args.lan:
         print("Reachable on your local network over plain HTTP (not encrypted); use a network you trust.")
-        return _dash_pair(gcfg)
+        return device_cmd.pair(gcfg)
     if args.no_lan:
-        print("dashboard is on this computer only again (paired devices keep their entries; revoke with `koi dash revoke --all`)")
-    return 0
-
-
-def _dash_pair(gcfg) -> int:
-    from koi import devices
-
-    try:
-        urls = _dash_lan_info(gcfg)
-    except RuntimeError as e:
-        print(f"koi: {e}", file=sys.stderr)
-        return 1
-    code = devices.new_pairing_code(300)
-    print("open on your phone: " + "  or  ".join(u + "/pair" for u in urls))
-    print(f"pairing code: {code}  (valid 5 minutes, one use)")
-    return 0
-
-
-def cmd_project(args) -> int:
-    from koi import projects
-
-    try:
-        if args.action == "new":
-            if args.target is None:
-                if not prompt.interactive(args):
-                    cli._missing("project", "target")
-                while True:
-                    args.target = prompt.ask("Project name")
-                    try:
-                        projects.check_name(args.target)
-                        break
-                    except projects.ProjectError as e:
-                        print(f"  {e}")
-                if args.idea is None:
-                    args.idea = prompt.ask_multiline("First idea for the builder (empty = none)") or None
-            projects.check_name(args.target)
-            try:
-                tool, local = first_tool.resolve(args, prompt.interactive(args) and not args.yes)
-            except ValueError as e:
-                raise projects.ProjectError(str(e)) from None
-            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge, tool=tool, local=local)
-            print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
-                  + f"; AI tool {tool}" + ("; idea queued for the builder" if args.idea else ""))
-            from koi import wizard
-
-            wizard.report(pdir, bool(cli._pid_alive()))
-        else:
-            args.billing = "subscription"
-            return data_init.add_project(args, args.target)
-    except projects.ProjectError as e:
-        print(f"koi: {e}", file=sys.stderr)
-        return 1
-    if cli._pid_alive():
-        print("the running koi picks it up within a few seconds")
+        print("dashboard is on this computer only again (paired devices keep their entries; revoke with `koi delete device --all`)")
     return 0
 
 

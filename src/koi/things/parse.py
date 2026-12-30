@@ -115,6 +115,8 @@ def rewrite(argv: list[str], parser: argparse.ArgumentParser, subs: dict) -> lis
         _refuse(f"no thing called '{word}'" + (f", did you mean: koi {verb} {guess}" if guess else "")
                 + f" (koi {verb} lists the things)")
     if verb not in thing.verbs:
+        if verb in thing.cannot:
+            _refuse(thing.cannot[verb])
         _refuse(f"'{verb}' does not work for {'' if thing.plural == thing.name else 'a '}{thing.name}; use: "
                 + ", ".join(f"koi {v} {thing.word(v)}" for v in table.VERBS if v in thing.verbs))
     name = [word] if table.is_ticket_id(word) else []

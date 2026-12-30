@@ -92,7 +92,7 @@ def failures(cfg, store: Store) -> list[dict]:
         if found:
             out.append({"id": item_id(src.name), "kind": "fetch", "source": src.name, "blocking": False,
                         "what": f"fetching {src.name} failed: {found.get('result') or 'no reason recorded'}",
-                        "why": remote_data.kept_text(state), "how": f"koi job run {PREFIX}{src.name}",
+                        "why": remote_data.kept_text(state), "how": f"koi run job {PREFIX}{src.name}",
                         "output": found.get("output") or "", "finished": found.get("finished"),
                         "fetched": state.get("fetched")})
     return out

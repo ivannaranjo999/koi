@@ -35,7 +35,7 @@ def check_runner(cfg: Config) -> list[Check]:
     out = [Check("docker", True, "reachable")]
     img = doctor._run(["docker", "image", "inspect", cfg.runner.image])
     ok = img is not None and img.returncode == 0
-    out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi system image build`"))
+    out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi run image`"))
     if ok:
         from koi import agent_images
         st = agent_images.image_state(cfg.runner.image)
@@ -51,11 +51,11 @@ def check_runner(cfg: Config) -> list[Check]:
             km = runner_health.kernel_mismatch()
             out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
                              required=False))
-        out.append(Check("agent image current", current, detail, "run `koi system image build`", required=False))
+        out.append(Check("agent image current", current, detail, "run `koi run image`", required=False))
         out += tool_doctor.check_versions(cfg)
         shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
-                         "run `koi system image build` (without --no-browser)", required=False))
+                         "run `koi run image` (without --no-browser)", required=False))
     return out
 
 
@@ -82,7 +82,7 @@ def check_ci(cfg: Config) -> list[Check]:
         out.append(Check("ci", False, f"no CI test command found ({info.source})", required=False))
     for name, vers in info.runtimes.items():
         out.append(Check(f"ci {name}", True, "CI covers " + ", ".join(vers), required=False))
-        if cfg.runner.kind == "docker":  # `koi system ci-check` as the verify command runs in the agent container: look there
+        if cfg.runner.kind == "docker":  # `koi run ci-check` as the verify command runs in the agent container: look there
             out += _ci_runtimes_in_image(cfg, name, vers)
             continue
         missing = [v for v in vers if not shutil.which(_runtime_binary(name, v))]
@@ -98,7 +98,7 @@ def check_ci(cfg: Config) -> list[Check]:
 
 
 def _ci_runtimes_in_image(cfg: Config, name: str, vers: list[str], runner=None) -> list[Check]:
-    """CI runtime versions inside the agent image, where `koi system ci-check` runs with the docker runner. A python the
+    """CI runtime versions inside the agent image, where `koi run ci-check` runs with the docker runner. A python the
     image lacks is fine when the image has uv (ci_parity fetches it). Never raises; no check when docker is down."""
     from koi.doctor import Check
     bins = [_runtime_binary(name, v) for v in vers]
@@ -122,5 +122,5 @@ def _ci_runtimes_in_image(cfg: Config, name: str, vers: list[str], runner=None) 
         return [Check(f"ci {name} installed", True, f"{', '.join(missing)} via uv in the agent image "
                       "(fetched on first use)", required=False)]
     return [Check(f"ci {name} installed", False, f"not in the agent image: {', '.join(missing)}",
-                  f"add {name} {', '.join(missing)} to the agent image (runner.image) so koi system ci-check can run them",
+                  f"add {name} {', '.join(missing)} to the agent image (runner.image) so koi run ci-check can run them",
                   required=False)]

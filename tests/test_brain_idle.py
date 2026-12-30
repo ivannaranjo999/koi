@@ -147,7 +147,7 @@ def test_brain_maintain_prints_split(cfg, capsys, monkeypatch):
     from koi import cli  # first: koi.commands.reports cannot be imported before koi.cli
     from koi.commands import reports
     monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
-    assert reports.cmd_brain(None) == 0
+    assert reports.run_brain(None) == 0
     out = capsys.readouterr().out
     assert "split 2" in out or "split 3" in out
     assert "split: Map - Engine: split into" in out

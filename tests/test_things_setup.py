@@ -26,7 +26,7 @@ def proj(repo, monkeypatch):
     paths.secrets_env().write_text(f"ANTHROPIC_API_KEY={SECRET}\n")
     paths.project_env("demo").write_text(f"GITHUB_TOKEN={SECRET}\nDOCS_KEY={SECRET}\n")
     assert cli.main(["create", "rule", "one-pond", "All fish live in one pond."]) == 0
-    assert cli.main(["mcp", "add", "docs", "--url", "https://docs.example/mcp", "--secret-header", "Authorization=DOCS_KEY",
+    assert cli.main(["create", "mcp", "docs", "--url", "https://docs.example/mcp", "--secret-header", "Authorization=DOCS_KEY",
                      "--env", "MODE=fast", "-p", "demo"]) in (0, 1)
     devices.redeem(devices.new_pairing_code(), "phone")
     return config_mod.load("demo")
@@ -73,7 +73,7 @@ def test_a_server_never_shows_a_value(proj, capsys):
     out = koi(capsys, "describe", "mcp", "docs")
     assert "DOCS_KEY: set" in out and "MODE" in out and "fast" not in out
     # a token typed into an address by mistake
-    cli.main(["mcp", "edit", "docs", "--url", f"https://docs.example/mcp?token={SECRET}", "-p", "demo"])
+    cli.main(["set", "mcp", "docs", "--url", f"https://docs.example/mcp?token={SECRET}", "-p", "demo"])
     for argv in (["get", "mcp"], ["get", "mcp", "-o", "json"], ["describe", "mcp"], ["describe", "mcp", "-o", "yaml"]):
         koi(capsys, *argv)
     assert koi(capsys, "get", "mcp", "nope", code=1) == koi(capsys, "describe", "mcp", "nope", code=1) == ""
@@ -110,14 +110,3 @@ def test_options_that_do_not_fit_are_usage_errors(proj, capsys):
         with pytest.raises(SystemExit) as e:
             cli.main(argv)
         assert e.value.code == 2
-
-
-@pytest.mark.parametrize("group", ["project", "skill", "mcp", "dash"])
-def test_a_group_has_only_verbs_that_change(group, capsys):
-    """Reading has one spelling: the verbs of the table."""
-    from koi.commands import cli_help
-
-    with pytest.raises(SystemExit) as e:
-        cli.main([group, "get"])
-    assert e.value.code == 2 and "invalid choice: 'get'" in capsys.readouterr().err
-    assert "list" not in cli_help.VERB_ALIASES

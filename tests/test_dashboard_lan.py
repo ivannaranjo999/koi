@@ -85,21 +85,21 @@ def test_toggle_recreates(monkeypatch):
 
 
 def ns(**kw):
-    d = dict(dash_cmd=None, stop=False, serve=False, local=False, lan=False, no_lan=False, host="127.0.0.1",
-             port=0, id=None, all=False)
+    d = dict(stop=False, serve=False, local=False, lan=False, no_lan=False, host="127.0.0.1",
+             port=0)
     d.update(kw)
     return argparse.Namespace(**d)
 
 
 def test_pair_requires_lan(capsys):
-    assert daemon.cmd_dash(ns(dash_cmd="pair")) == 1
+    assert cli.main(["create", "device"]) == 1
     assert "--lan" in capsys.readouterr().err
 
 
 def test_pair_prints_code_and_url(monkeypatch, capsys):
     settings.set_value("global", None, "dashboard_lan", True)
     monkeypatch.setattr(lan, "private_addresses", lambda source=None: ["192.168.1.5"])
-    assert daemon.cmd_dash(ns(dash_cmd="pair")) == 0
+    assert cli.main(["create", "device"]) == 0
     out = capsys.readouterr().out
     assert "http://192.168.1.5:7777/pair" in out
     code = out.split("pairing code: ")[1].split()[0]
@@ -122,11 +122,14 @@ def test_devices_and_revoke(capsys):
     did, tok = devices.redeem(code, "my phone")
     assert cli.main(["get", "devices"]) == 0
     assert "my phone" in capsys.readouterr().out
-    assert daemon.cmd_dash(ns(dash_cmd="revoke", id="nope")) == 1
-    assert daemon.cmd_dash(ns(dash_cmd="revoke", id=did)) == 0
+    assert cli.main(["delete", "device", "nope"]) == 1
+    assert cli.main(["delete", "device", did]) == 0
     assert devices.list_devices() == []
-    assert daemon.cmd_dash(ns(dash_cmd="revoke", all=True)) == 0
-    assert daemon.cmd_dash(ns(dash_cmd="revoke")) == 2
+    assert cli.main(["delete", "device", "--all"]) == 0
+    for argv in ([], ["x", "--all"]):
+        with pytest.raises(SystemExit) as e:
+            cli.main(["delete", "device", *argv])
+        assert e.value.code == 2
 
 
 def test_doctor_warns_only_when_on():
@@ -136,10 +139,9 @@ def test_doctor_warns_only_when_on():
     assert "plain HTTP" in c.detail and not c.required
 
 
-def test_parser_accepts_subcommands():
+def test_parser_accepts_the_options():
     p = cli._build_parser()
-    assert p.parse_args(["dash", "pair"]).dash_cmd == "pair"
-    assert p.parse_args(["dash", "revoke", "--all"]).all is True
+    assert p.parse_args(["dash", "--serve", "--host", "0.0.0.0", "--port", "7777"]).serve is True
     assert p.parse_args(["dash", "--lan"]).lan is True
 
 

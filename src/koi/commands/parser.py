@@ -1,34 +1,26 @@
 """The koi argument parser.
 
-A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then noun
-groups that use the same verbs everywhere (add, edit, rm, ...), then system commands.
+A short list of common commands on top, then `koi VERB THING [NAME]` from the verb table (`koi.things`), then `dash`,
+then system commands.
 `koi` alone shows the status.
-The shared argument sets live in `argsets`, the help text and verb aliases in `cli_help`.
+The shared argument sets live in `argsets`, the help text in `cli_help`.
 """
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 from koi import __version__
 from koi import cli
-from koi.commands import answer_cmd, chat_cmd, daemon, maintenance, reports, tickets, workflow_cmd
-from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
+from koi.commands import answer_cmd, chat_cmd, daemon, maintenance, tickets
+from koi.commands.cli_help import _TopHelp
 from koi.things import parse, work
 from koi.commands.argsets import (
-    _args_brain,
-    _args_ci_check,
     _args_approve,
     _args_doctor,
-    _args_image,
-    _args_init, _args_tool,
-    _args_jobs,
-    _args_service,
-    _args_skills,
-    _args_logs, _args_status, _args_system_tool,
+    _args_init,
+    _args_logs,
+    _args_status,
     _args_uninstall,
-    _BRAIN_DESC,
-    _CI_DESC,
-    _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
+    _UNINSTALL_DESC,
 )
 
 
@@ -117,77 +109,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=answer_cmd.cmd_answer)
 
     # ---------------------------------------------------------------- management
-    s = add("project", "create a project from an idea, or add a repository",
-            epilog="`new` and `add` without a name/path: " + cli.HINT)
-    s.add_argument("action", choices=["new", "add"])
-    s.add_argument("target", nargs="?", help="new: project name; add: path to a git repository")
-    s.add_argument("--idea", help="new: the first idea for the builder")
-    s.add_argument("--name", help="add: project name (default: the folder name)")
-    s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
-    s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")
-    s.add_argument("--verify", help="add: test command run on merged code before pushing")
-    s.add_argument("--runner", choices=["docker", "local"], help="add: default docker if it is running, else local")
-    s.add_argument("--branch", help="add: release branch name (default: detected)")
-    _args_tool(s)
-    s.add_argument("--billing", choices=["subscription", "api"], default="subscription", help=argparse.SUPPRESS)
-    s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
-    s.set_defaults(fn=daemon.cmd_project)
-
-    mcp_verbs = ["add", "edit", "rm", "enable", "disable", "import", "test"]
-    s = add("mcp", "manage the MCP servers agents may use",
-            epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
-                   "koi set workflow --stage build mcp=docs -p demo | koi get mcp -p demo | koi mcp test docs -p demo | "
-                   "koi describe mcp docs -p demo --period month")
-    s.description = ("The MCP server registry. Without -p the server is defined machine-wide "
-                     "(`defaults:` in koi.yaml); with -p NAME in that project. `koi set workflow "
-                     "--stage ID mcp=A,B` sets the servers one stage may use. Secret values are asked "
-                     "with a hidden prompt (or --secret-from-env) and stored only in secrets.env / "
-                     "projects/<n>.env (mode 600); they are never shown. A server marked "
-                     "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).")
-    s.add_argument("action", nargs="?", choices=_verbs(mcp_verbs, {"rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="NAME", help="server name (test: one, default all enabled)")
-    s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
-    s.add_argument("--command", help="add/edit: the program of a stdio server")
-    s.add_argument("--arg", action="append", help="add/edit: one argument of the command (repeat; replaces the old list)")
-    s.add_argument("--url", help="add/edit: the url of an http/sse server")
-    s.add_argument("--env", action="append", metavar="NAME=VALUE", help="add/edit: plain environment value (repeat)")
-    s.add_argument("--header", action="append", metavar="NAME=VALUE", help="add/edit: plain header (http/sse; repeat)")
-    s.add_argument("--secret-env", action="append", metavar="NAME", help="add/edit: environment variable holding a secret (repeat)")
-    s.add_argument("--secret-header", action="append", metavar="HEADER=NAME", help="add/edit: header filled from the secret variable NAME (repeat)")
-    s.add_argument("--secret-from-env", action="append", metavar="[NAME=]VAR",
-                   help="add/edit: read a secret's value from the environment variable VAR instead of asking")
-    s.add_argument("--description", help="add/edit: one line about the server")
-    s.add_argument("--writes-outside-repo", dest="writes_outside_repo", action=argparse.BooleanOptionalAction, default=None,
-                   help="add/edit: the server can change things outside the repository (each stage needs approval)")
-    s.add_argument("--from", dest="from_file", metavar="FILE", type=Path,
-                   help="import: read only this file (.toml = Codex style, otherwise JSON with mcpServers)")
-    s.add_argument("--store-secrets", action="store_true",
-                   help="import: copy secret values found in the source into the .env file without asking")
-    s.add_argument("--no-test", dest="no_test", action="store_true", help="add/edit: skip the health check afterwards")
-    s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="this project's level (same as the global -p NAME); without it: machine-wide")
-    s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_mcp, {"rm": "remove"}))
-
-    s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
-    s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
-                     "`koi get skills` shows each skill and the roles whose runs get it. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
-                     "koi shows its text, licence, files and scripts, asks, and keeps the commit. `rm NAME` "
-                     "deletes one of your own skills. `koi set role ROLE skills=A,B` sets the list for a role. "
-                     "`koi doctor` shows what each role gets and flags broken skills.")
-    s.epilog = ("Examples: koi skill add ~/src/my-skill | "
-                "koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill | "
-                "koi set role builder skills=my-skill -p demo")
-    _args_skills(s)
-
-    s = add("job", "run a routine, a deploy or a data fetch now (koi get jobs lists them): run NAME",
-            epilog="Deploys are jobs named deploy-ENV: koi job run deploy-dev (queues one; koi deploys it). Fetches of "
-                   "data.remote are jobs named data-NAME. Only architecture_review leads to an AI run: "
-                   "koi job run architecture_review files its ticket now.")
-    _args_jobs(s)
-
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
-            epilog="phone use: `koi dash --lan`, `koi dash pair` (new code), `koi get devices`, "
-                   "`koi dash revoke ID|--all`")
+            epilog="phone use: `koi dash --lan`, `koi create device` (new code), `koi get devices`, "
+                   "`koi delete device ID|--all`")
     s.description = ("Start the dashboard. --lan also serves it on this machine's private network "
                      "(plain HTTP, device pairing needed) and prints a pairing code; --no-lan turns that off.")
     s.add_argument("--lan", action="store_true", help="also serve on the local network (sets dashboard_lan on) and pair a phone")
@@ -198,11 +122,6 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=daemon.cmd_dash)
-    ds = s.add_subparsers(dest="dash_cmd", metavar="{pair,revoke}")
-    ds.add_parser("pair", help="print a one-time pairing code and the pairing URL")
-    r = ds.add_parser("revoke", help="sign a paired device out")
-    r.add_argument("id", nargs="?", help="device ID from `koi get devices`")
-    r.add_argument("--all", action="store_true", help="revoke every device")
 
     # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(
@@ -210,14 +129,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "sets up the rest with you in a chat. When kAI cannot start (no Docker), or the project uses another tool than "
         "claude and no Claude credential is set, koi asks a few questions instead. With --yes, --no-input or without a "
         "terminal: no questions and no AI.")))
-
-    s = add("release", "release the work branch: version bump, changelog, tag, push")
-    s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
-                     "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), "
-                     "roll the changelog, commit `Release vX.Y.Z`, "
-                     "verify, fast-forward the release branch, tag and push. Never forces.")
-    s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
-    s.set_defaults(fn=reports.cmd_release)
 
     _args_doctor(add("doctor", "check the project's setup and say what to fix"))
 
@@ -228,19 +139,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=maintenance.cmd_update)
 
-    s = add("system", "machine-level commands: service, image, tool, brain, ci-check, uninstall")
-    sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
-    _args_service(sys_sub.add_parser("service", help="start koi at login (Linux systemd user service)",
-                                     description=_SERVICE_DESC))
-    _args_image(sys_sub.add_parser("image", help="build the agent image", description="Build the agent image."))
-    _args_system_tool(sys_sub.add_parser("tool", help="the AI tool of new projects and its login step", description=_TOOL_DESC))
-    _args_brain(sys_sub.add_parser("brain", help="brain upkeep without AI: `koi system brain maintain`",
-                                   description=_BRAIN_DESC))
-    _args_ci_check(sys_sub.add_parser("ci-check", help="replay the repo's CI locally", description=_CI_DESC))
-    _args_uninstall(sys_sub.add_parser("uninstall", help="remove koi: containers, images, service, the tool; ~/.koi on request",
-                                       description=_UNINSTALL_DESC))
-    for name, parser in sys_sub.choices.items():
-        cli._SUBS[name] = parser
+    _args_uninstall(add("uninstall", "remove koi: containers, images, service, the tool; ~/.koi on request",
+                         description=_UNINSTALL_DESC))
 
     # internal: used by the supervisor before it restarts on new code
     add("smoke", description="Read-only: print JSON saying whether every project loads with this "

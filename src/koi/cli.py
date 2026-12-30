@@ -48,17 +48,10 @@ def _pid_alive() -> int | None:
 
 # ---------------------------------------------------------------- commands
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
-    """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS.
+    """Shared by `koi init` and `koi create project --repo`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
     from koi import first_tool, projects, wizard
 
-    if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
-        # Without a terminal (or with --yes) the current directory is used, as before.
-        here = Path.cwd()
-        repo_arg = prompt.ask("Path of the git repository", str(here) if (here / ".git").exists() else "")
-        if not repo_arg:
-            print("koi: no path given", file=sys.stderr)
-            return None
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
     interactive = prompt.interactive(args) and not args.yes and not kai
@@ -161,31 +154,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
-    "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
-    "job": {"action": {"run": "run one now, ignoring its schedule: koi job run NAME"}},
-    "service": {"action": {
-        "install": "start koi at login (systemd user unit) and start it now",
-        "uninstall": "stop and remove the login service",
-        "status": "show whether the service is installed and running",
-    }},
-    "project": {"action": {
-        "new": 'create a project from an idea: `koi project new NAME --idea "..."`',
-        "add": "add an existing git repository: `koi project add PATH`",
-    }},
-    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
-    "mcp": {"action": {
-        "add": "define a server: koi mcp add NAME --command CMD [--arg A] | --url URL [--secret-env VAR]",
-        "edit": "change a server defined at this level: koi mcp edit NAME --url URL ...",
-        "remove": "delete a server (refused while a stage uses it)",
-        "enable": "let stages use the server again",
-        "disable": "keep the definition but leave the server out of every run",
-        "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
-        "test": "probe a server (or every enabled one) without any AI call and record the result",
-    }},
-    "skill": {"action": {
-        "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
-        "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
-    }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
         "week": "the last 7 days",
@@ -194,14 +162,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
-# Short verbs share the explanations of the long ones.
-_LONG_VERB = {"rm": "remove"}
-
-
 def choice_help(cmd: str, dest: str, choice: str) -> str:
     """One line about a choice of `koi CMD`'s argument DEST ('' when there is none)."""
-    explained = CHOICE_HELP.get(cmd, {}).get(dest, {})
-    return explained.get(choice) or explained.get(_LONG_VERB.get(choice, ""), "")
+    return CHOICE_HELP.get(cmd, {}).get(dest, {}).get(choice, "")
 
 
 class _KoiParser(argparse.ArgumentParser):
@@ -229,14 +192,6 @@ class _KoiParser(argparse.ArgumentParser):
             from koi.commands.cli_help import commands_hint
 
             return commands_hint()
-        subs = next((a for a in self._actions if isinstance(a, argparse._SubParsersAction)), None)
-        if subs is not None:  # a group such as `koi system`: list its commands
-            helps = {a.dest: a.help or "" for a in subs._choices_actions}
-            width = max((len(name) for name in helps), default=0)
-            lines = ["commands:"]
-            lines += [f"  {name:<{width}}  {helps[name]}".rstrip() for name in subs.choices if name in helps]
-            lines.append(f"run `{self.prog} <command> -h` for details")
-            return "\n".join(lines) + "\n"
         cmd = self.prog.split()[-1]
         lines = []
         for a in self._actions:
@@ -268,8 +223,8 @@ def main(argv: list[str] | None = None) -> int:
     if why:
         print(f"koi: {why}", file=sys.stderr)
         return 1
-    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports
-    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check"):
+    # these commands leave ~/.koi as it is: `smoke` is read-only, `doctor` only reports, `run ci-check` is a merge check
+    if not in_kai and args.cmd not in ("down", "doctor", "smoke") and getattr(args, "thing", None) != "ci-check":
         home_layout.write_readme()
         removed_settings.clean_files(events=args.cmd == "up")
     try:

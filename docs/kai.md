@@ -67,7 +67,7 @@ what it does, why it fits and which role gets it. "None needed" is a normal answ
 
 - **Public skills** are looked up at that moment: address, licence, scripts and the date of the last commit.
 - **Your own Claude skills and plugins**: kAI asks first, and it never sees `~/.claude`, because settings and keys are in the same
-  folder. It gives you a command that lists only the file names, and then the `koi skill add PATH` line for one that fits. After that it
+  folder. It gives you a command that lists only the file names, and then the `koi create skill PATH` line for one that fits. After that it
   tells you what the skill says before a role gets it.
 
 ### A new project from the dashboard
@@ -120,19 +120,19 @@ When tickets are in a step that goes away, kAI asks where to put them. By hand: 
 
 ## koi commands inside the container
 
-kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there.
+kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there; for the verbs the table in `src/koi/things/` says it per thing.
 
 | Works | Refused: "run this on your computer: koi ..." |
 |---|---|
-| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
-| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `project new`, `project add`, `job run` |
-| `skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `skill add` of a folder kAI cannot see |
-| `mcp`, without the health check after `add` and `edit` | `mcp test` |
+| `status`, `get`, `describe`, `run digest`, `logs` | `up`, `down`, `chat`, `dash`, `init`, `update`, `uninstall` |
+| `idea`, `create`, `set`, `delete`, `retry`, `pause`, `resume`, `approve`, `answer` (each asks you first) | `create project`, `create release`, `create device`, `delete device`, `run job` |
+| `create skill`, `delete skill` | `edit`, which needs an editor (koi names the `set` command that does the same); `create skill` of a folder kAI cannot see |
+| `create mcp`, `set mcp`, `delete mcp`, without the health check afterwards | `run mcp`, `run image`, `run brain`, `run ci-check`, and everything about `tool` (there: `koi set config new_project_tool NAME`) and `service` |
 | `doctor`, for what can be checked there | setting a secret |
 
 - **Running or stopped** comes from the age of `state/state.json` (at most 60 seconds), because the container
   cannot see the host's processes. During a very long step of koi it can say "stopped" for a moment.
-- **Secrets** are shown as `hidden from kAI`, never as missing. `koi mcp add` saves the server without its
+- **Secrets** are shown as `hidden from kAI`, never as missing. `koi create mcp` saves the server without its
   secret value and names the file to put it in.
 - **`koi doctor`** says what it did not check (Docker, images, MCP servers, secrets) and does not change the
   health alerts of `koi status`.
@@ -170,7 +170,7 @@ only for running Claude. Agents never get it. Unlike agents, kAI also sends Anth
 statistics and error reports; set `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` to `1` under `env` in
 `~/.koi/kai/.claude/settings.json` to stop that (some features then stay off).
 
-`koi system uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
+`koi uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
 the dashboard container for kAI's terminal; no network port is opened.
 
 ## Terminal server

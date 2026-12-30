@@ -300,7 +300,7 @@ class AutoReleaseMixin:
             job["lock"].release()
 
     def release_text(self, version: str | None = None, by: str = "manual") -> str:
-        """For `koi release`: release and say what happened, never raises."""
+        """For `koi create release`: release and say what happened, never raises."""
         from koi.release import ReleaseBusy, ReleaseError
 
         try:

@@ -48,7 +48,7 @@ DOCKER=0
 if have docker && docker info >/dev/null 2>&1 </dev/null; then
   DOCKER=1
 else
-  warn "docker is not available: skipping the agent image (run '${KOI_TOOLS:+KOI_TOOLS=$KOI_TOOLS }koi system image build' once Docker works)."
+  warn "docker is not available: skipping the agent image (run '${KOI_TOOLS:+KOI_TOOLS=$KOI_TOOLS }koi run image' once Docker works)."
 fi
 
 case "$KOI_INSTALLER" in
@@ -93,7 +93,7 @@ else
   die "koi was installed but the koi command was not found. Add $BIN_DIR to PATH and run: koi doctor"
 fi
 
-# ---- record how koi was installed (read by `koi update` and `koi system uninstall`)
+# ---- record how koi was installed (read by `koi update` and `koi uninstall`)
 printf '{"method": "%s", "source": "%s", "version": "%s", "bin": "%s", "installed": "%s"}\n' \
   "$KOI_INSTALLER" "$KOI_REPO" "$REF" "$KOI_BIN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$KOI_HOME/state/install.json"
 
@@ -111,23 +111,34 @@ esac
 # With `curl | sh` stdin is this script, so the question reads the terminal; /dev/tty can exist and still not open.
 ANSWERS=/dev/null
 if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then ANSWERS=/dev/tty; fi
-if ! "$KOI_BIN" system tool ${KOI_TOOLS:+"$KOI_TOOLS"} <"$ANSWERS"; then
-  warn "no AI tool was chosen (unknown name, see above, or this koi is too old for it); run '$KOI system tool' later."
+# KOI_VERSION can name a release from before this script: it would take the commands below for unknown words.
+OLDER=0
+"$KOI_BIN" get tool -h </dev/null >/dev/null 2>&1 || OLDER=1
+if [ "$OLDER" = 1 ]; then
+  warn "koi $REF is older than this installer and does not know its commands: skipping the AI tool and the agent image. Install the newest koi (without KOI_VERSION), or use the install.sh of $REF."
+elif ! "$KOI_BIN" set tool ${KOI_TOOLS:+"$KOI_TOOLS"} <"$ANSWERS"; then
+  warn "no AI tool was chosen (see above); run '$KOI set tool' later."
   KOI_TOOLS=""
 fi
 
 # ---- first checks
-if [ "$DOCKER" = 1 ]; then
-  "$KOI_BIN" system image build </dev/null || warn "the agent image build failed; run '$KOI system image build' later."
+if [ "$DOCKER" = 1 ] && [ "$OLDER" = 0 ]; then
+  "$KOI_BIN" run image </dev/null || warn "the agent image build failed; run '$KOI run image' later."
 fi
 "$KOI_BIN" doctor </dev/null || true
+
+if [ "$OLDER" = 1 ]; then
+  say ""
+  say "koi $REF is installed. '$KOI -h' lists its commands. Your data lives in $KOI_HOME."
+  exit 0
+fi
 
 cat <<EOT
 
 koi $REF is installed. Next:
-  $KOI system tool                                          # your AI tool and how to log in to it
-  $KOI project new my-app --idea "what you want built"     # or: $KOI project add ~/Code/your-repo
-  $KOI up -d                                                # starts the team and the dashboard
-  open http://localhost:7777                                # the dashboard
-Update later with '$KOI update'; remove with '$KOI system uninstall'. Your data lives in $KOI_HOME.
+  $KOI get tool                                               # your AI tool and how to log in to it
+  $KOI create project my-app --idea "what you want built"    # or: $KOI create project --repo ~/Code/your-repo
+  $KOI up -d                                                  # starts the team and the dashboard
+  open http://localhost:7777                                  # the dashboard
+Update later with '$KOI update'; remove with '$KOI uninstall'. Your data lives in $KOI_HOME.
 EOT

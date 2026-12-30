@@ -11,7 +11,7 @@ from koi.commands import daemon
 LINE_GUIDE = 400
 COMMANDS = Path(cli.__file__).parent / "commands"
 MODULES = ["daemon", "tickets", "maintenance", "config_cmd", "parser", "cli_help", "argsets"]
-TABLE_MODULES = ["get_cmd", "reports", "job_cmd", "todo_cmd", "answer_cmd", "drop_cmd", "ticket_set", "role_cmd", "rule_cmd", "workflow_cmd", "config_get", "project_get", "device_cmd"]  # the verb table finds their handlers, except `cmd_*`
+TABLE_MODULES = ["get_cmd", "reports", "job_cmd", "todo_cmd", "answer_cmd", "drop_cmd", "ticket_set", "role_cmd", "rule_cmd", "workflow_cmd", "config_get", "project_get", "device_cmd", "first_tool_cmd"]  # the verb table finds their handlers, except `cmd_*`
 
 
 @pytest.mark.parametrize("mod", [*MODULES, *TABLE_MODULES])

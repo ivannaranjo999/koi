@@ -1,4 +1,4 @@
-"""Routines, deploys and data fetches: `koi get jobs`, `koi describe job NAME` and `koi job run NAME`."""
+"""Routines, deploys and data fetches: `koi get jobs`, `koi describe job NAME` and `koi run job NAME`."""
 from __future__ import annotations
 
 import sys
@@ -16,16 +16,12 @@ def _jobs_engine(cfg):
     return Engine(cfg, store=store, notifier=Notifier(store, echo=False))
 
 
-def cmd_jobs(args) -> int:
-    """`koi job run NAME`; without a verb: what `koi job` can do."""
+def run_job(args) -> int:
     from koi import deploy_jobs, routines
 
-    if args.action is None:
-        print("The jobs and when they run: koi get jobs\n" + cli._SUBS["job"]._what_to_do(), end="")
-        return 0
     e = _jobs_engine(cli._cfg(args))
     if not args.name:
-        print("koi job run: which job? (see `koi get jobs`)", file=sys.stderr)
+        print("koi run job: which job? (see `koi get jobs`)", file=sys.stderr)
         return 2
     try:
         env = e.cfg.deploy.get(args.name.removeprefix(deploy_jobs.PREFIX)) if deploy_jobs.is_deploy(args.name) else None
@@ -38,10 +34,10 @@ def cmd_jobs(args) -> int:
         if res.startswith(f"{args.name}: failed"):
             return 1
     except ValueError as ex:
-        print(f"koi job run: {ex}", file=sys.stderr)
+        print(f"koi run job: {ex}", file=sys.stderr)
         return 1
     except Exception as ex:  # a failing job
-        print(f"koi job run: {args.name} failed: {ex}", file=sys.stderr)
+        print(f"koi run job: {args.name} failed: {ex}", file=sys.stderr)
         return 1
     return 0
 

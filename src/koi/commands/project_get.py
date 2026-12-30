@@ -39,7 +39,7 @@ def get_projects(args) -> int:
         output.show(args.output, rows[0] if only else rows, ident=lambda r: r["name"])
         return 0
     if not rows:
-        return textfmt.empty("No projects yet: koi project new NAME --idea \"...\", or koi init in a repo.")
+        return textfmt.empty("No projects yet: koi create project NAME --idea \"...\", or koi init in a repo.")
     print(textfmt.table(["NAME", "STATE", "BILLING", "MERGES", "REPO"],
                         [(r["name"], r["state"], r["billing"] or "-", r["merges"] or "-",
                           r["repo"] or textfmt.plain(r["error"])) for r in rows]))

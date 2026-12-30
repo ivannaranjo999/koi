@@ -55,6 +55,11 @@ def _describe_job(s: argparse.ArgumentParser) -> None:
     output.add_option(s, DATA)
 
 
+def _run_job(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", nargs="?", metavar="NAME", help="a name from koi get jobs")
+    s.add_argument("-y", "--yes", action="store_true", help="deploy to a release environment without asking")
+
+
 def _get_todo(s: argparse.ArgumentParser) -> None:
     s.add_argument("-v", "--verbose", action="store_true", help="why and how for each item")
     output.add_option(s)
@@ -64,6 +69,10 @@ def _todo_item(s: argparse.ArgumentParser) -> None:
     s.add_argument("id", metavar="TICKET", help="ticket id, or DATA, DEPLOY, RULES, TESTS or TOOLS")
     s.add_argument("action_id", nargs="?", metavar="ITEM",
                    help="item id such as A1, a gate G1, a deploy environment or a rule name")
+
+
+def _create_release(s: argparse.ArgumentParser) -> None:
+    s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
 
 
 THINGS = (
@@ -106,11 +115,17 @@ THINGS = (
         "run": Entry("Print the digest and start the next one from now.", "koi.commands.reports:run_digest",
                      examples=("koi run digest",)),
     }),
-    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), verbs={
+    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), cannot={
+        "delete": "a release cannot be deleted: its tag and its commit are public; fix what is wrong and run koi create release"}, verbs={
         "get": Entry("What waits for a release, the last release and the latest decisions.", "koi.commands.reports:get_release",
                      args=_get_release, examples=("koi get release", "koi get release -n 1 -o yaml")),
         "describe": Entry("The release decisions with their exact input.", "koi.commands.reports:describe_release",
                           args=_describe_release, examples=("koi describe release -n 3",)),
+        "create": Entry("Release the work branch now: merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
+                        "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), roll the "
+                        "changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.",
+                        "koi.commands.reports:create_release", args=_create_release, in_kai=False,
+                        examples=("koi create release", "koi create release --version 1.4.0")),
     }),
     Thing("job", "jobs", "Routines (housekeeping, architecture review), deploys and data fetches", verbs={
         "get": Entry("Every job with its state, last and next run. Deploys are named deploy-ENV, fetches of data.remote "
@@ -119,5 +134,9 @@ THINGS = (
         "describe": Entry("One job: what it does, its schedule, its last result and its history.",
                           "koi.commands.job_cmd:describe_job", args=_describe_job,
                           examples=("koi describe job selfcheck", "koi describe job selfcheck -o json")),
+        "run": Entry("Run one now, ignoring its schedule. A deploy (deploy-ENV) or a fetch (data-NAME) is queued for the running "
+                     "koi. Only architecture_review leads to an AI run: it files its ticket now.",
+                     "koi.commands.job_cmd:run_job", args=_run_job, in_kai=False, instead="koi get jobs shows the last results",
+                     examples=("koi run job selfcheck", "koi run job deploy-prod -y", "koi run job data-stats -p demo")),
     }),
 )

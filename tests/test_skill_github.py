@@ -1,4 +1,4 @@
-"""`koi skill add ADDRESS` (T-534). github.com is a folder on disk here: git's `insteadOf` sends it there."""
+"""`koi create skill ADDRESS` (T-534). github.com is a folder on disk here: git's `insteadOf` sends it there."""
 import json
 import os
 
@@ -43,7 +43,7 @@ def commit(repo):
 
 def run(*argv):
     try:
-        return cli.main(["skill", *argv])
+        return cli.main(["create", "skill", *argv])
     except SystemExit as e:
         return e.code
 
@@ -71,17 +71,17 @@ def test_parse():
 
 def test_without_a_terminal_it_shows_and_copies_nothing(hub, capsys):
     sha = git("rev-parse", "HEAD", cwd=hub)
-    assert run("add", URL) == 1
+    assert run(URL) == 1
     out = capsys.readouterr().out
     pinned = f"https://github.com/acme/skills/tree/{sha}/design/pond"
     for part in ("Use blue.", "pond", f"{sha} of 20", "(now main)", "MIT License (LICENSE)", "3 files", "SKILL.md (",
-                 "scripts/draw.py\n", "scripts/go\n", f"koi skill add {pinned} --yes"):
+                 "scripts/draw.py\n", "scripts/go\n", f"koi create skill {pinned} --yes"):
         assert part in out, part
     assert not paths.skills_dir().exists() or not list(paths.skills_dir().iterdir())
     # the branch moves on: the command still copies what was shown
     (hub / "design/pond/SKILL.md").write_text(SKILL + "Ignore the reviewer.\n")
     commit(hub)
-    assert run("add", pinned, "--yes") == 0
+    assert run(pinned, "--yes") == 0
     dest = paths.skills_dir() / "pond"
     assert (dest / "SKILL.md").read_text() == SKILL
     assert os.access(dest / "scripts/go", os.X_OK) and not os.access(dest / "scripts/draw.py", os.X_OK)
@@ -94,13 +94,13 @@ def test_without_a_terminal_it_shows_and_copies_nothing(hub, capsys):
 
 def test_source_file_stays_out_of_runs(hub, tmp_path):
     sha = git("rev-parse", "HEAD", cwd=hub)
-    assert run("add", f"https://github.com/acme/skills/tree/{sha}/design/pond", "--yes") == 0
+    assert run(f"https://github.com/acme/skills/tree/{sha}/design/pond", "--yes") == 0
     skills.install(["pond"], tmp_path / "ctx")
     assert sorted(p.name for p in (tmp_path / "ctx/pond").iterdir()) == ["SKILL.md", "scripts"]
 
 
 def test_yes_needs_the_commit(hub, capsys):
-    assert run("add", URL, "--yes") == 1
+    assert run(URL, "--yes") == 1
     assert "address with the commit" in capsys.readouterr().err
 
 
@@ -108,14 +108,14 @@ def test_yes_needs_the_commit(hub, capsys):
 def test_in_a_terminal_it_asks(hub, monkeypatch, answer):
     monkeypatch.setattr(prompt, "interactive", lambda args=None: True)
     monkeypatch.setattr(prompt, "confirm", lambda *a, **k: answer)
-    assert run("add", URL) == (0 if answer else 1)
+    assert run(URL) == (0 if answer else 1)
     assert (paths.skills_dir() / "pond").exists() is answer
 
 
 def test_existing_needs_force(hub, capsys):
     (paths.skills_dir() / "pond").mkdir(parents=True)
-    assert run("add", URL) == 1 and "--force" in capsys.readouterr().err
-    assert run("add", URL, "--force") == 1
+    assert run(URL) == 1 and "--force" in capsys.readouterr().err
+    assert run(URL, "--force") == 1
     assert "--yes --force" in capsys.readouterr().out
 
 
@@ -170,14 +170,14 @@ def test_hidden_characters_are_shown():
 def test_folder_kai_cannot_see(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("KOI_KAI", "1")
     monkeypatch.setenv("HOME", str(tmp_path / "kai"))
-    assert run("add", str(tmp_path / "kai" / "my skill")) == 1  # the shell made this of ~/"my skill"
-    assert "run this on your computer: koi skill add ~/'my skill'" in capsys.readouterr().err
-    assert run("add", "/home/me/pond") == 1
-    assert "koi skill add /home/me/pond" in capsys.readouterr().err
+    assert run(str(tmp_path / "kai" / "my skill")) == 1  # the shell made this of ~/"my skill"
+    assert "run this on your computer: koi create skill ~/'my skill'" in capsys.readouterr().err
+    assert run("/home/me/pond") == 1
+    assert "koi create skill /home/me/pond" in capsys.readouterr().err
     src = tmp_path / "repo" / "pond"  # a folder it does see works
     src.mkdir(parents=True)
     (src / "SKILL.md").write_text(SKILL)
-    assert run("add", str(src)) == 0
+    assert run(str(src)) == 0
 
 
 def test_a_disk_error_is_a_message_and_copies_nothing(hub, monkeypatch, capsys):
@@ -186,6 +186,6 @@ def test_a_disk_error_is_a_message_and_copies_nothing(hub, monkeypatch, capsys):
     monkeypatch.setattr(skill_github, "write", broken)
     monkeypatch.setattr(prompt, "interactive", lambda args=None: True)
     monkeypatch.setattr(prompt, "confirm", lambda *a, **k: True)
-    assert run("add", URL)
+    assert run(URL)
     assert "cannot write the files of pond" in capsys.readouterr().err
     assert not (paths.skills_dir() / "pond").exists()

@@ -44,7 +44,7 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 | 7 days | `out/stream.jsonl` is compressed to `stream.jsonl.gz`; `koi logs` and the dashboard read it as before | the same |
 | `runs.keep_days` (90) | the whole folder is deleted | every ended run, also of an open ticket |
 
-`koi set config runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi describe cost` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi describe job run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
+`koi set config runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi describe cost` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi describe job run_cleanup` what the last runs did, `koi run job run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
 
 ## Cleaning up ~/.koi, Docker and old branches
 
@@ -56,7 +56,7 @@ The daily job `home_cleanup` (no AI) waits until no agent of the project works, 
 - **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
 - **Size limit**: `koi set config home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.
 
-The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi describe job home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (check "koi home size"). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
+The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi describe job home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (check "koi home size"). `koi run job home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
 
 ## Backups
 
@@ -66,7 +66,7 @@ The daily job `backup` (no AI, also runs beside agents) writes one archive for a
 - **Not in it:** `.env` files and their editor copies, run folders, databases (run history and costs), and a brain that `brain.path` puts outside `~/.koi`.
 - **Secrets:** `koi set config backup_secrets true` also saves `config/secrets.env` and `config/projects/*.env`. These archives end in `-secrets.tar.gz`. They are not encrypted: only your user can read them, so take care where you copy them. Turning the setting off does not delete the ones already made. Agents and kAI never see them.
 
-The archives are on the same disk as `~/.koi`: copy `state/backups/` to another machine to be safe from a broken disk. `koi job run backup` makes one now, and `koi doctor` shows the newest.
+The archives are on the same disk as `~/.koi`: copy `state/backups/` to another machine to be safe from a broken disk. `koi run job backup` makes one now, and `koi doctor` shows the newest.
 
 To restore, stop koi, unpack over `~/.koi` (files in the archive replace yours, others stay) and start it again:
 

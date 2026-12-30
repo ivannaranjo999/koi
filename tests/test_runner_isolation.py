@@ -1,8 +1,11 @@
 import json
+import os
 import re
 import shlex
 import subprocess
 from pathlib import Path
+
+import pytest
 
 import koi
 from koi.config import RunnerConfig
@@ -93,8 +96,13 @@ def _docker_verify_argv(tmp_path, monkeypatch, command):
     return next(c for c in calls if c[1] == "run")  # after the lookup of leftovers
 
 
-def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch):
-    args = _docker_verify_argv(tmp_path, monkeypatch, "koi system ci-check --ref HEAD")
+# `commands.verify` of a project: the command of today, and the one koi told people to set up to v0.14.20.
+CI_CHECKS = ("koi run ci-check", "koi system ci-check")
+
+
+@pytest.mark.parametrize("command", CI_CHECKS)
+def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch, command):
+    args = _docker_verify_argv(tmp_path, monkeypatch, f"{command} --ref HEAD")
     pkg = Path(koi.__file__).resolve().parent
     assert f"{pkg}:/opt/koi-src/koi:ro" in args
     assert "PYTHONPATH=/opt/koi-src" in args
@@ -107,17 +115,25 @@ def test_docker_other_commands_unchanged(tmp_path, monkeypatch):
     args = _docker_verify_argv(tmp_path, monkeypatch, "make test")
     assert args[-3:] == ["bash", "-lc", "make test"]
     assert not any("koi-src" in a for a in args)
-    for other in ("koi system ci-checker", "koi ci-check", "koi system image build", "echo koi system ci-check"):
+    for other in ("koi run ci-checker", "koi ci-check", "koi run image", "echo koi run ci-check", "koi run job ci-check", "koi -h ci-check"):
         assert docker_mod._container_command(other) == (other, [])
-    assert docker_mod._container_command("koi system ci-check")[0] == "python3 -m koi.ci_parity"
-    assert docker_mod._container_command("  koi  system ci-check --cpus 2 ")[0] == "python3 -m koi.ci_parity --cpus 2"
+    assert docker_mod._container_command("koi run ci-check")[0] == "python3 -m koi.ci_parity"
+    assert docker_mod._container_command("  koi  run ci-check --cpus 2 ")[0] == "python3 -m koi.ci_parity --cpus 2"
 
 
-def test_local_ci_check_falls_back_to_module(monkeypatch):
+@pytest.mark.parametrize("command", CI_CHECKS)
+def test_local_ci_check_always_runs_this_koi(monkeypatch, tmp_path, command):
+    """Also with a `koi` on PATH, which may be another version and not know the command of the project."""
     import sys
 
-    monkeypatch.setattr(local_mod.shutil, "which", lambda n: None)
-    assert local_mod._local_command("koi system ci-check --ref X") == f"{shlex.quote(sys.executable)} -m koi.ci_parity --ref X"
+    shim = tmp_path / "koi"
+    shim.write_text("#!/bin/sh\nexit 9\n")
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    assert local_mod._local_command(f"{command} --ref X") == f"{shlex.quote(sys.executable)} -P -m koi.ci_parity --ref X"
     assert local_mod._local_command("make test") == "make test"
-    monkeypatch.setattr(local_mod.shutil, "which", lambda n: "/usr/bin/koi")
-    assert local_mod._local_command("koi system ci-check") == "koi system ci-check"
+    (tmp_path / "json.py").write_text("raise SystemExit('a file of the repository was imported')\n")
+    # Absolute: the check starts in tmp_path, where the `PYTHONPATH=src` of a test run finds no koi.
+    monkeypatch.setenv("PYTHONPATH", str(Path(koi.__file__).resolve().parent.parent))
+    code, out = local_mod.LocalRunner().run_command(tmp_path, f"{command} -h", 60, name="x")
+    assert code == 0 and "usage: koi run ci-check" in out

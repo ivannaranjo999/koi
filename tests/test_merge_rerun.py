@@ -68,7 +68,7 @@ def test_a_repeated_suite_runs_in_its_parallel_form():
 
 
 def test_another_engine_does_not_delete_a_running_merge(cfg):
-    """`koi release` and the dashboard build an Engine while the koi process tests a merge."""
+    """`koi create release` and the dashboard build an Engine while the koi process tests a merge."""
     ws = cfg.runs_dir / "merge-T-009"
     ws.mkdir(parents=True)
     e = make_engine(cfg, lambda role, spec: None)

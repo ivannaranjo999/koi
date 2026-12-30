@@ -28,7 +28,7 @@ billing:
 
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
-  image: koi-agent:latest    # build with: koi system image build
+  image: koi-agent:latest    # build with: koi run image
   tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
   package_cache_gb: 5        # pip and npm downloads shared by the runs of this project (0 = off)
   cpus: "2"
@@ -50,7 +50,7 @@ git:
   remote: origin
   work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
-  release: auto              # auto | manual: koi decides after each merge whether to release (koi release = by hand)
+  release: auto              # auto | manual: koi decides after each merge whether to release (koi create release = by hand)
   release_every: 5           # merged tickets that justify a release on their own (0 = off)
   release_idle_blocked_hours: 24  # no open tickets, only ones waiting for you older than this: release (0 = off)
   release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)

@@ -25,7 +25,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `ops_status.py`, `ops_brain.py`, `ops_cost.py` | behind `ops.py`, which keeps the actions: texts about tickets; the brain steps when a ticket ends; the cost and usage texts |
 | `gitcore.py`, `gitworkspace.py`, `gitremote.py`, `gitmerge.py` | behind `gitops.py`, which keeps the history questions and `delete_branch`: run git, refs and trees; the scratch repo of a run; fetch, push and pull requests; merges |
 | `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role and those no run opens |
-| `skills_add.py`, `skill_github.py`, `skill_users.py`, `skill_runs.py`, `store_skills.py` | behind `skills_cli.py` (`koi skill`): `add`; a skill folder on GitHub, fetched with git and never run; who gets each skill, by the engine's own `role_for` and `run_stage`; what a run got and opened, and its table |
+| `skills_add.py`, `skill_github.py`, `skill_users.py`, `skill_runs.py`, `store_skills.py` | behind `skills_cli.py`: `koi create skill`; a skill folder on GitHub, fetched with git and never run; who gets each skill, by the engine's own `role_for` and `run_stage`; what a run got and opened, and its table |
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
 | `ui_work.py` | which tickets are design work (`is_design`, for `when: design` gates) or change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
 | `fixed_values.py` | values koi decides itself that were settings once, with the reason; read as `fixed_values.NAME` when used |
@@ -96,7 +96,8 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi get todo` |
 | `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |
 | `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
-| `mcp_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `import` (calls the shared helpers as `mcp_cli._x`) |
+| `mcp_cli.py`, `mcp_edit.py`, `mcp_import_cli.py` | `koi create\|set\|delete mcp` and the shared helpers; `koi edit mcp` (hides secrets in the editor and puts them back); `koi create mcp --import` |
+| `commands/project_create.py`, `commands/device_cmd.py` | `koi create project` (a new idea, or `--repo`); paired phones: list, pairing code (also for `koi dash --lan`), sign out |
 | `commands/stage_set.py` | `koi set workflow --stage ID tool=NAME mcp=A,B`: one stage, with the person's yes for servers that write outside the repository |
 | `commands/pairs.py`, `commands/editor.py` | what `koi set` and `koi edit` share: KEY=VALUE words; a private copy in the editor, saved only when valid |
 

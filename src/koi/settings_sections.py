@@ -11,8 +11,8 @@ from koi import (
 _GLOBAL = {
     "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
                          {"min": 1, "nullable": True}),
-    "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
-    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they "
+    "projects_root": ("path", "general", "where `koi create project` creates repositories", {}),
+    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi create project` and the dashboard's forms propose, and take when they "
                          "do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool`",
                          {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
@@ -54,7 +54,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "runner": (config_mod.RunnerConfig, {
         "kind": ("enum", "runner", "docker (isolated, recommended) or local (runs on this machine)",
                  {"choices": ("docker", "local")}),
-        "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
+        "image": ("str", "runner", "agent image (build with `koi run image`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
         "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex, copilot, gemini) into the image, "
@@ -98,7 +98,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "work_branch": ("str", "git", "agents branch from here and auto-merge lands here (null: release_branch)",
                         {"nullable": True}),
         "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
-        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
+        "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi create release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
         "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "

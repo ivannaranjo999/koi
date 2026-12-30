@@ -129,8 +129,8 @@ class GlobalConfig:
 
     max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
     defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
-    projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
-    new_project_tool: str = ""  # AI tool `koi init` and `koi project new|add` propose; "" = what this machine has
+    projects_root: str = "~/Code/koi-projects"  # where `koi create project` creates repositories
+    new_project_tool: str = ""  # AI tool `koi init` and `koi create project` propose; "" = what this machine has
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
     dashboard_image: str = "koi-dash:latest"

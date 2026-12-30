@@ -29,7 +29,7 @@ VERBS = {
 }
 READ_VERBS = ("get", "describe")
 LIST_VERB = "get"  # `koi get tickets`, but `koi describe ticket T-3`
-GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup")  # modules with a tuple THINGS
+GROUPS = ("koi.things.work", "koi.things.reports", "koi.things.setup", "koi.things.machine")  # modules with a tuple THINGS
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,7 @@ class Thing:
     help: str  # one line
     verbs: dict[str, Entry] = field(default_factory=dict)
     short: tuple[str, ...] = ()
+    cannot: dict[str, str] = field(default_factory=dict)  # verb people try -> one line that says why not and what helps
 
     @property
     def words(self) -> tuple[str, ...]:
