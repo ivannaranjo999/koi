@@ -97,6 +97,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `mcp_cli.py`, `mcp_edit.py`, `mcp_import_cli.py` | `koi create\|set\|delete mcp` and the shared helpers; `koi edit mcp` (hides secrets in the editor and puts them back); `koi create mcp --import` |
 | `commands/project_create.py`, `commands/device_cmd.py` | `koi create project` (a new idea, or `--repo`); paired phones: list, pairing code (also for `koi dash --lan`), sign out |
 | `commands/stage_set.py` | `koi set workflow --stage ID tool=NAME mcp=A,B`: one stage, with the person's yes for servers that write outside the repository |
+| `things/`, `commands/cli_help.py` | the table of things and verbs: the parser and its help (`parse.py`), the table of [cli.md](cli.md) and the lists in kAI's brief (`markdown.py`); `koi -h` on one screen |
 | `commands/pairs.py`, `commands/editor.py` | what `koi set` and `koi edit` share: KEY=VALUE words; a private copy in the editor, saved only when valid |
 
 ## Times in sentences
