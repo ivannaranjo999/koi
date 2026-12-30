@@ -9,11 +9,16 @@ from engine_helpers import happy_agent, make_engine
 from test_escalation_reason import _review, _run
 
 
-def seed(store, role, size, model, n=8, cost=0.1):
+def seed(store, role, size, model, n=8, cost=0.1, risk="normal"):
     for _ in range(n):
-        rid = store.add_run("T-0", role, model, complexity=size, risk="normal", tool="claude")
+        rid = store.add_run("T-0", role, model, complexity=size, risk=risk, tool="claude")
         store.db.execute("UPDATE runs SET quality=1, cost_usd=?, status='finished' WHERE id=?", (cost, rid))
     store.db.commit()
+
+
+def quality(cfg):
+    cfg.models = _build_models({"quality_bias": "quality"})
+    return cfg
 
 
 def engine(cfg, roll=1.0):
@@ -29,6 +34,61 @@ def test_lifted_cells(bias, medium, large):
     assert not any(quality_bias.lifted(bias, r, "large") for r in ("uiux", "resolver", "architect"))
 
 
+def test_balanced_lifts_a_sensitive_medium_build():
+    assert [(b, r, s) for b in quality_bias.BIASES for r in _default_routing() for s in ("small", "medium", "large")
+            if quality_bias.lifted(b, r, s, "sensitive") != quality_bias.lifted(b, r, s)] == [("balanced", "builder", "medium")]
+
+
+START = {"quality": ("sonnet", "opus", "opus"), "balanced": ("sonnet", "sonnet", "opus"),
+         "cost": ("sonnet", "sonnet", "sonnet")}
+
+
+@pytest.mark.parametrize("bias", quality_bias.BIASES)
+def test_the_model_a_build_starts_on(cfg, bias):
+    """The table of docs/workflow.md; a ticket without a size counts as medium."""
+    cfg.models = _build_models({"quality_bias": bias})
+    e = engine(cfg)
+    small, normal, sensitive = START[bias]
+    for meta, want in (({"complexity": "small"}, small), ({"complexity": "medium"}, normal), ({}, normal),
+                       ({"complexity": "medium", "risk": "sensitive"}, sensitive), ({"risk": "sensitive"}, sensitive)):
+        t = e.board.create("X", **meta)
+        assert e.model_for(t, "builder") == want, meta
+        seed(e.store, "builder", "medium", "haiku", n=1)  # one run decides nothing
+        shown = modelstats.default_model(cfg, "claude", "builder", meta.get("complexity", "medium"), meta.get("risk", "normal"))
+        assert shown == want, meta
+
+
+def test_the_default_is_balanced_and_a_set_value_stays(cfg):
+    assert quality_bias.DEFAULT == ModelsConfig().quality_bias == _build_models({}).quality_bias == "balanced"
+    assert cfg.models.quality_bias == "balanced"
+    m = ModelsConfig()
+    assert (m.sensitive_routing, m.routing) == (_build_models({}).sensitive_routing, _build_models({}).routing)
+    for bias in ("quality", "cost"):
+        assert _build_models({"quality_bias": bias}).quality_bias == bias
+
+
+@pytest.mark.parametrize("roll", [1.0, 0.0])
+def test_learning_never_lowers_a_sensitive_build_under_balanced(cfg, roll):
+    e = engine(cfg, roll)
+    seed(e.store, "builder", "medium", "sonnet", risk="sensitive")
+    t = e.board.create("X", complexity="medium", risk="sensitive")
+    want = ("opus", "default routing: builder medium/sensitive → opus (quality_bias balanced)")
+    assert e.choose_model(t, "builder") == want
+    seed(e.store, "builder", "medium", "opus", cost=9.0, risk="sensitive")
+    assert e.choose_model(t, "builder") == want
+    (pick,) = modelstats.report(e.store, cfg)["picks"]
+    assert (pick["model"], pick["default"], pick["reason"]) == ("opus", "opus", "default routing: quality_bias balanced → opus")
+    assert e.model_for(t, "reviewer") == "sonnet"  # reviews are lifted on large tickets only
+
+
+def test_a_normal_build_under_balanced_moves_up_after_repeated_failures(cfg):
+    e = engine(cfg)
+    seed(e.store, "builder", "medium", "sonnet")
+    t = e.board.create("X", complexity="medium")
+    got = [e.choose_model(e.board.update(t.id, bounces=n), "builder")[0] for n in range(3)]
+    assert got == ["sonnet", "sonnet", "opus"] and cfg.models.escalate_after == 2
+
+
 def test_apply_routing_copies_and_lifts():
     base = _default_routing()
     out = quality_bias.apply_routing(base, "quality")
@@ -39,7 +99,7 @@ def test_apply_routing_copies_and_lifts():
 
 
 def test_config_default_and_validation():
-    assert ModelsConfig().routing == _build_models({}).routing == quality_bias.apply_routing(_default_routing(), "quality")
+    assert ModelsConfig().routing == _build_models({}).routing == quality_bias.apply_routing(_default_routing(), "balanced")
     assert _build_models({"quality_bias": "cost"}).routing == _default_routing()
     for bad in ("best", None, 1, ["cost"]):
         with pytest.raises(ValueError, match="models.quality_bias must be one of cost, balanced, quality"):
@@ -48,8 +108,8 @@ def test_config_default_and_validation():
         _build_models({"cost_routing": {}})
 
 
-def test_default_models_per_role_and_size(cfg):
-    e = engine(cfg)
+def test_quality_models_per_role_and_size(cfg):
+    e = engine(quality(cfg))
     small, medium = (e.board.create(s, complexity=s) for s in ("small", "medium"))
     assert e.choose_model(medium, "reviewer") == \
         ("opus", "default routing: reviewer medium/normal → opus (quality_bias quality)")
@@ -58,18 +118,16 @@ def test_default_models_per_role_and_size(cfg):
     assert e.model_for(medium, "uiux") == "sonnet"
 
 
-def test_balanced_lifts_only_large(cfg):
-    cfg.models = _build_models({"quality_bias": "balanced"})
+def test_balanced_lifts_normal_work_only_when_large(cfg):
     e = engine(cfg)
     assert [e.model_for(e.board.create(s, complexity=s), "reviewer") for s in ("medium", "large")] == ["sonnet", "opus"]
     assert [e.model_for(e.board.create(s, complexity=s), "builder") for s in ("medium", "large")] == ["sonnet", "opus"]
-    assert e.choose_model(e.board.create("s", complexity="medium", risk="sensitive"), "builder")[0] == "sonnet"
 
 
 @pytest.mark.parametrize("roll", [1.0, 0.0])
 @pytest.mark.parametrize("role", ["builder", "reviewer", "reviewer"])
 def test_learning_never_goes_below_a_lifted_tier(cfg, role, roll):
-    e = engine(cfg, roll)
+    e = engine(quality(cfg), roll)
     seed(e.store, role, "medium", "sonnet")
     assert e.model_for(t := e.board.create("X", complexity="medium"), role) == "opus"  # opus unknown yet
     seed(e.store, role, "medium", "opus", cost=2.0)
@@ -81,7 +139,7 @@ def test_learning_never_goes_below_a_lifted_tier(cfg, role, roll):
 
 
 def test_routing_set_by_the_user_wins(cfg):
-    cfg.models = _build_models({"routing": {"reviewer": {"medium": "medium"}}})
+    cfg.models = _build_models({"quality_bias": "quality", "routing": {"reviewer": {"medium": "medium"}}})
     e = engine(cfg)
     t = e.board.create("X", complexity="medium")
     assert e.choose_model(t, "reviewer") == ("sonnet", "default routing: reviewer medium/normal → sonnet")
@@ -96,9 +154,10 @@ def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
     projects.init_project(repo, "demo")
     key = "models.routing.reviewer.medium"
     assert settings.find("models.quality_bias").choices == quality_bias.BIASES
-    assert settings.resolve("demo", key)["value"] == "large" == settings.get("global_default", None, key)["default"]
+    assert settings.resolve("demo", key)["value"] == "medium" == settings.get("global_default", None, key)["default"]
+    assert settings.resolve("demo", key.replace("medium", "large"))["value"] == "large"
     settings.set_value("global_default", None, "models.quality_bias", "cost")
-    assert settings.resolve("demo", key)["value"] == "medium"
+    assert settings.resolve("demo", key.replace("medium", "large"))["value"] == "medium"
     settings.set_value("project", "demo", "models.quality_bias", "quality")
     assert settings.resolve("demo", key)["default"] == "large"
     settings.set_value("project", "demo", key, "medium")
@@ -109,8 +168,8 @@ def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
 
 # ------------------------------------------------ a small share of lifted builds tries the medium tier (T-581)
 def explorer(cfg, roll=0.0, sonnet=0):
-    """An engine that knows opus well for normal medium builds."""
-    e = engine(cfg, roll)
+    """An engine with `quality` that knows opus well for normal medium builds."""
+    e = engine(quality(cfg), roll)
     seed(e.store, "builder", "medium", "opus", cost=2.0)
     if sonnet:
         seed(e.store, "builder", "medium", "sonnet", n=sonnet)
@@ -202,4 +261,5 @@ def test_builder_routing_set_by_the_user_wins_with_every_bias(cfg):
         for tier, model in (("medium", "sonnet"), ("large", "opus")):
             cfg.models = _build_models({"quality_bias": bias, "routing": {"builder": {"medium": tier}}})
             e = engine(cfg)
-            assert e.model_for(e.board.create("X", complexity="medium"), "builder") == model
+            for risk in ("normal", "sensitive"):
+                assert e.model_for(e.board.create("X", complexity="medium", risk=risk), "builder") == model

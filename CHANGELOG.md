@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The default of `models.quality_bias` changed from `quality` to `balanced`**, and `balanced` now builds sensitive medium tickets on the large tier (Opus); normal medium builds and reviews of medium tickets start on the medium tier (Sonnet). Projects that set a value keep it. To get the old default back: `koi set config models.quality_bias quality` ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-648).
 
 ## v0.14.25 (2026-12-30)
 - Fixed: a project with koi installed in a virtualenv inside its own repository no longer counts as koi's own project, so koi's health problems show as alerts there instead of being filed as tickets (T-643).

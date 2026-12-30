@@ -186,13 +186,10 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
     own = getattr(cfg, "local", None) if tool == "local-ai" else None  # its default is a named model
     models = [x or (own.model if own else "") or shown(x, tool) for x in m.names(tool)]
     cx = complexity if complexity in TIERS else m.default_complexity
-    routing = m.routing if bias else m.cost_routing
-    default = TIERS.index(routing.get(role, {}).get(cx, "medium"))
-    if risk == "sensitive":
-        default = max(default, TIERS.index("medium"))
+    default = m.start_tier(role, cx, risk, bias)
     if cfg.roles[role].model != "auto":
         return shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
-    if bias and m.lifted(role, cx):
+    if bias and m.lifted(role, cx, risk):
         return models[default], f"default routing: quality_bias {m.quality_bias} → {models[default]}"
     if not lc.enabled:
         return models[default], f"default routing: learning is off → {models[default]}"
@@ -206,16 +203,13 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
 
 def default_model(cfg, tool: str, role: str, complexity: str, risk: str) -> str:
     """The configured model for this kind of work, before anything learned."""
-    from koi.config_models import TIERS, shown
+    from koi.config_models import shown
 
     m = cfg.models
     if cfg.roles[role].model != "auto":
         return shown(m.fixed(cfg.roles[role].model, tool), tool)
     own = getattr(cfg, "local", None) if tool == "local-ai" else None
-    tier = TIERS.index(m.routing.get(role, {}).get(complexity, "medium"))
-    if risk == "sensitive":
-        tier = max(tier, TIERS.index("medium"))
-    return m.names(tool)[tier] or (own.model if own else "") or shown("", tool)
+    return m.names(tool)[m.start_tier(role, complexity, risk)] or (own.model if own else "") or shown("", tool)
 
 
 def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None,

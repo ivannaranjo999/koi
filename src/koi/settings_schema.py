@@ -41,6 +41,7 @@ GROUPS = {
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi edit config`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+    ("ModelsConfig", "sensitive_routing"): "derived: the routing of sensitive tickets",
     ("ModelsConfig", "cost_routing"): "derived: the routing without models.quality_bias",
     ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
     ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see settings_models.py)",
