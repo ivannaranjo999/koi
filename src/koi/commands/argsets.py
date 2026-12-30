@@ -1,7 +1,6 @@
 """Argument sets of the commands with many flags, one function per command (`parser` calls them)."""
 from __future__ import annotations
 
-
 from koi import executors
 from koi.commands import daemon, maintenance, reports, todo_cmd
 
