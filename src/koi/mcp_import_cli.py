@@ -1,4 +1,4 @@
-"""`koi mcp import`: copy servers from personal MCP configs (split from mcp_cli.py). Helpers of `mcp_cli` are called as `mcp_cli._x`."""
+"""`koi create mcp --import`: copy servers from personal MCP configs. Helpers of `mcp_cli` are called as `mcp_cli._x`."""
 from __future__ import annotations
 
 import sys
@@ -23,13 +23,13 @@ def _pick(args, cands: list[dict]) -> list[dict]:
         for n in args.names:
             hit = next((c for c in cands if c["name"] == n), None)
             if hit is None:
-                raise cli_scope.fail(f"no candidate named {n!r} (run `koi mcp import` to see them)")
+                raise cli_scope.fail(f"no candidate named {n!r} (run `koi create mcp --import` to see them)")
             if n not in seen:
                 seen.add(n)
                 chosen.append(hit)
         return chosen
     if not prompt.interactive(args):
-        print("nothing imported: name the servers to copy (koi mcp import NAME ...), or run in a terminal to pick.")
+        print("nothing imported: name the servers to copy (koi create mcp --import NAME ...), or run in a terminal to pick.")
         return []
     while True:
         a = prompt.ask("Numbers to import, e.g. 1,3 (empty = none)")
@@ -44,7 +44,7 @@ def _pick(args, cands: list[dict]) -> list[dict]:
         print(f"  please enter numbers from 1 to {len(cands)}")
 
 
-def cmd_import(args) -> int:
+def import_mcp(args) -> int:
     from koi import mcp_cli, mcp_import
 
     scope, pname = cli_scope.scope(args)
@@ -79,7 +79,7 @@ def cmd_import(args) -> int:
             secrets[var] = val
     if done:
         print(f"imported (disabled, not assigned to any stage): {', '.join(done)}. "
-              f"Review, then `koi mcp enable NAME` and `koi set workflow --stage STAGE mcp=NAME`.")
+              f"Review, then `koi set mcp NAME enabled=true` and `koi set workflow --stage STAGE mcp=NAME`.")
     _import_secrets(args, scope, pname, secrets)
     return 0
 
@@ -106,7 +106,7 @@ def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]
         if not prompt.interactive(args) or not prompt.confirm(
                 f"Copy the value(s) of {', '.join(new)} into {where} (mode 600; never shown)?", False):
             print(f"secret values not copied; set {', '.join(new)} yourself "
-                  f"(`koi mcp edit NAME --secret-from-env VAR`, or --store-secrets next time).", file=sys.stderr)
+                  f"(`koi set mcp NAME --secret-from-env VAR`, or --store-secrets next time).", file=sys.stderr)
             return
     text = settings._read(sc, n)
     try:

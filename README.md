@@ -42,7 +42,7 @@ Then, whichever you chose:
 
 ```sh
 koi system tool                   # shows your choice and its login step; `koi system tool codex` changes it
-koi project new habit-tracker --idea "A web app to track daily habits with streaks"
+koi create project habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777

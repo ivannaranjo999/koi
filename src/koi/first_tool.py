@@ -1,6 +1,6 @@
 """Which AI tool a new project gets: the flag, else one question, else what this machine has.
 
-Used by `koi init`, `koi project add`, `koi project new` and `koi system tool`. Nothing here writes a file. The only
+Used by `koi init`, `koi create project` and `koi system tool`. Nothing here writes a file. The only
 network call asks the `local-ai` server for its model list; no key is sent or shown."""
 
 from __future__ import annotations

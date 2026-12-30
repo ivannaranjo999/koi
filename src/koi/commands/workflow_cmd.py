@@ -1,4 +1,4 @@
-"""Command handlers: koi get, set and edit workflow; koi mcp and koi skill. One stage alone is changed in `stage_set`."""
+"""Command handlers: koi get, set and edit workflow. One stage alone is changed in `stage_set`."""
 from __future__ import annotations
 
 import sys
@@ -257,15 +257,3 @@ def set_workflow(args) -> int:
     except ValueError as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
-
-
-def cmd_mcp(args) -> int:
-    from koi import mcp_cli
-
-    return mcp_cli.run(args)
-
-
-def cmd_skills(args) -> int:
-    from koi import skills_cli
-
-    return skills_cli.run(args)

@@ -177,7 +177,7 @@ def post_action(path: str, body: dict) -> dict:
             runs = common.read_state()["supervisor"].get("running")
             return {"ok": True, "request": path.name, "message": f"creating {name}… it appears here in a few seconds"
                     if runs else f"koi is stopped: run `koi up -d` on your computer, then it creates {name}"}
-        raise ApiError(HTTPStatus.BAD_REQUEST, "mode must be 'new'; add an existing repository with `koi project add PATH`")
+        raise ApiError(HTTPStatus.BAD_REQUEST, "mode must be 'new'; add an existing repository with `koi create project --repo PATH`")
     raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
 
 

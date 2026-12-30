@@ -5,13 +5,12 @@ import argparse
 
 from koi import executors
 from koi.commands import (
-    daemon, reports, maintenance, workflow_cmd, first_tool_cmd, todo_cmd, job_cmd,
+    daemon, reports, maintenance, first_tool_cmd, todo_cmd, job_cmd,
 )
-from koi.commands.cli_help import _verbs, _with_verbs
 
 
 def _args_tool(s) -> None:
-    """Which AI tool a new project uses (`koi init`, `koi project new|add`)."""
+    """Which AI tool a new project uses (`koi init`, `koi create project`)."""
     names = executors.project_names()
     s.add_argument("--tool", choices=names, metavar="NAME",
                    help=f"AI tool the project runs on: {', '.join(names)} (default: asked in a terminal, else the "
@@ -90,15 +89,6 @@ def _args_ci_check(s) -> None:
     s.add_argument("--python", action="append", help="python version override, e.g. 3.12 (repeatable)")
     s.add_argument("--cpus", type=int, help=argparse.SUPPRESS)
     s.set_defaults(fn=maintenance.cmd_ci_check, cmd="ci-check")
-
-
-def _args_skills(s) -> None:
-    s.add_argument("action", nargs="?", choices=_verbs(["add", "rm"], {"rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH or GitHub address; rm: NAME")
-    s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
-    s.add_argument("--yes", "-y", action="store_true",
-                   help="add: copy from GitHub without asking; needs the address with the commit that add printed")
-    s.set_defaults(fn=_with_verbs(workflow_cmd.cmd_skills, {"rm": "remove"}))
 
 
 def _args_image(s) -> None:

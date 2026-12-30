@@ -66,6 +66,10 @@ def _todo_item(s: argparse.ArgumentParser) -> None:
                    help="item id such as A1, a gate G1, a deploy environment or a rule name")
 
 
+def _create_release(s: argparse.ArgumentParser) -> None:
+    s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
+
+
 THINGS = (
     Thing("todo", "todo", "What waits for you: held tickets, questions, approvals, actions (Needs you)", verbs={
         "get": Entry("What waits for you, what holds up work first, each with the command that deals with it.",
@@ -106,11 +110,17 @@ THINGS = (
         "run": Entry("Print the digest and start the next one from now.", "koi.commands.reports:run_digest",
                      examples=("koi run digest",)),
     }),
-    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), verbs={
+    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), cannot={
+        "delete": "a release cannot be deleted: its tag and its commit are public; fix what is wrong and run koi create release"}, verbs={
         "get": Entry("What waits for a release, the last release and the latest decisions.", "koi.commands.reports:get_release",
                      args=_get_release, examples=("koi get release", "koi get release -n 1 -o yaml")),
         "describe": Entry("The release decisions with their exact input.", "koi.commands.reports:describe_release",
                           args=_describe_release, examples=("koi describe release -n 3",)),
+        "create": Entry("Release the work branch now: merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
+                        "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), roll the "
+                        "changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.",
+                        "koi.commands.reports:create_release", args=_create_release, in_kai=False,
+                        examples=("koi create release", "koi create release --version 1.4.0")),
     }),
     Thing("job", "jobs", "Routines (housekeeping, architecture review), deploys and data fetches", verbs={
         "get": Entry("Every job with its state, last and next run. Deploys are named deploy-ENV, fetches of data.remote "

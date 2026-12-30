@@ -24,7 +24,7 @@ commands:
 | key | default | meaning |
 | --- | --- | --- |
 | `run` | (required) | shell command that deploys the environment |
-| `after` | `manual` | `merge`: after a merge to the work branch; `release`: after a koi release; `manual`: only when you ask |
+| `after` | `manual` | `merge`: after a merge to the work branch; `release`: after a release; `manual`: only when you ask |
 | `health` | none | shell command that checks the deployed environment; exit 0 = healthy |
 | `health_wait_s` | `60` | seconds to keep trying `health` |
 | `timeout_min` | `15` | minutes `run` may take |

@@ -114,7 +114,7 @@ def get_mcp(args) -> int:
         output.show(args.output, rows[0] if args.name else rows, ident=lambda r: r["name"])
         return 0
     if not rows:
-        return textfmt.empty("No MCP servers defined (add one with koi mcp add NAME ...).")
+        return textfmt.empty("No MCP servers defined (add one with koi create mcp NAME ...).")
     print(textfmt.table(
         ["NAME", "SCOPE", "STATE", "HEALTH", "CHECKED", "STAGES", "SECRETS", "COMMAND"],
         [(r["name"], ", ".join(r["scope"]) or "-", _state(r), _health(r), ago(r["health"]["checked_at"]) if r.get("health") else "-",

@@ -131,7 +131,7 @@ it, also with `billing.mode: subscription`. Changing the tool while koi runs tak
 In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
 
 ## What `koi doctor` checks per tool
-`koi doctor` and the NEXT STEPS of `koi init` / `koi project add` name only the tools a project uses: its `tool`,
+`koi doctor` and the NEXT STEPS of `koi init` / `koi create project --repo` name only the tools a project uses: its `tool`,
 `fallback_tool` and each stage's `tool`. Docker, image and git checks are for everyone.
 
 | tool | checks | step when it is missing |
