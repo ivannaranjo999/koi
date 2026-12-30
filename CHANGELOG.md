@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: a project with koi installed in a virtualenv inside its own repository no longer counts as koi's own project, so koi's health problems show as alerts there instead of being filed as tickets (T-643).
 
 ## v0.14.24 (2026-12-30)
 - T-583: the project brain keeps the sub-notes a rewritten index note still links. Until now koi deleted them when an agent updated only the index, which left broken links and lost notes.

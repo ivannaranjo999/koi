@@ -110,6 +110,30 @@ def test_is_koi_project(cfg, tmp_path):
     assert autoideas.is_koi_project(cfg) is False
 
 
+@pytest.mark.parametrize("package, own", [
+    (".venv/lib/python3.12/site-packages/koi", False),  # koi installed in the user's repository
+    ("src/koi", True),  # koi's own checkout
+])
+def test_koi_project_needs_koi_source(cfg, monkeypatch, package, own):
+    import koi
+    here = cfg.repo / package
+    here.mkdir(parents=True)
+    (here / "__init__.py").write_text("")
+    monkeypatch.setattr(koi, "__file__", str(here / "__init__.py"))
+    assert autoideas.is_koi_project(cfg) is own
+
+
+def test_koi_checkout_with_installed_copy(cfg, monkeypatch):
+    """koi's own clone stays the koi project when it runs a copy installed in its `.venv`."""
+    import koi
+    here = cfg.repo / ".venv/lib/python3.12/site-packages/koi"
+    for d in (here, cfg.repo / "src/koi"):
+        d.mkdir(parents=True)
+        (d / "__init__.py").write_text("")
+    monkeypatch.setattr(koi, "__file__", str(here / "__init__.py"))
+    assert autoideas.is_koi_project(cfg) is True
+
+
 def test_spaced_test_id_dedupes(cfg):
     e = eng(cfg)
     k = "sweep:dev:tests/x.py::test_p[a b]"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from koi import project_kind
@@ -105,11 +106,16 @@ def decide(cfg: Any, f: Finding, tickets: list, today: str, suppressed: bool = F
 
 
 def is_koi_project(cfg: Any) -> bool:
-    """True when the project's repo is koi's own source repo, or `auto_ideas.koi_project: true`. Never by name."""
+    """True when the project's repo is koi's own source repo, or `auto_ideas.koi_project: true`. Never by name.
+    The running koi must lie in the repo and the repo must have koi's source: a koi installed in a virtualenv
+    inside the user's repository is only the first."""
     flag = cfg.auto_ideas.koi_project
     if flag is not None:
         return bool(flag)
-    return project_kind.runs_from(cfg.repo)
+    # the running koi lies in the repo (project_kind) and the repo holds koi's source: a koi installed in a
+    # virtualenv inside the user's repository is not koi's project
+    repo = Path(cfg.repo).expanduser()
+    return project_kind.runs_from(repo) and (repo.resolve() / "src" / "koi" / "__init__.py").is_file()
 
 
 HEALTH_KEY = "health_alerts"  # store key: the last health scan, JSON list of {key, text, severity}
