@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
+from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, pr_text, sweep, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.baseline import MERGE_KEYS
 
@@ -30,9 +30,8 @@ class MergeMixin:
         if not self._merge_slot_free():
             self._lane_held.add(t.id)  # tried again as soon as the slot is free (merge_lane.py)
             return False
-        branch = t.meta.get("branch")
-        if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
-            self._needs_human(t, "ready to merge but its branch is missing")
+        if not self._branch_ref(t):
+            self._needs_human(t, pr_text.branch_missing(t))
             return False
         todo, waiting = self.ship_state(t)
         if waiting:
@@ -75,7 +74,7 @@ class MergeMixin:
         base = info = gitops.git("rev-parse", "HEAD", cwd=ws)
         for i, m in enumerate(members):
             mb = m.meta["branch"]
-            gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
+            gitops.git("fetch", "-q", str(repo), f"+{self._branch_ref(m) or mb}:refs/heads/{mb}", cwd=ws)
             author, tr = self._identity([m])
             gitworkspace.set_trailers(ws, tr)  # the hook also covers a merge concluded later
             gitworkspace.set_author(ws, author)
@@ -139,7 +138,7 @@ class MergeMixin:
         branch merges cleanly, so a restart, failed tests or another merge can never lose the resolution."""
         g = self.cfg.git
         remote = g.remote if g.push and gitremote.has_remote(self.cfg.repo, g.remote) else None
-        gitmerge.save_resolution(self.cfg.repo, ws, m.meta["branch"], remote)
+        gitmerge.save_resolution(self.cfg.repo, ws, m.meta["branch"], self._branch_ref(m), remote)
         self.store.set(f"resolution:{m.id}", how)
         self._record_pair(m.id, base_ids, files)
         self._conflict_event(m.id, how, files, detail)

@@ -30,7 +30,8 @@ def _args_init(s) -> None:
     s.add_argument("--runner", choices=["docker", "local"], help="default: docker if it is running, else local")
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
-    s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
+    s.add_argument("--branch", help="release branch name (default: detected main/master/current); in an existing project "
+                                      "the branch tickets start from and go back to (default: the project's own)")
     _args_changes(s)
     _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")

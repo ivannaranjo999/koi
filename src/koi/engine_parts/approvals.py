@@ -64,19 +64,19 @@ class ApprovalMixin:
 
     def _changed_since(self, t: Ticket, head: str | None) -> list[str] | None:
         """The files the ticket itself changed since commit `head`; None when koi cannot tell."""
-        if not (head and t.meta.get("branch")):
+        if not (head and (ref := self._branch_ref(t))):
             return None
         try:
-            return gitmerge.changed_since(self.cfg.repo, head, t.meta["branch"], self._base_ref(t))
+            return gitmerge.changed_since(self.cfg.repo, head, ref, self._base_ref(t))
         except (gitcore.GitError, OSError, ValueError) as e:  # ValueError: a file name that is not text
             self.store.event("approval_compare", f"could not compare the work with the last OK, so koi asks again: {e}", t.id)
             return None
 
     def _head(self, t: Ticket) -> str | None:
         """The commit a question is about; None without a (readable) branch."""
-        branch = t.meta.get("branch")
         try:
-            return gitops.git("rev-parse", "--verify", f"refs/heads/{branch}", cwd=self.cfg.repo) if branch else None
+            ref = self._branch_ref(t)
+            return gitops.git("rev-parse", "--verify", ref, cwd=self.cfg.repo) if ref else None
         except (gitcore.GitError, OSError):
             return None
 

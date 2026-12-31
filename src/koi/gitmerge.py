@@ -9,16 +9,18 @@ from pathlib import Path
 
 from koi import gitcore, gitremote, gitworkspace
 
+MAX_LOOK_BACK = 100  # commits on a ticket's files in which koi looks for its squashed or rebased changes
 
-def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str,
+
+def merge_in_workspace(host: Path, ws: Path, base: str, ref: str, message: str,
                        trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
-    """Check out `base` in a fresh ws and merge the branch with a merge commit.
+    """Check out `base` in a fresh ws and merge `ref` of the host with a merge commit.
 
     Returns (True, merged sha) or (False, conflicting file list). The host repo is not touched.
     """
     gitworkspace.prepare_workspace(host, ws, base, None, trailers, author)
-    gitcore.git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
-    return merge_into_workspace(ws, branch, message)
+    gitcore.git("fetch", "-q", str(host), f"+{ref}:refs/koi/ticket", cwd=ws)
+    return merge_into_workspace(ws, "refs/koi/ticket", message)
 
 
 def branch_base(git_cfg, hotfix: bool = False) -> str:
@@ -81,12 +83,13 @@ def _resolve_union(ws: Path, files: list[str]) -> bool:
     return True
 
 
-def save_resolution(host: Path, ws: Path, branch: str, remote: str | None) -> None:
-    """Move the host's ticket branch forward to the merge commit in ws whose second parent is the branch (a solved
-    conflict), and push it when the branch is already on the remote. Raises when the branch moved meanwhile."""
+def save_resolution(host: Path, ws: Path, branch: str, ref: str, remote: str | None) -> None:
+    """Move the host's ticket branch (now at `ref`, created here when only the remote has it) forward to the merge
+    commit in ws whose second parent is the branch (a solved conflict), and push it when the branch is already on the
+    remote. Raises when the branch moved meanwhile."""
     gitcore.git("fetch", "-q", str(ws), "+HEAD:refs/koi/update", cwd=host)
     try:
-        tip = gitcore.git("rev-parse", f"refs/heads/{branch}", cwd=host)
+        tip = gitcore.git("rev-parse", ref, cwd=host)
         if tip != gitcore.git("rev-parse", "HEAD", cwd=ws):  # else already saved, before koi was killed
             if tip != gitcore.git("rev-parse", "HEAD^2", cwd=ws):
                 raise gitcore.GitError(f"{branch} moved while its merge conflict was being solved")
@@ -197,7 +200,7 @@ def fast_forward_checkout(host: Path, remote: str, base_branch: str) -> bool:
 
 
 def update_branch(host: Path, ws: Path, branch: str, base: str, message: str,
-                  remote: str | None = None) -> tuple[str, str]:
+                  remote: str | None = None, copy_of: str | None = None) -> tuple[str, str]:
     """Bring a ticket branch up to date with `base` by merging base INTO it, in the scratch workspace `ws`.
 
     Never rebases, never forces, never touches the host working tree (unless the branch is checked out there
@@ -208,14 +211,15 @@ def update_branch(host: Path, ws: Path, branch: str, base: str, message: str,
                                and the branch is already on it. A push failure raises GitError after the
                                local branch moved.
       ("conflict", files)      nothing changed anywhere
+    When only the copy of the remote `copy_of` is left, the update starts from it and creates the local branch.
     The caller removes `ws`."""
-    ref = f"refs/heads/{branch}"
-    if not gitcore.ref_exists(host, ref):
+    ref = gitcore.branch_ref(host, branch, copy_of)
+    if not ref:
         raise gitcore.GitError(f"branch {branch} does not exist")
     head = gitcore.git("rev-parse", ref, cwd=host)
     if gitcore.is_ancestor(host, base, ref):
         return "uptodate", head
-    gitworkspace.prepare_workspace(host, ws, base, branch)
+    gitworkspace.prepare_workspace(host, ws, base, branch, remote=copy_of)
     if gitcore.is_ancestor(ws, "HEAD", "refs/remotes/origin/main"):
         new = gitcore.git("rev-parse", "refs/remotes/origin/main", cwd=ws)  # no own commits: fast-forward
     else:
@@ -235,9 +239,9 @@ def update_branch(host: Path, ws: Path, branch: str, base: str, message: str,
     return "clean", new
 
 
-def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
-    """True if the branch merges into base without conflicts, False if not, None if unknown (git < 2.38)."""
-    proc = gitcore.run("merge-tree", "--write-tree", "--name-only", "--no-messages", f"refs/heads/{branch}", base, cwd=host)
+def merges_cleanly(host: Path, ref: str, base: str) -> bool | None:
+    """True if `ref` merges into base without conflicts, False if not, None if unknown (git < 2.38)."""
+    proc = gitcore.run("merge-tree", "--write-tree", "--name-only", "--no-messages", ref, base, cwd=host)
     if proc.returncode == 1:
         # conflicts only in CHANGELOG.md / union files are resolved by the coordinator itself
         names = [n for n in proc.stdout.splitlines()[1:] if n.strip()]
@@ -245,12 +249,11 @@ def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
     return {0: True}.get(proc.returncode)
 
 
-def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
-    """Files in which `branch` differs from its earlier commit `old`, without what came in from `base` meanwhile:
+def changed_since(host: Path, old: str, ref: str, base: str) -> list[str]:
+    """Files in which the branch `ref` differs from its earlier commit `old`, without what came in from `base` meanwhile:
     `old` is merged with the part of `base` the branch has now, and that tree is compared with the branch. A file
     where this merge conflicts counts as changed unless the branch has the version of `old`. Raises GitError when git
     cannot tell (commit gone, no common history, git < 2.38)."""
-    ref = f"refs/heads/{branch}"
     came_in = gitcore.git("merge-base", ref, base, cwd=host)
     proc = gitcore.run("merge-tree", "--write-tree", "--name-only", "--no-messages", old, came_in, cwd=host)
     if proc.returncode not in (0, 1) or not proc.stdout.strip():
@@ -260,11 +263,36 @@ def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
     return [f for f in out.split("\0") if f]
 
 
-def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
-    """True if the branch is in base (merge / rebase) or a squash commit names the ticket."""
-    if gitcore.ref_exists(host, f"refs/heads/{branch}") and subprocess.run(
-        ["git", "merge-base", "--is-ancestor", f"refs/heads/{branch}", base], cwd=host, capture_output=True
-    ).returncode == 0:
+def is_merged(host: Path, branch: str, base: str, ticket_id: str, remote: str = "origin") -> bool:
+    """Whether a person or koi merged the branch into base: with a merge commit, or (squashed, rebased) in a commit that
+    names the ticket or has the same changes. Never a guess: when git cannot tell, or the branch
+    is gone, the answer is no."""
+    ref = gitcore.branch_ref(host, branch, remote)
+    if not ref:
+        return False
+    if gitcore.is_ancestor(host, ref, base):
         return True
-    log = gitcore.git("log", "--format=%s", "-n", "300", base, cwd=host, check=False)
-    return any(re.match(rf"^\[?{re.escape(ticket_id)}\b", line) for line in log.splitlines())
+    # only commits since the branch started: an existing project may have used the same id before
+    log = gitcore.git("log", "--format=%s", "-n", "300", f"{ref}..{base}", "--", cwd=host, check=False)
+    if any(re.match(rf"^\[?{re.escape(ticket_id)}\b", line) for line in log.splitlines()):
+        return True
+    return bool(log) and _changes_in(host, ref, base)
+
+
+def _changes_in(host: Path, ref: str, base: str) -> bool:
+    """Whether base got every change of the branch since both parted, under whatever title: at base, or at an earlier
+    commit of it when others changed the same files later, merging the branch changes nothing. This is exact for a squash
+    and for a rebase. Needs git 2.38; an older one never answers yes."""
+    old = gitcore.git("merge-base", ref, base, cwd=host, check=False)
+    files = [f for f in gitcore.git("diff", "-z", "--name-only", "--no-renames", old, ref, "--", cwd=host).split("\0")
+             if f] if old else []
+    if not files:
+        return False  # no common history, or a branch that changes nothing
+    touched = gitcore.git("rev-list", "-n", str(MAX_LOOK_BACK), f"{old}..{base}", "--",
+                          *(f":(literal){f}" for f in files), cwd=host, check=False).split()
+    return any(_adds_nothing(host, ref, commit) for commit in [base, *touched])
+
+
+def _adds_nothing(host: Path, ref: str, commit: str) -> bool:
+    merged = gitcore.run("merge-tree", "--write-tree", "--no-messages", commit, ref, cwd=host)
+    return merged.returncode == 0 and merged.stdout.strip() == gitcore.git("rev-parse", f"{commit}^{{tree}}", cwd=host)

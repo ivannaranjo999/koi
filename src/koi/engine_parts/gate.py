@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import times
-from koi import executors, outage, quiet_events, runner_health, speed, tool_hold
+from koi import executors, outage, pause_check, quiet_events, runner_health, speed, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -194,8 +194,18 @@ class GateMixin:
 
     def _set_pause(self, resume_at: dt.datetime, gate=None, tool: str | None = None, hit: bool = False) -> None:
         """Store a usage pause and why (for every surface), without a word to anyone."""
-        self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
-        info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
+        self._store_pause(resume_at, pause_mod.info_of_gate(gate, resume_at, tool, hit))
+
+    def renew_pause(self, gate) -> None:
+        """While koi waits and `gate` still has no room: the stored sentence and resume time follow its reading,
+        so they never disagree with the usage table. Quiet: a number that moved is no news."""
+        info = pause_check.stored_info(self.store)
+        until, new = pause_mod.renewed(info, self.paused_until(), gate, dt.datetime.now(dt.timezone.utc))
+        if new != info:
+            self._store_pause(until, new)
+
+    def _store_pause(self, until: dt.datetime, info: dict) -> None:
+        self.store.set("paused_until", until.astimezone(dt.timezone.utc).isoformat())
         self.store.set("pause_info", json.dumps(info))
 
     def _pause_goes_on(self) -> bool:

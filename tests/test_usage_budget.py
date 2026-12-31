@@ -327,7 +327,7 @@ def test_week_pace_late_week_stop_line(cfg, tmp_path):
 def test_week_pace_wait_text_and_resume(cfg, tmp_path):
     g = _weekly(cfg, tmp_path, 40, 2).gate()
     assert g.allowed == 0
-    assert "week 40% used, even pace 1% (2% of the week passed), 38.6 ahead (limit +10)" in g.reason and "week to catch up" in g.reason
+    assert "week 40% used, even pace 1% (2% of the week passed), 39 ahead (limit +10)" in g.reason and "week to catch up" in g.reason
     now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.98)
     # goes on when the even pace is 40 - 10 + 2 = 32% on its way to the 70% line
     assert abs(g.resume_at - _WEND + dt.timedelta(seconds=WEEK_SECONDS * (1 - 32 / 70))) < dt.timedelta(milliseconds=1)
@@ -420,7 +420,7 @@ def test_api_month_cap_names_its_setting(cfg, tmp_path):
 def test_week_bands_default_and_custom(cfg, tmp_path):
     assert _weekly(cfg, tmp_path, 38, 14).gate().allowed == 0  # 28 ahead
     g = _weekly(cfg, tmp_path, 38, 14).gate()
-    assert g.resume_at and g.resume_at <= _WEND and "28.2 ahead (limit +10)" in g.reason
+    assert g.resume_at and g.resume_at <= _WEND and "28 ahead (limit +10)" in g.reason
     assert _weekly(cfg, tmp_path, 21, 20).gate().allowed == 1  # +7
     assert _weekly(cfg, tmp_path, 17, 20).gate().allowed == 3  # +3
     cfg.billing.pace_week_full, cfg.billing.pace_week_slow = 0.2, 0.3  # at 20% of the week at most 28 (half of 70 - 14)

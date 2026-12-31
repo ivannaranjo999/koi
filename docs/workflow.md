@@ -149,7 +149,7 @@ koi set workflow --from wf.yaml
 - **One stage:** `koi set workflow --stage ID tool=NAME mcp=A,B` changes its agent tool (`tool=default`: the project's) and its MCP servers (the whole list; `mcp=` clears it). A server that writes outside the repository needs your yes for each stage: koi asks, or `--approve`. A preset is then written out as its list of stages, and comments inside the workflow block are lost.
 - **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi get workflow -o yaml` prints the stages in use as a start for your own, and `koi edit workflow` opens them in your editor.
 - **Result:** a run of your own role passes, unless its `result.json` has a `verdict` other than `pass` or `approve`: then the ticket goes to `on_fail`. Its `out/handoff.md` goes to the next agent.
-- **Code:** only `builder` and `uiux` write code, so a stage that writes code uses one of them, with your own prompt if you like (`koi set role builder --from my-builder.md`). koi drops what a role of your own changes in the repository; a role you call `programmer` is such a role too.
+- **Code:** only `builder` and `uiux` write code, so a stage that writes code uses one of them, with your own prompt if you like (`koi set role builder --from my-builder.md`). koi drops what a role of your own changes in the repository; a role you call `programmer` is such a role too. A ticket that no `builder` or `uiux` worked on has nothing to merge: after its last stage it is done.
 - **Role of a ticket:** `role:` on a ticket picks who runs in the stages that write code: `uiux`, or `programmer` for the builder (so does `auto`, when nobody chose).
 - **Limits:** your own role may read and write files and run any shell command, on the medium model, with at least 60 turns per run (the floor of the learned cap; a stage's `max_turns` sets it exactly). Change the tools and the model under `roles.<name>` (`tools`, `model`) in the project's config, or per stage. How many agents run at once is `billing.max_parallel`, whatever their roles.
 
@@ -211,7 +211,7 @@ koi runs all agents up to a few points ahead, 1 agent a little further, and beyo
 | 90% passed | 81% | 83% | 85.5% |
 | reset | 90% | 90% | 90% |
 
-After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment. A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers.
+After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment, and it is not fixed: while koi waits, the pause sentence, the resume time and the usage table come from the same, newest reading, so the time can move earlier or later (no new message). A pause after a refused run never ends earlier because `/usage` says less (it lags behind). A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers, in whole points ("ahead" is used minus even pace as both are shown).
 
 ## Reports: cost, models, digest
 
