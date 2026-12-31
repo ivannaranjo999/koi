@@ -30,7 +30,6 @@ class Paced(FixedBudget):
 
 def engine(cfg, *paced, allowed=1):
     cfg.billing.max_parallel = 3
-    cfg.roles["builder"].max_parallel = 3
     return make_engine(cfg, happy_agent, Paced(allowed, *paced))
 
 
@@ -142,9 +141,9 @@ def test_a_part_of_a_split_you_raised_counts_as_yours(cfg):
     assert running(e) == [part.id] and code_of(e, other.id) == "yours_first"
 
 
-def test_a_waiting_own_ticket_takes_no_role_slot_or_file_from_yours(cfg):
+def test_a_waiting_own_ticket_takes_no_slot_or_file_from_yours(cfg):
     e = engine(cfg, "session")
-    cfg.roles["builder"].max_parallel = cfg.limits.max_same_file = 1
+    cfg.limits.max_same_file = 1
     chore(e, touches=["a.py"])
     m = mine(e, touches=["a.py"])
     e.tick()

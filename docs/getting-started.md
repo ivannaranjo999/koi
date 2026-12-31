@@ -91,7 +91,7 @@ Runner: docker (isolated) or local [docker]:
 
 #### Language versions the project needs
 
-`koi init` and `koi doctor` read, without AI, which versions of Java, Python, PHP, Node, Ruby and Go the project needs, say where they read them, and say which ones the agent image does not have, for example `needs Java 6 (pom.xml) and Python 2.7 (.travis.yml); the agent image has neither`. kAI gets the same sentence. Nothing is said when the image has what is needed. Until koi can build such an image itself, set `runner.image` to one that has the versions (`koi set config runner.image NAME`).
+`koi init` and `koi doctor` read, without AI, which versions of Java, Python, PHP, Node, Ruby and Go the project needs, say where they read them, and say which ones the agent image does not have, for example `needs Java 6 (pom.xml) and Python 2.7 (.travis.yml); the agent image has neither`. kAI gets the same sentence. Nothing is said when the image has what is needed. When it lacks some, koi can [build an image that has them](#an-agent-image-with-the-projects-versions).
 
 | Trust, highest first | Files, at the top of the repository |
 |---|---|
@@ -101,6 +101,26 @@ Runner: docker (isolated) or local [docker]:
 | build files | `pom.xml` and `build.gradle` (source/target level), `composer.json` `require.php`, `package.json` `engines`, `setup.py` (classifiers, `python_requires`), `setup.cfg`, `pyproject.toml` `requires-python`, `tox.ini`, `Gemfile`, `go.mod` |
 
 The most trusted files that name a language decide; a lower one that says something else is named too (`Python 2.7 (.python-version; setup.py says >=3.8)`). A version in use (`2.7`, or each one of a CI matrix or a tox envlist) must be in the image; of a list of supported or allowed versions (`setup.py` classifiers, several lines in `.python-version`, several on a line of `.tool-versions`) one is enough; a constraint (`>=5.3`) is met by any version it allows. A Java level is met by a JDK that can still compile for it (JDK 17 cannot build Java 6). With `uv` in the image, Python 3.7 and newer count as there. The image is asked once, in a container without network. Without Docker or the image, and with the local runner, the sentence ends in `not checked`. Files over 256 KB and files koi cannot read are skipped.
+
+#### An agent image with the project's versions
+
+`koi run image --for-project` (with `-p NAME` outside the repository) shows the image koi would build for this project: the versions, where they are downloaded, and the whole Dockerfile. It builds only after your yes (`--yes` in a script), and then sets `runner.image` to `koi-agent-<project>:latest` for this project. Other projects keep the shared image. When the image in use was already built from this file on the current shared image, there is nothing to build. A build that fails, or an image in which a version does not answer, changes neither the setting nor the image in use. kAI can explain the proposal but has no Docker: you run the command on your computer.
+
+| Language | Versions koi can add |
+|---|---|
+| Java | 6, 7 (Azul Zulu, only on x86-64), 8, 11, 17 (Eclipse Temurin) |
+| Python | 2.7 (compiled from python.org; 3.7 and newer come from `uv`; not 3.6: it crashes when built with the image's compiler) |
+| PHP | 5.6, 7.4 (compiled from php.net, with curl, mbstring, mysqli, PDO for MySQL and SQLite, openssl, sockets, zip) |
+| Node | 14, 16, 18 (nodejs.org) |
+
+- **Exact and checked:** each version is a fixed release with its SHA-256, from the project's own site over HTTPS. For any other version koi says that it has no recipe and does not guess: set `runner.image` to an image of your own (`koi set config runner.image NAME`), or add the version to the file.
+- **Names:** the oldest version is the plain command (`java`, `php`, `python`; `JAVA_HOME` too), and each one has its own name: `java6`, `javac6`, `java8`, `php5.6`, `python2.7`. `python3` stays the image's own. `node` always stays the one the agent tools run on; use `node14`, `npm14`, `npx14`. In a project with `code.small_changes` agents are told these names.
+- **The file** is `~/.koi/projects/<n>/agent-image/Dockerfile`, never in your repository. Edit it to add more (Maven, Composer, PHP extensions) and run the command again: koi keeps an edited file as it is. Keep its `koi.toolchains` line: agents and the check after a build use it. Delete the file to get koi's version back.
+- **Rebuilds:** the image is built on the shared agent image. When that changes (`koi run image`, `koi update`, new agent tools, a new base), koi builds the project's image again from its own file; if that fails, the old one stays. Compiling takes some minutes.
+- **Reminder:** once a day koi compares (job `image_need`). While versions are missing, Needs you has one row `IMAGE`; `koi delete todo IMAGE versions` takes it off until other versions are missing.
+- These old versions get no security updates any more. They are only in the image agents of this project run in.
+
+With the local runner koi only says what is missing: install it on the machine.
 
 #### An existing project
 
@@ -142,4 +162,4 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 
 ## Uninstall
 
-`koi uninstall --dry-run` lists what would happen, in order: stop koi; remove containers named `koi-*` (runs, verify, dashboard, kAI; nothing else); remove `koi-agent:*`, the dashboard image and `koi-kai:latest`; remove the docker volume `koi-kai-run`; remove the login service if installed; uninstall the tool (`uv tool uninstall koi-factory`, `pipx uninstall koi-factory`, or delete `~/.koi/venv`, last); remove `~/.local/bin/koi` only if it points into that venv or is the recorded `koi` path. `~/.koi` (tickets, run history, `.env` tokens) is **kept** by default: in a terminal koi asks `Delete ~/.koi? … [y/N]`; `--purge` deletes it without asking, after printing how many tickets, databases and `.env` files are lost; with `--no-input` and no `--purge` it is kept. Project repositories are never touched (and `~/.koi` is kept if one lives inside it): koi deletes only paths inside `~/.koi` or the recorded `koi` path.
+`koi uninstall --dry-run` lists what would happen, in order: stop koi; remove containers named `koi-*` (runs, verify, dashboard, kAI; nothing else); remove the projects' own agent images, `koi-agent:*`, the dashboard image and `koi-kai:latest`; remove the docker volume `koi-kai-run`; remove the login service if installed; uninstall the tool (`uv tool uninstall koi-factory`, `pipx uninstall koi-factory`, or delete `~/.koi/venv`, last); remove `~/.local/bin/koi` only if it points into that venv or is the recorded `koi` path. `~/.koi` (tickets, run history, `.env` tokens) is **kept** by default: in a terminal koi asks `Delete ~/.koi? … [y/N]`; `--purge` deletes it without asking, after printing how many tickets, databases and `.env` files are lost; with `--no-input` and no `--purge` it is kept. Project repositories are never touched (and `~/.koi` is kept if one lives inside it): koi deletes only paths inside `~/.koi` or the recorded `koi` path.

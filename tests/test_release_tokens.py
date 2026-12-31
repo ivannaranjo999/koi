@@ -67,8 +67,10 @@ def test_waiting_for_the_budget_of_another_tool_counts_too(held):
     t = e.board.create("On codex")
     _tick(e, 2)  # in the tick that starts the pause a ticket may still show its older reason
     assert e._only_waits_for_tokens()
-    for r in [r for r in e.reasons.all() if t.id in r.tickets]:
-        e.reasons.remove(r)
+    others = [r for r in e.reasons.all() if t.id not in r.tickets]
+    e.reasons.clear()
+    for r in others:
+        e.reasons.add(r.code, r.text, r.tickets, r.blocks, r.clears_when, r.stage, r.data)
     assert not e._only_waits_for_tokens()  # no reason: it may start next
     e._hold("tool_gate", "codex: usage limit reached", t.id)
     assert e._only_waits_for_tokens()

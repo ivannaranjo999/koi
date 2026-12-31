@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
-from koi import dropped, tool_update
+from koi import dropped, image_need, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -29,8 +29,8 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | dropped | action | deploy | tools | data | fetch | tests | rule
-    ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, TESTS, RULES
+    kind: str  # gate | hold | dropped | action | deploy | tools | image | data | fetch | tests | rule
+    ticket: str  # ticket id, or DEPLOY, TOOLS, IMAGE, DATA, TESTS, RULES
     id: str  # G1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
@@ -203,6 +203,7 @@ _TODO = {"gate": "look at the result, then approve it or say what to change",
          "dropped": "go on without it, put it back, or drop this ticket too",
          "deploy": "try the deploy again, or dismiss it",
          "tools": "read why it failed, then dismiss it",
+         "image": "look at the image koi proposes, or dismiss it",
          "data": "allow or skip the data",
          "fetch": "try the fetch again, or dismiss it",
          "tests": "look at the failed run, or dismiss it",
@@ -256,6 +257,7 @@ def items(cfg, store, tickets) -> list[Need]:
     if cfg.deploy:
         out += [_system("deploy", "Failed deploy", deploy_jobs.TICKET, f) for f in deploy_jobs.failures(cfg, store)]
     out += [_system("tools", "Agent tools", tool_update.TICKET, f) for f in tool_update.failures(cfg)]
+    out += [_system("image", "Language versions", image_need.TICKET, i) for i in image_need.items(cfg)]
     out += [_system("data", "Data for agents", i["ticket"], i)
             for i in data_requests.items(cfg, data_requests.load(store))]
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)

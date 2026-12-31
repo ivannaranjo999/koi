@@ -43,6 +43,8 @@ itself while koi is paused. Projects that share an image share the result.
   `koi.tool_versions`, unless the Dockerfile names a newer one.
 - `koi doctor` shows `<tool> version` with the newest release. `jobs.disabled: [tool_update]` turns off only the job.
 
+- A project with [its own image](getting-started.md#an-agent-image-with-the-projects-versions): all of this happens to the shared image, then the project's is built on it again.
+
 ### During a usage pause
 While koi waits for tokens, at most once a day, the job `image_refresh` does the slow image work, without an AI:
 

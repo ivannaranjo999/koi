@@ -94,9 +94,9 @@ def test_running_names_a_limit_the_bars_do_not_show(one):
     runs(one[1], AGENT)
     out = status.render(*one, True, gate_info=gate(), speed=FACTS)
     assert out.splitlines()[0] == "koi test  * running   agents #- 1/2   needs you 0"
-    held = [{"code": "role_limit", "count": 1, "role": "tester", "used": 1, "limit": 1, "setting": "x"}]
+    held = [{"code": "no_slot", "count": 1, "used": 1, "limit": 1, "setting": "x"}]
     out = status.render(*one, True, speed={**FACTS, "windows": windows("ok"), "held": held})
-    assert "agents #- 1/2 role limit" in out.splitlines()[0]
+    assert "agents #- 1/2 agents busy" in out.splitlines()[0]
 
 
 def test_a_command_stage_is_no_agent(one):

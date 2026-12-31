@@ -97,6 +97,7 @@ def update_command(method: str, url: str, ref: str, home: Path | None = None) ->
     raise ValueError(f"unknown install method {method!r}")
 
 
+from koi.project_image import PROJECT as PROJECT_LABEL
 from koi.agent_images import AGENT_IMAGE_REPO, docker_ok, rebuild_agent_images
 
 
@@ -235,7 +236,7 @@ def what_is_lost(home: Path) -> list[str]:
 
 
 def plan_uninstall(install: dict | None, home: Path, *, delete_home: bool = False, pid: int | None = None,
-                   containers=(), images=(), volumes=(), dashboard_image: str = "koi-dash:latest",
+                   containers=(), images=(), project_images=(), volumes=(), dashboard_image: str = "koi-dash:latest",
                    unit: Path | None = None, local_bin: Path | None = None, project_repos=(),
                    run=subprocess.run, stop=stop_pid, service_uninstall=None) -> list[Step]:
     """Ordered uninstall steps. Building the plan has no side effects; each step's action does the work."""
@@ -249,7 +250,8 @@ def plan_uninstall(install: dict | None, home: Path, *, delete_home: bool = Fals
     if names:
         steps.append(Step("remove containers: " + ", ".join(names),
                           lambda: run(["docker", "rm", "-f", *names], capture_output=True, text=True)))
-    imgs = [i for i in images if i.split(":")[0] == AGENT_IMAGE_REPO or i in (dashboard_image, KAI_IMAGE)]
+    imgs = [*project_images]  # first: they are built on the shared one
+    imgs += [i for i in images if i not in imgs and (i.split(":")[0] == AGENT_IMAGE_REPO or i in (dashboard_image, KAI_IMAGE))]
     if imgs:
         steps.append(Step("remove images: " + ", ".join(imgs),
                           lambda: run(["docker", "rmi", "-f", *imgs], capture_output=True, text=True)))
@@ -310,6 +312,8 @@ def discover(run=subprocess.run) -> dict:
     return {
         "containers": [c for c in _docker_names(["ps", "-a", "--format", "{{.Names}}"], run) if c.startswith("koi-")],
         "images": _docker_names(["images", "--format", "{{.Repository}}:{{.Tag}}"], run),
+        "project_images": [i for i in _docker_names(["images", "--filter", f"label={PROJECT_LABEL}", "--format",
+                                                     "{{.Repository}}:{{.Tag}}"], run) if "<none>" not in i],
         "volumes": _docker_names(["volume", "ls", "--format", "{{.Name}}"], run),
         "dashboard_image": config_mod.load_global().dashboard_image,
         "unit": service.unit_path(),

@@ -120,12 +120,14 @@ def test_mixed_project_codex_runs_while_claude_is_paused(cfg):
     assert pause.pause_text(p).startswith("Paused: Claude week usage ahead of pace. Resuming ")
     assert pause.pause_detail(p).startswith(f"Paused by Claude week pacing ({NUMBERS}): resuming at ")
     assert "Claude week usage" in e.reasons.for_ticket(idea.id)[0].text
+    assert {r.code for r in e.reasons.for_ticket(idea.id)} == {"usage_gate"}  # claude's ticket keeps the pause
     assert "paused: Claude week pace" in status(cfg, e.store, e.board, True)
     waiting = [t for t in built if t.id not in {r["ticket_id"] for r in active}]
     assert waiting  # there is no slot for all three
     for t in waiting:
         own = [r for r in e.reasons.for_ticket(t.id) if r.tickets]  # not the project-wide pause sentence
         assert own and all("Claude" not in r.text for r in own)
+        assert {r.code for r in own} == {"no_slot"}  # a codex ticket names the slot it waits for
 
 
 def test_mixed_project_codex_cap_does_not_name_claude(cfg, monkeypatch):

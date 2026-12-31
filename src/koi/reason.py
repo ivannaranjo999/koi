@@ -68,7 +68,7 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
 
 
 def limit(main: dict, running=None, mx=None) -> str:
-    """The headline of a limit that holds tickets (`limit_reasons.summary`), e.g. `3 of 5 agents: role limits, 5 tickets
+    """The headline of a limit that holds tickets (`limit_reasons.summary`), e.g. `3 of 5 agents: merging limit, 5 tickets
     wait.` The numbers and the setting stay in the queue's Waiting list and in `speed.detail`."""
     code, n = main.get("code"), int(main.get("count") or 0)
     if main.get("headline"):  # a budget slow-down: the sentence koi status shows for it

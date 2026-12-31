@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from koi import toolchain_files as files
-from koi import toolchain_image, toolchain_spec as spec
+from koi import toolchain_image, toolchain_recipes, toolchain_spec as spec
 
 
 @dataclass(frozen=True)
@@ -97,7 +97,8 @@ def needs(repo: Path) -> list[Need]:
     return [n for lang in spec.NAMES if lang in by_language for n in _of_language(by_language[lang])]
 
 
-def _has(versions: list, need: Need) -> bool:
+def has(versions: list, need: Need) -> bool:
+    """Whether one of the installed `versions` meets the need."""
     if need.kind in _READERS:
         allowed = _READERS[need.kind](need.language, need.wanted)
         return any(spec.allows(allowed, v) for v in versions)
@@ -110,7 +111,38 @@ def _has(versions: list, need: Need) -> bool:
 def missing(found: list[Need], image: str, run=None) -> list[Need] | None:
     """The needs `image` does not meet; None when the image cannot be asked."""
     have = toolchain_image.installed(image, run) if found else {}
-    return None if have is None else [n for n in found if not _has(have.get(n.language, []), n)]
+    return None if have is None else [n for n in found if not has(have.get(n.language, []), n)]
+
+
+def recipes_for(lacking: list[Need]) -> tuple[list[toolchain_recipes.Recipe], list[Need]]:
+    """The recipes that add what is lacking, and the needs koi has no recipe for. Exact versions choose first; of the
+    versions a looser need allows, one that is added anyway is enough, else the oldest."""
+    chosen: list[toolchain_recipes.Recipe] = []
+    without = []
+    for need in sorted(lacking, key=lambda n: n.kind != files.PIN):
+        fits = sorted((r for r in toolchain_recipes.RECIPES
+                       if r.language == need.language and has([r.release_numbers], need)),
+                      key=lambda r: (r not in chosen, r.release_numbers))
+        if not fits:
+            without.append(need)
+        elif fits[0] not in chosen:
+            chosen.append(fits[0])
+    return chosen, without
+
+
+def no_recipe(without: list[Need]) -> str:
+    """What a person does about versions koi cannot add."""
+    return (f"koi has no recipe for {', '.join(n.label() for n in without)}: set `runner.image` to an image of your own "
+            "that has what the project needs")
+
+
+BUILD_COMMAND = "koi run image --for-project"
+
+
+def _hint(lacking: list[Need]) -> str:
+    chosen, without = recipes_for(lacking)
+    build = f"run `{BUILD_COMMAND}`: koi shows the image it would build for this project and asks first"
+    return "; ".join([*([build] if chosen else []), *([no_recipe(without)] if without else [])])
 
 
 def _listed(found: list[Need]) -> str:
@@ -123,6 +155,7 @@ class Report:
     sentence: str
     hint: str = ""
     ok: bool = False  # nothing for the person to do
+    lacking: tuple[str, ...] = ()  # the needs the image does not meet
 
 
 def report(repo: Path, runner: str, image: str) -> Report | None:
@@ -143,4 +176,4 @@ def report(repo: Path, runner: str, image: str) -> Report | None:
         return None
     lacks = {1: "does not have it", 2: "has neither"}.get(len(lacking), "has none of them")
     return Report(f"{_listed(lacking)}; the agent image {lacks}",
-                  "set `runner.image` to an image that has what the project needs")
+                  _hint(lacking), lacking=tuple(n.label() for n in lacking))
