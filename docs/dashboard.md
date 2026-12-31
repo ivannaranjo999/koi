@@ -29,7 +29,8 @@ The **status button** says in a few words what koi does now: `2 agents working`,
 `Stopped · koi up -d`. A time names its day only when it is not today. The colour of its dot only repeats the words.
 Its tooltip says to click; the click opens the **Speed box**: the same words, what koi does without agents (`busy: …`),
 both usage bars with both lines, percent, points ahead (+) or behind (-), state and reset time, and under **why** the
-long explanation, the table of windows and the settings with their commands. It opens while koi is stopped too.
+table of windows (with **koi starts again**), a sentence only for [what the table cannot show](glance-more.md#the-usage-table), and the
+settings with their commands. It opens while koi is stopped too.
 The top bar shows no usage bar, on a computer or a phone.
 
 The line at the foot of the page shows the version and **Source and licence**, a link to the source of that version (koi is
@@ -151,7 +152,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 - **Dependencies**: what must be done first (dropped tickets are left out). The longest chain of open work is marked *critical*.
 - **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
 
-Bars and short words come first ([what they mean](glance.md)); the full sentence and the setting are behind **why**.
+Bars and short words come first ([what they mean](glance.md)); the table or sentence and the setting are behind **why**.
 
 ## Ticket view
 

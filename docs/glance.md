@@ -109,6 +109,8 @@ Speed causes (`speed.py`); a held limit uses its code's word above.
 | `api_cap` | spend cap | `usage_pause` | usage |
 | `paused` | paused | | |
 
+The table beside them: [when koi starts again](glance-more.md#the-usage-table).
+
 ## Terminal
 
 Under 100 columns a screen uses its narrow layout with fewer columns; a title that does not fit is cut with `...`.

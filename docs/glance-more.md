@@ -85,3 +85,11 @@ A usage bar has a line where koi stops (your reserve) and a line for the even pa
 "why" is a native `<details>`: closed by default, keyboard operable. On a phone (under 500px) each window
 takes two lines (name and numbers, then the bar) and nothing scrolls sideways.
 
+## The usage table
+
+The table of usage windows (Speed box under **why**, `koi describe usage`) has the column **koi starts again**: when a
+window that holds koi lets it go on (waiting for the pace to catch up: that time; at the stop line: the reset; unknown
+reset: `unknown`), and `-` for a window that does not hold it. No sentence repeats the table. One stands above it only
+for what it cannot show: paused by you, API budget, files in use, usage unknown, a tool's own limit, no window details,
+or a pause (after a refused run) that ends at another time than the table says. A second cause of that kind gets its own
+sentence. While koi is stopped, the box says how to start it.

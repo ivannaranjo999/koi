@@ -109,7 +109,7 @@ class SubscriptionBudget:
 
     def windows_info(self, u: usage_mod.Usage) -> list[dict]:
         """Each window for the speed details panel: used %, % of the window passed, the even pace (`target`), points
-        ahead of it, the bands as they are now and `state` (ok | slow | stop), judged on the exact numbers and the
+        ahead of it, the bands as they are now, `again` (when a `stop` window lets koi go on) and `state` (ok | slow | stop), judged on the exact numbers and the
         same lines as `_gate`."""
         b, now, stop_at = self.cfg.billing, self.clock(), stop_line(self.cfg.billing)
         out = []
@@ -123,9 +123,15 @@ class SubscriptionBudget:
             state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), paced)
             if paced and self.pace_hold.holds(key, w, length_of(name), p):
                 state = "stop"
+            again = None  # when koi starts again, for a window that holds it
+            if state == "stop" and w.pct >= stop_at:  # the stop line lasts until the reset, longer than any pacing wait
+                again = w.resets and max(w.resets, now + dt.timedelta(minutes=1))
+            elif state == "stop":
+                again = p.resume_at(w.resets, length_of(name), now)
             _, target, ahead = p.shown if p else (None, None, None)
             out.append({**exact, "pct": round(w.pct), "passed": p and round(p.share * 100), "target": target,
-                        "ahead": ahead, "full": round(full), "slow": round(slow), "state": state})
+                        "ahead": ahead, "full": round(full), "slow": round(slow), "state": state,
+                        "again": again.isoformat() if again else None})
         return out
 
     def _gate(self, fresh: bool = False) -> Gate:
