@@ -4,6 +4,8 @@ Agent roles (override and custom), the project brain, skills and how commits are
 
 ## Agent roles: override and custom
 
+Agents run only the tests related to their change, also after a rebase or a conflict; koi runs the full suite when it merges, with `commands.verify` (without one there is no such run). This rule is in `_common.md`, so a `_common` of your own needs the sentence too.
+
 Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`uiux`, `reviewer`, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `default` workflow; your own stage list can name any of them, or [roles you write](workflow.md#your-own-stages-and-roles)). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi set role` or `koi edit role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi get roles`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
