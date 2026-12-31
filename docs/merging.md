@@ -32,7 +32,7 @@ How tickets land on the work branch and ship: merge queue, resolver, branches, r
 
 ### Tests that already fail
 
-In a project with `code.small_changes` ([an existing project](getting-started.md#an-existing-project)) only failures the ticket adds block its merge. When the merged code fails, koi tests the target branch without the ticket once, in the background, and compares:
+In a project with `code.small_changes` ([an existing project](getting-started.md#an-existing-project)) only failures the ticket adds block its merge. When the merged code fails, koi tests the target branch without the ticket once, in the background, and compares. Releases and the hotfix lane [do the same](#old-failures-in-releases-hotfixes-sweeps-and-prompts):
 
 | what fails | what happens |
 |---|---|
@@ -44,7 +44,16 @@ In a project with `code.small_changes` ([an existing project](getting-started.md
 - **Test names** are read from the output of pytest, unittest, JUnit and Maven, Gradle, PHPUnit, Go, Jest, Vitest and TAP. For other tools koi compares the failure lines without numbers, times, addresses and temporary paths.
 - **koi cannot tell** for example when the target branch fails without naming a test (it does not compile) and the merged code gets further, when the exit code got higher, or when there are more failures but no names. Then look at the output of the test command yourself: make it name its tests or repair it on the target branch, and run `koi retry T-x`; or merge the branch by hand.
 - **Limit: a command that stops at its first failure can hide new failures behind an old one** (`pytest -x`, `lint && test`, Maven without `--fail-at-end`). When the output shows such a stop, the message says so. A command that runs everything gives the best answer; when it runs several tools, each should name its failures.
-- Releases and the hotfix lane do not compare: there every failure still counts. In other projects nothing changes: any failure sends the ticket back.
+- In other projects nothing changes: any failure sends the ticket back.
+
+#### Old failures in releases, hotfixes, sweeps and prompts
+
+All of these use the same record and the same comparison, only with `code.small_changes`:
+
+- **Hotfix and release** are compared with the release branch, because that is where they land. Old failures do not stop them (the message says how many there are); a new one does, in the words of a merge: a hotfix ticket goes back, a release is not published. When koi cannot tell, the hotfix goes to `needs_human` and the release fails with the reason. With a separate work branch, a failure that somebody pushed there is new for the release. New failures do not run a second time here, so an unreliable test can stop a hotfix or a release.
+- **A test sweep** saves its result as the record of the branch. The first sweep only records, it files no ticket; later sweeps file one only for failures the record did not have ([settings](settings.md)). A failure found while `auto_ideas.enabled` is off is recorded too, and gets no ticket later.
+- **Agents** get one line in their prompt with the number and the first names of the old failures of the branch the ticket starts from, and are told not to fix them unless the ticket asks. The full list is in `ctx/old-failures.md`. The line is there only when tests fail.
+- **`koi doctor -a`** shows `old failures` with their number and the commit. When the test command did not even start there (exit 126 or 127, for example a missing tool), `koi doctor` warns with `test command` instead: that is a setup problem, not a failing test. It runs no tests itself, it reads what the last merge, release or sweep found.
 
 ## Hotfix lane
 

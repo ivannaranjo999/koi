@@ -3,6 +3,7 @@
 ## Unreleased
 - Dashboard: one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
 - In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
+- In an existing project (`code.small_changes`) hotfixes and releases are stopped only by new test failures too, a test sweep files a ticket only for failures it did not know (the first one only records), agents are told which tests failed before, and `koi doctor` tells failing tests from a test command that does not start ([docs](docs/merging.md#old-failures-in-releases-hotfixes-sweeps-and-prompts)) (T-638).
 
 ## v0.14.27 (2026-12-31)
 - While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).

@@ -5,7 +5,8 @@ record `release_publishing` is saved before that tag and cleared after the bookk
 and finds a record looks at a leftover. No Engine: `ReleaseMixin._settle_publishing` acts on the answers.
 
 Record: `tag`, `commit`, `object` (the tag object: a tag somebody made or moved has another one), `remote` (or None),
-`branches` (the release branch first), and for the bookkeeping `included`, `tickets`, `told` or `hotfix`.
+`branches` (the release branch first), and for the bookkeeping `included`, `tickets`, `told` or `hotfix`, and `still`
+(old test failures it was published with).
 Every function raises GitError when git cannot tell; the record then stays and nothing is changed.
 """
 from __future__ import annotations
