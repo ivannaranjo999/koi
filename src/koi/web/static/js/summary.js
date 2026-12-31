@@ -20,7 +20,7 @@ function renderNow(){
   const several = new Set(agents.map(a=>a.project)).size > 1, keep = holdFocus(list);
   const items = agents.map(a=>({key:pondKey(a), sig:[a, several, stageOf(a.ticket, a.project)?.textContent], draw:()=>nowAgent(a, pondKey(a), several), agent:a}))
     .concat(work.map(e=>({key:"work " + e.id, sig:[e.id, e.title, e.activity, stageOf(e.ticket)?.textContent], draw:()=>
-      homeItem(d, e.ticket, e.title || (e.activity || "background work").replace(/_/g," "), el("div",{class:"meta muted small"}, workText(e)), stageOf(e.ticket))})));
+      nowWork(homeItem(d, e.ticket, e.title || (e.activity || "background work").replace(/_/g," "), el("div",{class:"meta muted small"}, workText(e)), stageOf(e.ticket)))})));
   const keys = new Set(items.map(x=>x.key));
   for (const [key, row] of nowRows) if (!keys.has(key)){ row.node.remove(); nowRows.delete(key); nowOpen.delete(key); }
   list.querySelector('[data-row="none"]')?.remove();
@@ -39,7 +39,10 @@ function renderNow(){
   const note = pondData.notes.join(" ");
   if ($("#nowNotes").textContent !== note) $("#nowNotes").textContent = note;
   keep();
+  camKeep(new Set(agents.map(pondKey)));
 }
+// Work without AI has no fish; its text stands in line with the agents'.
+function nowWork(row){ row.classList.add("nowwork"); return row; }
 // One running agent: title (opens the run), who and how long, then what its run tells, its warning and its buttons.
 function nowAgent(a, key, several){
   const who = pondWho(a), title = a.title || who;
@@ -50,7 +53,7 @@ function nowAgent(a, key, several){
   const why = a.warnings.length ? el("details",{class:"pwhy", open:nowOpen.has(key), ontoggle:e=>{ nowOpen[e.target.open ? "add" : "delete"](key); }},
     el("summary",{"data-fk":"why "+key}, "why"), el("ul",{}, ...a.warnings.map(w=>el("li",{}, w)))) : null;
   const facts = [a.model, a.cost, a.signals.turns, a.signals.files, a.signals.tests, a.load].filter(Boolean);
-  return el("li",{class:"nowrow" + (a.warnings.length ? " warned" : "")},
+  return el("li",{class:"nowrow" + (a.warnings.length ? " warned" : "")}, camView(key, pondRow(a).open), el("div",{class:"nowtext"},
     el("div",{class:"nowhead"}, el("div",{class:"ntitle"}, open),
       el("span",{class:"muted small"}, pondBrief(a, several) + ", ", el("span",{class:"ptime"}))),
     a.phase ? el("p",{class:"pphase"}, a.phase) : null,
@@ -58,7 +61,7 @@ function nowAgent(a, key, several){
     a.warning_word ? el("span",{class:"tag warn pbadge"}, pondWarn(a.warning_word)) : null,
     why,
     stageOf(a.ticket, a.project),
-    buttons.length ? el("div",{class:"runctl"}, ...buttons) : null);
+    buttons.length ? el("div",{class:"runctl"}, ...buttons) : null));
 }
 // The stage of a ticket of the selected project, as small progress (home.js).
 function stageOf(ticket, project){

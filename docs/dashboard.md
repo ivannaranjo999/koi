@@ -73,6 +73,11 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
   CPU and memory, plus the project's work without AI (checks, merges). An agent that may be stuck has a badge such as
   `! looping`; **why** says what koi saw. A click on the title opens the live feed; **Stop** and **Restart** are the same
   as there.
+- **The fish of an agent**: beside each agent in Now swims its own koi from the pond, the same fish with the same movement,
+  seen from a camera that follows it: it turns and bends while its middle stays where it is. A click on it opens what a
+  click on its label in the pond opens; screen readers skip it (the row's text is the name). Checks and merges have none.
+  Back on the Pond the fish goes on as it was. It stands still in a hidden tab (no frames) and, in a natural pose, with
+  reduced motion. It is the only thing besides the pond that moves.
 - **Next, Done today**: click a title to open the ticket. Done work shows its first picture.
 - **Released**: the last versions koi published, with their time, automatic and manual alike.
 
