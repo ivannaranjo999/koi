@@ -71,7 +71,7 @@ def test_every_word_of_a_thing_means_the_same(proj, capsys):
     for argv in (["get", "3"], ["get", "t3"], ["get", "ticket", "T-3"], ["get", "tickets", "3"]):
         assert koi(capsys, *argv) == card
     whole = koi(capsys, "describe", "T-3")
-    assert whole.startswith("T-3  = koi is stopped") and whole.index("koi is stopped") < whole.index("## Goal")
+    assert whole.startswith("T-3  . koi is stopped") and whole.index("koi is stopped") < whole.index("## Goal")
     assert koi(capsys, "describe", "t", "3") == koi(capsys, "describe", "3") == whole
 
 

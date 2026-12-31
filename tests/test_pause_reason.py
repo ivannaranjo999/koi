@@ -36,9 +36,9 @@ def _check(e):
     q = queue.render_text(queue.load(e.store))
     api = queue.load(e.store)["now"]["limit"]["text"]
     assert "Paused: week usage ahead of pace. Resuming " in api and "No ready work" not in api
-    assert "paused: week pace until " in st and "fewer agents" not in st
+    assert "Paused until " in st and  ", week pace" in st and "fewer agents" not in st
     # the CLI queue says the cause and the end time only (T-383); `koi get usage` has the numbers
-    assert q.splitlines()[0].startswith("agents -- 0/") and "  paused: week pace, until " in q.splitlines()[0]
+    assert q.splitlines()[0].startswith("0 of ") and "  paused: week pace, until " in q.splitlines()[0]
     assert "No ready work" not in q
     assert "waiting for tokens" not in q.lower()
 
@@ -67,7 +67,7 @@ def test_manual_pause_says_paused_by_you(cfg):
     e.board.create("One")
     e.store.set("paused", "1")
     e.tick()
-    assert "paused by you" in status(cfg, e.store, e.board, True)
+    assert "Paused by you" in status(cfg, e.store, e.board, True)
     assert "paused: by you" in queue.render_text(queue.load(e.store)).splitlines()[0]
     assert speed.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
 

@@ -95,7 +95,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
                ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
     """Why koi runs fewer agents than it may, as data: `cause`, `label`, `text` (the short headline, never empty),
-    `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), `word` (`glance.cause_word`),
+    `detail` (the long sentence with numbers, way back and setting), `button` (`glance.headline`), `word`,
     the agent numbers, the windows and the settings that change it.
 
     `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
@@ -187,7 +187,9 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
         detail = f"{label}: {numbers}. {eff}; {way}" if numbers else f"{label}. {eff}; {way}"
         if gi.get("setting"):
             detail += f" (setting: {gi['setting']})"
-    short = label + (f" · {running}/{mx}" if running is not None and mx is not None else "")
+    until = times.token(pause.get("until")) if pause else when
+    button = glance.headline("paused" if pause and pause.get("by") == "you" else cause, running, mx, paused=bool(pause),
+                             stop=limited and allowed == 0, until=until)
     settings = []
     if cause in ("week_pace", "session_pace", "usage_line", "unknown_usage", "api_cap", "full", "no_work", "usage_pause", "held"):
         for k in ([gi.get("setting")] if gi.get("setting") else []) + (
@@ -202,9 +204,9 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     also = gi.get("also") or ""
     if not raw:
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
-    return {"cause": cause, "label": label, "text": text, "detail": detail, "short": short,
-            "word": glance.cause_word(cause),
-            "why": "by you" if cause == "paused" else glance.cause_word(cause), "running": running, "max": mx,
+        button = times.short(button)
+    return {"cause": cause, "label": label, "text": text, "detail": detail, "button": button,
+            "running": running, "max": mx,
             "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 

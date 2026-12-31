@@ -40,10 +40,6 @@ table.rows tbody tr:last-child td{border-bottom:0}
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
 /* Speed: why koi runs fewer agents than it may. Pill in the top bar, line in Summary and the board header, details dialog. */
-.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
-.speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
-#projPanel .speedline{width:auto;max-width:48ch;margin:0}
-.speedline:hover{border-color:var(--line)}
 .speedpanel{width:min(720px,calc(100% - 24px));max-height:calc(100% - 48px);overflow:auto;padding:0}
 .speedpanel .speedbody{padding:24px 28px}
 .speedpanel h3{font-size:var(--fs-xl);margin:14px 0 6px}
@@ -54,4 +50,3 @@ table.rows tbody tr:last-child td{border-bottom:0}
 .cmdline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .cmdline code{flex:0 1 auto;min-width:0;font:12.5px/1.45 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;overflow-wrap:anywhere}
 .cmdline button{flex:none;min-height:var(--tap)}
-@media (max-width:700px){#projPanel .speedline{max-width:none;width:100%}}

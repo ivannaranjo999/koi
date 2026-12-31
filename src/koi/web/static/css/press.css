@@ -16,7 +16,6 @@ button.status:not(:disabled):active .stext{color:var(--muted)}
 /* those that are muted already go the other way */
 .tabs button:not(.on):active,
 .ideaopts summary:active,.pwhy summary:active,.sheet .feed summary:active,.foot a:active{color:var(--text)}
-button.status:not(:disabled):active .pillusage b{color:var(--muted)}
 
 /* a ring around these would be cut off by the box that scrolls them, so it sits inside */
 .tabs button:focus-visible,.tk:focus-visible,.health summary:focus-visible,.qrow>summary:focus-visible{outline-offset:-2px}

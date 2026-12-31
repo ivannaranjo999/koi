@@ -133,14 +133,10 @@ const TIME_TOKEN = /(?<!\w)\d{4}-\d\d-\d\dT\d\d:\d\d\+00:00(?!\w)/g;
 const DT_WHEN = new Intl.DateTimeFormat(undefined, {weekday:"short", hour:"2-digit", minute:"2-digit"});
 // A weekday alone is ambiguous more than 6 days away, so those get the date.
 function fmtWhen(ts){ const d=parseTs(ts); return !d ? "" : Math.abs(d.getTime()-Date.now()) > 6*86400000 ? DT_ABS.format(d) : DT_WHEN.format(d); }
-// A reset in the least room: the time within a day, else the weekday, else the date.
+// In the least room: the time alone today, else with its day.
 const DT_TIME = new Intl.DateTimeFormat(undefined, {hour:"2-digit", minute:"2-digit"});
-const DT_DAY = new Intl.DateTimeFormat(undefined, {weekday:"short"}), DT_DATE = new Intl.DateTimeFormat(undefined, {day:"numeric", month:"short"});
-function fmtReset(ts){
-  const d=parseTs(ts); if (!d) return "";
-  const ahead = Math.abs(d.getTime()-Date.now());
-  return (ahead < 86400000 ? DT_TIME : ahead > 6*86400000 ? DT_DATE : DT_DAY).format(d);
-}
+function fmtShort(ts){ const d=parseTs(ts); return d && d.toDateString()===new Date().toDateString() ? DT_TIME.format(d) : fmtWhen(ts); }
+function shortStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtShort(ts)||ts); }
 function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }

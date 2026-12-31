@@ -13,7 +13,6 @@ from koi.web import common
 from koi.web.api_activity import _run_stream
 from koi.web.common import ApiError
 
-STOPPED = "koi is stopped. Start it with koi up -d."
 QUIET = "The pond is quiet: no agent is running."
 
 # (project, run id) -> (stamp of the stream, phase and tokens, signals). A stream grows to megabytes and the page asks
@@ -38,7 +37,7 @@ def pond_view() -> dict:
             _parsed.pop(key, None)
     agents.sort(key=lambda a: (not a["warnings"], a["started_at"] or "9"))
     running = (state.get("supervisor") or {}).get("running")
-    return {"agents": agents, "notes": notes, "empty": QUIET if running else STOPPED}
+    return {"agents": agents, "notes": notes, "empty": QUIET if running else glance.START}
 
 
 def _project_agents(name: str, state: dict, seen: set) -> list[dict]:

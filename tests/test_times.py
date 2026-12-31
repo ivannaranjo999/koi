@@ -6,6 +6,7 @@ import time
 import pytest
 
 from koi import times
+from koi.views import status
 
 TOKEN = "2026-12-22T20:23+00:00"
 
@@ -72,3 +73,18 @@ def test_host_tz_is_none_when_nothing_works(tmp_path, monkeypatch):
     monkeypatch.delenv("TZ", raising=False)
     assert _host(tmp_path) is None
     assert _host(tmp_path, file="garbage") is None
+
+
+def test_short_names_the_day_only_when_it_is_not_today(madrid):
+    now = dt.datetime(2026, 12, 29, 8, 0, tzinfo=dt.timezone.utc)  # a Tuesday
+    assert times.short("until 2026-12-29T10:48+00:00", now) == "until 11:48"
+    assert times.short("until 2026-12-30T10:48+00:00", now) == "until Wed 11:48"
+    assert times.short("until 2027-01-04T10:48+00:00", now) == "until Mon 11:48"  # six days ahead
+    assert times.short("until 2027-01-08T10:48+00:00", now) == "until 08 Jan 11:48"
+    assert times.short("until 2026-12-29T23:30+00:00", now) == "until Wed 00:30"  # the local day, not the UTC one
+
+
+def test_a_paused_status_line_names_the_day_of_a_later_end(madrid):
+    later = dt.datetime.now().astimezone() + dt.timedelta(days=2)
+    line = status.pause_word({"by": "week_pace", "until": times.token(later)})
+    assert line.endswith(f"until {later:%a %H:%M} · week pace")
