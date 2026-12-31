@@ -68,7 +68,7 @@ class Docker:
             if self.build:
                 return out(self.build, err="E: boom")
             text = open(cmd[-1] + "/Dockerfile").read()
-            base = self.images[re.search(r"^FROM (\S+)", text, re.M)[1]]
+            base = self.images[re.findall(r"^FROM (\S+)", text, re.M)[-1]]
             self.add(new, labels={**base["labels"], **labels}, claude=base["claude"], has=project_image.recipes_in(text))
         elif cmd[1] == "tag":
             self.images[cmd[3]] = self.images[cmd[2]]
@@ -269,6 +269,17 @@ def test_an_edited_file_is_kept(tmp_path, docker, capsys):
     assert koi("run", "image", "--for-project", "--yes") == 0
     assert file.read_text() == mine and "you edited it" in capsys.readouterr().out
     assert docker.has(OWN) == ["java-6", "python-2.7", "php-5.6"]
+
+
+def test_a_foreign_base_in_an_edited_file_is_never_built_over(tmp_path, docker):
+    built(tmp_path, docker)
+    file = paths.project_image_file("old")
+    docker.add("mine:1", labels={}, claude="2.1.355", has=[])
+    file.write_text("FROM golang:1 AS tools\n" + file.read_text().replace(f"FROM {SHARED}", "FROM mine:1"))
+    assert project_image.base_of(OWN) == SHARED
+    before = docker.images["mine:1"]
+    assert koi("run", "image") == 0
+    assert docker.images["mine:1"] is before and docker.images[OWN]["labels"][project_image.BASE] == before["id"]
 
 
 def test_refusals(tmp_path, docker, capsys):

@@ -56,14 +56,21 @@ def read(project: str) -> str:
 
 
 def _base_in(text: str) -> str:
-    m = re.search(r"^FROM\s+(\S+)", text, re.MULTILINE | re.IGNORECASE)
-    return m[1] if m else SHARED
+    """What the file starts from: its last FROM, the ones before it are stages an owner added."""
+    found = re.findall(r"^FROM\s+(?:--\S+\s+)*(\S+)", text, re.MULTILINE | re.IGNORECASE)
+    return found[-1] if found else SHARED
+
+
+def _shared_in(text: str, run) -> str:
+    """The shared agent image of the file. An owner may start from another image: koi must never build over that one."""
+    base = _base_in(text)
+    return base if base == SHARED or _label(base, "koi.code", run) else SHARED
 
 
 def base_of(image: str, run=subprocess.run) -> str:
     """The shared image below a project's image; any other image itself."""
     name = owner(image, run)
-    return _base_in(read(name)) if name else image
+    return _shared_in(read(name), run) if name else image
 
 
 # ------------------------------------------------------------------ the file
@@ -121,7 +128,7 @@ def plan(cfg, run=subprocess.run) -> Plan:
 
 
 # ------------------------------------------------------------------ building
-def _check(image: str, base: str, recipes: list[toolchain_recipes.Recipe], run) -> None:
+def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], run) -> None:
     """Every version answers under its names, and the agent CLIs are the ones of the shared image."""
     for command, says in toolchain_recipes.checks(recipes):
         p = run(["docker", "run", "--rm", "--network", "none", "--entrypoint", command[0], image, *command[1:]],
@@ -131,8 +138,8 @@ def _check(image: str, base: str, recipes: list[toolchain_recipes.Recipe], run) 
             raise RuntimeError(f"`{' '.join(command)}` in the new image does not say {says.strip(chr(34))}: {said[:200]}")
     from koi import image_tools
 
-    for tool in image_tools.label_tools(_label(base, "koi.tools", run)):
-        want, got = tool_smoke.installed(base, tool, run)[0], tool_smoke.installed(image, tool, run)[0]
+    for tool in image_tools.label_tools(_label(shared, "koi.tools", run)):
+        want, got = tool_smoke.installed(shared, tool, run)[0], tool_smoke.installed(image, tool, run)[0]
         if want != got:
             raise RuntimeError(f"{tool} is {got or 'not working'} in the new image, not {want}")
 
@@ -155,7 +162,7 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
         if p.returncode != 0:
             why = " ".join((p.stderr or p.stdout or "").split())[-400:]
             raise RuntimeError("the build failed" + (f": {why}" if why else ""))
-        _check(new, base, recipes_in(text), run)
+        _check(new, _shared_in(text, run), recipes_in(text), run)
         old = tool_update.id_and_tags(image, run)[0]
         p = run(["docker", "tag", new, image], capture_output=True, text=True)
         if p.returncode != 0:
