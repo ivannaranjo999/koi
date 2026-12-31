@@ -357,6 +357,18 @@ def test_auto_merge_takes_the_copy_of_the_remote(tmp_path):
     assert "print('hi')" in git("show", "trunk:feature.py", cwd=remote)
 
 
+def test_a_hotfix_takes_the_copy_of_the_remote(tmp_path):
+    repo, remote, e, tid, branch = only_on_the_remote(tmp_path, auto_merge=True, work_branch="dev")
+    git("push", "-q", "origin", "trunk:dev", cwd=repo)
+    git("branch", "dev", "trunk", cwd=repo)
+    e.board.update(tid, hotfix=True)
+    e.sync_remote(force=True)
+    run_until_quiet(e)
+    t = e.board.get(tid)
+    assert t.status == "done", t.text()
+    assert all("print('hi')" in git("show", f"{b}:feature.py", cwd=remote) for b in ("trunk", "dev"))
+
+
 def test_a_solved_conflict_is_saved_with_the_copy_of_the_remote(tmp_path):
     repo, remote = cloned(tmp_path)
     e, tid, branch = ready(init(repo))

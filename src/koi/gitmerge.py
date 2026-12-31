@@ -84,8 +84,9 @@ def _resolve_union(ws: Path, files: list[str]) -> bool:
 
 
 def save_resolution(host: Path, ws: Path, branch: str, ref: str, remote: str | None) -> None:
-    """Move the host's ticket branch (now at `ref`, created here when only the remote has it) forward to the merge commit in ws whose second parent is the branch (a solved
-    conflict), and push it when the branch is already on the remote. Raises when the branch moved meanwhile."""
+    """Move the host's ticket branch (now at `ref`, created here when only the remote has it) forward to the merge
+    commit in ws whose second parent is the branch (a solved conflict), and push it when the branch is already on the
+    remote. Raises when the branch moved meanwhile."""
     gitcore.git("fetch", "-q", str(ws), "+HEAD:refs/koi/update", cwd=host)
     try:
         tip = gitcore.git("rev-parse", ref, cwd=host)

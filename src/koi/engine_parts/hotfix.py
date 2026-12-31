@@ -31,7 +31,8 @@ class HotfixMixin:
             self._needs_human(t, f"hotfix: release branch {rel} does not exist")
             return False
         author, tr = self._identity([t])
-        ok, res = gitmerge.merge_in_workspace(repo, ws, rel_ref, self._branch_ref(t) or t.meta["branch"], f"{t.id}: {t.title} (merged by koi)", tr, author)
+        ok, res = gitmerge.merge_in_workspace(repo, ws, rel_ref, self._branch_ref(t) or t.meta["branch"],
+                                              f"{t.id}: {t.title} (merged by koi)", tr, author)
         if not ok:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
