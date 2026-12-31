@@ -25,6 +25,10 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 MAX_ROLE_CHARS = 200_000
 
+# For texts koi writes for an agent; the roles get the same rule from `_common.md`.
+RELATED_TESTS = ("only the tests related to the change (koi runs the full suite at the merge, when the project has "
+                 "a verify command)")
+
 # For coding runs of UI tickets, when the image has koi-shot. uiux.md has the options.
 STATES_LINE = ("For each control or animation you changed, look at `koi-shot URL --states SELECTOR` and one "
                "`koi-shot URL --strip click:SELECTOR` (or hover:, focus:, scroll, none:), saved in out/shots/, and fix "

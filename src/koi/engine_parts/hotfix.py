@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, old_failures, release_recover, textfile
+from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, old_failures, prompts, release_recover, textfile
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -37,7 +37,7 @@ class HotfixMixin:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
                 f"Conflicting files:\n{res}\n\n## Next step\nRebase onto origin/{rel} (not {work}), resolve the "
-                "conflicts keeping both sides' intent, run the tests and commit.\n"))
+                f"conflicts keeping both sides' intent, run {prompts.RELATED_TESTS} and commit.\n"))
             self._conflict_event(t.id, "builder", str(res).split(), "hotfix")
             self._conflict(self.board.get(t.id), f"hotfix conflicts with {rel}")
             return False

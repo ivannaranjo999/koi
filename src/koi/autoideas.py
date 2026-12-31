@@ -78,7 +78,7 @@ def body_of(f: Finding, reason: str, old_id: str | None = None) -> str:
     ids = "\n".join(f"idea-id: {k}" for k in f.all_keys())
     run = f"\nrun: koi run #{f.run_id}" if f.run_id is not None else ""
     parts.append(f"{ids}\nsource: {f.source}{run}\n")
-    parts.append("## Acceptance criteria\n- [ ] the finding is resolved\n- [ ] full test suite passes\n")
+    parts.append("## Acceptance criteria\n- [ ] the finding is resolved\n- [ ] related tests pass; koi runs the full suite at the merge (with a verify command)\n")
     return "\n".join(parts)
 
 

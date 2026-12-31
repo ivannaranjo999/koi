@@ -5,7 +5,7 @@ import json
 import pytest
 
 from conftest import git
-from koi import cli
+from koi import cli, prompts
 from koi.board import Board
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine, run_until_quiet
@@ -51,6 +51,25 @@ def test_hotfix_branches_from_main(cfg, tmp_path):
     hot = e.board.create("Fix crash", hotfix=True, status="planned", role="programmer")
     assert e._base_ref(hot).endswith("main")
     assert e._base_ref(e.board.create("x")).endswith("dev")
+
+
+def test_hotfix_conflict_handoff_asks_for_related_tests(cfg, tmp_path):
+    _, e = _released(cfg, tmp_path)
+
+    def agent(role, spec):  # main gets its own feature.py while the hotfix is being built
+        if role == "builder" and git("ls-tree", "--name-only", "origin/main", "feature.py", cwd=cfg.repo) == "":
+            git("fetch", "-q", "origin", cwd=cfg.repo)
+            git("checkout", "-q", "-B", "main", "origin/main", cwd=cfg.repo)
+            _commit(cfg.repo, {"feature.py": "main side\n"}, "T-91: feature.py on main")
+            git("push", "-q", "origin", "main", cwd=cfg.repo)
+            git("checkout", "-q", "dev", cwd=cfg.repo)
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Fix crash", hotfix=True)
+    run_until_quiet(e, 30)
+    text = "".join(h.read_text() for h in e.board.handoffs(t.id))
+    assert f"run {prompts.RELATED_TESTS} and commit" in text
 
 
 @pytest.mark.usefixtures("manual_release")
