@@ -9,6 +9,7 @@ import pytest
 from conftest import git
 from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, gitworkspace, needs, ops, project_kind, wizard
 from koi.doctor import Check
+from koi.notify import Notifier
 from test_engine import happy_agent, make_engine, run_until_quiet
 from test_project_kind import make
 
@@ -50,9 +51,11 @@ def init(repo, *flags):
     return cfg
 
 
-def ready(cfg):
-    """An engine with one finished ticket, and its branch."""
+def ready(cfg, real_events=False):
+    """An engine with one finished ticket, and its branch. `real_events`: the event log as `koi up` writes it."""
     e = make_engine(cfg, happy_agent)
+    if real_events:
+        e.notify = Notifier(e.store, echo=False)
     t = e.board.create("Round the prices")
     run_until_quiet(e)
     t = e.board.get(t.id)
@@ -307,6 +310,23 @@ def test_a_deleted_branch_koi_cannot_explain_waits_for_the_owner(tmp_path):
     ops.set_status(e.board, tid, "ready_to_merge", "moved")
     e.sync_remote(force=True)
     assert e.board.get(tid).status == "ready_to_merge" and branch in refs(remote)
+
+
+def test_a_deleted_branch_from_before_the_push_note_is_not_pushed_again(tmp_path, monkeypatch):
+    repo, remote = cloned(tmp_path)
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+    e, tid, branch = ready(init(repo), real_events=True)
+    e.store.set(f"pushed_branch:{branch}", None)  # pushed by an older koi: only the compare link tells
+    assert not e.board.get(tid).meta.get("pr")
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=remote)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "needs_human" and branch not in refs(remote)
+    ops.set_status(e.board, tid, "ready_to_merge", "moved")
+    e.sync_remote(force=True)  # the owner wants it: the old link does not stop the ticket a second time
+    assert e.board.get(tid).status == "ready_to_merge" and branch in refs(remote)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=remote)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "needs_human" and branch not in refs(remote)
 
 
 def test_without_any_branch_an_old_commit_with_the_same_id_is_no_merge(tmp_path):

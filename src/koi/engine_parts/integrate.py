@@ -199,7 +199,7 @@ class IntegrateMixin:
                 elif not self._branch_ref(t):
                     self._needs_human(t, pr_text.branch_missing(t))
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
-                    if finished_branches.was_pushed(self.store, t):
+                    if finished_branches.pushed_by_koi(self.store, t, branch):
                         self._branch_gone(t)
                     else:
                         self.publish(t)  # an earlier push failed (e.g. no access yet): try again
