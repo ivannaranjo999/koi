@@ -17,6 +17,10 @@ def _set_tool(s: argparse.ArgumentParser) -> None:
 
 
 def _run_image(s: argparse.ArgumentParser) -> None:
+    s.add_argument("--for-project", action="store_true",
+                   help="show the image with the language versions this project needs and the shared one lacks, ask, "
+                        "build it and use it for this project only")
+    s.add_argument("-y", "--yes", action="store_true", help="with --for-project: build without asking")
     s.add_argument("--tag", help="name of the image (default: the setting runner.image)")
     s.add_argument("--no-browser", action="store_true",
                    help="skip headless Chromium and the koi-shot helper (smaller image)")
@@ -51,7 +55,8 @@ THINGS = (
     }),
     Thing("image", "image", "The Docker image agents run in", verbs={
         "run": Entry("Build the agent image.", "koi.commands.maintenance:run_image", args=_run_image, in_kai=False,
-                     examples=("koi run image", "koi run image --tools claude,codex", "koi run image --no-browser")),
+                     examples=("koi run image", "koi run image --tools claude,codex", "koi run image --no-browser",
+                               "koi -p demo run image --for-project")),
     }),
     Thing("brain", "brain", "Upkeep of the project's notes, without AI", verbs={
         "run": Entry("Split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of "

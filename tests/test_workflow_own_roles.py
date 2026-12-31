@@ -108,7 +108,7 @@ def test_runs_of_own_roles_have_tools_a_model_and_their_prompt(own, planner, tes
 
 def test_own_role_keeps_the_tools_the_project_gives_it(own, planner, tester):
     path = paths.project_config("demo")
-    path.write_text(path.read_text() + f"roles:\n  {tester}: {{tools: [Read, Write], max_turns: 9}}\n  {planner}: {{max_turns: 5}}\n")
+    path.write_text(path.read_text() + f"roles:\n  {tester}: {{tools: [Read, Write]}}\n  {planner}: {{model: haiku}}\n")
     roles = config_mod.load("demo", with_secrets=False).roles
-    assert roles[tester].tools == ["Read", "Write"] and roles[tester].max_turns == 9
+    assert roles[tester].tools == ["Read", "Write"] and roles[planner].model == "haiku"
     assert "Bash" in roles[planner].tools

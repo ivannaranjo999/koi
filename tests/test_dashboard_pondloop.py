@@ -98,6 +98,19 @@ def test_labels_never_cover_each_other_or_the_text():
     assert [row for row in run_js(code) if not row[3]] == []
 
 
+@node
+def test_a_label_stays_close_to_its_fish_rather_than_step_far_aside_for_another():
+    code = FILES["pondroom.js"] + FILES["pondlabels.js"] + """
+    const area = {x0:8, y0:8, x1:382, y1:700};
+    const at = height=>placeLabels([{x:195, y:200, full:[170, 46], short:[130, 44], prev:null,
+      body:{x0:0, y0:150, x1:390, y1:200 + height}}], area, [])[0].y;
+    console.log(JSON.stringify([at(30), at(120)]));
+    """
+    close, far = run_js(code)
+    assert close != 200 and abs(close - 200) <= 60  # just past the fish
+    assert far == 200  # no place close by: under its own fish, over the other one
+
+
 def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     page = page_source()
     assert '<canvas id="pondWater" aria-hidden="true">' in page and '<canvas id="pondShoal" aria-hidden="true">' in page
@@ -167,7 +180,7 @@ def test_the_label_and_now_share_the_warning_mark():
     const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || "", kids, style:{setProperty(){}}, dataset:{}});
     const text = (n)=>n == null ? "" : typeof n === "string" ? n : n.kids.map(text).join("");
     const find = (n, cls)=>n == null || typeof n === "string" ? [] : [...(n.cls.includes(cls) ? [n] : []), ...n.kids.flatMap(k=>find(k, cls))];
-    const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[];
+    const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[], camView = ()=>null;
     """ + FILES["pond.js"] + FILES["summary.js"] + """
     const state = {};
     const a = {project:"p", run:1, ticket:"T-1", role:"builder", role_name:"builder", title:"t", warnings:["w"], warning_word:"looping",

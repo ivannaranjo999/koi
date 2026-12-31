@@ -10,7 +10,7 @@ from pathlib import Path
 from koi.workflow import Workflow
 from koi import (
     releases_log, __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance,
-    image_tools, lifecycle, needs, overhead, paths, pause as pause_mod, proof, queue, queue_places,
+    image_tools, lifecycle, needs, overhead, paths, pause as pause_mod, proof, queue, queue_places, reason_words,
     split_groups, ticket_times, tool_offer, workflow as workflow_mod, speed as speed_mod, agent_images,
     same_files, ops_status,
 )
@@ -48,9 +48,9 @@ def disk_usage() -> dict:
 def run_row(r) -> dict:
     return {
         "id": r["id"], "ticket": r["ticket_id"], "role": r["role"], "model": r["model"], "status": r["status"],
-        "outcome": r["outcome"],
+        "outcome": reason_words.plain_code(r["outcome"]),
         "cost": round(r["cost_usd"] or 0, 4), "turns": r["num_turns"],
-        "model_reason": r["model_reason"], "effort": r["effort"],
+        "model_reason": reason_words.plain(r["model_reason"]), "effort": r["effort"],
         "input_tokens": (r["input_tokens"] or 0) + (r["cache_read_tokens"] or 0), "output_tokens": r["output_tokens"],
     }
 

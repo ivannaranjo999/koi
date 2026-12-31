@@ -82,7 +82,10 @@ def configured_tools(label: str | None = None) -> list[str]:
 
 def pinned(image: str) -> bool:
     """Whether a project that uses this image wants the Dockerfile's tool versions (projects share images: one is enough)."""
-    return any(c.runner.image == image and c.runner.tool_versions == "pinned" for c in load_configs())
+    from koi import project_image
+
+    return any(c.runner.tool_versions == "pinned" and image in (c.runner.image, project_image.base_of(c.runner.image))
+               for c in load_configs())
 
 
 def missing_tools(label: str | None, needed: list[str]) -> list[str]:

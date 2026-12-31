@@ -18,8 +18,8 @@ SNAP = {
                 {"id": "check:T-2", "role": "check", "model": "no AI", "since": "09:55"}],
     "next": [{"id": "T-4", "rank": 1, "tags": ["bug", "priority 1"]}],
     "waiting": [
-        {"code": "role_limit", "icon": "👥", "entries": [
-            {"id": "T-5", "reasons": [{"code": "role_limit", "text": "2 programmers already run", "clears_when": "one finishes"}]}]},
+        {"code": "no_slot", "icon": "👥", "entries": [
+            {"id": "T-5", "reasons": [{"code": "no_slot", "text": "2 programmers already run", "clears_when": "one finishes"}]}]},
         {"code": "zz_future", "icon": "•", "entries": [
             {"id": "T-6", "reasons": [{"code": "zz_future", "text": "waits for the moon", "clears_when": "the moon rises"}]}]},
     ],
@@ -33,7 +33,7 @@ def test_render_text_parts_and_unknown_code():
     assert lines[0] == "agents ##- 2/3  waits: agents busy, when T-1 finishes"
     assert any(ln.split()[:4] == ["RUNNING", "T-1", "programmer", "sonnet"] for ln in lines) and "no AI" in out
     assert any(ln.split() == ["NEXT", "1", "T-4"] for ln in lines)
-    assert "role limit" in out and "2 programmers" not in out
+    assert "agents busy" in out and "2 programmers" not in out
     assert "waits for the moon" in out and "the moon rises" in out
 
 

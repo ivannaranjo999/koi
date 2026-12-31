@@ -69,7 +69,7 @@ def _queue(now: str, ids: dict[str, list[str]]) -> dict:
         ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run], deps=[run])),
         ("same_files", ids["planned"][10:12],
          _reason("same_files", "Same files as tickets in flight", "those tickets merge")),
-        ("role_limit", ids["testing"][:3], _reason("role_limit", "Role limit reached: reviewer", "a reviewer is free")),
+        ("tool_gate", ids["testing"][:3], _reason("tool_gate", "codex: usage limit reached", "the budget resets")),
         ("status:needs_human", ids["needs_human"],
          _reason("status:needs_human", "Needs your answer", "you answer")),
     ]

@@ -26,6 +26,7 @@ button.status:disabled{opacity:1;cursor:default}
 
 .phonedlg{width:min(520px,calc(100vw - 24px));max-height:90dvh;padding:24px 28px;overflow-y:auto}
 .phone button{min-height:var(--tap)}
+#phonePair{margin-top:var(--sp-4)}
 .phonetoggle{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-weight:600}
 .phonetoggle input{flex:none;width:20px;height:20px;accent-color:var(--text)}
 .phonesub{font-size:var(--fs-xl);margin:20px 0 8px}

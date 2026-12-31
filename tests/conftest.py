@@ -112,7 +112,7 @@ def machine_free_detection(monkeypatch):
 def no_real_agent_image(monkeypatch):
     """The builder waits while the agent image is stale: neither this machine's image nor the state an earlier test
     left in the process-wide cache (60 s) may hold a run. Tests about the image pass their own `run`."""
-    from koi import agent_images
+    from koi import agent_images, toolchain_image
 
     def no_docker(*a, **k):
         raise OSError("no docker in tests")
@@ -121,6 +121,9 @@ def no_real_agent_image(monkeypatch):
     monkeypatch.setattr(agent_images, "image_state", lambda image, run=no_docker, **kw: real(image, run, **kw))
     for cache in (agent_images._IMAGE_CACHE, agent_images._BROWSER_PROBE, agent_images._PROBE_FAILED_AT):
         cache.clear()
+    real_versions = toolchain_image.installed
+    monkeypatch.setattr(toolchain_image, "installed", lambda image, run=None: real_versions(image, run or no_docker))
+    toolchain_image._CACHE.clear()
 
 
 def git(*args, cwd):
@@ -160,7 +163,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.dir.mkdir()
     c.git.push = False
     c.sweep.enabled = False  # sweeps are on by default; tests opt in
-    c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
+    c.jobs.disabled = ["tool_update", "image_refresh", "image_need", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
     c.workflow = preset("default")  # tests about a planner of your own set `planner_roles()` themselves
     return c
 

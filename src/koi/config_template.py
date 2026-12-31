@@ -126,6 +126,6 @@ brain:                       # project brain: short markdown notes agents read f
 #   max_per_day: 5
 #   outcome_streak: 3        # alert after this many unverified/skipped/failed routine outcomes in a row
 
-# roles:                     # override models, limits or tools per role
-#   builder: {{ model: opus, max_parallel: 1 }}
+# roles:                     # override models or tools per role
+#   builder: {{ model: opus }}
 """

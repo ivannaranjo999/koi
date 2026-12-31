@@ -78,9 +78,9 @@ def test_other_states_and_no_snapshot(proj, say, monkeypatch):  # noqa: F811
         assert out.startswith(t.id) and "No decisions recorded" in out
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     t = proj[1].create("x", "", status="planned")
-    hold(proj[2], t.id, "role_limit", **limit_reasons.reason("role_limit", 1, 1, "tester")["data"])
+    hold(proj[2], t.id, "no_slot", **limit_reasons.reason("no_slot", 1, 1)["data"])
     out = say(t.id)
-    assert "koi is stopped" in out and "what koi saw last" in out and "roles.tester.max_parallel" in out
+    assert "koi is stopped" in out and "what koi saw last" in out and "billing.max_parallel" in out
     works(proj[2], t.id, "tester")
     out = say(t.id)
     assert "This run goes on" in out

@@ -113,6 +113,11 @@ def house_rules(name: str) -> Path:
 
 
 # ------------------------------------------------------------------- state/
+def project_image_file(name: str) -> Path:
+    """The Dockerfile of the project's own agent image (`koi.project_image`); its folder is the build context."""
+    return project_dir(name) / "agent-image" / "Dockerfile"
+
+
 def state_dir() -> Path:
     return home() / "state"
 
@@ -209,6 +214,11 @@ def project_db(name: str) -> Path:
 
 
 # ------------------------------------------------------------------ helpers
+def image_need_json(name: str) -> Path:
+    """Which language versions the project's agent image lacks, as last looked up. Only image_need.py uses it."""
+    return project_state_dir(name) / "image-need.json"
+
+
 def ensure_secret_file(path: Path, text: str = "") -> Path:
     """Create `path` with `text` if missing (parents too) and make it mode 600 either way."""
     path.parent.mkdir(parents=True, exist_ok=True)

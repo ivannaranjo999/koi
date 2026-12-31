@@ -107,6 +107,16 @@ register(Job("image_refresh", "Refresh the agent image during a pause", "paused"
              max_minutes=45, alongside=True))
 
 
+def _image_need(engine, deadline) -> str:
+    from koi import image_need
+
+    return image_need.look(engine.cfg)
+
+
+register(Job("image_need", "Compare the language versions the project needs with the agent image", "every", _image_need,
+             every_hours=24, max_minutes=5, alongside=True))
+
+
 def _run_cleanup(engine, deadline) -> str:
     from koi import run_folders
 

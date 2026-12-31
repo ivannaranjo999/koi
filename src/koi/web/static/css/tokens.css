@@ -18,7 +18,7 @@
   --koi-glow:rgba(255,130,99,.32);
   --logo-water:#2f4c53; --logo-line:#e8f1ee;
   --page-bg:var(--bg);
-  --shadow:0 8px 28px -10px rgba(3,20,18,.55); --shadow-drawer:-20px 0 40px rgba(3,20,18,.5);
+  --shadow:0 8px 28px -10px rgba(3,20,18,.55); --fish-shadow:rgba(0,8,10,.55); --shadow-drawer:-20px 0 40px rgba(3,20,18,.5);
   --backdrop:rgba(6,24,24,.55); --shadow-dialog:0 40px 100px -20px rgba(3,20,18,.6); --r-dlg:20px;
   --term-bg:#0f2227; --term-black:#1d383f; --term-white:#e8f1ee;  /* kAI terminal (js/kai.js) */
   /* type: two fonts served by koi (fonts.css), the system stack behind them */
@@ -50,9 +50,9 @@
   --koi-glow:rgba(200,51,26,.3);
   --logo-water:#11271f; --logo-line:#f1f6f4;
   --page-bg:var(--bg);
-  --shadow:0 8px 28px -12px rgba(8,35,30,.35); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
+  --shadow:0 8px 28px -12px rgba(8,35,30,.35); --fish-shadow:rgba(8,45,40,.32); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
   --backdrop:rgba(6,24,24,.35); --shadow-dialog:0 40px 100px -20px rgba(3,20,18,.45);
-  --term-bg:#ffffff; --term-black:#11271f; --term-white:#456058;
+  --term-bg:#e6efec; --term-black:#11271f; --term-white:#456058;
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme=dark]){
@@ -71,8 +71,8 @@
     --koi-glow:rgba(200,51,26,.3);
     --logo-water:#11271f; --logo-line:#f1f6f4;
     --page-bg:var(--bg);
-    --shadow:0 8px 28px -12px rgba(8,35,30,.35); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
+    --shadow:0 8px 28px -12px rgba(8,35,30,.35); --fish-shadow:rgba(8,45,40,.32); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
     --backdrop:rgba(6,24,24,.35); --shadow-dialog:0 40px 100px -20px rgba(3,20,18,.45);
-    --term-bg:#ffffff; --term-black:#11271f; --term-white:#456058;
+    --term-bg:#e6efec; --term-black:#11271f; --term-white:#456058;
   }
 }

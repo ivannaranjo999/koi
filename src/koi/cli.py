@@ -50,7 +50,7 @@ def _pid_alive() -> int | None:
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     """Shared by `koi init` and `koi create project --repo`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
-    from koi import first_tool, project_kind, projects, wizard
+    from koi import first_tool, project_kind, projects, toolchains, wizard
 
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
@@ -125,6 +125,8 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
             print(f"{project_kind.ways(cfg)}\n  {project_kind.ways_hint(cfg)}")
     if project_kind.uncommitted(repo):
         print(f"\n{project_kind.NOT_COMMITTED}")
+    if kai and (found := toolchains.report(cfg.repo, cfg.runner.kind, cfg.runner.image)):  # else `koi doctor` says it
+        print(f"\nThe project {found.sentence}" + (f"\n  {found.hint}" if found.hint else ""))
     if not kai:
         wizard.report(pdir, bool(_pid_alive()))
     return pdir

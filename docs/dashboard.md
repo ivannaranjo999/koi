@@ -19,14 +19,17 @@ There are three places, named in the top bar: **Pond** (opens first), **Summary*
 `#/home` open the Pond.
 
 The **top bar** is on every place: the places, the project, one short status (click it for the reason), your Claude usage,
-**Pause**, **Stop all** (asks first), **Phone**, **kAI** and light or dark. The koi logo goes to the Pond.
+**Pause**, **Stop** (asks first), **Phone**, **kAI** and light or dark.
+With several projects the words say how far a button reaches: **Pause project** (the one in the picker),
+**Stop all projects**, and **Stop this project** beside the project's name on the Board.
+The koi logo goes to the Pond.
 
 Each usage bar has two lines: **koi stops here** (your reserve) and **even pace** (where usage should be now, left out
 when koi does not know how much of the window has passed).
 
 On a phone the bar is one slim row that stays on top: the logo, the three places, a status mark with your session and week
 usage (tap for the reason) and **⋯**, which opens the rest: the project, usage with short reset times, **Pause**,
-**Stop all**, **Phone**, **kAI** and light or dark.
+**Stop**, **Phone**, **kAI** and light or dark.
 
 On a phone or a touch screen, links, buttons and fields are at least 44 px high to the finger.
 
@@ -73,6 +76,11 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
   CPU and memory, plus the project's work without AI (checks, merges). An agent that may be stuck has a badge such as
   `! looping`; **why** says what koi saw. A click on the title opens the live feed; **Stop** and **Restart** are the same
   as there.
+- **The fish of an agent**: beside each agent in Now swims its own koi from the pond, the same fish with the same movement,
+  seen from a camera that follows it: it turns and bends while its middle stays where it is. A click on it opens what a
+  click on its label in the pond opens; screen readers skip it (the row's text is the name). Checks and merges have none.
+  Back on the Pond the fish goes on as it was. It stands still in a hidden tab (no frames) and, in a natural pose, with
+  reduced motion. It is the only thing besides the pond that moves.
 - **Next, Done today**: click a title to open the ticket. Done work shows its first picture.
 - **Released**: the last versions koi published, with their time, automatic and manual alike.
 

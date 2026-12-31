@@ -79,8 +79,8 @@ def test_every_limit_has_a_short_headline(code):
 
 
 def test_limit_wording():
-    assert reason.limit({"code": "role_limit", "label": "Role limits", "count": 5}, 3, 5) == \
-        "3 of 5 agents: role limits, 5 tickets wait."
+    assert reason.limit({"code": "wip_full", "label": "Merging limit", "count": 5}, 3, 5) == \
+        "3 of 5 agents: merging limit, 5 tickets wait."
     assert reason.limit({"code": "docker_gate", "label": "Docker unavailable", "count": 0}, 0, 5) == \
         "0 of 5 agents: Docker unavailable."
     assert reason.limit({"code": "same_files", "label": "Same-file cap", "count": 4}, 1, 2) == \
