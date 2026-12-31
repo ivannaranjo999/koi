@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- An open dashboard tab moves to the new version after koi updates: it reloads once and comes back to the same place, project and ticket. While you have unsent text, an open dialog or the kAI panel open, a strip says `koi was updated` with a Reload button instead ([docs](docs/dashboard.md#after-koi-updates)) (T-650).
 - `koi run image --for-project` shows an agent image with the old Java, Python, PHP or Node versions the project needs, builds it after your yes and uses it for this project only; rebuilds and tool updates keep the versions, and Needs you has one row while some are missing ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-641).
 - `koi init`, `koi doctor` and kAI say which language versions the project needs (Java, Python, PHP, Node, Ruby, Go), where they read them and which ones the agent image does not have ([docs](docs/getting-started.md#language-versions-the-project-needs)) (T-640).
 - In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
