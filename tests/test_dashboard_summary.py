@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from koi import releases_log
+from koi import glance, releases_log
 from koi.store import Store
 from koi.web import assets
 
@@ -21,7 +21,7 @@ def run_js(code):
 @node
 def test_sentence_covers_zero_one_many_paused_stopped_and_no_connection():
     js = (assets.JS_DIR / "sentence.js").read_text()
-    base = {"agents": 0, "needs": 0, "running": True, "paused": False, "offline": False}
+    base = {"agents": 0, "needs": 0, "running": True, "start": glance.START, "paused": False, "offline": False}
     cases = [{}, {"agents": 1, "needs": 1}, {"agents": 2, "needs": 3}, {"agents": 2, "paused": True},
              {"paused": True}, {"running": False, "needs": 1}, {"offline": True}, {"agents": None}, {"needs": None}]
     out = run_js(js + f"console.log(JSON.stringify({json.dumps(cases)}.map(c=>pondSentence({{...{json.dumps(base)}, ...c}})"

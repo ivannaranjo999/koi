@@ -200,6 +200,7 @@ def test_page_embeds_token_and_lists_projects(web):
     data = json.loads(body)
     assert [p["name"] for p in data["projects"]] == ["webby"]
     assert data["projects"][0]["state"] == "stopped"
+    assert data["start"] == "koi is stopped. Start it with koi up -d."  # the page only shows it
 
 
 def test_page_uses_inline_svg_koi_not_fish_emoji(web):

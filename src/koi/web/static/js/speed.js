@@ -33,7 +33,7 @@ function fillSpeed(o){
   const image = o.image && o.image.warning;
   $("#speedImage").hidden = !image; $("#speedImage").textContent = image ? "⚠ " + image : "";
   const why = $("#speedSaid");
-  fill(why, ...[sp ? sp.text : "koi is not running. Start it with: koi up -d", sp && sp.detail, sp && sp.also ? "Also limiting: " + sp.also + "." : "",
+  fill(why, ...[sp ? sp.text : o.start, sp && sp.detail, sp && sp.also ? "Also limiting: " + sp.also + "." : "",
     sp && !ws.length ? "No usage window details yet (API billing, or koi has not read /usage)." : ""]
     .filter(Boolean).map(t=>el("p",{class:"small"}, ...timeNodes(t))));
   if (ws.length){

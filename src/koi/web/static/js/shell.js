@@ -27,7 +27,7 @@ function renderStatus(o){
   const b = $("#speedPill"), sp = speedOf(o);
   fill(b, el("span",{class:"stext"}, statusWords(o)));
   b.disabled = false; b.onclick = ()=>openSpeed();
-  b.title = sp ? "Click for more info" : "Click for more info. Start koi with: koi up -d";
+  b.title = sp ? "Click for more info" : `Click for more info. ${o.start}`;
   b.className = "status " + (!sp ? "bad" : SPEED_WARN.has(sp.cause) ? "warn" : "ok");
 }
 function barError(text){

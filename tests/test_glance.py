@@ -101,6 +101,7 @@ def test_headline_words_of_each_state(args, kw, words):
 
 def test_stopped_says_how_to_start():
     assert glance.STOPPED_HINT.replace("\u00a0", " ") == "Stopped · koi up -d"
+    assert glance.START == "koi is stopped. Start it with koi up -d."
 
 
 def _budget(cfg, tmp_path, u):

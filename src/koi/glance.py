@@ -120,7 +120,11 @@ def agents(running: int, maximum: int | None) -> str:
 
 
 STOPPED = "Stopped"
-STOPPED_HINT = f"{STOPPED} · koi\u00a0up\u00a0-d"  # the dashboard's button, which has no line under it to say how to start
+START_COMMAND = "koi up -d"
+# The dashboard's button, which has no line under it to say how to start; and the sentence for its tooltip, the Speed box
+# and the Pond.
+STOPPED_HINT = f"{STOPPED} · " + START_COMMAND.replace(" ", "\u00a0")
+START = f"koi is stopped. Start it with {START_COMMAND}."
 
 
 def headline(cause: str, running: int | None, maximum: int | None = None, *, paused: bool = False, stop: bool = False,

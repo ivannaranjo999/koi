@@ -43,8 +43,10 @@ def test_the_top_bar_has_one_short_button_and_no_usage_bar():
     assert 'id="boardSpeed"' not in HTML
     body = _fn("renderStatus")
     assert "usage" not in body and "sp.detail" not in body and "sp.text" not in body
-    assert 'b.title = sp ? "Click for more info" : "Click for more info. Start koi with: koi up -d";' in body
+    assert 'b.title = sp ? "Click for more info" : `Click for more info. ${o.start}`;' in body
     assert "statusWords(o)" in body and "statusWords(o)" in _fn("fillSpeed")  # the same words at the top of the box
+    assert "sp ? sp.text : o.start" in _fn("fillSpeed")
+    assert "koi up" not in JS.replace("needs koi down, then koi up.", "")  # the server words how to start koi
 
 
 def test_the_speed_box_holds_what_left_the_top_bar():

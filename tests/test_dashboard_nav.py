@@ -28,7 +28,7 @@ def test_bar_has_every_control_and_works_without_ai():
         assert f'id="{i}"' in header, i
     assert '${p.paused?"resume":"pause"}' in HTML and 'act("/api/stop")' in HTML
     assert 'if (confirm(`Stop every running agent' in HTML  # stop asks first
-    assert 'renderStatus(o)' in HTML and "koi is not running" in HTML
+    assert 'renderStatus(o)' in HTML and "o.start" in HTML  # koi stopped: how to start it
 
 
 def test_every_tab_is_in_exactly_one_place():
