@@ -10,7 +10,7 @@ from pathlib import Path
 from koi.workflow import Workflow
 from koi import (
     releases_log, __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance,
-    image_tools, lifecycle, needs, overhead, paths, pause as pause_mod, proof, queue, queue_places, reason_words,
+    image_tools, licence, lifecycle, needs, overhead, paths, pause as pause_mod, proof, queue, queue_places, reason_words,
     split_groups, ticket_times, tool_offer, workflow as workflow_mod, speed as speed_mod, agent_images,
     same_files, ops_status,
 )
@@ -190,7 +190,8 @@ def overview() -> dict:
     image = {"warning": (agent_images.STALE_IMAGE_TEXT if ist["stale"] else agent_images.STALE_LABEL_TEXT if ist.get("label_missing")
                          else image_tools.missing_text(miss, image_tools.configured_tools(agent_images.image_label(
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None}
-    return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
+    return {"version": __version__, "source": licence.source_url(__version__), "image": image,
+            "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "speed": speed,
             "projects": projects, "requests": results, "disk": disk_usage(), "ai_tools": tool_offer.offer(state)}
 

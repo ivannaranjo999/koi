@@ -7,6 +7,7 @@ import urllib.request
 
 import pytest
 
+from koi import __version__, licence
 from koi import devices
 from koi.web import server
 
@@ -133,6 +134,7 @@ def test_device_management_local_only(srv):
 def test_lan_serves_the_pair_page_and_encoder_from_static_files(srv):
     st, body, h = req(srv, "GET", "/pair", HOST)
     assert st == 200 and "Pair this phone" in body and "text/html" in h["Content-Type"]
+    assert f'href="{licence.source_url(__version__)}"' in body and "__SOURCE_URL__" not in body
     st, body, h = req(srv, "GET", "/qr.js", HOST, cookie=None)
     assert st == 401  # the encoder is part of the dashboard: a device cookie is needed on the LAN port
     st, body, h = req(srv, "GET", "/qr.js", None, lan=False)

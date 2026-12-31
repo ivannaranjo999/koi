@@ -1,3 +1,32 @@
+koi
+Copyright (C) 2026 Iván Naranjo Ortega
+
+koi is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+Public License, version 3 only (SPDX: AGPL-3.0-only), as published by the Free Software Foundation. The
+full text is in LICENSE.
+
+Source: https://github.com/ivannaranjo999/koi
+
+koi is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for details.
+
+Versions of koi up to and including 0.14.28 were released under the Apache License 2.0 and stay under it.
+
+--------------------------------------------------------------------------------
+
+Additional permission under GNU AGPL version 3 section 7: what koi puts into your projects
+
+koi writes small pieces of its own into the projects it works on, and its AI agents may copy others there:
+for example the line it adds to .gitattributes, the README.md and CHANGELOG.md it starts a new project
+with, and any text, template, script or example taken from koi's code, prompts or documentation. You may
+use, copy, modify and distribute such pieces, as part of your project, under any terms you choose, without
+the conditions of the GNU Affero General Public License. This permission covers what lands in your project.
+It does not cover koi itself or a changed or copied version of koi.
+
+Third-party material below keeps its own licence; this permission does not change it.
+
+--------------------------------------------------------------------------------
+
 koi bundles third-party material.
 
 frontend-design (src/koi/skills/frontend-design/)
@@ -6,8 +35,10 @@ frontend-design (src/koi/skills/frontend-design/)
   Files:   SKILL.md and LICENSE.txt, both unchanged
   License: Apache License 2.0 (full text in src/koi/skills/frontend-design/LICENSE.txt)
 
-Dashboard panel of kAI (src/koi/web/static/vendor/; versions and checksums in its README.md)
-  xterm.js and @xterm/addon-fit: MIT (xterm.LICENSE, addon-fit.LICENSE)
+Dashboard (src/koi/web/static/vendor/; versions and checksums in its README.md)
+  xterm.js and @xterm/addon-fit, used by the kAI panel: MIT (xterm.LICENSE, addon-fit.LICENSE)
   JetBrains Mono: SIL OFL 1.1 (JetBrainsMono.OFL.txt)
   Symbols Nerd Font: MIT, with icon sets under MIT, CC BY 4.0, SIL OFL 1.1 and Apache 2.0
   (credits and licence texts in NerdSymbols.LICENSES.txt)
+  Newsreader: SIL OFL 1.1 (Newsreader.OFL.txt)
+  Schibsted Grotesk: SIL OFL 1.1 (SchibstedGrotesk.OFL.txt)
