@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.14.26 (2026-12-31)
+- **The default of `models.quality_bias` changed from `quality` to `balanced`**, and `balanced` now builds sensitive medium tickets on the large tier (Opus); normal medium builds and reviews of medium tickets start on the medium tier (Sonnet). Projects that set a value keep it. To get the old default back: `koi set config models.quality_bias quality` ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-648).
+- Fixed: koi works on old code. A ticket that changes a Latin-1 or CRLF file no longer stops at the review, in a merge or in a release, and koi keeps every byte it did not change. In an existing project (`code.small_changes`) a run that rewrites a whole file's line endings or encoding goes back before review, and long old files get no size note ([docs](docs/workflow.md#how-koi-works-on-its-own)) (T-636).
+
 ## v0.14.25 (2026-12-30)
 - Fixed: a project with koi installed in a virtualenv inside its own repository no longer counts as koi's own project, so koi's health problems show as alerts there instead of being filed as tickets (T-643).
 - `koi init` and `koi create project --repo` recognise a repository that already has code and a history, say `existing project: small changes only`, and turn koi's own ideas and the weekly architecture review off for it; `--changes small|normal` overrules the guess. Setup no longer commits a `.gitattributes` to your repository: only an empty one without commits still gets koi's first commit ([docs](docs/getting-started.md#an-existing-project)) (T-634).

@@ -36,7 +36,7 @@ def check_tickets(cfg: Config) -> list[Check]:
 
 
 def check_routing(cfg: Config) -> list[Check]:
-    """Informational: a `models.routing` override that only repeats the built-in default."""
+    """Informational: a `models.routing` override that only repeats the built-in default, for sensitive tickets too."""
     from koi.doctor import Check
     import yaml
     from koi import quality_bias
@@ -45,9 +45,10 @@ def check_routing(cfg: Config) -> list[Check]:
         raw = (yaml.safe_load(cfg.config_path.read_text()) or {}).get("models") or {}
     except (OSError, yaml.YAMLError):
         return []
-    defaults = quality_bias.apply_routing(_default_routing(), cfg.models.quality_bias)
+    defaults = [quality_bias.apply_routing(_default_routing(), cfg.models.quality_bias, risk)
+                for risk in ("normal", quality_bias.SENSITIVE)]
     same = [f"{role}.{cx}" for role, table in (raw.get("routing") or {}).items() if isinstance(table, dict)
-            for cx, tier in table.items() if defaults.get(role, {}).get(cx) == tier]
+            for cx, tier in table.items() if all(d.get(role, {}).get(cx) == tier for d in defaults)]
     if not same:
         return []
     return [Check("models.routing", True, "redundant overrides equal the default: " + ", ".join(same),

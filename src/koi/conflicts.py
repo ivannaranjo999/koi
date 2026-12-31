@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from koi import docmerge, gitmerge, gitops
+from koi import docmerge, gitmerge, gitops, textfile
 
 RunFn = Callable[[Path, str, int], tuple[int, str]]
 
@@ -73,18 +73,16 @@ def _take_base_and_run(ws: Path, path: str, command: str, run: RunFn, timeout_s:
 
 def _merge_doc(ws: Path, path: str) -> bool:
     """Merge a conflicted text document from its three index stages and stage it; False (nothing changed) when the
-    two sides contradict, or one is missing or not UTF-8."""
+    two sides contradict, are not in the same encoding, or one is missing."""
     if not docmerge.is_doc(path) or _stages(ws, path) != {"1", "2", "3"}:
         return False
     sides = [subprocess.run(["git", "show", f":{n}:{path}"], cwd=ws, capture_output=True).stdout for n in (1, 2, 3)]
-    try:
-        merged = docmerge.merge(*(s.decode("utf-8") for s in sides))
-    except UnicodeDecodeError:
-        return False
+    codec = textfile.codec_of(*sides)
+    merged = docmerge.merge(*(s.decode(codec) for s in sides)) if codec else None
     target = ws / path
     if merged is None or has_markers(merged) or target.is_symlink() or not target.is_file():
         return False
-    target.write_bytes(merged.encode("utf-8"))
+    target.write_bytes(merged.encode(codec))
     gitops.git("add", "--", path, cwd=ws)
     return True
 
@@ -197,7 +195,7 @@ def snapshot(ws: Path, conflicted: list[str]) -> dict:
     conflicted_text = {}
     for f in conflicted:
         p = ws / f
-        conflicted_text[f] = p.read_text(errors="replace") if p.is_file() else None
+        conflicted_text[f] = p.read_bytes().decode(errors="replace") if p.is_file() else None  # with its line endings
     staged: dict[str, str | None] = {}
     for f in gitops.git("diff", "--cached", "--name-only", "HEAD", cwd=ws, check=False).splitlines():
         if f and f not in conflicted_text:
@@ -233,7 +231,8 @@ def extra_changes(ws: Path, pre: dict, rev: str = "HEAD") -> list[str]:
             before = pre["conflicted"][f]
             if before is None or not _conflict_regions(before.splitlines()):
                 continue  # delete/modify or binary: any decision is "in the hunk"
-            proc = subprocess.run(["git", "show", f"{rev}:{f}"], cwd=ws, capture_output=True)
+            # `--filters`: as a checkout writes it, because `before` is the file of the checkout
+            proc = subprocess.run(["git", "cat-file", "--filters", f"{rev}:{f}"], cwd=ws, capture_output=True)
             after = proc.stdout.decode(errors="replace") if proc.returncode == 0 else ""
             if proc.returncode != 0 or not _outside_matches(before, after):
                 extra.append(f)

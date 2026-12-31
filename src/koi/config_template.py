@@ -79,8 +79,9 @@ models:                      # koi picks per ticket: small → haiku, medium →
   medium: sonnet
   large: opus
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
-  # quality_bias: quality    # cost | balanced | quality: opus for builder and reviewer on medium and large tickets
-  #                          # (balanced: only large; cost: medium tier, then cheapest good-enough model). `koi get models` shows the expected cost
+  # quality_bias: balanced   # cost | balanced | quality: opus for builder and reviewer on large tickets and for builds of
+  #                          # sensitive medium ones (quality: on all medium and large tickets; cost: medium tier, then
+  #                          # cheapest good-enough model). `koi get models -a` shows the expected cost
   # routing:                 # tier per role and ticket size; a value here wins over quality_bias, e.g.:
   #   uiux: {{ medium: large }}
   # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model

@@ -9,6 +9,11 @@ from koi.config import _build_models
 from koi.store import Store
 
 
+@pytest.fixture(autouse=True)
+def quality(cfg):
+    cfg.models = _build_models({"quality_bias": "quality"})
+
+
 @pytest.fixture
 def store(tmp_path):
     return Store(tmp_path / "k.db")
@@ -61,7 +66,7 @@ def test_no_rows_without_a_change(cfg, store):
     add(store, "reviewer", "sonnet", 10, 1.0)
     assert [r["role"] for r in quality_cost.estimate(store, cfg, role="reviewer")["rows"]] == ["reviewer"]
     cfg.roles["reviewer"].model = "sonnet"  # fixed by the user
-    cfg.models = _build_models({"routing": {"reviewer": {"medium": "medium"}}})
+    cfg.models = _build_models({"quality_bias": "quality", "routing": {"reviewer": {"medium": "medium"}}})
     est = quality_cost.estimate(store, cfg)
     assert est["rows"] == [] and est["total_week_delta"] == 0
     cfg.models = _build_models({"quality_bias": "cost"})
@@ -76,3 +81,14 @@ def test_the_builder_has_an_expected_cost(cfg, store):
     assert (r["role"], r["before"], r["after"], r["week_delta"]) == ("builder", "sonnet", "opus", pytest.approx(14))
     cfg.models = _build_models({"quality_bias": "balanced"})
     assert quality_cost.estimate(store, cfg)["rows"] == []
+
+
+def test_balanced_pays_only_for_sensitive_medium_builds(cfg, store):
+    cfg.models = _build_models({})
+    for risk in ("normal", "sensitive"):
+        add(store, "builder", "sonnet", 24, 1.0, risk=risk)
+        add(store, "builder", "opus", 6, 3.0, risk=risk)
+        add(store, "reviewer", "sonnet", 30, 1.0, risk=risk)
+    est = quality_cost.estimate(store, cfg)
+    assert [(r["role"], r["risk"], r["before"], r["after"]) for r in est["rows"]] == [("builder", "sensitive", "sonnet", "opus")]
+    assert est["bias"] == "balanced" and est["total_week_delta"] == pytest.approx(14)

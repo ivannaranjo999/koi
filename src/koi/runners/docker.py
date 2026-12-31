@@ -13,7 +13,7 @@ from pathlib import Path
 from koi import ci_parity, mounts as data_mounts, package_cache, runner_health
 from koi.config import RunnerConfig
 from koi.local_ai import HOST_ALIAS
-from koi.runners import RunSpec, RunState, containers, read_exit_code, write_script
+from koi.runners import OUTPUT_TEXT, RunSpec, RunState, containers, read_exit_code, write_script
 
 ROOT = "/work"
 KOI_SRC = "/opt/koi-src"
@@ -188,7 +188,7 @@ class DockerRunner:
             if self._stopping:  # after the claim, so `stop_commands` sees every command that gets past this
                 return 137, "koi is stopping", False
             proc = subprocess.run(["docker", "run", "--rm", "--name", container, *args],
-                                  capture_output=True, text=True, timeout=timeout_s)
+                                  capture_output=True, timeout=timeout_s, **OUTPUT_TEXT)
             conflict = proc.returncode == 125 and runner_health.is_name_conflict(proc.stderr)
             return proc.returncode, (proc.stdout + proc.stderr)[-6000:], conflict
         except subprocess.TimeoutExpired:

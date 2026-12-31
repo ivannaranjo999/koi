@@ -12,7 +12,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation; building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
-| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi get models` |
+| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles, sizes and risks run on the strongest tier (pure); its expected cost per week for `koi get models` |
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store |
 | `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
 | `ticket_ids.py` | how a ticket id is written and sorted: plain numbers for new tickets, padded ids of older boards; `Board.resolve` finds the real id from any spelling |
@@ -71,7 +71,8 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `proof.py`, `proof_pick.py` | the proof files of a ticket and the words for what was left out (`left_out`); which files are kept when a run left more than 12 |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
-| `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
+| `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions, and in small-changes projects files with a rewritten format, back before review |
+| `file_format.py`, `textfile.py` | whether a diff changed the line endings, byte order mark or encoding of a whole file (git only), and the note about it; reading and changing a repository's text file so that every other byte stays |
 | `build_compare.py` | medium builds started on the medium against the strongest tier by the cost of the whole ticket, and the result sentence of `koi get models` (reads only, changes no setting) |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
 | `ok_scope.py` | which changes after an OK keep it (tests, docs) and the sentences about it; the files come from `gitmerge.changed_since` (pure) |
