@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from koi import agent_images, cli, image_need, paths, project_image, prompt, settings, toolchains
+from koi import agent_images, cli, image_need, paths, project_image, prompt, settings, toolchain_recipes, toolchains
 
 
 def _say(text: str) -> int:
@@ -20,6 +20,8 @@ def _show(cfg, plan: project_image.Plan) -> None:
         print(f"  {r.name}: {r.version} from {r.origin}" + (f"; the project needs {', '.join(wanted)}" if wanted else ""))
         for d in r.files.values():
             print(f"    {d.url}")
+    for version in sorted({r.openssl for r in plan.recipes if r.openssl}):
+        print(f"  OpenSSL {version}, only for the old versions compiled here\n    {toolchain_recipes.OPENSSL[version].url}")
     print(f"\n{file}" + (" (you edited it: koi keeps it as it is)" if plan.edited else "") + f"\n\n{plan.text}")
 
 
