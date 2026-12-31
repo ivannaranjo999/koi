@@ -20,7 +20,6 @@ PIN, CHOICE, RANGE, LEVEL = "pin", "choice", "range", "level"
 
 _ASDF = {"python": "python", "nodejs": "node", "node": "node", "java": "java", "ruby": "ruby", "php": "php",
          "golang": "go", "go": "go"}
-_JDK = re.compile(r"(?:openjdk|oraclejdk|temurin|jdk|corretto)-?(1\.\d|\d{1,2})(?!\d)")
 _GRADLE = (re.compile(r"\b(?:source|target)Compatibility\b[ =(]{0,5}(?:JavaVersion\.VERSION_)?[\"']?(\d[\d._]{0,6})"),
            re.compile(r"\bJavaLanguageVersion\.of\( ?(\d{1,2})"))
 _POM = re.compile(r"<(maven\.compiler\.(?:source|target|release)|java\.version|jdk\.version|source|target|release)>"
@@ -55,8 +54,7 @@ def _lines(text: str) -> list[str]:
 def _plain(language: str, text: str) -> str:
     """`temurin-17.0.2+8`, `openjdk8` or `ruby-3.1` as the plain version; other text unchanged."""
     if language == "java":
-        m = _JDK.search(text)
-        return m[1] if m else text
+        return spec.jdk(text) or text
     return text.removeprefix("ruby-") if language == "ruby" else text
 
 
@@ -84,20 +82,9 @@ def _version_file(name: str, text: str):
         yield lang, _plain(lang, v), PIN
 
 
-def image_claim(ref: str) -> tuple[str, str] | None:
-    """(language, version) of an official Docker image such as `python:2.7-slim` or `maven:3-jdk-8`."""
-    name, _, tag = ref.split("@")[0].rpartition(":")
-    name = name.removeprefix("docker.io/").removeprefix("library/")
-    if name in ("maven", "gradle"):
-        m = _JDK.search(tag)
-        return ("java", m[1]) if m else None
-    version = re.match(r"\d{1,4}(?:\.\d{1,6}){0,3}", tag)
-    return (ci.IMAGE_NAME[name], version[0]) if name in ci.IMAGE_NAME and version else None
-
-
 def _dockerfile(text: str):
     for ref in re.findall(r"(?im)^[ \t]*FROM[ \t]+(?:--\S+[ \t]+)*(\S+)", text):
-        if found := image_claim(ref):
+        if found := ci.image_runtime(ref):
             yield *found, PIN
 
 
@@ -200,10 +187,9 @@ def _ci_claims(repo: Path) -> list[Claim]:
         if read(repo, path) is None:
             continue
         try:
-            pairs, images = ci.versions(path)
+            pairs = ci.versions(path)
         except Exception:  # noqa: BLE001 - a broken file never stops setup
             continue
-        pairs += [c for c in map(image_claim, images) if c]
         source = path.relative_to(repo).as_posix()
         out += _first([Claim(lang, _plain(lang, v), PIN, CI_FILE, source) for lang, v in pairs])
     return out

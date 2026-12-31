@@ -8,6 +8,7 @@ _MAJOR_ONLY = ("java", "node")  # a release of these is named by its first numbe
 _VERSION = re.compile(r"v?(\d{1,4}(?:\.\d{1,6}){0,3})(?:\.[x*])?")
 _TERM = re.compile(r"(>=|<=|==|!=|~=|~>|\^|~|>|<|=)? {0,3}v?(\d{1,4}(?:\.(?:\d{1,6}|\*|x)){0,3})")
 _CONSTRAINT = re.compile(r"[\w.*^~<>=!|, -]{1,60}")
+_JDK = re.compile(r"(?:openjdk|oraclejdk|temurin|jdk|corretto)-?(1\.\d|\d{1,2})(?!\d)")
 _TOP = (10 ** 9,)
 
 Version = tuple[int, ...]
@@ -27,6 +28,12 @@ def pin(language: str, text: str) -> Version | None:
 def release(language: str, parts: list[int]) -> list[int]:
     """The numbers of a version as its release is counted: Java's `1.8.0` is Java 8."""
     return parts[1:] if language == "java" and parts[0] == 1 and len(parts) > 1 else parts
+
+
+def jdk(text: str) -> str | None:
+    """The Java version in a name such as `temurin-17.0.2+8`, `openjdk8` or `3-jdk-8`."""
+    m = _JDK.search(text)
+    return m[1] if m else None
 
 
 def bare(language: str, version: Version) -> bool:
