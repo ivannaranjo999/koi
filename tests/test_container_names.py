@@ -22,7 +22,7 @@ class FakeDocker:
     """Knows names, labels and states like dockerd; a command in `slow` runs until its container is removed."""
 
     def __init__(self):
-        self.containers, self.calls, self.broken, self.slow = {}, [], "", set()
+        self.containers, self.calls, self.broken, self.slow, self.output = {}, [], "", set(), "ok\n"
         self.lock, self._ids = threading.Lock(), itertools.count(1)
 
     def add(self, name, state="running", **labels):
@@ -62,7 +62,7 @@ class FakeDocker:
             return self._out(args, 137)
         with self.lock:
             self.containers.pop(name, None)
-        return self._out(args, out="ok\n")
+        return self._out(args, out=self.output)
 
     def _ps(self, args):
         want = [a.removeprefix("label=").split("=", 1) for a in args if a.startswith("label=")]
@@ -117,6 +117,25 @@ def dead_pid():
     p = subprocess.Popen(["true"])
     p.wait()
     return str(p.pid)
+
+
+LONG = "first" + "x" * 7000 + "last"
+
+
+@pytest.mark.parametrize("taken", [False, True])
+def test_docker_keeps_the_end_of_the_output_or_as_much_as_asked(docker, tmp_path, taken):
+    docker.output, r = LONG, runner()
+    for keep, want in (({}, LONG[-runners.OUTPUT_TAIL:]), ({"keep": 2_000_000}, LONG)):
+        if taken:  # another koi's container has the name: the second try keeps as much
+            docker.add(name_of(r), owner="other")
+        assert r.run_command(tmp_path, "true", 5, name="merge-T-457", **keep) == (0, want)
+    assert len(docker.ran()) == (4 if taken else 2)
+
+
+def test_local_keeps_the_end_of_the_output_or_as_much_as_asked(tmp_path):
+    command = "printf first; printf 'x%.0s' {1..7000}; printf last"
+    assert LocalRunner().run_command(tmp_path, command, 10) == (0, LONG[-runners.OUTPUT_TAIL:])
+    assert LocalRunner().run_command(tmp_path, command, 10, keep=2_000_000) == (0, LONG)
 
 
 @pytest.mark.parametrize("pid", ["same", "dead"])
