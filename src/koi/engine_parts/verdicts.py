@@ -41,7 +41,7 @@ class VerdictsMixin:
             return
         ship = target == END or target == "ready_to_merge"
         if ship and self._no_code(t):
-            self.board.update(t.id, status=END, attempts=0, log=f"{log}, done: no stage wrote code, nothing to merge", **extra)
+            self.board.update(t.id, status=END, attempts=0, log=f"{log}, closed: no stage wrote code, nothing to merge", **extra)
             if (why := self._blocking_why(t.id)):
                 self._needs_human(self.board.get(t.id), why, return_to=END)
             return
