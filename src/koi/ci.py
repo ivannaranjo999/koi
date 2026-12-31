@@ -22,6 +22,12 @@ _SETUP = {"actions/setup-python": ("python", "python-version"), "actions/setup-n
 _MATRIX = {"python-version": "python", "node-version": "node", "go-version": "go"}
 _IMAGE = re.compile(r"^(python|node|golang):([0-9][0-9.]*)")
 _IMAGE_NAME = {"python": "python", "node": "node", "golang": "go"}
+# `versions` also reads these; `detect_ci` leaves them out, because `koi run ci-check` cannot install them.
+_ALL_SETUP = {**_SETUP, "actions/setup-java": ("java", "java-version"), "shivammathur/setup-php": ("php", "php-version"),
+              "actions/setup-ruby": ("ruby", "ruby-version"), "ruby/setup-ruby": ("ruby", "ruby-version")}
+_ALL_MATRIX = {**_MATRIX, "java-version": "java", "java": "java", "php-version": "php", "php": "php",
+               "ruby-version": "ruby", "ruby": "ruby"}
+_TRAVIS = {"python": "python", "node_js": "node", "go": "go", "jdk": "java", "php": "php", "rvm": "ruby"}
 
 
 @dataclass
@@ -197,3 +203,65 @@ def detect_ci(repo: Path) -> CiInfo:
         return fb
     except Exception:  # noqa: BLE001
         return CiInfo()
+
+
+def _scalars(value) -> list[str]:
+    """The plain values of a YAML node. Nested nodes are left out: aliases can make them huge."""
+    items = value if isinstance(value, list) else [value]
+    return [str(v).strip() for v in items if isinstance(v, (str, int)) and not isinstance(v, bool)]
+
+
+def _workflow_versions(doc):
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    for job in jobs.values() if isinstance(jobs, dict) else []:
+        if not isinstance(job, dict):
+            continue
+        strategy = job.get("strategy")
+        matrix = strategy.get("matrix") if isinstance(strategy, dict) else None
+        if isinstance(matrix, dict):
+            for key, lang in _ALL_MATRIX.items():
+                yield from ((lang, v) for v in _scalars(matrix.get(key)))
+        steps = job.get("steps")
+        for step in steps if isinstance(steps, list) else []:
+            if isinstance(step, dict) and isinstance(step.get("with"), dict):
+                uses = str(step.get("uses") or "").split("@")[0]
+                if uses in _ALL_SETUP:
+                    lang, key = _ALL_SETUP[uses]
+                    yield from ((lang, v) for v in _scalars(step["with"].get(key)))
+
+
+def _travis_versions(doc):
+    if not isinstance(doc, dict):
+        return
+    blocks = [doc]
+    for key in ("matrix", "jobs"):
+        include = doc[key].get("include") if isinstance(doc.get(key), dict) else None
+        blocks += [b for b in include if isinstance(b, dict)] if isinstance(include, list) else []
+    for block in blocks:
+        for key, lang in _TRAVIS.items():
+            yield from ((lang, v) for v in _scalars(block.get(key)))
+
+
+def _gitlab_images(doc):
+    if not isinstance(doc, dict):
+        return
+    for block in [doc, *[v for v in doc.values() if isinstance(v, dict)]]:
+        image = block.get("image")
+        image = image.get("name") if isinstance(image, dict) else image
+        if isinstance(image, str):
+            yield image
+
+
+def version_files(repo: Path) -> list[Path]:
+    """The CI files `versions` reads."""
+    return [*_workflow_files(repo), repo / ".gitlab-ci.yml", repo / ".travis.yml"]
+
+
+def versions(path: Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """What one CI file says about language versions: (language, version) pairs and the Docker images it names."""
+    doc = _load(path)
+    if path.name == ".travis.yml":
+        return list(_travis_versions(doc)), []
+    if path.name == ".gitlab-ci.yml":
+        return [], list(_gitlab_images(doc))
+    return list(_workflow_versions(doc)), []

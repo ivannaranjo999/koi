@@ -44,6 +44,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; `_split_from` splits or closes a ticket, `_plan_meta` reads what the run rated |
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use |
+| `toolchains.py` | language versions a project needs and the agent image lacks (`toolchain_files.py`, `toolchain_spec.py`, `toolchain_image.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/baseline.py`, `old_failures.py`, `failed_tests.py` | `BaselineMixin`: in small-changes projects tests the target branch once when a merge, hotfix or release fails, keeps the result (a sweep saves it too), and tells the agents; the record, the comparison (new, old, cannot tell) and all its sentences (pure); the names of failing tests in the output of the common test tools, also used by `sweep.py` (pure) |
 | `engine_parts/merge_lane.py` | one merge at a time: the ready tickets that wait for the slot are tried again when it is free |

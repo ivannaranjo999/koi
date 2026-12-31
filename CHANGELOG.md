@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi init`, `koi doctor` and kAI say which language versions the project needs (Java, Python, PHP, Node, Ruby, Go), where they read them and which ones the agent image does not have ([docs](docs/getting-started.md#language-versions-the-project-needs)) (T-640).
 - In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
 - In an existing project (`code.small_changes`) hotfixes and releases are stopped only by new test failures too, a test sweep files a ticket only for failures it did not know (the first one only records), agents are told which tests failed before, and `koi doctor` tells failing tests from a test command that does not start ([docs](docs/merging.md#old-failures-in-releases-hotfixes-sweeps-and-prompts)) (T-638).
 
