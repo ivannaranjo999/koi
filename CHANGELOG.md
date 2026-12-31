@@ -2,7 +2,10 @@
 
 ## Unreleased
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
+
+## v0.14.33 (2026-12-31)
 - Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).
+- An open dashboard tab moves to the new version after koi updates: it reloads once and comes back to the same place, project and ticket. While you have unsent text, an open dialog or the kAI panel open, a strip says `koi was updated` with a Reload button instead ([docs](docs/dashboard.md#after-koi-updates)) (T-650).
 
 ## v0.14.32 (2026-12-31)
 - The top bar has one status button (`2 agents working`, `Paused until 11:48 · week pace`); the usage bars are only in the Speed box, the Board's usage line is gone, and `‖` and the `■□` slot squares are gone from the dashboard and the terminal (T-631).
@@ -23,7 +26,6 @@
 - Fixed: the board no longer has a fade, like a shadow, down its right edge over the last column (T-649).
 - On Summary each working agent has its own koi from the pond beside its text, followed by a camera; a click opens what the pond opens ([docs](docs/dashboard.md#summary)) (T-594).
 - The settings `roles.<role>.max_parallel` and `roles.<role>.max_turns` are gone: only `billing.max_parallel` and `max_agents_total` limit how many agents run (plus the rules for shared files and merging; still one conflict resolver at a time), and each role's built-in turns are the floor of the learned cap. Old files keep loading; koi removes the keys, keeps a copy and says what changes for you.
-- An open dashboard tab moves to the new version after koi updates: it reloads once and comes back to the same place, project and ticket. While you have unsent text, an open dialog or the kAI panel open, a strip says `koi was updated` with a Reload button instead ([docs](docs/dashboard.md#after-koi-updates)) (T-650).
 - `koi run image --for-project` shows an agent image with the old Java, Python, PHP or Node versions the project needs, builds it after your yes and uses it for this project only; rebuilds and tool updates keep the versions, and Needs you has one row while some are missing ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-641).
 - `koi init`, `koi doctor` and kAI say which language versions the project needs (Java, Python, PHP, Node, Ruby, Go), where they read them and which ones the agent image does not have ([docs](docs/getting-started.md#language-versions-the-project-needs)) (T-640).
 - In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
