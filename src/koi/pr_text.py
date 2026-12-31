@@ -109,6 +109,13 @@ def merge_yourself(branch: str, base: str) -> str:
 
 
 GONE = "was deleted on the remote"
+MISSING = "its branch is missing"
+
+
+def branch_missing(t: Any) -> str:
+    """Why koi asks about a finished ticket that has no branch any more, so nothing tells whether it was merged."""
+    return (f"ready to merge but {MISSING}. If you merged it: `koi set {t.id} status=done`. "
+            f"If not: `koi retry {t.id} --to in_progress` builds it again")
 
 
 def branch_gone(t: Any, base: str) -> str:

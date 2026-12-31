@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from koi import config as config_mod
-from koi import data_requests, datadetect, first_tool, gitremote, paths, project_kind, projects, prompt, wizard
+from koi import data_requests, datadetect, first_tool, paths, project_kind, projects, prompt, wizard
 from koi.commands import chat_cmd, data_init
 from koi.kai import container, mounts, opening, setup
 
@@ -100,7 +100,7 @@ def _open_kai(pdir: Path) -> int:
         cfg = config_mod.load(pdir.name)
         text = setup.opening_prompt(cfg.name, cfg.repo, data_paths=_save_data_proposal(cfg),
                                     small=project_kind.sentence(cfg) if project_kind.small(cfg) else "",
-                                    ways=project_kind.ways(cfg, bool(gitremote.github_slug(cfg.repo, cfg.git.remote))))
+                                    ways=project_kind.ways(cfg))
         print("\nkAI sets up the rest with you.", flush=True)
         chat_cmd.start()
         container.new_window(cfg.name, text)

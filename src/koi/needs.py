@@ -133,7 +133,7 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
         cap = int(store.cost_for_ticket(t.id) + cfg.billing.per_ticket_usd) + 1
         return f"koi set config billing.per_ticket_usd {cap} && {retry}"
     # no resolver runs left: the builder rebases. A missing branch: there is nothing to merge, build it again
-    if "; resolver budget " in reason or "its branch is missing" in reason:
+    if "; resolver budget " in reason or pr_text.MISSING in reason:
         return f"{retry} --to in_progress"
     return retry
 

@@ -262,18 +262,26 @@ def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
     return [f for f in out.split("\0") if f]
 
 
-def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
+def branch_ref(host: Path, branch: str, remote: str) -> str:
+    """The ref of a ticket's branch: the local one, else the copy koi knows of the remote; "" when both are gone."""
+    refs = (f"refs/heads/{branch}", f"refs/remotes/{remote}/{branch}")
+    return next((r for r in refs if gitcore.ref_exists(host, r)), "")
+
+
+def is_merged(host: Path, branch: str, base: str, ticket_id: str, remote: str = "origin") -> bool:
     """Whether a person or koi merged the branch into base: with a merge commit, or (squashed, rebased) in a commit that
-    names the ticket or has the same changes. Never a guess: when git cannot tell, the answer is no."""
-    ref = f"refs/heads/{branch}"
-    here = gitcore.ref_exists(host, ref)
-    if here and gitcore.is_ancestor(host, ref, base):
+    names the ticket or has the same changes. Never a guess: when git cannot tell, or the branch
+    is gone, the answer is no."""
+    ref = branch_ref(host, branch, remote)
+    if not ref:
+        return False
+    if gitcore.is_ancestor(host, ref, base):
         return True
     # only commits since the branch started: an existing project may have used the same id before
-    log = gitcore.git("log", "--format=%s", "-n", "300", f"{ref}..{base}" if here else base, "--", cwd=host, check=False)
+    log = gitcore.git("log", "--format=%s", "-n", "300", f"{ref}..{base}", "--", cwd=host, check=False)
     if any(re.match(rf"^\[?{re.escape(ticket_id)}\b", line) for line in log.splitlines()):
         return True
-    return here and bool(log) and _changes_in(host, ref, base)
+    return bool(log) and _changes_in(host, ref, base)
 
 
 def _changes_in(host: Path, ref: str, base: str) -> bool:

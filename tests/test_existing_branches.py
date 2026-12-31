@@ -309,6 +309,34 @@ def test_a_deleted_branch_koi_cannot_explain_waits_for_the_owner(tmp_path):
     assert e.board.get(tid).status == "ready_to_merge" and branch in refs(remote)
 
 
+def test_without_any_branch_an_old_commit_with_the_same_id_is_no_merge(tmp_path):
+    repo, remote = cloned(tmp_path)
+    commit(repo, "x.py", "1\n", "T-1: of our own tracker")
+    git("push", "-q", "origin", "trunk", cwd=repo)
+    cfg = init(repo)
+    e, tid, branch = ready(cfg)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=repo)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "ready_to_merge"  # the copy of the remote still tells: not merged
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=remote)
+    e.sync_remote(force=True)
+    t = e.board.get(tid)
+    need = needs.hold(t, cfg, e.store)
+    assert t.status == "needs_human" and f"koi set {tid} status=done" in need.text
+    assert need.command == f"koi retry {tid} --to in_progress"
+
+
+def test_a_merge_is_found_after_the_local_branch_was_deleted(tmp_path):
+    repo, remote = cloned(tmp_path)
+    e, tid, branch = ready(init(repo))
+    other = owner(tmp_path, remote)
+    merge(other, "Prices are rounded (#7)", branch)
+    git("push", "-q", "origin", "trunk", cwd=other)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=repo)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "done"
+
+
 def test_a_push_that_never_worked_is_tried_again(tmp_path):
     repo, remote = cloned(tmp_path)
     cfg = init(repo)
@@ -329,6 +357,17 @@ def test_the_line_and_the_token_step_agree_on_pull_requests(tmp_path, monkeypatc
     monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
     for key, value in change.items():
         setattr(cfg.git, key, value)
-    assert ("opens pull requests" in project_kind.ways(cfg, True)) is opens
+    assert ("opens pull requests" in project_kind.ways(cfg)) is opens
     assert ("Let koi open pull requests" in "\n".join(wizard.next_steps(cfg, [], True))) is opens
-    assert not project_kind.opens_prs(cfg, False)
+
+
+@pytest.mark.parametrize("url, opens", [("git@github.com:o/shop.git", True), ("git@github-work:o/shop.git", True),
+                                        ("https://github.example.com/shop.git", False), ("git@gitlab.com:o/shop.git", False)])
+def test_the_setup_line_uses_the_github_rule_of_publishing(tmp_path, capsys, monkeypatch, url, opens):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    repo, _ = cloned(tmp_path)
+    git("remote", "set-url", "origin", url, cwd=repo)
+    init(repo)
+    out = capsys.readouterr().out
+    assert bool(gitremote.github_slug(repo, "origin")) is opens
+    assert ("opens pull requests, you release" in out) is ("koi set config GITHUB_TOKEN" in out) is opens

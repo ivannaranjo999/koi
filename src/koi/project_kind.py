@@ -137,19 +137,22 @@ def branches(branch: str, base: str, dev: str | None) -> tuple[str, str]:
     return (branch, base) if branch == dev else (branch, branch)
 
 
-def opens_prs(cfg: Any, github: bool) -> bool:
-    """Whether finished work should end as pull requests (without a token as links that open them)."""
+def opens_prs(cfg: Any) -> bool:
+    """Whether finished work should end as pull requests (without a token as links that open them). Asks git for the
+    remote with the rule that publishing uses, so what setup says is what happens."""
+    from koi import gitremote
+
     g = cfg.git
-    return bool(github and g.push and g.open_pr and not g.auto_merge)
+    return bool(g.push and g.open_pr and not g.auto_merge and gitremote.github_slug(cfg.repo, g.remote))
 
 
-def ways(cfg: Any, github: bool) -> str:
-    """How finished work reaches the project, in one line. `github`: the remote is on GitHub."""
+def ways(cfg: Any) -> str:
+    """How finished work reaches the project, in one line."""
     g = cfg.git
     if g.auto_merge:
         lands = "merges by itself after review and tests"
     else:
-        lands = "opens pull requests" if opens_prs(cfg, github) else "leaves finished branches for you to merge"
+        lands = "opens pull requests" if opens_prs(cfg) else "leaves finished branches for you to merge"
     return f"branches from {g.work_branch}, {lands}, {'koi releases' if g.release == 'auto' else 'you release'}"
 
 

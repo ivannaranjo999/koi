@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import shutil
 
-from koi import finished_branches, fixed_values, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
+from koi import finished_branches, fixed_values, gitcore, gitmerge, gitops, gitremote, merge_queue, pr_text, routines
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses, run_role
 
@@ -177,7 +177,7 @@ class IntegrateMixin:
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):
                     continue
                 branch = t.meta["branch"]
-                if gitmerge.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
+                if gitmerge.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id, g.remote):
                     self._judge_merged(t.id)
                     self._unpark_merge(t.id)
                     self.board.update(t.id, status="done", log="merged")
@@ -196,6 +196,8 @@ class IntegrateMixin:
                     if (self._merges and t.id not in self._merges and not self._hotfix_lane(t)
                             and gitmerge.merges_cleanly(self.cfg.repo, branch, base) is False):
                         self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
+                elif not gitmerge.branch_ref(self.cfg.repo, branch, g.remote):
+                    self._needs_human(t, pr_text.branch_missing(t))
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     if finished_branches.was_pushed(self.store, t):
                         self._branch_gone(t)

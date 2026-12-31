@@ -122,7 +122,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     if changes or project_kind.small(cfg):  # small may also come from the machine-wide level
         print(f"\n{project_kind.sentence(cfg)}\n  {project_kind.change_hint(cfg)}")
         if project_kind.small(cfg):
-            print(f"{project_kind.ways(cfg, found.git_host == 'github')}\n  {project_kind.ways_hint(cfg)}")
+            print(f"{project_kind.ways(cfg)}\n  {project_kind.ways_hint(cfg)}")
     if project_kind.uncommitted(repo):
         print(f"\n{project_kind.NOT_COMMITTED}")
     if not kai:

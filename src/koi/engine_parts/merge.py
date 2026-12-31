@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
+from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, pr_text, sweep, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.baseline import MERGE_KEYS
 
@@ -32,7 +32,7 @@ class MergeMixin:
             return False
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
-            self._needs_human(t, "ready to merge but its branch is missing")
+            self._needs_human(t, pr_text.branch_missing(t))
             return False
         todo, waiting = self.ship_state(t)
         if waiting:
