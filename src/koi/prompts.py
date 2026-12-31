@@ -113,7 +113,7 @@ def _house_rules_line(root: str) -> str:
 
 
 def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None,
-                    house_rules: bool = False, project_env: Sequence[str] = ()) -> str:
+                    house_rules: bool = False, project_env: Sequence[str] = (), small_changes: str = "") -> str:
     """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
     lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
              "Context (read these first, nothing else is provided):",
@@ -125,6 +125,8 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
              "Conflicted files:"]
     lines += [f"- {f}" for f in files]
     lines.append("")
+    if small_changes:  # only for an existing project: other prompts stay byte for byte
+        lines += [small_changes]
     if verify_command:
         lines.append(f"koi runs the full verify command itself right after you finish: `{verify_command}`. Do not run "
                      "it whole: run only the tests related to the conflicted files (none for documentation).")
@@ -173,7 +175,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 data_is_original: bool = False, app_url: str | None = None,
                 commands: Sequence[str] | None = None,
                 knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
-                has_scan: bool = False, design_guide: str = "", project_env: Sequence[str] = ()) -> str:
+                has_scan: bool = False, design_guide: str = "", project_env: Sequence[str] = (),
+                small_changes: str = "") -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -260,6 +263,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if small_changes:  # only for an existing project (`koi.small_changes`): other prompts stay byte for byte
+        lines += ["", small_changes.rstrip("\n")]
     if project_env:  # only when the test command sets some: other prompts stay byte for byte
         lines += ["", verify_env.prompt_line(project_env)]
     if commands:  # only roles without the whole shell: other prompts stay byte for byte

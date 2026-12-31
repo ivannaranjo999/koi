@@ -49,9 +49,9 @@ Look at only the parts of the repository you need. Before you write code, put a 
 Follow the repository's conventions (README, CLAUDE.md, existing code style).
 
 - Put code in the module that owns the responsibility; one responsibility per file, within `code.max_file_lines` (400 by default). Never grow a file past it without saying why in `handoff.md`.
-- Add or update tests for every change.
+- Add or update tests for every change (unless the small-changes section of your task says there is no place for one).
 - Touch only what the ticket needs. koi measures the diff: when it deletes or rewrites code in files the plan did not name, or deletes tests there, the ticket comes back before review. Your own `touches` list is not a plan: on a ticket nobody planned, every deleted file needs a reason. If the ticket really needs such a removal (or needs a test deleted anywhere), add `"removal_reason": "<why>"` to `result.json`.
-- Update the README, `docs/`, help text and add a line to `CHANGELOG.md` under `## Unreleased`.
+- Update the README, `docs/`, help text and add a line to `CHANGELOG.md` under `## Unreleased` (unless the small-changes section says otherwise).
 - Commit on the current branch with messages that start with the ticket id. Never push, never switch branches.
 - Update the brain notes your change affects in `out/brain/` (see the project brain rules), or write `Brain: unchanged because <reason>` in `handoff.md`.
 
