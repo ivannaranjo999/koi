@@ -14,7 +14,7 @@ from koi import activities, glance, limit_reasons, reason
 BLOCKS = ("start", "merge", "release")
 
 # The scheduler sort key, best first. Each part is smaller = earlier (see `sort_tuple`).
-SORT_PARTS = ("bug", "priority", "depth", "overlap", "number")
+SORT_PARTS = ("gives_way", "bug", "priority", "depth", "overlap", "number")
 
 
 @dataclass
@@ -58,6 +58,7 @@ CODES: dict[str, CodeInfo] = {
     "agents_total": CodeInfo("All agents busy (all projects)", "capacity", "👥"),
     "no_slot": CodeInfo("No free agent slot", "capacity", "👥"),
     "usage_slow": CodeInfo("Slowed by usage", "budget", "⏳"),
+    "yours_first": CodeInfo("Your tickets first", "budget", "⏳"),
     "mcp_wait": CodeInfo("Waiting for an MCP server", "gate", "🔌"),
     "start_retry": CodeInfo("Start will be retried", "other", "•"),
     "role_limit": CodeInfo("Role limit reached", "capacity", "👥"),
@@ -141,13 +142,14 @@ def sort_value(part: str, key: dict[str, Any]) -> Any:
         return 0 if v else 1
     if part == "depth":
         return -int(v or 0)
-    if part == "overlap":
+    if part in ("overlap", "gives_way"):
         return 1 if v else 0
     return v if v is not None else 0
 
 
 def sort_tuple(key: dict[str, Any]) -> tuple:
-    """The scheduler's sort key: bug fixes first, priority (1 before 5), closer to done, no overlap, number."""
+    """The scheduler's sort key: what gives way last (`yours_first.py`), bug fixes first, priority (1 before 5),
+    closer to done, no overlap, number."""
     return tuple(sort_value(p, key) for p in SORT_PARTS)
 
 
@@ -174,7 +176,7 @@ def lost_to(entry: dict[str, Any], above: dict[str, Any] | None) -> dict[str, An
     mine, theirs = entry.get("key") or {}, above.get("key") or {}
     for part in SORT_PARTS:
         if sort_value(part, mine) > sort_value(part, theirs):
-            return {"ticket": above.get("id"), "part": part, "mine": mine.get(part), "theirs": theirs.get(part)}
+            return {"ticket": above.get("id"), "part": part, "mine": mine.get(part, False), "theirs": theirs.get(part, False)}
     return None
 
 

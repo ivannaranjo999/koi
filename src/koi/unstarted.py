@@ -3,7 +3,7 @@ known which runs really started."""
 
 from __future__ import annotations
 
-from koi import limit_reasons, speed
+from koi import limit_reasons, speed, yours_first
 
 
 def explain(sup) -> None:
@@ -44,6 +44,9 @@ def _explain_ticket(sup, e, t, used: int, total: int | None) -> None:
         e._hold(f"status:{now.status}", f"is {now.status.replace('_', ' ')}: koi does not start it", t.id)
         return
     role = e.role_for(t)
+    if yours_first.holds(sup, e, t, role):
+        e._hold("yours_first", tid=t.id, **limit_reasons.reason("yours_first"))
+        return
     own_caps = e.is_unmetered_by_claude(t, role)  # codex etc.: the project's usage gate is not what it waits for
     if e.usage_paused() and not own_caps and not e.is_command_role(role):
         e._hold("usage_gate", e._usage_gate_text(), t.id, clears_when=e._usage_gate_when())
