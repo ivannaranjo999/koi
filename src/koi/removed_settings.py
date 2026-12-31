@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from koi import filewrite, fixed_values, paths, upkeep_lock, yamledit
+from koi import filewrite, fixed_values, paths, role_defaults, upkeep_lock, yamledit
 
 UNUSED = object()  # nothing read the key, so no value takes its place
 
@@ -42,7 +42,7 @@ def _agents_of_a_role(role: str, value: Any) -> str:
 
 
 def _turns_of_a_role(role: str, value: Any) -> str:
-    turns = fixed_values.ROLE_TURNS.get(role, fixed_values.OWN_ROLE_TURNS)  # also the old defaults
+    turns = role_defaults.turns(role)  # also the old defaults
     if value == turns:
         return ""
     if role == "resolver":  # its cap is not learned
