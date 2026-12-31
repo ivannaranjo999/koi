@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 
+from koi import __version__, licence
 from koi.things import table
 
 # The commands beside the verbs, in the order help shows them: (names of one row, what they do in the same order).
@@ -40,9 +41,9 @@ def top_help() -> str:
             + commands_hint()
             + "\nExamples:\n"
               "  koi get tickets  |  koi describe T-3  |  koi set T-3 priority=1\n"
-              "Options:\n"
-              "  -p NAME  the project (default: the one whose repo you are in)\n"
-              "  --no-input  never ask     --version     -h, --help\n")
+              "Options:  -p NAME  the project (default: the one whose repo you are in)\n"
+              "          --no-input  never ask     --version     -h, --help\n"
+              f"{licence.SPDX}, source: {licence.source_url(__version__)}\n")
 
 
 class _TopHelp(argparse.Action):

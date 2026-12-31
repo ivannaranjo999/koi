@@ -1,2 +1,4 @@
 CHANGELOG.md merge=union
 src/koi/web/static/vendor/** linguist-vendored
+# The official licence text, unchanged: not koi's own writing, so the file size limit does not apply.
+LICENSE linguist-vendored

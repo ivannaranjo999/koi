@@ -95,4 +95,9 @@ Agents work in isolated checkouts and never push. The coordinator saves their wo
 
 ## License
 
-Apache-2.0
+koi is licensed under [AGPL-3.0-only](LICENSE); third-party parts it bundles keep their own licences ([NOTICE](NOTICE)).
+
+- Use it freely, also at work.
+- If you distribute koi, or let others use a changed koi over a network, give them its source under the same licence. The dashboard's "Source and licence" link and `koi -h` point to the source: in a changed koi, set `SOURCE_REPO` in `src/koi/licence.py` to yours.
+- Using koi puts no licence on the projects it works on: their code belongs to their owners. The few pieces of koi's own that can end up in a project (such as the starter README and CHANGELOG) may be used under any terms; see the additional permission in [NOTICE](NOTICE).
+- Versions up to and including 0.14.28 stay Apache-2.0.

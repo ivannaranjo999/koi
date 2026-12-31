@@ -7,7 +7,7 @@ name = "koi-factory"
 version = "0.14.28"
 description = "A self-hosted software team of AI coding agents (Claude Code, Codex, ...), run by an AI project manager."
 readme = "README.md"
-license = "Apache-2.0"
+license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 dependencies = ["PyYAML>=6"]
