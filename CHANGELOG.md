@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).
 
 ## v0.14.31 (2026-12-31)
 - Agents are told to run only the tests related to their change (koi runs the full suite at the merge), also after a rebase or a conflict and in the tickets koi files itself; koi's own tests no longer wait for the disk and run much faster (T-662).
