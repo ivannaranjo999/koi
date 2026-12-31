@@ -14,8 +14,8 @@ from koi import toolchain_image, toolchain_spec as spec
 @dataclass(frozen=True)
 class Need:
     language: str
-    wanted: str  # "2.7", "6" or a constraint such as ">=5.3"
-    kind: str  # files.PIN, RANGE or LEVEL
+    wanted: str  # "2.7", "6", "3.8 or 3.9" or a constraint such as ">=5.3"
+    kind: str  # files.PIN, CHOICE, RANGE or LEVEL
     source: str
     says: str = ""  # what a less trusted file says instead
 
@@ -29,18 +29,33 @@ def _safe(source: str) -> str:
     return re.sub(r"[^\w./-]", "?", source)[:80]
 
 
+_READERS = {files.RANGE: spec.constraint, files.CHOICE: spec.choice}
+
+
 def _value(claim: files.Claim):
-    """A version, or the intervals of a constraint; None when koi cannot read the text."""
-    read = spec.constraint if claim.kind == files.RANGE else spec.pin
-    return read(claim.language, claim.text)
+    """A version, or the intervals of a constraint or a list; None when koi cannot read the text."""
+    return _READERS.get(claim.kind, spec.pin)(claim.language, claim.text)
+
+
+def _either(text: str) -> str:
+    """`3.8, 3.9, 3.10` as `3.8, 3.9 or 3.10`."""
+    return " or ".join(text.rsplit(", ", 1))
+
+
+def _wanted(claim: files.Claim, value) -> str:
+    if claim.kind == files.RANGE:
+        return claim.text.strip()
+    return _either(claim.text) if claim.kind == files.CHOICE else spec.show(value)
 
 
 def _agrees(kept: list, other: files.Claim, value) -> bool:
     for claim, version in kept:
-        if claim.kind == files.RANGE:
-            if other.kind == files.RANGE or spec.overlaps(version, value):
+        if claim.kind in _READERS:  # `version` is intervals
+            if claim.kind == other.kind == files.RANGE:
                 return True
-        elif other.kind == files.RANGE:
+            if (spec.meet if other.kind in _READERS else spec.overlaps)(version, value):
+                return True
+        elif other.kind in _READERS:
             if spec.overlaps(value, version):
                 return True
         elif other.kind == files.LEVEL and claim.kind == files.PIN:
@@ -56,15 +71,18 @@ def _of_language(claims: list) -> list[Need]:
     top = [(c, v) for c, v in claims if c.trust == claims[0][0].trust]
     ranges = [(c, v) for c, v in top if c.kind == files.RANGE]
     exact = [(c, v) for c, v in top if c.kind != files.RANGE]
-    # "3" says nothing next to "3.9", nor next to a constraint that allows some 3
-    exact = [(c, v) for c, v in exact if not (len(v) == 1 and c.language not in ("java", "node") and (
-        any(len(o) > 1 and o[:1] == v for _, o in exact) or any(spec.overlaps(r, v) for _, r in ranges)))]
+    # "3" says nothing next to "3.9", nor next to a list or constraint that allows some 3
+    pins = [v for c, v in exact if c.kind != files.CHOICE]
+    allowed = [v for c, v in top if c.kind in _READERS]
+    exact = [(c, v) for c, v in exact if c.kind == files.CHOICE or not (
+        len(v) == 1 and c.language not in ("java", "node")
+        and (any(len(o) > 1 and o[:1] == v for o in pins) or any(spec.overlaps(a, v) for a in allowed)))]
     kept = exact or ranges
-    says = next((f"{_safe(c.source)} says {c.text if c.kind == files.RANGE else spec.show(v)}"
+    says = next((f"{_safe(c.source)} says {_wanted(c, v)}"
                  for c, v in claims if not _agrees(kept, c, v)), "")
     out: dict[str, Need] = {}
     for claim, value in kept:
-        wanted = claim.text.strip() if claim.kind == files.RANGE else spec.show(value)
+        wanted = _wanted(claim, value)
         out.setdefault(wanted, Need(claim.language, wanted, claim.kind, _safe(claim.source), says))
     return sorted(out.values(), key=lambda n: [int(d) for d in re.findall(r"\d+", n.wanted)])
 
@@ -80,8 +98,8 @@ def needs(repo: Path) -> list[Need]:
 
 
 def _has(versions: list, need: Need) -> bool:
-    if need.kind == files.RANGE:
-        allowed = spec.constraint(need.language, need.wanted)
+    if need.kind in _READERS:
+        allowed = _READERS[need.kind](need.language, need.wanted)
         return any(spec.allows(allowed, v) for v in versions)
     wanted = spec.pin(need.language, need.wanted)
     if need.kind == files.LEVEL:

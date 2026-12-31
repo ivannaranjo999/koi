@@ -72,9 +72,20 @@ def constraint(language: str, text: str) -> list[Interval] | None:
     return out
 
 
+def choice(language: str, text: str) -> list[Interval]:
+    """A list of versions such as `3.8, 3.9 or 3.10`, of which any one will do."""
+    found = (pin(language, v) for v in re.findall(r"[\d.]*\d", text))
+    return [(v, _bump(v)) for v in found if v]
+
+
+def meet(first: list[Interval], second: list[Interval]) -> bool:
+    """Whether some release is allowed by both."""
+    return any(max(a, c) < min(b, d) for a, b in first for c, d in second)
+
+
 def overlaps(intervals: list[Interval], version: Version) -> bool:
     """Whether any release of `version` (2.7 means every 2.7.x) is allowed."""
-    return any(max(low, version) < min(high, _bump(version)) for low, high in intervals)
+    return meet(intervals, [(version, _bump(version))])
 
 
 def allows(intervals: list[Interval], installed: Version) -> bool:

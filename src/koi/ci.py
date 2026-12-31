@@ -21,7 +21,9 @@ _SETUP = {"actions/setup-python": ("python", "python-version"), "actions/setup-n
           "actions/setup-go": ("go", "go-version")}
 _MATRIX = {"python-version": "python", "node-version": "node", "go-version": "go"}
 _IMAGE = re.compile(r"^(python|node|golang):([0-9][0-9.]*)")
-_IMAGE_NAME = {"python": "python", "node": "node", "golang": "go"}
+# the language of an official Docker image; `detect_ci` reads only those of `_IMAGE`
+IMAGE_NAME = {"python": "python", "node": "node", "golang": "go", "php": "php", "ruby": "ruby", "openjdk": "java",
+              "eclipse-temurin": "java", "amazoncorretto": "java"}
 # `versions` also reads these; `detect_ci` leaves them out, because `koi run ci-check` cannot install them.
 _ALL_SETUP = {**_SETUP, "actions/setup-java": ("java", "java-version"), "shivammathur/setup-php": ("php", "php-version"),
               "actions/setup-ruby": ("ruby", "ruby-version"), "ruby/setup-ruby": ("ruby", "ruby-version")}
@@ -121,7 +123,7 @@ def _from_gitlab(doc, info: CiInfo) -> None:
         v = v.get("name") if isinstance(v, dict) else v
         m = _IMAGE.match(str(v or ""))
         if m:
-            _add(info.runtimes, _IMAGE_NAME[m.group(1)], m.group(2))
+            _add(info.runtimes, IMAGE_NAME[m.group(1)], m.group(2))
 
     image(doc.get("image"))
     for key, job in doc.items():

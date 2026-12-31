@@ -95,8 +95,34 @@ def test_broken_huge_and_hostile_files_give_nothing(tmp_path, files):
 
 
 def test_one_file_gives_a_limited_number_of_versions(tmp_path):
+    names = ",".join(f"py2{n}" for n in range(10, 100))
+    assert len(toolchains.needs(put(tmp_path, {"tox.ini": f"[tox]\nenvlist = {names}\n"}))) == 50
     lines = "".join(f"2.{n}\n" for n in range(20_000))
-    assert len(toolchains.needs(put(tmp_path, {".python-version": lines}))) == 50
+    [need] = toolchains.needs(put(tmp_path / "list", {".python-version": lines}))
+    assert need.wanted.endswith("2.48 or 2.49")
+
+
+CLASSIFIERS = "".join(f'"Programming Language :: Python :: {v}",\n' for v in ("3", "3.8", "3.9", "3.10", "3.11"))
+
+
+@pytest.mark.parametrize("files, wanted", [
+    ({"setup.py": CLASSIFIERS}, "3.8, 3.9, 3.10 or 3.11"),
+    ({".python-version": "3.11.4\n2.7.18\n"}, "3.11 or 2.7"),
+    ({".tool-versions": "python 3.11.4 2.7.18 system\n"}, "3.11 or 2.7"),
+])
+def test_one_of_a_list_is_enough(tmp_path, files, wanted):
+    [need] = toolchains.needs(put(tmp_path, files))
+    assert need.wanted == wanted
+    assert toolchains.missing([need], "img", docker()) == []
+    toolchain_image._CACHE.clear()
+    assert toolchains.missing([need], "img", docker("python\tPython 3.6.1\n")) == [need]
+
+
+def test_a_list_is_named_when_a_more_trusted_file_differs(tmp_path):
+    assert labels(tmp_path, {".python-version": "2.7\n", "setup.py": CLASSIFIERS}) == [
+        "Python 2.7 (.python-version; setup.py says 3.8, 3.9, 3.10 or 3.11)"]
+    assert labels(tmp_path / "range", {".python-version": "2.7\n3.6\n", "setup.py": "python_requires='>=3.8'"}) == [
+        "Python 2.7 or 3.6 (.python-version; setup.py says >=3.8)"]
 
 
 def test_a_link_out_of_the_repository_is_not_read(tmp_path):

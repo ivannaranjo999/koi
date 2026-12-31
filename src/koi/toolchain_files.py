@@ -9,18 +9,17 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from koi import ci
+from koi import ci, toolchain_spec as spec
 
 MAX_BYTES = 256 * 1024
 MAX_CLAIMS = 50  # of one file: more is no real project, and comparing them would take long
 # how much a source is trusted, lower is more
 VERSION_FILE, CI_FILE, DOCKERFILE, BUILD_FILE = range(4)
-PIN, RANGE, LEVEL = "pin", "range", "level"  # a version used, a constraint, the language level the code is built for
+# a version used, several of which one is enough, a constraint, the language level the code is built for
+PIN, CHOICE, RANGE, LEVEL = "pin", "choice", "range", "level"
 
 _ASDF = {"python": "python", "nodejs": "node", "node": "node", "java": "java", "ruby": "ruby", "php": "php",
          "golang": "go", "go": "go"}
-_IMAGES = {"python": "python", "node": "node", "golang": "go", "php": "php", "ruby": "ruby", "openjdk": "java",
-           "eclipse-temurin": "java", "amazoncorretto": "java"}
 _JDK = re.compile(r"(?:openjdk|oraclejdk|temurin|jdk|corretto)-?(1\.\d|\d{1,2})(?!\d)")
 _GRADLE = (re.compile(r"\b(?:source|target)Compatibility\b[ =(]{0,5}(?:JavaVersion\.VERSION_)?[\"']?(\d[\d._]{0,6})"),
            re.compile(r"\bJavaLanguageVersion\.of\( ?(\d{1,2})"))
@@ -59,18 +58,29 @@ def _jdk_name(text: str) -> str:
     return m[1] if m else text
 
 
+def _one_of(language: str, texts: list[str]):
+    """The claim of a list that names supported or allowed versions: the project needs only one of them."""
+    found = list(dict.fromkeys(v for v in (spec.pin(language, t) for t in texts) if v))
+    if language not in ("java", "node"):  # "3" says nothing next to "3.9"
+        found = [v for v in found if not (len(v) == 1 and any(len(o) > 1 and o[:1] == v for o in found))]
+    if found:
+        shown = ", ".join(spec.show(v) for v in found[:MAX_CLAIMS])
+        yield language, shown, CHOICE if len(found) > 1 else PIN
+
+
 def _version_file(name: str, text: str):
     lines = _lines(text)
     if name == ".tool-versions":
         for words in (ln.split() for ln in lines):
-            lang = _ASDF.get(words[0])
-            for v in words[1:] if lang else []:
-                yield lang, _jdk_name(v) if lang == "java" else v, PIN
+            if lang := _ASDF.get(words[0]):  # asdf takes the first of these that is installed
+                yield from _one_of(lang, [_jdk_name(v) if lang == "java" else v for v in words[1:]])
         return
-    lang = {".python-version": "python", ".ruby-version": "ruby", ".nvmrc": "node", ".java-version": "java"}[name]
-    for v in lines if lang == "python" else lines[:1]:  # pyenv allows several
-        v = v.removeprefix("ruby-") if lang == "ruby" else _jdk_name(v) if lang == "java" else v
-        yield lang, v, PIN
+    if name == ".python-version":  # pyenv allows several
+        yield from _one_of("python", lines)
+        return
+    lang = {".ruby-version": "ruby", ".nvmrc": "node", ".java-version": "java"}[name]
+    for v in lines[:1]:
+        yield lang, v.removeprefix("ruby-") if lang == "ruby" else _jdk_name(v) if lang == "java" else v, PIN
 
 
 def image_claim(ref: str) -> tuple[str, str] | None:
@@ -81,7 +91,7 @@ def image_claim(ref: str) -> tuple[str, str] | None:
         m = _JDK.search(tag)
         return ("java", m[1]) if m else None
     version = re.match(r"\d{1,4}(?:\.\d{1,6}){0,3}", tag)
-    return (_IMAGES[name], version[0]) if name in _IMAGES and version else None
+    return (ci.IMAGE_NAME[name], version[0]) if name in ci.IMAGE_NAME and version else None
 
 
 def _dockerfile(text: str):
@@ -132,8 +142,7 @@ def _python_requires(text: str):
 
 
 def _setup_py(text: str):
-    for v in re.findall(r"Programming Language :: Python :: (\d(?:\.\d{1,2})?)(?![\d.])", text):
-        yield "python", v, PIN
+    yield from _one_of("python", re.findall(r"Programming Language :: Python :: (\d(?:\.\d{1,2})?)(?![\d.])", text))
     yield from _python_requires(text)
 
 
