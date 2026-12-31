@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Opening the kAI panel no longer shows a "starting kAI" pop-up over the terminal's last line; the panel says when kAI starts, and failures still pop up (T-651).
 
 ## v0.14.33 (2026-12-31)
 - Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).
