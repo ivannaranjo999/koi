@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.27 (2026-12-31)
 - While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).
 - In an existing project (`code.small_changes`) agents follow the project's own ways and make the smallest change: they no longer demand a changelog, docs or tests the project does not have, create no changelog, and are not asked for follow-up ideas. A `t/` folder at the top of a repository counts as tests ([docs](docs/roles.md#existing-projects)) (T-635).
 
