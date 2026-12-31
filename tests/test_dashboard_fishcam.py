@@ -98,3 +98,29 @@ def test_the_fish_is_hidden_from_screen_readers_and_only_agents_have_one():
     assert '"aria-hidden":"true"' in js and "fishPaint(" in js and "fishSwim(" in js
     summary = (assets.JS_DIR / "summary.js").read_text()
     assert summary.count("camView(") == 1 and "camKeep(new Set(agents.map(pondKey)))" in summary
+
+
+@node
+def test_a_click_opens_what_the_ponds_label_opens_and_work_without_ai_is_indented():
+    code = """
+      const el = (tag, attrs, ...kids)=>({tag, attrs, kids, cls:attrs.class || "", style:{setProperty(){}},
+        classList:{add(c){ this.of.cls += " " + c; }}, querySelector:()=>({})});
+      const make = (...a)=>{ const n = el(...a); n.classList.of = n; return n; };
+      const rows = [], list = {children:rows, querySelector:()=>null, append(){}, insertBefore:n=>rows.push(n)};
+      const $ = (s)=>s === "#nowList" ? list : {textContent:""};
+      const opened = [], fish = [];
+      const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[], holdFocus = ()=>()=>{}, camKeep = ()=>{};
+      const camView = (key, open)=>{ fish.push(open); return null; };
+      const homeItem = ()=>make("li", {}), workText = ()=>"", stageSteps = ()=>null;
+    """ + "".join((assets.JS_DIR / n).read_text() for n in ("pond.js", "summary.js")).replace("el(\"", "make(\"") + """
+      openTicket = (project, ticket)=>opened.push(ticket);
+      const state = {project:{name:"p", tickets:[]}, queue:{running:[{id:"m1", ai:false, ticket:"T-2", title:"merge"}]}};
+      pondData = {notes:[], agents:[{project:"p", run:7, ticket:"T-1", role:"builder", role_name:"builder", title:"t",
+        warnings:[], signals:{}, cost:"", model:""}]};
+      renderNow();
+      fish.forEach(open=>open());
+      console.log(JSON.stringify([rows.map(r=>r.cls), fish.length, opened]));
+    """
+    done = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [["nowrow", " nowwork"], 1, ["T-1"]]
