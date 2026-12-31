@@ -1,7 +1,7 @@
 """Why a run got a stronger model, in words and in numbers. No AI, reads only the store and the ticket.
 
 `cause` names the failures behind an escalation, `origin` finds the run a stage started from (a retry stays on that
-model until `models.escalate_after` failures), `latest` lists the newest escalated run per role, `opus_causes` counts the
+model until `fixed_values.ESCALATE_AFTER` failures), `latest` lists the newest escalated run per role, `opus_causes` counts the
 opus runs per cause."""
 
 from __future__ import annotations

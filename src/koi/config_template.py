@@ -70,24 +70,11 @@ models:                      # koi picks per ticket: small → haiku, medium →
   small: haiku
   medium: sonnet
   large: opus
-  escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
   # quality_bias: balanced   # cost | balanced | quality: opus for builder and reviewer on large tickets and for builds of
   #                          # sensitive medium ones (quality: on all medium and large tickets; cost: medium tier, then
   #                          # cheapest good-enough model). `koi get models -a` shows the expected cost
-  # routing:                 # tier per role and ticket size; a value here wins over quality_bias, e.g.:
-  #   uiux: {{ medium: large }}
   # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model
   #   codex: {{ small: NAME, medium: NAME, large: NAME }}
-  # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
-  #   builder: {{ small: low, large: high, bug: high }}   # `bug` (builder only): bug tickets of any size
-  # learning:                # koi learns from its own run history which model is good enough (all optional)
-  #   enabled: true          # false = always use the routing above
-  #   max_worse: 0.10        # a cheaper model may score this far below the best one (success rate)
-  #   min_samples: 5         # judged runs a model needs per (role, complexity, risk) before it counts
-  #   explore_rate: 0.1      # chance to try one tier below the default (never on sensitive tickets;
-  #                          # of the work quality_bias lifts only the first build of a medium ticket)
-  #   half_life_days: 30     # older runs count half as much every N days
-  #   damage_weight: 1       # how much reverts, later bugs and deleted tests lower a good run (0 = ignore)
 
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true

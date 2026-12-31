@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The settings `models.routing`, `models.effort`, `models.learning`, `models.default_complexity`, `models.escalate` and `models.escalate_after` are gone: koi uses its built-in tables with `models.quality_bias` on top, always learns and always moves up after 2 failures. To change a role use `models.quality_bias` or `roles.<role>.model`. `koi get models` no longer suggests effort changes. Old files keep loading; koi removes the keys, keeps a copy and names each value that differs from the built-in one ([docs](docs/workflow.md)) (T-625).
 - Ten `git` settings are gone. Always on now: early integration, related tests first, removing merged branches, pull requests (still only without `git.auto_merge` and with a token) and asking the small model in unclear release cases. Automatic releases use fixed values: 5 tickets, 24 hours, 3 days, 10 minutes. `git.co_author: off` now does what `git.commit_identity: off` did: koi authors every commit and nobody is credited (before, it did not change who is the author); the mode `koi-author` is gone. Old files keep loading; koi moves `commit_identity: off` to `co_author: off`, keeps a copy and says what changes for you ([docs](docs/roles.md)) (T-624).
 
 ## v0.14.33 (2026-12-31)

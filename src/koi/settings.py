@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, config_secrets, envedit, filewrite, paths, settings_models, yamledit
+from koi import config as config_mod, config_secrets, envedit, filewrite, paths, yamledit
 from koi.settings_registry import find
 from koi.settings_schema import RESET, SECRET_SCOPES, Setting
 from koi.settings_text import markdown
@@ -78,16 +78,6 @@ def _lookup(data: Any, path: list[str]) -> tuple[bool, Any]:
     return True, data
 
 
-def _default_for(s: Setting, scope: str, name: str | None) -> Any:
-    """The built-in default; that of `models.routing.*` depends on the `models.quality_bias` in force."""
-    if not s.key.startswith("models.routing."):
-        return s.default
-    bias = get("project", name, "models.quality_bias") if scope == "project" else {"set": False}
-    if not bias["set"]:
-        bias = get("global_default", None, "models.quality_bias")
-    return settings_models.default_of(s, bias["value"])
-
-
 def get(scope: str, name: str | None, key: str) -> dict:
     """{key, value, default, is_default, set, restart}. For secrets only {key, secret, set, is_default}: the
     value is never returned. `set` means the key is in the file; `value` falls back to the default."""
@@ -102,7 +92,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
     present, value = _lookup(data, _path_for(s, scope))
-    default = _default_for(s, scope, name)
+    default = s.default
     if not present:
         value = default
     return {"key": s.key, "value": value, "default": default, "is_default": value == default,

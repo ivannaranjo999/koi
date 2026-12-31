@@ -26,34 +26,14 @@ def default_table() -> dict[str, dict[str, str]]:
     return table
 
 
-def build(data: object) -> dict[str, dict[str, str]]:
-    """The default table with the `models.effort` block of a config file on top. Raises ValueError on bad input."""
-    if data is not None and not isinstance(data, dict):
-        raise ValueError("models.effort must map roles to {small, medium, large} levels")
-    table = default_table()
-    for role, row in (data or {}).items():
-        if role not in table:
-            raise ValueError(f"models.effort.{role}: unknown role (use {', '.join(ROLES)})")
-        if row is not None and not isinstance(row, dict):
-            raise ValueError(f"models.effort.{role} must map ticket sizes to levels, e.g. {{small: low}}")
-        for size, level in (row or {}).items():
-            if size not in table[role]:
-                raise ValueError(f"models.effort.{role}.{size}: use {', '.join(table[role])}")
-            if level not in LEVELS:
-                raise ValueError(f"models.effort.{role}.{size}: use {', '.join(LEVELS)}")
-            table[role][size] = level
-    return table
-
-
 def row_key(role: str, complexity: str, bug: bool) -> str:
-    """The key under models.effort.<role> that applies to a ticket."""
+    """The row of the role's table that applies to a ticket."""
     return BUG if bug and role in BUG_ROLES else complexity
 
 
-def pick(table: dict[str, dict[str, str]], role: str, complexity: str, *, bug: bool = False,
-         sensitive: bool = False, escalated: bool = False) -> str:
+def pick(role: str, complexity: str, *, bug: bool = False, sensitive: bool = False, escalated: bool = False) -> str:
     """The level of a run. Sensitive tickets and escalated runs never think less than the default."""
-    level = table.get(role, {}).get(row_key(role, complexity, bug), DEFAULT)
+    level = default_table().get(role, {}).get(row_key(role, complexity, bug), DEFAULT)
     return DEFAULT if level in LOWER and (sensitive or escalated) else level
 
 

@@ -1,5 +1,7 @@
 """`models.quality_bias`: the strongest model where code is written and reviewed (T-388)."""
 
+from koi import fixed_values
+from koi.config_models import TIERS
 import pytest
 
 from koi import config as config_mod, modelstats, projects, quality_bias, settings
@@ -61,8 +63,6 @@ def test_the_model_a_build_starts_on(cfg, bias):
 def test_the_default_is_balanced_and_a_set_value_stays(cfg):
     assert quality_bias.DEFAULT == ModelsConfig().quality_bias == _build_models({}).quality_bias == "balanced"
     assert cfg.models.quality_bias == "balanced"
-    m = ModelsConfig()
-    assert (m.sensitive_routing, m.routing) == (_build_models({}).sensitive_routing, _build_models({}).routing)
     for bias in ("quality", "cost"):
         assert _build_models({"quality_bias": bias}).quality_bias == bias
 
@@ -86,26 +86,38 @@ def test_a_normal_build_under_balanced_moves_up_after_repeated_failures(cfg):
     seed(e.store, "builder", "medium", "sonnet")
     t = e.board.create("X", complexity="medium")
     got = [e.choose_model(e.board.update(t.id, bounces=n), "builder")[0] for n in range(3)]
-    assert got == ["sonnet", "sonnet", "opus"] and cfg.models.escalate_after == 2
+    assert got == ["sonnet", "sonnet", "opus"] and fixed_values.ESCALATE_AFTER == 2
 
 
-def test_apply_routing_copies_and_lifts():
-    base = _default_routing()
-    out = quality_bias.apply_routing(base, "quality")
-    assert out["reviewer"] == out["reviewer"] == {"small": "small", "medium": "large", "large": "large"}
-    assert base == _default_routing() and quality_bias.apply_routing(base, "cost") == base
-    assert {r: out[r] for r in ("uiux", "resolver", "architect")} == \
-        {r: base[r] for r in ("uiux", "resolver", "architect")}
+def _cells(m, role, risk="normal"):
+    return [TIERS[m.start_tier(role, size, risk)] for size in TIERS]
+
+
+@pytest.mark.parametrize("bias, builder, sensitive, reviewer", [
+    ("cost", ["medium"] * 3, ["medium"] * 3, ["small", "medium", "medium"]),
+    ("balanced", ["medium", "medium", "large"], ["medium", "large", "large"], ["small", "medium", "large"]),
+    ("quality", ["medium", "large", "large"], ["medium", "large", "large"], ["small", "large", "large"])])
+def test_builder_and_reviewer_cells_per_bias(bias, builder, sensitive, reviewer):
+    m = _build_models({"quality_bias": bias})
+    assert (_cells(m, "builder"), _cells(m, "builder", "sensitive"), _cells(m, "reviewer")) == (builder, sensitive, reviewer)
+
+
+@pytest.mark.parametrize("bias", quality_bias.BIASES)
+def test_a_large_uiux_ticket_stays_on_the_medium_tier(cfg, bias):
+    cfg.models = _build_models({"quality_bias": bias})
+    e = engine(cfg)
+    for risk in ("normal", "sensitive"):
+        assert TIERS[cfg.models.start_tier("uiux", "large", risk)] == "medium"
+        assert e.model_for(e.board.create("X", complexity="large", risk=risk), "uiux") == "sonnet"
 
 
 def test_config_default_and_validation():
-    assert ModelsConfig().routing == _build_models({}).routing == quality_bias.apply_routing(_default_routing(), "balanced")
-    assert _build_models({"quality_bias": "cost"}).routing == _default_routing()
+    assert ModelsConfig() == _build_models({})
     for bad in ("best", None, 1, ["cost"]):
         with pytest.raises(ValueError, match="models.quality_bias must be one of cost, balanced, quality"):
             _build_models({"quality_bias": bad})
-    with pytest.raises(ValueError, match="unknown ModelsConfig keys: cost_routing"):
-        _build_models({"cost_routing": {}})
+    with pytest.raises(ValueError, match="unknown ModelsConfig keys: routing"):
+        _build_models({"routing": {}})
 
 
 def test_quality_models_per_role_and_size(cfg):
@@ -136,34 +148,6 @@ def test_learning_never_goes_below_a_lifted_tier(cfg, role, roll):
     assert pick["model"] == "opus" and "quality_bias quality" in pick["reason"]
     cfg.models = _build_models({"quality_bias": "cost"})
     assert e.model_for(t, role) == modelstats.report(e.store, cfg)["picks"][0]["model"] == "sonnet"
-
-
-def test_routing_set_by_the_user_wins(cfg):
-    cfg.models = _build_models({"quality_bias": "quality", "routing": {"reviewer": {"medium": "medium"}}})
-    e = engine(cfg)
-    t = e.board.create("X", complexity="medium")
-    assert e.choose_model(t, "reviewer") == ("sonnet", "default routing: reviewer medium/normal → sonnet")
-    seed(e.store, "reviewer", "medium", "sonnet", cost=1.0)
-    seed(e.store, "reviewer", "medium", "haiku")
-    assert e.model_for(t, "reviewer") == "haiku"  # and learning works there as before
-    assert e.model_for(t, "builder") == "opus"
-
-
-def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
-    projects.init_project(repo, "demo")
-    key = "models.routing.reviewer.medium"
-    assert settings.find("models.quality_bias").choices == quality_bias.BIASES
-    assert settings.resolve("demo", key)["value"] == "medium" == settings.get("global_default", None, key)["default"]
-    assert settings.resolve("demo", key.replace("medium", "large"))["value"] == "large"
-    settings.set_value("global_default", None, "models.quality_bias", "cost")
-    assert settings.resolve("demo", key.replace("medium", "large"))["value"] == "medium"
-    settings.set_value("project", "demo", "models.quality_bias", "quality")
-    assert settings.resolve("demo", key)["default"] == "large"
-    settings.set_value("project", "demo", key, "medium")
-    assert config_mod.load("demo").models.routing["reviewer"]["medium"] == "medium"
-    with pytest.raises(ValueError):
-        settings.set_value("project", "demo", "models.quality_bias", "best")
 
 
 # ------------------------------------------------ a small share of lifted builds tries the medium tier (T-581)
@@ -209,15 +193,12 @@ def test_what_never_explores(cfg, meta):
         assert plan(e, t)[0] == "opus" or meta.get("risk") == "sensitive"
 
 
-def test_reviewer_other_tools_and_learning_off_never_explore(cfg):
+def test_reviewer_other_tools_and_shared_models_never_explore(cfg):
     e = explorer(cfg)
     seed(e.store, "reviewer", "medium", "opus")
     t = e.board.create("X", complexity="medium")
     assert plan(e, t, "reviewer")[0] == "opus"
     assert not plan(e, t, tool="codex")[1].startswith("explore:")  # no names
-    cfg.models.learning.enabled = False
-    assert plan(e, t)[0] == "opus"
-    cfg.models.learning.enabled = True
     cfg.models.small = "sonnet"  # two different models only
     assert plan(e, t)[0] == "opus"
 
@@ -256,10 +237,3 @@ def test_a_failed_explored_build_goes_to_the_strongest_tier(cfg):
     assert plan(e, t)[0] == "opus"
 
 
-def test_builder_routing_set_by_the_user_wins_with_every_bias(cfg):
-    for bias in quality_bias.BIASES:
-        for tier, model in (("medium", "sonnet"), ("large", "opus")):
-            cfg.models = _build_models({"quality_bias": bias, "routing": {"builder": {"medium": tier}}})
-            e = engine(cfg)
-            for risk in ("normal", "sensitive"):
-                assert e.model_for(e.board.create("X", complexity="medium", risk=risk), "builder") == model

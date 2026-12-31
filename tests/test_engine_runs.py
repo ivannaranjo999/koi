@@ -2,6 +2,8 @@
 
 import json
 
+from koi.engine_parts.outcomes import OutcomesMixin
+from koi import fixed_values
 from koi.engine import Engine
 from koi.store import Store
 
@@ -173,8 +175,8 @@ def test_max_turns_without_handoff_still_continues_when_commits_show_progress(cf
     assert any(h.name.endswith("coordinator.md") or "coordinator" in h.name for h in e.board.handoffs(t.id))
 
 
-def test_max_turns_without_any_progress_fails_after_two_runs(cfg):
-    cfg.models.escalate = False  # a stall would otherwise move the next run a tier up (T-358)
+def test_max_turns_without_any_progress_fails_after_two_runs(cfg, monkeypatch):
+    monkeypatch.setattr(OutcomesMixin, "_stall_escalation", lambda *a: None)  # a stall would otherwise move the next run a tier up (T-358)
     e = make_engine(cfg, _max_turns_script(commit=False, handoff=False))
     t = _planned(e)
     for _ in range(3):
@@ -217,7 +219,7 @@ def _phased_script(phases):
     return script
 
 
-def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
+def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg, monkeypatch):
     """The branch already has commits from an earlier stage; a run that adds none and writes no handoff is
     no progress, even on its first continuation."""
     stall = _max_turns_script(commit=False, handoff=False)
@@ -225,7 +227,7 @@ def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
     def script(role, spec):
         return happy_agent(role, spec) if role == "builder" else stall(role, spec)
 
-    cfg.models.escalate = False  # a stall would otherwise move the next run a tier up (T-358)
+    monkeypatch.setattr(OutcomesMixin, "_stall_escalation", lambda *a: None)  # a stall would otherwise move the next run a tier up (T-358)
     e = make_engine(cfg, script)
     t = _planned(e)
     e.board.update(t.id, then_roles=["uiux"])
@@ -244,8 +246,8 @@ def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
     assert "without progress" in str(t.meta.get("last_failure"))
 
 
-def test_progress_resets_the_stalled_counter(cfg):
-    cfg.models.escalate = False  # a stall would otherwise move the next run a tier up (T-358)
+def test_progress_resets_the_stalled_counter(cfg, monkeypatch):
+    monkeypatch.setattr(OutcomesMixin, "_stall_escalation", lambda *a: None)  # a stall would otherwise move the next run a tier up (T-358)
     e = make_engine(cfg, _phased_script(["stall", "progress", "progress"]))
     t = _planned(e)
     for _ in range(2):
@@ -268,13 +270,13 @@ def test_a_passing_stage_resets_continuations_and_stalled(cfg):
     assert int(t.meta.get("attempts") or 0) == 0
 
 
-def test_failure_escalation_reason_and_retry_decision(cfg, cost_bias):
+def test_failure_escalation_reason_and_retry_decision(cfg, cost_bias, monkeypatch):
     def script(role, spec):
         if role == "builder":
             write_result(spec, {"status": "failed", "summary": "boom"})
         else:
             happy_agent(role, spec)
-    cfg.models.escalate_after = 1
+    monkeypatch.setattr(fixed_values, "ESCALATE_AFTER", 1)
     e = make_engine(cfg, script)
     t = _planned(e)
     e.board.update(t.id, complexity="small")

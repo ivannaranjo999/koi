@@ -32,8 +32,8 @@ def test_models_empty(proj, capsys):
     out.pop("overhead")
     assert out.pop("damage") == {"tickets": [], "models": {}}
     assert out.pop("quality_bias") == {"bias": "balanced", "days": 30, "rows": [], "total_week_delta": 0}
-    assert out == {"rows": [], "picks": [], "builds": [], "escalated": [], "learning": True, "min_samples": 5,
-                   "effort": {"rows": [], "suggestions": []}}
+    assert out == {"rows": [], "picks": [], "builds": [], "escalated": [], "min_samples": 5,
+                   "effort": {"rows": []}}
 
 
 def test_models_populated_text_and_json(proj, capsys):
@@ -67,7 +67,7 @@ def seed_builds(cfg, low=6, top=6, low_cost=1.0, top_cost=3.0):
 def test_build_comparison_in_both_views(proj, capsys, monkeypatch):
     settings.set_value("project", "demo", "models.quality_bias", "quality")
     seed_builds(proj)
-    command = "koi set config models.routing.builder.medium medium"
+    command = "koi set config models.quality_bias balanced"
     for width in (80, 120):
         monkeypatch.setattr(textfmt, "width", lambda: width)
         for args in (["get", "models"], ["get", "models", "-a"]):
@@ -91,7 +91,7 @@ def test_too_few_builds_show_only_with_all(proj, capsys):
     assert "Medium builds" not in capsys.readouterr().out
     cli.main(["get", "models", "-a"])
     out = capsys.readouterr().out
-    assert "still needed: sonnet 4 more." in out and "models.routing.builder" not in out
+    assert "still needed: sonnet 4 more." in out and "models.quality_bias balanced" not in out
 
 
 def test_unjudged_runs_listed_without_scores(proj):

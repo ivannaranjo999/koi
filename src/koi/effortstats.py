@@ -44,33 +44,5 @@ def rows(store, bug_ids: set[str] = frozenset(), now: dt.datetime | None = None)
     return out
 
 
-def suggestions(stats: list[dict], table: dict[str, dict[str, str]], min_samples: int, max_worse: float) -> list[dict]:
-    """Levels in use that do not pay for themselves: a raised one that is not clearly better than the default and
-    costs more tokens, a lowered one that is clearly worse. Both sides need `min_samples` judged runs."""
-    base = {(r["role"], r["size"], r["risk"], r["model"]): r for r in stats if r["effort"] == effort.DEFAULT}
-    out = []
-    for r in stats:
-        d = base.get((r["role"], r["size"], r["risk"], r["model"]))
-        if d is None or r is d or min(r["judged"], d["judged"]) < max(1, min_samples) \
-                or table.get(r["role"], {}).get(r["size"]) != r["effort"]:
-            continue
-        gain = r["success_rate"] - d["success_rate"]
-        if r["effort"] in effort.RAISED:
-            if gain > max_worse + 1e-9 or r["avg_tokens"] <= d["avg_tokens"]:
-                continue
-            verdict = "does not pay off"
-        elif gain < -max_worse - 1e-9:
-            verdict = "costs quality"
-        else:
-            continue
-        key = f"models.effort.{r['role']}.{r['size']}"
-        out.append({"key": key, "value": effort.DEFAULT, "reason":
-                    f"{r['effort']} effort {verdict} for {r['role']} on {r['model']} ({r['size']}, {r['risk']} risk): "
-                    f"{r['success_rate']:.0%} success and {r['avg_tokens']} tokens per run, "
-                    f"default {d['success_rate']:.0%} and {d['avg_tokens']} (n={r['judged']} and {d['judged']})"})
-    return out
-
-
-def report(store, cfg, bug_ids: set[str] = frozenset(), now: dt.datetime | None = None) -> dict:
-    stats, lc = rows(store, bug_ids, now), cfg.models.learning
-    return {"rows": stats, "suggestions": suggestions(stats, cfg.models.effort, lc.min_samples, lc.max_worse)}
+def report(store, bug_ids: set[str] = frozenset(), now: dt.datetime | None = None) -> dict:
+    return {"rows": rows(store, bug_ids, now)}
