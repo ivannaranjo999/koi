@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import yaml
 
 from koi import old_settings
-from koi import budget, codesize, gitops, paths, usage
+from koi import budget, codesize, gitcore, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp
@@ -64,7 +64,7 @@ def check_repo(cfg: Config) -> list[Check]:
         return [Check("repo", False, f"{repo} is not a git repository", f"run `git init` in {repo} or fix `repo:` in {cfg.config_path}")]
     out = [Check("repo", True, str(repo))]
     branch, remote = cfg.git.release_branch, cfg.git.remote
-    has_branch = gitops.ref_exists(repo, f"refs/heads/{branch}") or gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}")
+    has_branch = bool(gitcore.branch_ref(repo, branch, remote))
     out.append(Check("base branch", has_branch, branch if has_branch else f"{branch!r} not found",
                      f"make a first commit on {branch!r} or set `git.release_branch` in {cfg.config_path}"))
     try:

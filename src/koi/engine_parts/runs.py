@@ -132,7 +132,7 @@ class RunsMixin:
         branch = t.meta.get("branch")
         start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
         if role in BUILD_ROLES and branch and repo.exists():
-            start_head = self._once("start_head", lambda: self._start_head(t, branch))
+            start_head = self._once("start_head", lambda: self._start_head(t))
             self._once("saved", lambda: self._save_work(run, branch))
 
         handoff = out / "handoff.md"
@@ -227,11 +227,11 @@ class RunsMixin:
             else:
                 self._after_custom(t, result, stage)
 
-    def _start_head(self, t: Ticket, branch: str) -> str:
+    def _start_head(self, t: Ticket) -> str:
         """The tip of the ticket's branch, or of its base when it has no commits yet."""
         try:
-            return gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", cwd=self.cfg.repo, check=False).strip() \
-                or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
+            return gitops.git("rev-parse", "--verify", "-q", self._branch_ref(t) or self._base_ref(t), cwd=self.cfg.repo,
+                              check=False).strip()
         except gitcore.GitError:
             return ""
 

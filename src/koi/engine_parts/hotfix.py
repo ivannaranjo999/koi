@@ -25,13 +25,14 @@ class HotfixMixin:
         if self.board.get(t.id).status != t.status:
             return True  # it was this hotfix: published before koi died, and finished now
         g, repo = self.cfg.git, self.cfg.repo
-        rel, work, branch = g.release_branch, g.work_branch, t.meta["branch"]
+        rel, work = g.release_branch, g.work_branch
         rel_ref = gitcore.base_ref(repo, g.remote, rel)
         if not gitops.ref_exists(repo, rel_ref):
             self._needs_human(t, f"hotfix: release branch {rel} does not exist")
             return False
         author, tr = self._identity([t])
-        ok, res = gitmerge.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)", tr, author)
+        ok, res = gitmerge.merge_in_workspace(repo, ws, rel_ref, self._branch_ref(t) or t.meta["branch"],
+                                              f"{t.id}: {t.title} (merged by koi)", tr, author)
         if not ok:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "

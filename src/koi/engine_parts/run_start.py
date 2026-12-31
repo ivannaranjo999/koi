@@ -128,7 +128,8 @@ class RunStartMixin:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
             author, tr = self._identity([t])
-            gitworkspace.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
+            gitworkspace.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author,
+                                           remote=self.cfg.git.remote)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")

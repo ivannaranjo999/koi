@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import shutil
 
-from koi import finished_branches, fixed_values, gitcore, gitmerge, gitops, gitremote, merge_queue, routines
+from koi import finished_branches, fixed_values, gitcore, gitmerge, gitops, gitremote, merge_queue, pr_text, routines
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses, run_role
 
@@ -34,7 +34,7 @@ class IntegrateMixin:
         for t in self.board.tickets():
             branch = t.meta.get("branch")
             if (t.id in skip or (only is not None and t.id not in only) or t.status not in integrate_statuses(self.cfg.workflow)
-                    or self._hotfix_lane(t) or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
+                    or self._hotfix_lane(t) or not self._branch_ref(t)):
                 if only is not None and t.id in only:
                     pending.discard(t.id)
                 continue
@@ -61,7 +61,7 @@ class IntegrateMixin:
         shutil.rmtree(ws, ignore_errors=True)
         try:
             return gitmerge.update_branch(repo, ws, branch, base,
-                                        f"{t_id}: merge {g.work_branch} into {branch} (koi integrate early)")
+                                        f"{t_id}: merge {g.work_branch} into {branch} (koi integrate early)", copy_of=g.remote)
         finally:
             shutil.rmtree(ws, ignore_errors=True)
 
@@ -143,7 +143,7 @@ class IntegrateMixin:
             spent = self._resolver_budget_spent(t.id)
             conflicted = not spent and (
                 t.id in self._parked_merge
-                or gitmerge.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
+                or gitmerge.merges_cleanly(self.cfg.repo, self._branch_ref(t), self._base_ref(t)) is False)
             return merge_queue.merge_rank(t, self._hotfix_lane(t), conflicted, spent)
         ordered = sorted(ready, key=rank)
         for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back
@@ -177,7 +177,7 @@ class IntegrateMixin:
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):
                     continue
                 branch = t.meta["branch"]
-                if gitmerge.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
+                if gitmerge.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id, g.remote):
                     self._judge_merged(t.id)
                     self._unpark_merge(t.id)
                     self.board.update(t.id, status="done", log="merged")
@@ -194,10 +194,15 @@ class IntegrateMixin:
                         continue  # still waiting for the resolver: the others go first
                     self.merge(t)
                     if (self._merges and t.id not in self._merges and not self._hotfix_lane(t)
-                            and gitmerge.merges_cleanly(self.cfg.repo, branch, base) is False):
+                            and gitmerge.merges_cleanly(self.cfg.repo, self._branch_ref(t), base) is False):
                         self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
+                elif not self._branch_ref(t):
+                    self._needs_human(t, pr_text.branch_missing(t))
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
-                    self.publish(t)  # an earlier push failed (e.g. no access yet): try again
+                    if finished_branches.pushed_by_koi(self.store, t, branch):
+                        self._branch_gone(t)
+                    else:
+                        self.publish(t)  # an earlier push failed (e.g. no access yet): try again
         self._check_conflicts(base)
         if not self._startup_refreshed:  # after a restart: bring the in-flight branches up to date, in the background
             self._startup_refreshed = True
@@ -213,15 +218,15 @@ class IntegrateMixin:
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         for t in self.board.tickets():
             branch = t.meta.get("branch")
-            if (t.status not in ("review", "testing", "ready_to_merge") or not branch or t.id in busy
-                    or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
+            if (t.status not in ("review", "testing", "ready_to_merge") or t.id in busy
+                    or not (here := self._branch_ref(t))):
                 continue
             lane = self._hotfix_lane(t)
             if self.cfg.git.auto_merge and not lane:
                 continue  # merge() handles it (rules, resolver, then the builder), also for review/testing
             onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
             ref = self._base_ref(t) if lane else base
-            if gitmerge.merges_cleanly(self.cfg.repo, branch, ref) is False:
+            if gitmerge.merges_cleanly(self.cfg.repo, here, ref) is False:
                 try:
                     sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
                 except gitcore.GitError:

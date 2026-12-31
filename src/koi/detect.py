@@ -42,18 +42,54 @@ def _git(repo: Path, *args: str, run=subprocess.run) -> str:
     return (r.stdout or "").strip() if r.returncode == 0 else ""
 
 
+DEFAULT_BRANCHES = ("main", "master")  # usual names of a default branch, best first
+DEV_BRANCHES = ("dev", "develop")  # usual names of a separate work branch, best first
+
+
 def detect_branch(repo: Path, run=subprocess.run) -> str:
-    for b in ("main", "master"):
+    for b in DEFAULT_BRANCHES:
         if _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{b}", run=run):
             return b
     return _git(repo, "symbolic-ref", "--short", "HEAD", run=run) or "main"
 
 
 def detect_work_branch(repo: Path, run=subprocess.run) -> str | None:
-    for b in ("dev", "develop"):
+    for b in DEV_BRANCHES:
         if _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{b}", run=run):
             return b
     return None
+
+
+def own_branches(repo: Path, run=subprocess.run) -> tuple[str, str | None]:
+    """The branches a project with a history works on: (its default branch, its `dev` or `develop` branch when that is
+    still in use). What the remote has counts, so a private `dev` is never pushed. Without a remote the local branches
+    count, the checked-out one first (a dev branch only when it is the only choice): an old `master` beside it misleads
+    nobody. Reads only what is already fetched."""
+    def names(prefix: str) -> list[str]:
+        refs = _git(repo, "for-each-ref", "--format=%(refname)", prefix, run=run).splitlines()
+        return [r.removeprefix(prefix) for r in refs if r != f"{prefix}HEAD"]
+
+    prefix = "refs/remotes/origin/"
+    found = names(prefix)
+    if not found:
+        prefix = "refs/heads/"
+        found = names(prefix)
+    head = _git(repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", run=run).removeprefix("refs/remotes/origin/")
+    here = _git(repo, "symbolic-ref", "-q", "--short", "HEAD", run=run)
+    first = here if prefix == "refs/heads/" and here not in DEV_BRANCHES else head
+    base = next((b for b in (first, *DEFAULT_BRANCHES, here) if b and b in found),
+                found[0] if len(found) == 1 else detect_branch(repo, run=run))
+    dev = next((b for b in DEV_BRANCHES if b in found and b != base
+                and _in_use(repo, prefix + b, prefix + base, run)), None)
+    return base, dev
+
+
+def _in_use(repo: Path, dev: str, base: str, run) -> bool:
+    """The dev branch has all work of the default branch, or its last commit is not older."""
+    if _git(repo, "rev-list", "--count", "--no-merges", f"{dev}..{base}", run=run) == "0":
+        return True
+    at = [_git(repo, "log", "-1", "--format=%ct", ref, "--", run=run) for ref in (dev, base)]
+    return all(at) and int(at[0]) >= int(at[1])
 
 
 def _read(p: Path) -> str:

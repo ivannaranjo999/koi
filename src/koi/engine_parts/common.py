@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from koi import arch_review, brain as brain_mod
-from koi.board import Board, Ticket
+from koi.board import Ticket
 from koi.executors import Usage
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
 
@@ -197,10 +197,3 @@ def limit_hit(stats: Usage, out: Path) -> bool:
     """The run ended because of a usage limit: Claude's own signal first, else the wording (other tools)."""
     return stats.is_error and bool(stats.limit_hit or LIMIT_TEXT.search(stats.text)
                                    or LIMIT_TEXT.search(_tail(out / "stderr.log")))
-
-
-def _pr_body(t: Ticket, board: Board) -> str:
-    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟", ""]
-    for h in board.handoffs(t.id)[-3:]:
-        parts += [f"<details><summary>{h.stem}</summary>", "", h.read_text()[:3000], "", "</details>"]
-    return "\n".join(parts)

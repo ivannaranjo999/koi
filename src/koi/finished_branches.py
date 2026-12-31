@@ -14,6 +14,7 @@ from koi.store import Store
 EVENT = "branch_cleanup"
 FINISHED = (*CLOSED, "split")  # the parts of a split ticket have branches of their own
 _PUSHED = "pushed_branch:"
+_GONE = "gone"
 
 
 def note_pushed(store, branch: str) -> None:
@@ -21,13 +22,19 @@ def note_pushed(store, branch: str) -> None:
     store.set(_PUSHED + branch, "1")
 
 
+def forget_pushed(store, branch: str) -> None:
+    """The branch is gone from the remote: a later push is a new one, whatever the ticket's old events say."""
+    store.set(_PUSHED + branch, _GONE)
+
+
 def pushed_by_koi(store, t, branch: str) -> bool:
     """koi's note, or for branches from before that note what only a push of koi leaves: its pull request, or the
-    compare link in the ticket's "ready to merge" event."""
-    if store.get(_PUSHED + branch) or (t.meta.get("pr") and t.meta.get("branch") == branch):
+    compare link in the ticket's "ready to merge" event. So one that is missing on the remote was deleted there."""
+    note = store.get(_PUSHED + branch)
+    if note == "1" or (t.meta.get("pr") and t.meta.get("branch") == branch):
         return True
-    return any(f"...{branch}?expand=1" in (e["message"] or "")
-               for e in store.events(200, ("ready_to_merge",), t.id))
+    return note != _GONE and any(f"...{branch}?expand=1" in (e["message"] or "")
+                                 for e in store.events(200, ("ready_to_merge",), t.id))
 
 
 def _left(cfg, store) -> tuple[list[tuple[gitclean.TicketBranch, bool]], dict, list[str]]:
