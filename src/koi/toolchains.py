@@ -75,8 +75,8 @@ def _of_language(claims: list) -> list[Need]:
     pins = [v for c, v in exact if c.kind != files.CHOICE]
     allowed = [v for c, v in top if c.kind in _READERS]
     exact = [(c, v) for c, v in exact if c.kind == files.CHOICE or not (
-        len(v) == 1 and c.language not in ("java", "node")
-        and (any(len(o) > 1 and o[:1] == v for o in pins) or any(spec.overlaps(a, v) for a in allowed)))]
+        spec.bare(c.language, v)
+        and (spec.refined(v, pins) or any(spec.overlaps(a, v) for a in allowed)))]
     kept = exact or ranges
     says = next((f"{_safe(c.source)} says {_wanted(c, v)}"
                  for c, v in claims if not _agrees(kept, c, v)), "")

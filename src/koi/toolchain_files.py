@@ -52,17 +52,18 @@ def _lines(text: str) -> list[str]:
     return [s for s in (ln.split("#")[0].strip() for ln in text.splitlines()) if s]
 
 
-def _jdk_name(text: str) -> str:
-    """`temurin-17.0.2+8` or `openjdk8` as the plain version; other text unchanged."""
-    m = _JDK.search(text)
-    return m[1] if m else text
+def _plain(language: str, text: str) -> str:
+    """`temurin-17.0.2+8`, `openjdk8` or `ruby-3.1` as the plain version; other text unchanged."""
+    if language == "java":
+        m = _JDK.search(text)
+        return m[1] if m else text
+    return text.removeprefix("ruby-") if language == "ruby" else text
 
 
 def _one_of(language: str, texts: list[str]):
     """The claim of a list that names supported or allowed versions: the project needs only one of them."""
     found = list(dict.fromkeys(v for v in (spec.pin(language, t) for t in texts) if v))
-    if language not in ("java", "node"):  # "3" says nothing next to "3.9"
-        found = [v for v in found if not (len(v) == 1 and any(len(o) > 1 and o[:1] == v for o in found))]
+    found = [v for v in found if not (spec.bare(language, v) and spec.refined(v, found))]
     if found:
         shown = ", ".join(spec.show(v) for v in found[:MAX_CLAIMS])
         yield language, shown, CHOICE if len(found) > 1 else PIN
@@ -73,14 +74,14 @@ def _version_file(name: str, text: str):
     if name == ".tool-versions":
         for words in (ln.split() for ln in lines):
             if lang := _ASDF.get(words[0]):  # asdf takes the first of these that is installed
-                yield from _one_of(lang, [_jdk_name(v) if lang == "java" else v for v in words[1:]])
+                yield from _one_of(lang, [_plain(lang, v) for v in words[1:]])
         return
     if name == ".python-version":  # pyenv allows several
         yield from _one_of("python", lines)
         return
     lang = {".ruby-version": "ruby", ".nvmrc": "node", ".java-version": "java"}[name]
     for v in lines[:1]:
-        yield lang, v.removeprefix("ruby-") if lang == "ruby" else _jdk_name(v) if lang == "java" else v, PIN
+        yield lang, _plain(lang, v), PIN
 
 
 def image_claim(ref: str) -> tuple[str, str] | None:
@@ -204,7 +205,7 @@ def _ci_claims(repo: Path) -> list[Claim]:
             continue
         pairs += [c for c in map(image_claim, images) if c]
         source = path.relative_to(repo).as_posix()
-        out += _first([Claim(lang, _jdk_name(v) if lang == "java" else v, PIN, CI_FILE, source) for lang, v in pairs])
+        out += _first([Claim(lang, _plain(lang, v), PIN, CI_FILE, source) for lang, v in pairs])
     return out
 
 

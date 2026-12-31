@@ -20,9 +20,23 @@ def pin(language: str, text: str) -> Version | None:
     if not m:
         return None
     parts = [int(p) for p in m[1].split(".")]
-    if language == "java" and parts[0] == 1 and len(parts) > 1:
-        parts = parts[1:]
+    parts = release(language, parts)
     return tuple(parts[:1 if language in _MAJOR_ONLY else 2])
+
+
+def release(language: str, parts: list[int]) -> list[int]:
+    """The numbers of a version as its release is counted: Java's `1.8.0` is Java 8."""
+    return parts[1:] if language == "java" and parts[0] == 1 and len(parts) > 1 else parts
+
+
+def bare(language: str, version: Version) -> bool:
+    """A first number alone that does not name a release, such as Python `3`."""
+    return len(version) == 1 and language not in _MAJOR_ONLY
+
+
+def refined(version: Version, others: list[Version]) -> bool:
+    """Whether one of `others` names a release of `version`, as 3.9 does for 3."""
+    return any(len(o) > len(version) and o[:len(version)] == version for o in others)
 
 
 def show(version: Version) -> str:

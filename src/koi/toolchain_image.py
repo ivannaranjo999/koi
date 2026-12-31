@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import subprocess
 
-from koi.toolchain_spec import NAMES, Version
+from koi.toolchain_spec import NAMES, Version, release
 
 # one line per program: "language<TAB>first lines of its version output"
 _PROBE = r'''say() { l=$1; shift; o=$("$@" 2>&1) && printf '%s\t%s\n' "$l" "$(printf '%s' "$o" | head -n 3 | tr '\n' ' ')"; }
@@ -32,10 +32,7 @@ def parse(output: str) -> dict[str, list[Version]]:
         m = re.search(_PATTERNS[lang], text) if lang in _PATTERNS else None
         if not m:
             continue
-        version = tuple(int(p) for p in m[1].split("."))
-        if lang == "java" and version[0] == 1 and len(version) > 1:
-            version = version[1:]  # "1.8.0" is Java 8
-        have[lang].append(version)
+        have[lang].append(tuple(release(lang, [int(p) for p in m[1].split(".")])))
     if uv:
         have["python"] += UV_PYTHONS
     return have
