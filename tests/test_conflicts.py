@@ -4,7 +4,7 @@ import json
 import textwrap
 
 from koi import config as config_mod
-from koi import conflicts, gitmerge, paths
+from koi import conflicts, gitmerge, paths, prompts
 
 from conftest import git, settle, write_result
 from test_engine import make_engine
@@ -276,6 +276,7 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_builder(cfg, tmp_pat
     assert t.meta["bounces"] == 1 and t.meta["conflicts"] == 1
     text = e.board.handoffs(t.id)[-1].read_text()
     assert "Merge conflict" in text and "resolver tried 2x" in text
+    assert f"run {prompts.RELATED_TESTS} and commit" in text
     assert git("rev-parse", "main", cwd=remote) == before
     msgs = _events(e)
     assert sum("resolution=resolver" in m and "failed" in m for m in msgs) == 2
