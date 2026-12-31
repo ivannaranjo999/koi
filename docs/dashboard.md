@@ -46,6 +46,15 @@ usage (tap for the reason) and **⋯**, which opens the rest: the project, usage
 
 On a phone or a touch screen, links, buttons and fields are at least 44 px high to the finger.
 
+### After koi updates
+
+A tab that stays open moves to the new version by itself: it reloads once, about 10 seconds after your last key or click, and
+comes back to the same place, project and open ticket. It does not reload while something could be lost or interrupted: text you typed and did not
+send, a field you are in, an open dialog or run view, a message you have not closed, paths you are choosing, or the open kAI panel. Then a strip under the
+top bar says **koi was updated**, with a **Reload** button (it asks first when typed text would be lost). When you are done, the tab
+reloads by itself after all. Each new version gets one automatic reload; if the page is still old after it, only the strip stays.
+While koi restarts and does not answer, nothing happens.
+
 ## Pond
 
 Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.");

@@ -56,6 +56,7 @@ class Element extends Node {
   getAttribute(k){ return k in this.attrs ? this.attrs[k] : null; }
   removeAttribute(k){ delete this.attrs[k]; this["_"+k] = false; }
   addEventListener(type, fn){ (this.on[type] ||= []).push(fn); }
+  get tagName(){ return this.tag.toUpperCase(); }
   get value(){
     if (this._value!==null) return this._value;
     if (this.tag==="select") return this.children[0]?.getAttribute("value") || "";
@@ -124,7 +125,8 @@ function build(spec){
   return e;
 }
 const document = {fonts:{ready:Promise.resolve()}, 
-  on:{}, activeElement:null,
+  on:{}, activeElement:null, focused:true,
+  hasFocus(){ return this.focused; },
   documentElement:build(PAGE),
   addEventListener(type, fn){ (this.on[type] ||= []).push(fn); },
   createElement:tag=>new Element(tag),
@@ -146,7 +148,10 @@ const document = {fonts:{ready:Promise.resolve()},
 document.body = document.documentElement.querySelector("body");
 const store = {};
 const localStorage = {getItem:k=>k in store ? store[k] : null, setItem:(k,v)=>{ store[k] = String(v); }, removeItem:k=>{ delete store[k]; }};
-const location = {hash:"", hostname:"localhost", protocol:"http:", host:"localhost"};
+const session = {};
+const sessionStorage = {getItem:k=>k in session ? session[k] : null, setItem:(k,v)=>{ session[k] = String(v); }, removeItem:k=>{ delete session[k]; }};
+let reloads = 0;
+const location = {reload(){ reloads++; }, hash:"", hostname:"localhost", protocol:"http:", host:"localhost"};
 const history = {replaceState(_s, _t, h){ location.hash = h; }};
 const window = {on:{}, addEventListener(type, fn){ (this.on[type] ||= []).push(fn); }, scrollTo(){}};
 const navigator = {};
@@ -157,7 +162,8 @@ class Watcher { observe(){} unobserve(){} disconnect(){} }
 const MutationObserver = Watcher, IntersectionObserver = Watcher, ResizeObserver = Watcher;
 const requestAnimationFrame = ()=>1, cancelAnimationFrame = ()=>{};
 const KoiQR = {encode:()=>({size:1, modules:[[true]]})};
-const confirm = ()=>true;
+let ask = ()=>true;  // a test may answer no
+const confirm = text=>ask(text);
 const getComputedStyle = ()=>({scrollSnapType:"none"});
 const fetch = ()=>new Promise(()=>{});  // nothing leaves the test
 const realTimeout = setTimeout;

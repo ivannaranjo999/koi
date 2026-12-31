@@ -52,10 +52,13 @@ $("#stopall").addEventListener("click", ()=>{
   if (confirm(`Stop every running agent and pause ${many ? "all projects" : "the project"}? Work is kept.`)) act("/api/stop");
 });
 
-// The Board panel's height depends on the sticky header, which wraps on narrow windows.
+// The heights of the pond and of the Board panel depend on the sticky header, which wraps on narrow windows, and on the strip under it (version.js).
 const hdrEl = document.querySelector("header");
-const setHdrVar = () => document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+"px");
-if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
+const setHdrVar = () => {
+  document.documentElement.style.setProperty("--bar", hdrEl.offsetHeight+"px");
+  document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+$("#updated").offsetHeight+"px");
+};
+if (typeof ResizeObserver === "function"){ const seen = new ResizeObserver(setHdrVar); seen.observe(hdrEl); seen.observe($("#updated")); } else setHdrVar();
 
 // ---- The project picker.
 const NEW_PROJECT = "__new__";
