@@ -29,6 +29,25 @@ class Removed:
     fixed: Any = UNUSED  # what koi always uses now
     carry: Callable[[Any], tuple[str, Any] | None] | None = None  # old value -> (dotted key, value) that keeps it
     words: str = ""  # says what koi does now where `fixed` alone would not
+    # for a `*` key whose old default depended on the name: (that name, old value) -> what koi does now, "" for no change
+    told: Callable[[str, Any], str] | None = None
+
+
+def _agents_of_a_role(role: str, value: Any) -> str:
+    if value == {"builder": 2, "reviewer": 2}.get(role, 1):  # the old defaults
+        return ""
+    if role in ("resolver", "architect"):
+        return "now always 1"
+    return "now only billing.max_parallel limits it"
+
+
+def _turns_of_a_role(role: str, value: Any) -> str:
+    turns = fixed_values.ROLE_TURNS.get(role, fixed_values.OWN_ROLE_TURNS)  # also the old defaults
+    if value == turns:
+        return ""
+    if role == "resolver":  # its cap is not learned
+        return f"now always {turns}"
+    return f"now koi's own {turns} turns are the floor of the learned cap (a stage's max_turns still counts)"
 
 
 # Keys of a project file, and of `defaults:` in koi.yaml.
@@ -47,7 +66,9 @@ PROJECT = (
     Removed("limits.conflict_resolver", True),
     Removed("limits.learn_turns", True),
     # 0 was the default and meant what koi does now
-    Removed("limits.max_turns_cap", 0, words=f"{fixed_values.TURN_CAP_FACTOR}x the role's max_turns"),
+    Removed("limits.max_turns_cap", 0, words=f"{fixed_values.TURN_CAP_FACTOR}x the role's built-in turns"),
+    Removed("roles.*.max_parallel", told=_agents_of_a_role),
+    Removed("roles.*.max_turns", told=_turns_of_a_role),
 )
 # Keys at the top of koi.yaml.
 MACHINE = (
@@ -119,11 +140,14 @@ def clean(raw: Any, *, machine: bool = False) -> tuple[Any, list[Edit]]:
                 value = value[part]
             edit = Edit(path)
             moved = row.carry(value) if row.carry else None
+            now = row.told(path[-2], value) if row.told and value is not None else ""
             if moved:
                 target = (prefix + moved[0]).split(".")
                 if not _has(raw, target):  # a value the person already gave the other key wins
                     edit.carried = (target, moved[1])
                     raw = _with(raw, *edit.carried)
+            elif now:
+                edit.lost = f"{edit.key} was {_show(value)}, {now}"
             elif row.fixed is not UNUSED and value is not None and value != row.fixed:
                 edit.lost = f"{edit.key} was {_show(value)}, now always {row.words or _show(row.fixed)}"
             raw, edit.emptied = _without(raw, path)
