@@ -93,15 +93,15 @@ def test_a_fish_the_pond_has_shown_goes_on_from_where_it_is():
     assert out == [True, False, True]
 
 
-def test_the_fish_is_hidden_from_screen_readers_and_only_agents_have_one():
+def test_the_fish_is_hidden_from_screen_readers_and_agents_and_work_have_one():
     js = (assets.JS_DIR / "fishcam.js").read_text()
     assert '"aria-hidden":"true"' in js and "fishPaint(" in js and "fishSwim(" in js
     summary = (assets.JS_DIR / "summary.js").read_text()
-    assert summary.count("camView(") == 1 and "camKeep(new Set(agents.map(pondKey)))" in summary
+    assert summary.count("camView(") == 2 and "pondYoung(pondData).map(pondWorkKey)" in summary
 
 
 @node
-def test_a_click_opens_what_the_ponds_label_opens_and_work_without_ai_is_indented():
+def test_a_click_opens_what_the_ponds_label_opens_also_for_work_without_ai():
     code = """
       const el = (tag, attrs, ...kids)=>({tag, attrs, kids, cls:attrs.class || "", style:{setProperty(){}},
         classList:{add(c){ this.of.cls += " " + c; }}, querySelector:()=>({})});
@@ -114,8 +114,9 @@ def test_a_click_opens_what_the_ponds_label_opens_and_work_without_ai_is_indente
       const homeItem = ()=>make("li", {}), workText = ()=>"", stageSteps = ()=>null;
     """ + "".join((assets.JS_DIR / n).read_text() for n in ("pond.js", "summary.js")).replace("el(\"", "make(\"") + """
       openTicket = (project, ticket)=>opened.push(ticket);
-      const state = {project:{name:"p", tickets:[]}, queue:{running:[{id:"m1", ai:false, ticket:"T-2", title:"merge"}]}};
-      pondData = {notes:[], agents:[{project:"p", run:7, ticket:"T-1", role:"builder", role_name:"builder", title:"t",
+      const state = {project:{name:"p", tickets:[]}};
+      pondData = {notes:[], work:[{project:"p", key:"merge:T-2", tickets:["T-2"], title:"m", label:"merge tests, no AI", fish:true},
+        {project:"p", key:"refresh:T-3", tickets:["T-3"], title:"r", label:"refreshing branch, no AI", fish:false}], agents:[{project:"p", run:7, ticket:"T-1", role:"builder", role_name:"builder", title:"t",
         warnings:[], signals:{}, cost:"", model:""}]};
       renderNow();
       fish.forEach(open=>open());
@@ -123,4 +124,4 @@ def test_a_click_opens_what_the_ponds_label_opens_and_work_without_ai_is_indente
     """
     done = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout) == [["nowrow", " nowwork"], 1, ["T-1"]]
+    assert json.loads(done.stdout) == [["nowrow", "nowrow nowwork", "nowrow nowwork"], 2, ["T-1", "T-2"]]  # short work has no fish yet

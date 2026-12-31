@@ -18,6 +18,10 @@ _DOING = {"merge": "merging", "refresh": "refreshing branch", "deploy": "deployi
 # background jobs whose key says more than their kind: both count as a merge
 _JOB_DOING = {"merge": "merge tests", "rules": "resolving conflicts (rules)"}
 NO_AI = "no AI"
+# the words after "koi is …" for work whose own words do not follow that; any other work is "running <words>"
+_VERBS = {"merging": "merging", "refreshing branch": "refreshing a branch", "deploying": "deploying",
+          "test sweep": "running a test sweep", "resolving conflicts (rules)": "resolving conflicts",
+          "job": "running a background job"}
 
 
 def kind_of(key: str) -> str:
@@ -53,6 +57,15 @@ def label(r: dict[str, Any], unicode: bool = True) -> str:
     it: the browser adds it from `since`, the terminal with `label_for`. Also reads rows of an older koi."""
     words = r.get("doing") or doing(str(r.get("role") or "job"))
     return f"{words}{' · ' if unicode else ', '}{NO_AI}"
+
+
+def verb(r: dict[str, Any]) -> str:
+    """`running merge tests`: what koi does, for the sentence of the Pond."""
+    words = r.get("doing") or doing(str(r.get("role") or "job"))
+    stage = words.removeprefix("command stage: ")
+    if stage != words:
+        return f"running the command stage {stage}"
+    return _VERBS.get(words, f"running {words}")
 
 
 def label_for(r: dict[str, Any], unicode: bool = True) -> str:

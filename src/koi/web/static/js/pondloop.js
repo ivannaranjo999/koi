@@ -85,13 +85,14 @@ function pondHome(move){
   const stay = [...pondKois.values()].filter(f=>!f.leaving).sort((a, b)=>a.order - b.order);
   const rooms = pondRooms(pondWidth, pondHeight, pondBox);
   if (!rooms.length) rooms.push([0, 0, pondWidth, pondHeight]);
-  const share = pondShare(stay.length, rooms), scale = fishScale(stay.length, pondWidth);
+  // the young ones do not make the agents' koi smaller: their size follows the number of agents alone
+  const share = pondShare(stay.length, rooms), scale = fishScale(stay.filter(f=>f.age0 === 1).length || 1, pondWidth);
   const seen = rooms.map(()=>0);
   stay.forEach((f, i)=>{
     const at = share[i], room = pondSwim(rooms[at]);
     const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
     const k = Math.max(.22, Math.min(scale, size / 200));
-    const own = k * (.9 + fishSeed(f.hash, 2) * .2);
+    const own = k * (.9 + fishSeed(f.hash, 2) * .2) * f.age0;
     f.zone = zone;
     f.bounds = fishBounds(room, own);
     f.beside = room[0] > 0;
@@ -106,7 +107,7 @@ function pondHome(move){
     }
     f.k = own;
     if (!move && !f.fresh && (f.entering ? fishInside(f, fishDoor(f.bounds, f.fromLeft)) : fishInside(f, f.bounds))) return;
-    Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false, jumped:true});
+    Object.assign(f, fishMake(f.key, zone, k * f.age0), {age0:f.age0, order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false, jumped:true});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   });
 }
@@ -188,7 +189,7 @@ function pondDraw(now, dt){
                            time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now, words:pondBox});
   pondLabels(dt);
 }
-// The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}.
+// The agents and the work of the newest answer. rows: {key, order, title, meta, brief, warned, young, open()}.
 function pondShowAgents(rows){
   const keys = new Set(rows.map(r=>r.key));
   for (const [key, mark] of pondMarks) if (!keys.has(key) && mark.gone === null){
@@ -204,7 +205,7 @@ function pondShowAgents(rows){
       // under the pointer or with the keyboard focus a label holds still (T-616)
       let over = false, focused = false;
       const hold = ()=>{ const m = pondMarks.get(row.key); if (m) m.held = over || focused; };
-      const node = el("button", {type:"button", class:"fishtag", "data-fk":"fish " + row.key, "data-ticket":"fish:" + row.key,
+      const node = el("button", {type:"button", class:row.young ? "fishtag young" : "fishtag", "data-fk":"fish " + row.key, "data-ticket":"fish:" + row.key,
         onclick:()=>pondMarks.get(row.key).open(),
         onpointerenter:()=>{ over = true; hold(); }, onpointerleave:()=>{ over = false; hold(); },
         onfocus:()=>{ focused = node.matches(":focus-visible"); hold(); }, onblur:()=>{ focused = false; hold(); }});
@@ -214,7 +215,8 @@ function pondShowAgents(rows){
       if (old) old.leaving = false;
       else {
         const taken = new Set([...pondKois.values()].filter(f=>!f.leaving).map(f=>f.look));
-        pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {look:fishLookFor(row.key, taken), fresh:true}));
+        const age = row.young ? FISH_YOUNG : 1;
+        pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], age), {age0:age, look:fishLookFor(row.key, taken, row.young), fresh:true}));
       }
     }
     if (mark.gone !== null){ mark.gone = null; mark.node.classList.remove("gone"); mark.node.disabled = false; pondKois.get(row.key).leaving = false; }

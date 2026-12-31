@@ -134,3 +134,53 @@ def test_a_model_the_tool_does_not_name_is_left_out(home):
     cfg, store = project(home, "alpha")
     publish(store, [activities.row(f"run:{run(cfg, store)}", "programmer", "T-1", ai=True)])
     assert api_pond.pond_view()["agents"][0]["model"] == ""
+
+
+def alive(running=True):
+    state_path().parent.mkdir(parents=True, exist_ok=True)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    state_path().write_text(json.dumps({"supervisor": {"running": running, "updated": now}}))
+
+
+def ago(seconds):
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=seconds)).isoformat()
+
+
+@pytest.mark.parametrize("agent", [False, True])
+def test_work_without_ai_is_one_piece_per_key_with_or_without_agents(home, agent):
+    cfg, store = project(home, "alpha")
+    alive()
+    rows = [activities.row("merge:T-2", "merge", t, "T-2", ago(200)) for t in ("T-2", "T-3")]
+    if agent:
+        rows.append(row(run(cfg, store)))
+    publish(store, rows)
+    view = api_pond.pond_view()
+    assert len(view["agents"]) == int(agent)
+    [merge] = view["work"]
+    assert merge["tickets"] == ["T-2", "T-3"] and merge["title"] == "T-2 and 1 more"
+    assert merge["label"] == "merge tests, no AI" and merge["verb"] == "running merge tests" and merge["fish"]
+
+
+def test_short_work_has_no_fish_yet_and_an_unknown_kind_says_its_name(home):
+    _, store = project(home, "alpha")
+    alive()
+    publish(store, [activities.row("refresh:T-1", "refresh", "T-1", since=ago(2)),
+                    activities.row("job:x", "smoke_boat", None, "nightly-boat", ago(90))])
+    boat, refresh = api_pond.pond_view()["work"]
+    assert boat["title"] == "nightly-boat" and boat["verb"] == "running smoke boat" and boat["fish"]
+    assert refresh["verb"] == "refreshing a branch" and not refresh["fish"]
+
+
+def test_no_work_when_there_is_none_or_koi_is_stopped(home):
+    _, store = project(home, "alpha")
+    alive()
+    assert api_pond.pond_view()["work"] == []
+    publish(store, [activities.row("sweep:alpha", "sweep", None, "alpha", ago(90))])
+    alive(running=False)
+    assert api_pond.pond_view()["work"] == []
+
+
+def test_the_words_after_koi_is():
+    assert activities.verb(activities.row("run:1", "lint")) == "running the command stage lint"
+    assert activities.verb(activities.row("deploy:prod", "deploy")) == "deploying"
+    assert activities.verb(activities.row("sweep:p", "sweep")) == "running a test sweep"

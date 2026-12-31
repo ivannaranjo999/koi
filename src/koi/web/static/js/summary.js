@@ -12,15 +12,15 @@ function renderSumUsage(o){
   $("#sumUsageBox").hidden = !ws.length;
   fill($("#sumUsage"), ...ws.map(w=>usageBar(w)));
 }
-// Now counts AI runs (every project, from the pond) and the selected project's work without AI (the queue snapshot).
+// Now counts AI runs and the work without AI of every project, both as the pond has them (api_pond.py).
 function renderNow(){
   if (!pondData) return;
   const list = $("#nowList"), agents = pondData.agents, d = state.project;
-  const work = (state.queue && state.queue.running || []).filter(e=>e.ai === false);
-  const several = new Set(agents.map(a=>a.project)).size > 1, keep = holdFocus(list);
+  const work = pondData.work || [];
+  const several = new Set([...agents, ...work].map(a=>a.project)).size > 1, keep = holdFocus(list);
   const items = agents.map(a=>({key:pondKey(a), sig:[a, several, stageOf(a.ticket, a.project)?.textContent], draw:()=>nowAgent(a, pondKey(a), several), agent:a}))
-    .concat(work.map(e=>({key:"work " + e.id, sig:[e.id, e.title, e.activity, stageOf(e.ticket)?.textContent], draw:()=>
-      nowWork(homeItem(d, e.ticket, e.title || (e.activity || "background work").replace(/_/g," "), el("div",{class:"meta muted small"}, workText(e)), stageOf(e.ticket)))})));
+    .concat(work.map(w=>({key:pondWorkKey(w), sig:[w, several, stageOf(w.tickets[0], w.project)?.textContent],
+      draw:()=>nowWork(w, several), work:w})));
   const keys = new Set(items.map(x=>x.key));
   for (const [key, row] of nowRows) if (!keys.has(key)){ row.node.remove(); nowRows.delete(key); nowOpen.delete(key); }
   list.querySelector('[data-row="none"]')?.remove();
@@ -34,15 +34,24 @@ function renderNow(){
     }
     if (list.children[i] !== row.node) list.insertBefore(row.node, list.children[i] || null);
     if (item.agent) row.node.querySelector(".ptime").textContent = pondTime(item.agent);
+    if (item.work) row.node.querySelector(".ptime").textContent = pondWorkTime(item.work);
   });
   if (!items.length) list.append(el("li",{class:"muted","data-row":"none"}, "Nothing is running."));
   const note = pondData.notes.join(" ");
   if ($("#nowNotes").textContent !== note) $("#nowNotes").textContent = note;
   keep();
-  camKeep(new Set(agents.map(pondKey)));
+  camKeep(new Set([...agents.map(pondKey), ...pondYoung(pondData).map(pondWorkKey)]));
 }
-// Work without AI has no fish; its text stands in line with the agents'.
-function nowWork(row){ row.classList.add("nowwork"); return row; }
+// One piece of work without AI: its young koi (once it has one), title, the label of the pond and the stage.
+function nowWork(w, several){
+  const key = pondWorkKey(w);
+  const title = w.tickets.length ? el("button",{type:"button",class:"ptitle","data-fk":"open "+key,"data-ticket":"pond:"+key,
+    onclick:()=>pondWorkOpen(w)}, w.title) : w.title;
+  return el("li",{class:"nowrow nowwork"}, w.fish ? camView(key, ()=>pondWorkOpen(w)) : null, el("div",{class:"nowtext"},
+    el("div",{class:"nowhead"}, el("div",{class:"ntitle"}, title),
+      el("span",{class:"muted small"}, several ? w.project + ", " : null, el("span",{class:"ptime"}))),
+    stageOf(w.tickets[0], w.project)));
+}
 // One running agent: title (opens the run), who and how long, then what its run tells, its warning and its buttons.
 function nowAgent(a, key, several){
   const who = pondWho(a), title = a.title || who;

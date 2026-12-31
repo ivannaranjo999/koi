@@ -1,4 +1,4 @@
-// ---- The Pond: the water with one fish per running agent of every project (pondloop.js),
+// ---- The Pond: the water with one fish per running agent of every project and a young one per work without AI (pondloop.js),
 // under the state sentence (sentence.js). The same answer fills the agents of Now (summary.js).
 // The words about a run come from the server (api_pond.py); only the running time is counted here.
 let pondAsked = 0, pondData = null, pondOffline = false;
@@ -13,7 +13,7 @@ async function loadPond(){
 }
 function pondKey(a){ return a.run != null ? `${a.project}/${a.run}` : `${a.project}/${a.ticket}/${a.role}`; }
 function renderPond(d){
-  pondShowAgents(d.agents.map(pondRow));
+  pondShowAgents([...d.agents.map(pondRow), ...pondYoung(d).map(pondYoungRow)]);
   drawSentence();
   renderNow();
 }
@@ -29,6 +29,16 @@ function pondRun(a){
 function pondWho(a){ return a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name; }
 // A warning text with its mark, on the water and in Now; the space does not break, so the mark never stands alone.
 function pondWarn(text){ return "!\u00a0" + text; }
+// Work without AI (`work` of the answer): the pieces old enough for a fish, the name of each and its row.
+function pondYoung(d){ return (d.work || []).filter(w=>w.fish); }
+function pondWorkKey(w){ return `work:${w.project}/${w.key}`; }
+function pondWorkTime(w){ return [w.label, forTime(w.since)].filter(Boolean).join(", "); }
+// A ticket opens its ticket view; work without one is listed in Summary's Now.
+function pondWorkOpen(w){ if (w.tickets.length) openTicket(w.project, w.tickets[0]); else location.hash = "#/summary"; }
+function pondYoungRow(w){
+  return {key:pondWorkKey(w), order:`work ${w.since || ""} ${pondWorkKey(w)}`, title:w.title, meta:pondWorkTime(w), brief:w.label,
+    warned:false, young:true, open:()=>pondWorkOpen(w)};
+}
 // The label of one fish. brief is what stays when there is no room for the rest.
 // Who works on what, in short: the one order for the fish label and Summary's Now.
 function pondBrief(a, withProject){ return [a.ticket, a.role_name, withProject ? a.project : null].filter(Boolean).join(", "); }

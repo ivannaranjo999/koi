@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
 - Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).
 
 ## v0.14.32 (2026-12-31)
