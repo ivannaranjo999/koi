@@ -18,6 +18,18 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`u
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
 
+## Existing projects
+
+With `code.small_changes` on ([setup](getting-started.md#an-existing-project)), the prompt of each AI run except `architect` has the section "Existing project: small changes only" (`src/koi/small_changes.py`); the reviewer is also told to ask for nothing it rules out. It names what koi read from git at the start of the run, from the base branch (the resolver: from the files of the merge):
+
+| fact | what counts |
+|---|---|
+| changelog | a file named `CHANGELOG`, `CHANGES`, `HISTORY` or `NEWS` (with or without a suffix such as `.md` or `.txt`) at the top or in `docs/` or `debian/`; else a fragment folder such as `changelog.d/`, else a `CHANGELOG` of a part of the project |
+| tests | the test folders (`tests/`, `test/`, `t/` at the top, …) and test files beside the code |
+| docs | a `docs/` folder and the READMEs |
+
+The system prompts stay the same for every project: `_common.md` only says that this section wins over its general rules on changelog, docs, tests and file size. Your [role files](#agent-roles-override-and-custom) are not changed; a copy of `_common` of your own lacks that sentence, so add it there if your agents still ask for a changelog.
+
 ## Commands of limited roles
 
 The reviewer and the architect do not write code, so they do not get the whole shell. Their default tool lists allow:
