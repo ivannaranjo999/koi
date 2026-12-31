@@ -38,7 +38,7 @@ def github_slug(host: Path, remote: str) -> str | None:
 def opens_prs(host: Path, git: Any) -> bool:
     """Whether finished tickets end as pull requests under these `git` settings; without a token koi gives the link that
     opens one. The one rule for publishing and for what setup says."""
-    return bool(git.push and git.open_pr and not git.auto_merge and github_slug(host, git.remote))
+    return bool(git.push and not git.auto_merge and github_slug(host, git.remote))
 
 
 def compare_url(slug: str, base: str, branch: str) -> str:

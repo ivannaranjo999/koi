@@ -52,10 +52,6 @@ def _release(cfg):
     return False, "off: git.release is manual (decisions are recorded, nothing is released)", "git.release"
 
 
-def _refresh(cfg):
-    return _flag(cfg.git.integrate_early, "git.integrate_early", "on: git.integrate_early")
-
-
 def _sweep(cfg):
     return _flag(cfg.sweep.enabled, "sweep.enabled", "on: sweep.enabled")
 
@@ -98,7 +94,7 @@ ROUTINES: list[Routine] = [
             _on("always on; does nothing without tests on GitHub", None), runnable=True,
             kinds=(ci_results.NAME, "ci_results_error")),
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
-            _refresh, kinds=("integrate_error",)),
+            _on("always on", None), kinds=("integrate_error",)),
     Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "
             "each branch at most every sweep.interval_h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error"),
             interval_fn=lambda cfg: cfg.sweep.interval_h),

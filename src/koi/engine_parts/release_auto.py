@@ -21,13 +21,10 @@ class AutoReleaseMixin:
         open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"} - set(self.approve_stages)
         if any(t.status in open_status for t in everything):
             return False, False
-        hours = self.cfg.git.release_idle_blocked_hours
         waits = {"needs_human", *self.approve_stages}
         stuck = [t for t in everything if t.status in waits]
         if not stuck:
             return True, False
-        if not hours:
-            return False, False
         newest = None
         for t in stuck:
             raw = t.meta.get("updated")
@@ -38,7 +35,7 @@ class AutoReleaseMixin:
             newest = when if newest is None or when > newest else newest
         if newest is None:
             return False, False
-        return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=hours)
+        return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=fixed_values.RELEASE_IDLE_BLOCKED_HOURS)
 
     def _only_waits_for_tokens(self) -> bool:
         """There are open tickets and the scheduler held each one this tick only for usage or budget: not for a person,
@@ -127,21 +124,20 @@ class AutoReleaseMixin:
         tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
         settled, only_tokens = self._release_settled(), self._only_waits_for_tokens()
         key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
-                           + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model, idle, blocked_long, settled, only_tokens], sort_keys=True).encode()).hexdigest()
+                           + json.dumps([lines, open_children, commits, sha, g.release, idle, blocked_long, settled, only_tokens],
+                                        sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last and "waits_for" in last:  # without: stored by an older koi
             d = release_decide.Decision(last["action"], last["reason"], bool(last.get("blocked")),
                                      tuple(last["waits_for"]))
             return self._apply_max_wait(d), False
-        d = release_decide.decide(tickets, lines, release_decide.ReleaseRules(g.release_every), open_children, commits,
-                               idle, blocked_long, settled, g.release_debounce_minutes, only_tokens)
+        d = release_decide.decide(tickets, lines, open_children, commits, idle, blocked_long, settled, only_tokens)
         data: dict[str, Any] = {"tickets": [f"{t.id} {t.title}" for t in tickets], "lines": lines[:40],
                                 "open_children": open_children, "commits": commits}
         if d.action == "unsure":
             if not lines:
                 d = release_decide.Decision("wait", "no unreleased changelog lines to judge (not asking the model)", True)
-            elif g.release == "auto" and g.release_ask_model:
+            elif g.release == "auto":
                 prompt = release_decide.release_prompt(data["tickets"], lines)
                 data["prompt"] = prompt
                 yes, why = self._ask_release_model(tickets, lines, prompt)
@@ -157,20 +153,19 @@ class AutoReleaseMixin:
         return self._apply_max_wait(d), True
 
     def _release_settled(self) -> bool:
-        """The last merge is at least `git.release_debounce_minutes` old (no timestamp or 0 minutes: settled)."""
-        minutes = self.cfg.git.release_debounce_minutes
+        """The last merge is at least `fixed_values.RELEASE_DEBOUNCE_MINUTES` old (no timestamp: settled)."""
         at = self.store.get("release_last_merge_at")
-        if not minutes or not at:
+        if not at:
             return True
         try:
             then = dt.datetime.fromisoformat(at)
         except ValueError:
             return True
-        return dt.datetime.now(dt.timezone.utc) - then >= dt.timedelta(minutes=minutes)
+        return dt.datetime.now(dt.timezone.utc) - then >= dt.timedelta(minutes=fixed_values.RELEASE_DEBOUNCE_MINUTES)
 
     def _apply_max_wait(self, d: Any) -> Any:
         """Track since when finished work waits without a clear signal (`release_blocked_since`: docs-only or
-        unsure); after `git.release_max_wait_days` turn the wait into a release. Never applies to a ships_with
+        unsure); after `fixed_values.RELEASE_MAX_WAIT_DAYS` turn the wait into a release. Never applies to a ships_with
         wait. Cleared when not blocked (and after a release)."""
         from koi import release_decide
 
@@ -182,12 +177,12 @@ class AutoReleaseMixin:
         if not since:
             since = _now()
             self.store.set("release_blocked_since", since)
-        days = self.cfg.git.release_max_wait_days
+        days = fixed_values.RELEASE_MAX_WAIT_DAYS
         try:
             waited = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(since)
         except ValueError:
             return d
-        if days and waited >= dt.timedelta(days=days):
+        if waited >= dt.timedelta(days=days):
             self.store.event("release_check", f"release: blocked since {since} (max wait {days:g} days)")
             return release_decide.Decision("release", f"{d.reason}; blocked since {since}, over the {days:g} day max wait: "
                                         "releasing the finished work")

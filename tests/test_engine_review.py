@@ -45,7 +45,6 @@ def test_sync_sends_conflicting_branch_back_to_programmer(cfg):
 def test_publish_reuses_existing_pr(cfg, monkeypatch):
     e = make_engine(cfg, happy_agent)
     cfg.git.push = True
-    cfg.git.open_pr = True
     t = e.board.create("P", pr="https://example/pr/1", branch="koi/x")
     t = e.board.get(t.id)
     calls = []

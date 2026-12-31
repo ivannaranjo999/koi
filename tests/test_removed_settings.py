@@ -347,3 +347,96 @@ def test_the_one_line_form_of_the_old_template_is_cleaned(home, capsys):
     assert len(lines) == 3 and lines[:2] == [f"project: {{repo: {home}}}", "roles:"]
     assert lines[2].startswith("  builder: { model: opus }") and lines[2].endswith("# mine")
     assert "roles.builder.max_parallel was 1, now only billing.max_parallel limits it" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ releases, pull requests and branches (T-624)
+GIT_KEYS = {"release_every": 9, "release_idle_blocked_hours": 0, "release_max_wait_days": 7.5, "release_debounce_minutes": 0,
+            "release_ask_model": False, "open_pr": False, "verify_related_first": False, "delete_merged_branch": False,
+            "integrate_early": False, "commit_identity": "koi-author"}
+ADA, BO = "Ada <ada@example.com>", "Bo <bo@example.com>"
+
+
+def test_the_release_and_branch_keys_leave_old_files(home, capsys):
+    f = paths.project_config("alpha")
+    f.write_text(f"project: {{repo: {home}}}\ngit:\n" + "".join(f"  {k}: {json.dumps(v)}\n" for k, v in GIT_KEYS.items())
+                 + "  push: false\n")
+    assert config_mod.load("alpha").git.push is False  # loads before anything is cleaned
+    removed_settings.clean_files()
+    assert yaml.safe_load(f.read_text())["git"] == {"push": False}
+    err = capsys.readouterr().err
+    assert "git.release_every was 9, now always 5" in err and "git.open_pr was false, now always true" in err
+    assert 'git.commit_identity was "koi-author", now who asked for a ticket is the author and koi the co-author' in err
+
+
+def test_the_old_defaults_of_the_git_keys_lose_nothing():
+    old = {**dict.fromkeys(GIT_KEYS, True), "release_every": 5, "release_idle_blocked_hours": 24,
+           "release_max_wait_days": 3, "release_debounce_minutes": 10, "commit_identity": "human-author"}
+    data, edits = clean({"git": old})
+    assert data == {} and len(edits) == 10 and [e.lost for e in edits] == [""] * 10
+
+
+# what a project file and the `git` section of koi.yaml held, and the `co_author` that then counts for the project
+IDENTITIES = [
+    ({"commit_identity": "off"}, {}, "off"),
+    ({"commit_identity": False}, {}, "off"),  # an unquoted `off`
+    ({"commit_identity": "off", "co_author": ADA}, {}, "off"),  # wins over a name in the same file
+    ({"commit_identity": "human-author", "co_author": ADA}, {}, ADA),
+    ({"commit_identity": "human-author", "co_author": "off"}, {}, "off"),
+    ({"commit_identity": "koi-author"}, {}, None),
+    ({}, {"commit_identity": "off"}, "off"),
+    ({}, {"commit_identity": "off", "co_author": ADA}, "off"),
+    ({"commit_identity": "human-author"}, {"commit_identity": "off"}, None),
+    ({"commit_identity": "koi-author"}, {"commit_identity": "off"}, None),
+    ({"commit_identity": "human-author"}, {"co_author": "off"}, None),
+    ({"commit_identity": "human-author"}, {"commit_identity": "off", "co_author": ADA}, ADA),
+    ({"commit_identity": "human-author", "co_author": BO}, {"commit_identity": "off"}, BO),
+    ({"commit_identity": "human-author"}, {"co_author": ADA}, ADA),  # nothing to override: no null over the name
+    ({"commit_identity": "off"}, {"commit_identity": "human-author", "co_author": ADA}, "off"),
+    ({"co_author": BO}, {"commit_identity": "off"}, "off"),  # the name never counted and must not start to
+    ({"co_author": None}, {"commit_identity": "off"}, "off"),
+    ({"co_author": BO}, {"co_author": "off"}, BO),
+]
+
+
+def _identity_files(home, own, above):
+    def text(d):
+        return "".join(f"{k}: {'off' if v is False else json.dumps(v)}\n" for k, v in d.items())
+
+    def section(d, pad):
+        return "".join(pad + line for line in text({"push": False, **d}).splitlines(True))
+
+    paths.project_config("alpha").write_text(f"project: {{repo: {home}}}\ngit:\n{section(own, '  ')}")
+    paths.global_config().write_text(f"defaults:\n  git:\n{section(above, '    ')}")
+
+
+@pytest.mark.parametrize("own, above, counts", IDENTITIES)
+def test_who_authors_commits_is_the_same_before_and_after_the_files_are_cleaned(home, capsys, own, above, counts):
+    _identity_files(home, own, above)
+    assert config_mod.load("alpha").git.co_author == counts  # before: only read
+    removed_settings.clean_files()
+    assert "by hand" not in capsys.readouterr().err
+    assert config_mod.load("alpha").git.co_author == counts
+    for f in (paths.project_config("alpha"), paths.global_config()):
+        assert "commit_identity" not in f.read_text()
+    before = snapshot()
+    removed_settings.clean_files()
+    assert snapshot() == before and capsys.readouterr().err == ""
+
+
+def test_a_moved_identity_is_named(home, capsys):
+    _identity_files(home, {"commit_identity": "human-author"}, {"commit_identity": "off", "co_author": ADA})
+    removed_settings.clean_files()
+    machine, alpha = capsys.readouterr().err.splitlines()
+    assert f'defaults.git.commit_identity was "off", now defaults.git.co_author is "off" (it was "{ADA}")' in machine
+    assert f'git.commit_identity was "human-author", now git.co_author is "{ADA}": people stay the authors here' in alpha
+
+
+@pytest.mark.parametrize("own, counts", [({"commit_identity": "human-author"}, None), ({"co_author": BO}, "off")])
+def test_the_project_waits_when_koi_yaml_cannot_be_edited(home, capsys, own, counts):
+    """The two files only mean the same as before together."""
+    _identity_files(home, own, {})
+    paths.global_config().write_text("defaults: {git: {commit_identity: off}}\n")
+    before = snapshot()
+    removed_settings.clean_files()
+    assert snapshot() == before and capsys.readouterr().err.count("by hand") == 2
+    assert config_mod.load("alpha").git.co_author == counts

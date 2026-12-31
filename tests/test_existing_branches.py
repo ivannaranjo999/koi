@@ -74,7 +74,7 @@ def test_setup_and_the_first_tick_change_no_branch(tmp_path, capsys):
     before = refs(repo), refs(remote)
     cfg = init(repo)
     g = cfg.git
-    assert (g.work_branch, g.release_branch, g.release, g.auto_merge, g.open_pr) == ("trunk", "trunk", "manual", False, True)
+    assert (g.work_branch, g.release_branch, g.release, g.auto_merge) == ("trunk", "trunk", "manual", False)
     assert ("branches from trunk, leaves finished branches for you to merge, you release\n"
             "  To change it: `koi -p shop edit config`, the part `git:`\n") in capsys.readouterr().out
     e = make_engine(cfg, happy_agent)
@@ -452,7 +452,7 @@ def test_the_hint_for_normal_starts_no_releases():
     assert not any(k.startswith("git.") for k in project_kind.settings(project_kind.SMALL))
 
 
-@pytest.mark.parametrize("change, opens", [({}, True), ({"auto_merge": True}, False), ({"push": False}, False), ({"open_pr": False}, False)])
+@pytest.mark.parametrize("change, opens", [({}, True), ({"auto_merge": True}, False), ({"push": False}, False)])
 def test_setup_and_publishing_agree_on_pull_requests(tmp_path, monkeypatch, change, opens):
     """One setting changed: the setup line, the token step and what happens to a finished ticket say the same."""
     cfg = init(cloned(tmp_path)[0])

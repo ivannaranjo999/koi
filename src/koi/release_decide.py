@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from koi import fixed_values
+
 
 def _entry(line: str) -> str:
     return re.sub(r"^[\s\-*+]+", "", line).lstrip("*_`[ ").strip()
@@ -26,11 +28,6 @@ class ReleaseTicket:
 
 
 @dataclass
-class ReleaseRules:
-    release_every: int = 5  # tickets that are enough on their own; 0 = off
-
-
-@dataclass
 class Decision:
     action: str  # release | wait | unsure
     reason: str
@@ -38,10 +35,9 @@ class Decision:
     waits_for: tuple[str, ...] = ()  # open tickets a `wait` is about
 
 
-def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
+def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str],
            open_children: dict[str, list[str]], commits: int = 0, idle: bool = False,
-           blocked_long: bool = False, settled: bool = True, debounce_minutes: float = 0,
-           only_tokens: bool = False) -> Decision:
+           blocked_long: bool = False, settled: bool = True, only_tokens: bool = False) -> Decision:
     """Should the work branch be released now? Rules in order; no git, no AI. Reasons start with the rule's name.
 
     Finished work never waits for unrelated unfinished work: the only blocker is an incomplete `ships_with` group.
@@ -49,7 +45,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     `commits` counts commits on the work branch not in the last release (0 when unknown).
     `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
     `only_tokens`: there are open tickets, but each one waits only for usage or budget.
-    `settled`: the last merge is older than the debounce; the feature and release_every triggers wait until then
+    `settled`: the last merge is older than the debounce; the feature and enough-tickets triggers wait until then
     (idle and hotfix release at once).
     """
     if not unreleased and not commits:
@@ -69,7 +65,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
             (entries and all(LOW_VALUE.match(e) for e in entries))
             or all(t.touches and all(DOC_PATHS.search(p) for p in t.touches) for t in unreleased)):
         return Decision("wait", "only docs, tests or chores so far", True)
-    debounce = f"releasing after the {debounce_minutes:g}-minute debounce"
+    debounce = f"releasing after the {fixed_values.RELEASE_DEBOUNCE_MINUTES:g}-minute debounce"
     finished = next((t for t in unreleased if t.kind != "bug" and (not t.parent or t.parent not in open_children)), None)
     if finished:
         what = f"feature {finished.id} finished" + (" (all its tickets are merged)" if finished.parent else "")
@@ -78,8 +74,8 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     if held:
         return Decision("wait", f"{held.id} belongs to {held.parent}, which still has open tickets: "
                         f"{', '.join(open_children[held.parent])}", True, tuple(open_children[held.parent]))
-    if rules.release_every > 0 and len(unreleased) >= rules.release_every:
-        what = f"release_every: {len(unreleased)} tickets are waiting"
+    if len(unreleased) >= fixed_values.RELEASE_EVERY:
+        what = f"enough tickets: {len(unreleased)} are waiting"
         return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
 
