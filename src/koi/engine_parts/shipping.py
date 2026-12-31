@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, finished_branches, gitcore, gitmerge, gitops, gitremote, pr_text, ticket_ids
+from koi import coauthor, conflicts, finished_branches, gitcore, gitmerge, gitremote, pr_text, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 
@@ -82,8 +82,7 @@ class ShippingMixin:
         group, missing = self.ship_group(t)
         todo = [m for m in group if m.status != "done"]
         waiting = [m.id for m in todo if m.id != t.id and (
-            m.status != "ready_to_merge" or not m.meta.get("branch")
-            or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{m.meta['branch']}"))]
+            m.status != "ready_to_merge" or not self._branch_ref(m))]
         return todo, waiting + missing
     # ---------------------------------------------------------------- remote
     def publish(self, t: Ticket) -> None:
@@ -141,6 +140,11 @@ class ShippingMixin:
         nothing to bypass, so the ticket is a normal one)."""
         g = self.cfg.git
         return t.hotfix and g.work_branch != g.release_branch
+
+    def _branch_ref(self, t: Ticket) -> str:
+        """Where the ticket's branch is (`gitcore.branch_ref`), "" when it has none or it is gone everywhere."""
+        branch = t.meta.get("branch")
+        return gitcore.branch_ref(self.cfg.repo, branch, self.cfg.git.remote) if branch else ""
 
     def _base_ref(self, t: Ticket) -> str:
         """The ref a ticket's branch starts from and is measured against: the release branch for the hotfix lane."""

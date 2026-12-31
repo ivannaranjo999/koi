@@ -23,8 +23,9 @@ def fetch_remote(host: Path, remote: str) -> None:
 def push(host: Path, remote: str, branch: str, force_with_lease: bool = True) -> None:
     """Push a ticket branch. `force_with_lease=False` is a plain push that the remote refuses unless it is a
     fast-forward (used by `update_branch`)."""
+    ref = gitcore.branch_ref(host, branch, remote) or f"refs/heads/{branch}"  # without a branch git says what is missing
     lease = ["--force-with-lease"] if force_with_lease else []
-    gitcore.git("push", "-q", *lease, remote, f"refs/heads/{branch}:refs/heads/{branch}", cwd=host)
+    gitcore.git("push", "-q", *lease, remote, f"{ref}:refs/heads/{branch}", cwd=host)
 
 
 def github_slug(host: Path, remote: str) -> str | None:

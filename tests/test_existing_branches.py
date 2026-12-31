@@ -7,7 +7,7 @@ import urllib.error
 import pytest
 
 from conftest import git
-from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, needs, ops, project_kind, wizard
+from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, gitworkspace, needs, ops, project_kind, wizard
 from koi.doctor import Check
 from test_engine import happy_agent, make_engine, run_until_quiet
 from test_project_kind import make
@@ -335,6 +335,75 @@ def test_a_merge_is_found_after_the_local_branch_was_deleted(tmp_path):
     git("update-ref", "-d", f"refs/heads/{branch}", cwd=repo)
     e.sync_remote(force=True)
     assert e.board.get(tid).status == "done"
+
+
+def only_on_the_remote(tmp_path, **git_settings):
+    """A finished ticket whose local branch was deleted; koi still has the copy of the remote."""
+    repo, remote = cloned(tmp_path)
+    cfg = init(repo)
+    e, tid, branch = ready(cfg)
+    for key, value in git_settings.items():
+        setattr(cfg.git, key, value)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=repo)
+    return repo, remote, e, tid, branch
+
+
+def test_auto_merge_takes_the_copy_of_the_remote(tmp_path):
+    repo, remote, e, tid, branch = only_on_the_remote(tmp_path, auto_merge=True)
+    e.sync_remote(force=True)
+    run_until_quiet(e)
+    t = e.board.get(tid)
+    assert t.status == "done" and "missing" not in t.text(), t.text()
+    assert "print('hi')" in git("show", "trunk:feature.py", cwd=remote)
+
+
+def test_a_solved_conflict_is_saved_with_the_copy_of_the_remote(tmp_path):
+    repo, remote = cloned(tmp_path)
+    e, tid, branch = ready(init(repo))
+    other = owner(tmp_path, remote)
+    commit(other, "feature.py", "print('theirs')\n", "Their feature")
+    git("push", "-q", "origin", "trunk", cwd=other)
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=repo)
+    git("fetch", "-q", cwd=repo)
+    ws, ref = tmp_path / "ws", f"refs/remotes/origin/{branch}"
+    assert gitmerge.merges_cleanly(repo, ref, "refs/remotes/origin/trunk") is False
+    gitworkspace.prepare_workspace(repo, ws, "refs/remotes/origin/trunk", None)
+    git("fetch", "-q", str(repo), f"+{ref}:refs/heads/{branch}", cwd=ws)
+    assert gitmerge.merge_keep_conflict(ws, branch, "m")[0] is False
+    (ws / "feature.py").write_text("print('both')\n")
+    git("add", "-A", cwd=ws)
+    gitmerge.conclude_merge(ws)
+    gitmerge.save_resolution(repo, ws, branch, ref, "origin")
+    assert git("show", f"{branch}:feature.py", cwd=remote).strip() == "print('both')"
+    assert git("rev-parse", branch, cwd=repo) == git("rev-parse", branch, cwd=remote)
+
+
+def test_partners_and_the_pull_request_accept_the_copy_of_the_remote(tmp_path):
+    repo, remote, e, tid, branch = only_on_the_remote(tmp_path)
+    other = e.board.create("Partner")
+    e.board.update(other.id, ships_with=[tid])
+    assert e.ship_state(e.board.get(other.id))[1] == []
+    e.publish(e.board.get(tid))
+    assert "push failed" not in notices(e) and branch in refs(remote)
+
+
+def test_an_agent_goes_on_from_the_copy_of_the_remote(tmp_path):
+    repo, remote, e, tid, branch = only_on_the_remote(tmp_path)
+    tip = git("rev-parse", f"refs/remotes/origin/{branch}", cwd=repo)
+    ws = tmp_path / "ws"
+    gitworkspace.prepare_workspace(repo, ws, "refs/remotes/origin/trunk", branch, remote="origin")
+    assert git("rev-parse", "HEAD", cwd=ws) == tip
+    assert e._head(e.board.get(tid)).strip() == tip.strip()
+
+
+def test_a_refresh_starts_from_the_copy_of_the_remote(tmp_path):
+    repo, remote, e, tid, branch = only_on_the_remote(tmp_path)
+    owner(tmp_path, remote)
+    git("push", "-q", "origin", "trunk", cwd=tmp_path / "owner")
+    git("fetch", "-q", cwd=repo)
+    status, sha = gitmerge.update_branch(repo, tmp_path / "ws", branch, "refs/remotes/origin/trunk", "m", "origin", "origin")
+    assert status == "clean" and git("rev-parse", branch, cwd=remote).strip() == sha
+    assert "print('hi')" in git("show", f"{branch}:feature.py", cwd=repo)
 
 
 def test_a_push_that_never_worked_is_tried_again(tmp_path):

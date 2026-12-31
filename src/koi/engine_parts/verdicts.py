@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, fix_rounds, fixed_values, gitmerge, needs, ops
+from koi import arch_review, fix_rounds, fixed_values, needs, ops
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -61,9 +61,7 @@ class VerdictsMixin:
 
     def _no_code(self, t: Ticket) -> bool:
         """Only own roles worked on `t`: it carries a branch name, but koi saves a branch only after a building role."""
-        branch = t.meta.get("branch")
-        return bool(branch) and self.store.last_run(t.id, BUILD_ROLES) is None and not gitmerge.branch_ref(
-            self.cfg.repo, branch, self.cfg.git.remote)
+        return bool(t.meta.get("branch")) and self.store.last_run(t.id, BUILD_ROLES) is None and not self._branch_ref(t)
 
     def _count_to_limit(self, t: Ticket, log: str, **count: Any) -> Ticket:
         """Write a count that reached its limit. A later write moves the ticket, so the run being finished notes the new

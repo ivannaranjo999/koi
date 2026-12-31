@@ -80,9 +80,8 @@ def forget_worktree(repo: Path, path: Path) -> None:
 def retire_branch(repo: Path, branch: str, ticket_id: str, remote: str | None) -> str | None:
     """Keep a branch as the local tag `dropped/<ticket>` (`-2`, `-3`, ... when that is taken by other work) and delete
     it, also on `remote`. Returns the tag, None when the branch does not exist. Undo: `git branch NAME TAG`."""
-    refs = [f"refs/heads/{branch}"] + ([f"refs/remotes/{remote}/{branch}"] if remote else [])
-    ref = next((r for r in refs if gitops.ref_exists(repo, r)), None)
-    if ref is None:
+    ref = gitcore.branch_ref(repo, branch, remote)
+    if not ref:
         return None
     sha, n = gitops.git("rev-parse", ref, cwd=repo), 1
     tag = f"dropped/{ticket_id}"
