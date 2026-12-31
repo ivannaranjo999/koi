@@ -12,6 +12,7 @@ from __future__ import annotations
 from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
+from koi import yours_first
 from koi.ops_brain import apply_brain
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
@@ -63,7 +64,12 @@ def set_status(board: Board, tid: str, status: str, note: str, undrop: bool = Fa
 
 def set_priority(board: Board, tid: str, priority: int) -> str:
     t = board.get(tid)
-    board.update(t.id, priority=priority, log=f"human: priority -> {priority}")
+    raised = {}  # koi's own ticket that a person raised no longer waits for the person's tickets (`yours_first.py`)
+    if priority < t.priority:
+        raised = {yours_first.RAISED: True}
+    elif priority > t.priority and t.meta.get(yours_first.RAISED):
+        raised = {yours_first.RAISED: False}
+    board.update(t.id, priority=priority, log=f"human: priority -> {priority}", **raised)
     return f"{t.id} priority {priority} ({PRIORITIES.get(priority, '')})"
 
 

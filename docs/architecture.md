@@ -66,6 +66,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |
+| `yours_first.py` | while usage is ahead of its pace: which tickets koi filed itself wait for the person's |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
 | `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi get tickets` and `koi get tickets -o json` (pure) |
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |

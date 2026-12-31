@@ -11,7 +11,7 @@ from koi import dropped, glance, limit_reasons, queue, settings, settings_text, 
 from koi.textfmt import plain, symbols, table, when, width
 from koi.views import ticket_card
 
-USAGE_CODES = ("usage_slow", "usage_gate")
+USAGE_CODES = ("usage_slow", "usage_gate", "yours_first")
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")  # agent-written text must not drive the terminal
 
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 from koi import dropped, fixed_values, gates, limit_reasons, ticket_ids, times
 from koi import (
     budget as budget_mod, executors, fallback, jobs, quiet_events, routines, runner_health, same_files,
-    ops_brain,
+    ops_brain, yours_first,
 )
 from koi import pause as pause_mod
 from koi import queue as queue_mod
@@ -45,6 +45,7 @@ class ScheduleMixin:
         Finish before starting: conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than `fixed_values.MAX_MERGING` tickets in Merging hold new builds."""
         self.file_capped = 0  # tickets held this tick by limits.max_same_file (the speed sentence's cause)
+        self.gives_way = set()  # koi's own tickets that wait while usage is tight (`yours_first.look`)
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
@@ -112,12 +113,14 @@ class ScheduleMixin:
                 self._hold(f"status:{t.status}", f"is {t.status.replace('_', ' ')}: koi does not start it", t.id,
                            clears_when="when a person moves it on" if t.status == NEEDS_HUMAN else "")
         self.ranked = []
+        later = yours_first.look(self, remaining, tickets)
         while remaining:
-            # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
-            # stage), then fewer overlapping files (touches), then ticket number
+            # order: koi's own tickets last while usage is tight (they take no slot or file from yours), then
+            # bug fixes first, then priority (1 before 5), then closer to done (later workflow stage), then fewer overlapping
+            # files (touches), then ticket number
             keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
                            "depth": self.cfg.workflow.depth(x.status), "overlap": overlaps(x),
-                           "number": x.number} for x in remaining}
+                           "number": x.number, **({"gives_way": True} if x.id in later else {})} for x in remaining}
             t = min(remaining, key=lambda x: queue_mod.sort_tuple(keys[x.id]))
             remaining.remove(t)
             role = self.role_for(t)
