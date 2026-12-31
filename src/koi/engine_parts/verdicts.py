@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, fix_rounds, fixed_values, needs, ops
+from koi import arch_review, fix_rounds, fixed_values, gitmerge, needs, ops
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -40,6 +40,11 @@ class VerdictsMixin:
             self.board.update(t.id, status=END, attempts=0, log=f"{log}, done", **extra)
             return
         ship = target == END or target == "ready_to_merge"
+        if ship and self._no_code(t):
+            self.board.update(t.id, status=END, attempts=0, log=f"{log}, done: no stage wrote code, nothing to merge", **extra)
+            if (why := self._blocking_why(t.id)):
+                self._needs_human(self.board.get(t.id), why, return_to=END)
+            return
         target = "ready_to_merge" if ship else target
         self.board.update(t.id, status=target, attempts=0, log=f"{log}, {to_label}" if to_label and not ship else log, **extra)
         if not ship:
@@ -53,6 +58,12 @@ class VerdictsMixin:
             self.merge(self.board.get(t.id))
         else:
             self.publish(self.board.get(t.id))
+
+    def _no_code(self, t: Ticket) -> bool:
+        """Only own roles worked on `t`: it carries a branch name, but koi saves a branch only after a building role."""
+        branch = t.meta.get("branch")
+        return bool(branch) and self.store.last_run(t.id, BUILD_ROLES) is None and not gitmerge.branch_ref(
+            self.cfg.repo, branch, self.cfg.git.remote)
 
     def _count_to_limit(self, t: Ticket, log: str, **count: Any) -> Ticket:
         """Write a count that reached its limit. A later write moves the ticket, so the run being finished notes the new
