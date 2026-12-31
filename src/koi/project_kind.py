@@ -147,6 +147,11 @@ def ways(cfg: Any, github: bool) -> str:
     return f"branches from {g.work_branch}, {lands}, {'koi releases' if g.release == 'auto' else 'you release'}"
 
 
+def ways_hint(cfg: Any) -> str:
+    """How to change what `ways` says."""
+    return f"To change it: `koi -p {cfg.name} edit config`, the part `git:`"
+
+
 def small(cfg: Any) -> bool:
     """Whether agents keep changes to this project small. The one question other modules ask."""
     return bool(cfg.code.small_changes)

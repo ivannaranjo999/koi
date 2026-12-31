@@ -72,7 +72,8 @@ def test_setup_and_the_first_tick_change_no_branch(tmp_path, capsys):
     cfg = init(repo)
     g = cfg.git
     assert (g.work_branch, g.release_branch, g.release, g.auto_merge, g.open_pr) == ("trunk", "trunk", "manual", False, True)
-    assert "branches from trunk, leaves finished branches for you to merge, you release" in capsys.readouterr().out
+    assert ("branches from trunk, leaves finished branches for you to merge, you release\n"
+            "  To change it: `koi -p shop edit config`, the part `git:`\n") in capsys.readouterr().out
     e = make_engine(cfg, happy_agent)
     e.tick()
     assert (refs(repo), refs(remote)) == before
