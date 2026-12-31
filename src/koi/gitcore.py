@@ -59,6 +59,13 @@ def base_ref(repo: Path, remote: str, branch: str) -> str:
     return remote_ref if ref_exists(repo, remote_ref) else f"refs/heads/{branch}"
 
 
+def branch_ref(repo: Path, branch: str, remote: str | None) -> str:
+    """Where a branch is: the local ref, else the copy koi knows of the remote, else "". The one answer to
+    whether the branch still exists; whoever reads the branch reads this ref."""
+    refs = [f"refs/heads/{branch}"] + ([f"refs/remotes/{remote}/{branch}"] if remote else [])
+    return next((r for r in refs if ref_exists(repo, r)), "")
+
+
 def is_ancestor(repo: Path, older: str, newer: str) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo,
                           capture_output=True).returncode == 0

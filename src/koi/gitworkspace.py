@@ -74,8 +74,9 @@ def set_author(ws: Path, author: str | None) -> None:
 
 
 def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
-                      trailers: list[str] | None = None, author: str | None = None) -> str:
+                      trailers: list[str] | None = None, author: str | None = None, remote: str | None = None) -> str:
     """Create ws as a fresh repo holding the ticket branch (or the base, detached, when branch is None).
+    When the host has the branch only as its copy of `remote`, the work goes on from that copy.
 
     Also stores the base as origin/main inside ws so agents can diff against it. That name is internal and
     agent prompts rely on it, so it stays "origin/main" even when the work branch is e.g. dev. Returns the base sha.
@@ -88,8 +89,8 @@ def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
     set_author(ws, author)
     gitcore.git("fetch", "-q", str(host), f"+{base}:refs/remotes/origin/main", cwd=ws)
     base_sha = gitcore.git("rev-parse", "refs/remotes/origin/main", cwd=ws)
-    if branch and gitcore.ref_exists(host, f"refs/heads/{branch}"):
-        gitcore.git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
+    if branch and (ref := gitcore.branch_ref(host, branch, remote)):
+        gitcore.git("fetch", "-q", str(host), f"+{ref}:refs/heads/{branch}", cwd=ws)
         gitcore.git("checkout", "-q", branch, cwd=ws)
     elif branch:
         gitcore.git("checkout", "-q", "-b", branch, base_sha, cwd=ws)

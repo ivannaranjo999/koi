@@ -1,5 +1,7 @@
 """The engine runs tickets through cfg.workflow (T-090)."""
 
+import pytest
+
 from koi.engine import active_statuses, role_for
 from koi.engine_parts.common import (
     ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, holding_statuses, integrate_statuses,
@@ -108,9 +110,27 @@ def test_custom_roles_run_and_stage_settings_apply(cfg):
     e = make_engine(cfg, script)
     t = e.board.create("Write docs", status="draft")
     run_until_quiet(e, 6)
-    assert e.board.get(t.id).status in ("done", "ready_to_merge")  # the run had a branch: it goes to the merge flow
+    t = e.board.get(t.id)
+    assert t.status == "done" and "nothing to merge" in t.body  # koi saves no branch of an own role: it cannot wait for a merge
     assert [r for r, *_ in seen] == ["writer", "checker"]
     assert seen[0][0] == "writer" and seen[0][1] == 7 and seen[0][2] == cfg.models.model("small")
+
+
+@pytest.mark.parametrize("auto_merge", [True, False])
+def test_a_built_ticket_whose_branch_was_deleted_is_not_done(cfg, auto_merge):
+    cfg.git.auto_merge = auto_merge
+
+    def script(role, spec):
+        happy_agent(role, spec)
+        if role == "reviewer":  # somebody deletes the branch while the review runs
+            git("update-ref", "-d", f"refs/heads/{e.board.get(spec.ticket_id).meta['branch']}", cwd=cfg.repo)
+
+    e = make_engine(cfg, script)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    e.sync_remote(force=True)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human" and "its branch is missing" in t.text()
 
 
 def test_loop_limit_gives_needs_human(cfg):

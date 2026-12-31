@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
-from koi import dropped, image_need, tool_update
+from koi import dropped, image_need, pr_text, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -125,13 +125,15 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     retry = f"koi retry {t.id}"
     if t.meta.get("return_to") == "done":  # merged already: working on it again would be wrong
         return done_command(t.id)
+    if pr_text.GONE in reason:  # most likely merged; the reason names the other ways
+        return done_command(t.id)
     if wants_answer(reason):
         return answer_command(t.id)
     if cfg is not None and store is not None and reason.startswith("ticket budget of $"):
         cap = int(store.cost_for_ticket(t.id) + cfg.billing.per_ticket_usd) + 1
         return f"koi set config billing.per_ticket_usd {cap} && {retry}"
     # no resolver runs left: the builder rebases. A missing branch: there is nothing to merge, build it again
-    if "; resolver budget " in reason or "its branch is missing" in reason:
+    if "; resolver budget " in reason or pr_text.MISSING in reason:
         return f"{retry} --to in_progress"
     return retry
 

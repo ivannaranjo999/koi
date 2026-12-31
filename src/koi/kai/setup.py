@@ -37,9 +37,10 @@ def _prompt(name: str, repo: Path, began: str, facts: list[str], part: Path, **v
                         "env": _data(paths.project_env(name)), "path": _data(repo), **values})
 
 
-def opening_prompt(name: str, repo: Path, data_paths: int = 0, small: str = "", versions: str = "") -> str:
-    """`name` is a checked project name. `small`: `project_kind.sentence` of a project with small changes only.
-    `versions`: the sentence of `toolchains.report`."""
+def opening_prompt(name: str, repo: Path, data_paths: int = 0, small: str = "", ways: str = "",
+                   versions: str = "") -> str:
+    """`name` is a checked project name. `small` and `ways`: `project_kind.sentence` and `ways` of a project with small
+    changes only. `versions`: the sentence of `toolchains.report`."""
     empty = is_empty(repo)
     facts = ["The repository is empty: there is no code yet." if empty else "The repository has files."]
     if project_kind.uncommitted(repo):
@@ -47,6 +48,8 @@ def opening_prompt(name: str, repo: Path, data_paths: int = 0, small: str = "", 
     if small:
         facts.append(f"The project is set up as \"{small}\". Propose only how koi works with the code as it is: do not "
                      "propose to modernise, restructure or restyle it, unless the human asks.")
+        if ways:
+            facts.append(f"koi set how work reaches the project: \"{ways}\". Propose to keep that.")
     if versions:
         facts.append(f"Language versions, as the repository's files give them: the project {versions}.")
     if data_paths:
