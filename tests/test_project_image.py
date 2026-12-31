@@ -82,8 +82,9 @@ class Docker:
             if entry == "sh":
                 lines = [f"{r.language}\t{'version ' if r.language == 'java' else ''}{r.says}" for r in img["has"]]
                 return out(0, "\n".join([*lines, "node\tv22.1.0"]))
-            said = {c[0]: says for c, says in toolchain_recipes.checks(img["has"])}
-            return out(0, err=said[entry]) if entry in said and entry != self.breaks else out(127, err="not found")
+            said = {tuple(c): says for c, says in toolchain_recipes.checks(img["has"])}
+            asked = (entry, *cmd[cmd.index("--entrypoint") + 3:])
+            return out(0, err=said[asked]) if asked in said and entry != self.breaks else out(127, err="not found")
         return out()
 
 
@@ -175,6 +176,7 @@ def test_file_of_one_old_version(key, own, plain):
     assert text.count("curl -fsSL --proto '=https' --proto-redir '=https'") == text.count("sha256sum -c -") == text.count("url='")
     assert f"/usr/local/bin/{own};" in text and re.search(rf"/usr/local/bin/{plain}(;|\n)", text)
     assert ("JAVA_HOME=/usr/lib/jvm/java-6" in text) == (key == "java-6")
+    assert "define ALIGNMENT" not in text and "define ALIGNMENT" in text_for("python-3.6")  # 2.7.18 has the fix
     assert "/usr/local/bin/python3" not in text  # koi's own tools run on Debian's
 
 
@@ -228,12 +230,12 @@ def test_yes_builds_checks_and_uses_it_for_this_project_only(tmp_path, docker, c
     assert docker.has(OWN) == ["java-6", "python-2.7", "php-5.6"] and docker.has(SHARED) == []
     assert docker.images[OWN]["labels"][project_image.BASE] == docker.images[SHARED]["id"]
     asked = [c[c.index("--entrypoint") + 1] for c in docker.calls if "--entrypoint" in c and OWN + "-new" in c]
-    assert sorted(asked) == ["claude", "java", "java6", "php", "php5.6", "python", "python2.7"]
+    assert sorted(set(asked)) == ["claude", "java", "java6", "javac6", "php", "php5.6", "python", "python2.7"]
     assert f"{OWN}-new" not in docker.images
     assert "for old only" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("fails", [{"build": 1}, {"breaks": "java6"}, {"breaks": "php"}])
+@pytest.mark.parametrize("fails", [{"build": 1}, {"breaks": "java6"}, {"breaks": "php"}, {"breaks": "javac6"}])
 def test_a_failed_build_changes_nothing(tmp_path, monkeypatch, fails, capsys):
     built(tmp_path, use(monkeypatch, good := Docker()), files={"pom.xml": POM})
     old_text, old_id = project_image.read("old"), good.images[OWN]["id"]

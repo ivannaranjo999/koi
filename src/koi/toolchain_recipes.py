@@ -117,6 +117,7 @@ _PACKAGES = {
     "php": ("pkg-config", "zlib1g-dev", "libxml2-dev", "libcurl4-gnutls-dev", "libzip-dev", "libonig-dev",
             "libsqlite3-dev", "libreadline-dev"),
 }
+_ALLOCATOR = "Objects/obmalloc.c"
 _PHP_BOTH = ("--enable-mbstring --enable-bcmath --enable-pcntl --enable-sockets --with-mysqli=mysqlnd "
              "--with-pdo-mysql=mysqlnd --with-zlib --with-readline")
 
@@ -135,11 +136,28 @@ def defaults(recipes: list[Recipe]) -> list[Recipe]:
     return list(first.values())
 
 
+_LOADED = "modules load"
+_PHP_MODULES = "curl mbstring mysqli openssl pdo_mysql pdo_sqlite readline zip"
+_NPM = {"14": "6.14", "16": "8.19", "18": "10.8"}
+
+
+def _works(r: Recipe) -> tuple[list[str], str]:
+    """More than its version: a build that left out a module, or crashes in one, still prints that."""
+    return {
+        "java": ([f"javac{r.release}", "-version"], f"javac {r.says.strip(chr(34))}"),
+        "node": ([f"npm{r.release}", "--version"], _NPM.get(r.release, "")),
+        "python": ([r.command, "-c", "import bz2, zlib, ssl, sqlite3, readline, ctypes, sys; ssl.create_default_context(); "
+                                     f"sys.stdout.write('{_LOADED}')"], _LOADED),
+        "php": ([r.command, "-r", f"foreach (explode(' ', '{_PHP_MODULES}') as $m) if (!extension_loaded($m)) "
+                                  f"{{ echo \"no $m\"; exit(1); }} echo '{_LOADED}';"], _LOADED),
+    }[r.language]
+
+
 def checks(recipes: list[Recipe]) -> list[tuple[list[str], str]]:
-    """(command, what it must print) for every version and every default command."""
+    """(command, what it must print) for every version, every default command, and what a version is used for."""
     flag = {"java": "-version"}
     commands = [(r.command, r) for r in recipes] + [(r.language, r) for r in defaults(recipes)]
-    return [([name, flag.get(r.language, "--version")], r.says) for name, r in commands]
+    return [([name, flag.get(r.language, "--version")], r.says) for name, r in commands] + [_works(r) for r in recipes]
 
 
 # ------------------------------------------------------------------ Dockerfile steps
@@ -200,7 +218,11 @@ def _python(r: Recipe, default: bool) -> list[str]:
     if default:
         names["python"] = f"python{r.release}"
     ucs4 = " --enable-unicode=ucs4" if r.release.startswith("2") else ""  # as Linux distributions built it
-    return [*_fetch(r.name, r.files, "/tmp/src"), "cd /tmp/src",
+    # today's compilers expect memory in steps of 16 bytes and the allocator of 3.6 gives 8, which crashes (ctypes).
+    # The same change as in 3.7 and in 2.7.18 (bpo-27987).
+    align = [f"sed -i -E 's/^(#define ALIGNMENT +)8( |$)/\\116\\2/; s/^(#define ALIGNMENT_SHIFT +)3( |$)/\\14\\2/' {_ALLOCATOR}",
+             f"grep -Eq '^#define ALIGNMENT +16' {_ALLOCATOR}", f"grep -Eq '^#define ALIGNMENT_SHIFT +4' {_ALLOCATOR}"] if r.release == "3.6" else []
+    return [*_fetch(r.name, r.files, "/tmp/src"), "cd /tmp/src", *align,
             f"CPPFLAGS=-I{ssl}/include LDFLAGS=-L{ssl}/lib ./configure --prefix={r.folder} --with-ensurepip=install{ucs4}",
             'make -j"$(nproc)"', "make install", "cd /", "rm -rf /tmp/src", *_link(r, names)]
 
