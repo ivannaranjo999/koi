@@ -21,6 +21,16 @@ def note_pushed(store, branch: str) -> None:
     store.set(_PUSHED + branch, "1")
 
 
+def forget_pushed(store, branch: str) -> None:
+    """The branch is no longer on the remote: a later push is a new one."""
+    store.set(_PUSHED + branch, None)
+
+
+def was_pushed(store, t) -> bool:
+    """Whether this branch already reached the remote, so one that is missing there was deleted."""
+    return bool(store.get(_PUSHED + t.meta["branch"]) or t.meta.get("pr"))
+
+
 def pushed_by_koi(store, t, branch: str) -> bool:
     """koi's note, or for branches from before that note what only a push of koi leaves: its pull request, or the
     compare link in the ticket's "ready to merge" event."""

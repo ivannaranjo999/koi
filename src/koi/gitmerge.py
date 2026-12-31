@@ -9,6 +9,8 @@ from pathlib import Path
 
 from koi import gitcore, gitremote, gitworkspace
 
+MAX_LOOK_BACK = 100  # commits on a ticket's files in which koi looks for its squashed or rebased changes
+
 
 def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str,
                        trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
@@ -261,10 +263,33 @@ def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
 
 
 def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
-    """True if the branch is in base (merge / rebase) or a squash commit names the ticket."""
-    if gitcore.ref_exists(host, f"refs/heads/{branch}") and subprocess.run(
-        ["git", "merge-base", "--is-ancestor", f"refs/heads/{branch}", base], cwd=host, capture_output=True
-    ).returncode == 0:
+    """Whether a person or koi merged the branch into base: with a merge commit, or (squashed, rebased) in a commit that
+    names the ticket or has the same changes. Never a guess: when git cannot tell, the answer is no."""
+    ref = f"refs/heads/{branch}"
+    here = gitcore.ref_exists(host, ref)
+    if here and gitcore.is_ancestor(host, ref, base):
         return True
-    log = gitcore.git("log", "--format=%s", "-n", "300", base, cwd=host, check=False)
-    return any(re.match(rf"^\[?{re.escape(ticket_id)}\b", line) for line in log.splitlines())
+    # only commits since the branch started: an existing project may have used the same id before
+    log = gitcore.git("log", "--format=%s", "-n", "300", f"{ref}..{base}" if here else base, "--", cwd=host, check=False)
+    if any(re.match(rf"^\[?{re.escape(ticket_id)}\b", line) for line in log.splitlines()):
+        return True
+    return here and bool(log) and _changes_in(host, ref, base)
+
+
+def _changes_in(host: Path, ref: str, base: str) -> bool:
+    """Whether base got every change of the branch since both parted, under whatever title: at base, or at an earlier
+    commit of it when others changed the same files later, merging the branch changes nothing. This is exact for a squash
+    and for a rebase. Needs git 2.38; an older one never answers yes."""
+    old = gitcore.git("merge-base", ref, base, cwd=host, check=False)
+    files = [f for f in gitcore.git("diff", "-z", "--name-only", "--no-renames", old, ref, "--", cwd=host).split("\0")
+             if f] if old else []
+    if not files:
+        return False  # no common history, or a branch that changes nothing
+    touched = gitcore.git("rev-list", "-n", str(MAX_LOOK_BACK), f"{old}..{base}", "--",
+                          *(f":(literal){f}" for f in files), cwd=host, check=False).split()
+    return any(_adds_nothing(host, ref, commit) for commit in [base, *touched])
+
+
+def _adds_nothing(host: Path, ref: str, commit: str) -> bool:
+    merged = gitcore.run("merge-tree", "--write-tree", "--no-messages", commit, ref, cwd=host)
+    return merged.returncode == 0 and merged.stdout.strip() == gitcore.git("rev-parse", f"{commit}^{{tree}}", cwd=host)

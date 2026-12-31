@@ -56,6 +56,36 @@ def detect_work_branch(repo: Path, run=subprocess.run) -> str | None:
     return None
 
 
+def own_branches(repo: Path, run=subprocess.run) -> tuple[str, str | None]:
+    """The branches a project with a history works on: (its default branch, its `dev` or `develop` branch when that is
+    still in use). What the remote has counts; local branches only without a remote, so an old local `master` misleads
+    nobody and a private `dev` is never pushed. Reads only what is already fetched."""
+    def names(prefix: str) -> list[str]:
+        refs = _git(repo, "for-each-ref", "--format=%(refname)", prefix, run=run).splitlines()
+        return [r.removeprefix(prefix) for r in refs if r != f"{prefix}HEAD"]
+
+    prefix = "refs/remotes/origin/"
+    found = names(prefix)
+    if not found:
+        prefix = "refs/heads/"
+        found = names(prefix)
+    head = _git(repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", run=run).removeprefix("refs/remotes/origin/")
+    here = _git(repo, "symbolic-ref", "-q", "--short", "HEAD", run=run)
+    base = next((b for b in (head, "main", "master", here) if b and b in found),
+                found[0] if len(found) == 1 else detect_branch(repo, run=run))
+    dev = next((b for b in ("dev", "develop") if b in found and b != base
+                and _in_use(repo, prefix + b, prefix + base, run)), None)
+    return base, dev
+
+
+def _in_use(repo: Path, dev: str, base: str, run) -> bool:
+    """The dev branch has all work of the default branch, or its last commit is not older."""
+    if _git(repo, "rev-list", "--count", "--no-merges", f"{dev}..{base}", run=run) == "0":
+        return True
+    at = [_git(repo, "log", "-1", "--format=%ct", ref, "--", run=run) for ref in (dev, base)]
+    return all(at) and int(at[0]) >= int(at[1])
+
+
 def _read(p: Path) -> str:
     try:
         return p.read_text(errors="replace")

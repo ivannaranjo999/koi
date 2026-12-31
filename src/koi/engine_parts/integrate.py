@@ -197,7 +197,10 @@ class IntegrateMixin:
                             and gitmerge.merges_cleanly(self.cfg.repo, branch, base) is False):
                         self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
-                    self.publish(t)  # an earlier push failed (e.g. no access yet): try again
+                    if finished_branches.was_pushed(self.store, t):
+                        self._branch_gone(t)
+                    else:
+                        self.publish(t)  # an earlier push failed (e.g. no access yet): try again
         self._check_conflicts(base)
         if not self._startup_refreshed:  # after a restart: bring the in-flight branches up to date, in the background
             self._startup_refreshed = True

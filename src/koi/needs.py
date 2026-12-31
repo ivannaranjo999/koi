@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
-from koi import dropped, tool_update
+from koi import dropped, pr_text, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -124,6 +124,8 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     command also removes its cause."""
     retry = f"koi retry {t.id}"
     if t.meta.get("return_to") == "done":  # merged already: working on it again would be wrong
+        return done_command(t.id)
+    if pr_text.GONE in reason:  # most likely merged; the reason names the other ways
         return done_command(t.id)
     if wants_answer(reason):
         return answer_command(t.id)

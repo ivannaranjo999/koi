@@ -54,3 +54,5 @@ def open_pr(slug: str, token: str, base: str, branch: str, title: str, body: str
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")[:300]
         raise gitcore.GitError(f"GitHub PR failed ({e.code}): {detail}") from e
+    except (OSError, ValueError, KeyError) as e:  # not reachable, or no answer koi can read
+        raise gitcore.GitError(f"GitHub PR failed: {e}") from e

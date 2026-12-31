@@ -1,0 +1,299 @@
+"""An existing project keeps its branches: tickets start from its own branch and end as a pull request or a ready branch,
+koi releases nothing by itself, and every way to merge a pull request ends the ticket."""
+import os
+import subprocess
+import urllib.error
+
+import pytest
+
+from conftest import git
+from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, needs, ops, project_kind
+from koi.doctor import Check
+from test_engine import happy_agent, make_engine, run_until_quiet
+from test_project_kind import make
+
+
+@pytest.fixture(autouse=True)
+def quiet(monkeypatch):
+    monkeypatch.setattr(doctor, "run_checks", lambda cfg: [Check("repo", True, "x")])
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+
+
+def commit(repo, name, text, message):
+    (repo / name).write_text(text)
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", message, cwd=repo)
+
+
+def cloned(tmp_path, branch="trunk"):
+    """An old project on `branch`, as its owner's clone of a bare remote."""
+    seed = make(tmp_path / "seed", days=400)
+    git("branch", "-m", "main", branch, cwd=seed)
+    git("clone", "-q", "--bare", str(seed), str(tmp_path / "remote.git"), cwd=tmp_path)
+    repo = tmp_path / "shop"
+    git("clone", "-q", str(tmp_path / "remote.git"), str(repo), cwd=tmp_path)
+    git("config", "user.name", "t", cwd=repo)
+    git("config", "user.email", "t@t", cwd=repo)
+    return repo, tmp_path / "remote.git"
+
+
+def refs(repo):
+    return git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repo)
+
+
+def init(repo, *flags):
+    assert cli.main(["init", str(repo), "--yes", *flags]) == 0
+    cfg = config_mod.load(repo.name)
+    cfg.runner.kind = "local"
+    cfg.sweep.enabled = False
+    cfg.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # as in conftest
+    return cfg
+
+
+def ready(cfg):
+    """An engine with one finished ticket, and its branch."""
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Round the prices")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge", t.text()
+    return e, t.id, t.meta["branch"]
+
+
+def notices(e):
+    return "\n".join(r["message"] for r in e.store.events(200, ["notice"]))
+
+
+# ------------------------------------------------------------------ setup
+def test_setup_and_the_first_tick_change_no_branch(tmp_path, capsys):
+    repo, remote = cloned(tmp_path)
+    git("branch", "master", cwd=repo)
+    before = refs(repo), refs(remote)
+    cfg = init(repo)
+    g = cfg.git
+    assert (g.work_branch, g.release_branch, g.release, g.auto_merge, g.open_pr) == ("trunk", "trunk", "manual", False, True)
+    assert "branches from trunk, leaves finished branches for you to merge, you release" in capsys.readouterr().out
+    e = make_engine(cfg, happy_agent)
+    e.tick()
+    assert (refs(repo), refs(remote)) == before
+
+
+def test_the_line_and_the_next_step_of_a_github_project(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    repo, _ = cloned(tmp_path)
+    git("remote", "set-url", "origin", "git@github.com:o/shop.git", cwd=repo)
+    init(repo)
+    out = capsys.readouterr().out
+    assert "branches from trunk, opens pull requests, you release" in out
+    assert "koi set config GITHUB_TOKEN -p shop" in out
+
+
+def test_a_person_may_still_ask_for_more(tmp_path, capsys):
+    repo, _ = cloned(tmp_path)
+    git("branch", "next", cwd=repo)
+    cfg = init(repo, "--auto-merge", "--branch", "next")
+    assert cfg.git.auto_merge and cfg.git.work_branch == cfg.git.release_branch == "next"
+    assert "merges by itself after review and tests, you release" in capsys.readouterr().out
+
+
+def test_other_projects_keep_koi_dev_and_their_releases(tmp_path):
+    cfg = init(make(tmp_path / "young"))
+    assert (cfg.git.work_branch, cfg.git.release_branch, cfg.git.release) == ("koi/dev", "main", "auto")
+    old = init(make(tmp_path / "old", days=400), "--changes", "normal")
+    assert (old.git.work_branch, old.git.release) == ("koi/dev", "auto")
+
+
+def test_the_question_names_the_projects_own_branch(tmp_path, monkeypatch):
+    repo, _ = cloned(tmp_path)
+    asked = []
+    monkeypatch.setattr("koi.prompt.interactive", lambda args: True)
+    monkeypatch.setattr("koi.first_tool.resolve", lambda args, interactive: ("claude", None))
+    monkeypatch.setattr("builtins.input", lambda p: asked.append(p) or "")
+    assert cli.main(["create", "project", "--repo", str(repo)]) == 0
+    question = next(p for p in asked if "ranch" in p)
+    assert "[trunk]" in question and "dev branch" not in question
+
+
+# ------------------------------------------------------------------ the project's own branch
+def test_the_default_branch_of_the_remote_wins(tmp_path):
+    repo, _ = cloned(tmp_path)
+    git("branch", "master", cwd=repo)
+    git("checkout", "-q", "-b", "feature", cwd=repo)
+    assert detect.own_branches(repo) == ("trunk", None)
+    assert detect.detect_branch(repo) == "master"  # other projects: as before
+    git("update-ref", "refs/remotes/origin/main", "trunk", cwd=repo)
+    git("update-ref", "-d", "refs/remotes/origin/trunk", cwd=repo)  # origin/HEAD points to nothing
+    assert detect.own_branches(repo) == ("main", None)
+
+
+def test_a_remote_without_a_known_default_branch(tmp_path):
+    repo, _ = cloned(tmp_path)
+    git("branch", "master", cwd=repo)
+    git("remote", "set-head", "origin", "--delete", cwd=repo)
+    assert detect.own_branches(repo) == ("trunk", None)
+
+
+@pytest.mark.parametrize("name", ["dev", "develop"])
+def test_a_dev_branch_in_use_stays_the_work_branch(tmp_path, name):
+    repo, remote = cloned(tmp_path)
+    git("push", "-q", "origin", f"trunk:{name}", cwd=repo)  # only on the remote, level with trunk
+    before = refs(remote)
+    cfg = init(repo)
+    assert (cfg.git.work_branch, cfg.git.release_branch, cfg.git.release) == (name, "trunk", "manual")
+    make_engine(cfg, happy_agent).tick()
+    assert refs(remote) == before
+
+
+def test_an_abandoned_or_private_dev_branch_is_not_used(tmp_path):
+    repo, _ = cloned(tmp_path)
+    git("branch", "dev", cwd=repo)
+    assert detect.own_branches(repo) == ("trunk", None)  # never pushed: it is the owner's alone
+    git("push", "-q", "origin", "dev", cwd=repo)
+    assert detect.own_branches(repo) == ("trunk", "dev")
+    commit(repo, "b.py", "b\n", "trunk went on")
+    git("push", "-q", "origin", "trunk", cwd=repo)
+    old = "2001-01-01T00:00:00 +0000"
+    git("checkout", "-q", "dev", cwd=repo)
+    subprocess.run(["git", "commit", "-q", "--amend", "--no-edit", "--date", old], cwd=repo, check=True,
+                   env={**os.environ, "GIT_COMMITTER_DATE": old})
+    git("push", "-q", "-f", "origin", "dev", cwd=repo)
+    assert detect.own_branches(repo) == ("trunk", None)
+
+
+# ------------------------------------------------------------------ the end of a ticket
+def test_a_finished_ticket_opens_a_pull_request(tmp_path, monkeypatch):
+    repo, remote = cloned(tmp_path)
+    calls = []
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+    monkeypatch.setattr(gitremote, "open_pr", lambda *a: calls.append(a) or "https://github.com/o/shop/pull/7")
+    trunk = git("rev-parse", "trunk", cwd=remote)
+    e, tid, branch = ready(init(repo))
+    (slug, _, base, head, title, body), = calls
+    assert (slug, base, head, title) == ("o/shop", "trunk", branch, f"{tid}: Round the prices")
+    assert "## What changed\n\nbuilt" in body and "reviewed" in body
+    assert e.board.get(tid).meta["pr"].endswith("/pull/7") and f"refs/heads/{branch}" in refs(remote)
+    assert git("rev-parse", "trunk", cwd=remote) == trunk and git("tag", cwd=remote) == git("tag", cwd=repo) == ""
+
+
+def test_a_refused_pull_request_leaves_the_link(tmp_path, monkeypatch):
+    repo, remote = cloned(tmp_path)
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+
+    def offline(*a, **k):
+        raise urllib.error.URLError("no route")
+
+    monkeypatch.setattr(gitremote.urllib.request, "urlopen", offline)
+    e, tid, branch = ready(init(repo))
+    said = notices(e)
+    assert "could not open the pull request" in said and f"/compare/trunk...{branch}?expand=1" in said
+    assert f"refs/heads/{branch}" in refs(remote)
+
+
+def test_without_a_remote_the_branch_is_ready_and_the_next_step_is_said(tmp_path):
+    repo = make(tmp_path / "shop", days=400)
+    cfg = init(repo)
+    e, tid, branch = ready(cfg)
+    assert f"`git checkout main`, then `git merge {branch}`" in notices(e)
+    assert sorted(git("branch", "--format=%(refname:short)", cwd=repo).split()) == sorted([branch, "main"])
+    git("merge", "-q", branch, cwd=repo)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "done" and git("tag", cwd=repo) == ""
+
+
+def test_a_release_by_hand_still_works(tmp_path):
+    repo, remote = cloned(tmp_path)
+    e, tid, branch = ready(init(repo))
+    git("merge", "-q", branch, cwd=repo)
+    git("push", "-q", "origin", "trunk", cwd=repo)
+    e.sync_remote(force=True)
+    run_until_quiet(e, 3)
+    assert e.board.get(tid).status == "done" and git("tag", cwd=remote) == ""
+    assert e.release() == "0.1.0"
+    assert git("tag", cwd=remote) == "v0.1.0"
+    assert git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=remote).split() == [branch, "trunk"]
+
+
+# ------------------------------------------------------------------ how the owner merges
+def owner(tmp_path, remote):
+    """Another clone, so koi's repository only learns of it by a fetch. The base went on meanwhile."""
+    other = tmp_path / "owner"
+    git("clone", "-q", str(remote), str(other), cwd=tmp_path)
+    git("config", "user.name", "o", cwd=other)
+    git("config", "user.email", "o@o", cwd=other)
+    commit(other, "other.py", "o\n", "Something else")
+    return other
+
+
+def merge(other, how, branch):
+    if how == "merge":
+        git("merge", "-q", "--no-ff", "-m", "Merge pull request #7", f"origin/{branch}", cwd=other)
+    elif how == "rebase":
+        git("cherry-pick", f"trunk..origin/{branch}", cwd=other)
+        git("commit", "-q", "--amend", "-m", "Prices, reworded", cwd=other)
+    else:
+        git("merge", "-q", "--squash", f"origin/{branch}", cwd=other)
+        git("commit", "-q", "-m", how, cwd=other)
+
+
+@pytest.mark.parametrize("later", ["", "same lines", "branch deleted"])
+@pytest.mark.parametrize("how", ["merge", "rebase", "T-1: Round the prices (#7)", "Prices are rounded (#7)"])
+def test_every_way_to_merge_ends_the_ticket(tmp_path, how, later):
+    repo, remote = cloned(tmp_path)
+    e, tid, branch = ready(init(repo))
+    other = owner(tmp_path, remote)
+    merge(other, how, branch)
+    if later == "same lines":
+        commit(other, "feature.py", "print('changed again')\n", "Go on")
+    git("push", "-q", "origin", "trunk", *([f":{branch}"] if later == "branch deleted" else []), cwd=other)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "done"
+
+
+def test_a_branch_that_is_not_merged_stays_open(tmp_path):
+    repo, remote = cloned(tmp_path)
+    commit(repo, "x.py", "1\n", "T-1 of our own tracker")  # an id koi will use again
+    git("push", "-q", "origin", "trunk", cwd=repo)
+    e, tid, branch = ready(init(repo))
+    other = owner(tmp_path, remote)
+    commit(other, "feature.py", "print('hi')\n", "Nearly the same")
+    assert tid == "T-1" and not gitmerge.is_merged(repo, branch, "refs/remotes/origin/trunk", tid)
+    git("push", "-q", "origin", "trunk", cwd=other)
+    git("fetch", "-q", cwd=repo)
+    assert not gitmerge.is_merged(repo, branch, "refs/remotes/origin/trunk", tid)
+    git("branch", "empty", "origin/trunk", cwd=repo)
+    git("checkout", "-q", "empty", cwd=repo)
+    git("commit", "-q", "--allow-empty", "-m", "nothing", cwd=repo)
+    assert not gitmerge.is_merged(repo, "empty", "refs/remotes/origin/trunk", "T-9")
+
+
+def test_a_deleted_branch_koi_cannot_explain_waits_for_the_owner(tmp_path):
+    repo, remote = cloned(tmp_path)
+    cfg = init(repo)
+    e, tid, branch = ready(cfg)
+    e.board.update(tid, pr="https://github.com/o/shop/pull/7")
+    git("update-ref", "-d", f"refs/heads/{branch}", cwd=remote)
+    e.sync_remote(force=True)
+    e.sync_remote(force=True)
+    t = e.board.get(tid)
+    assert t.status == "needs_human" and branch not in refs(remote)  # not pushed again behind the owner's back
+    need = needs.hold(t, cfg, e.store)
+    assert "/pull/7" in need.text and "status=done" in need.text and need.command == f"koi set {tid} status=done"
+    ops.set_status(e.board, tid, "ready_to_merge", "moved")
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "ready_to_merge" and branch in refs(remote)
+
+
+def test_a_push_that_never_worked_is_tried_again(tmp_path):
+    repo, remote = cloned(tmp_path)
+    cfg = init(repo)
+    git("remote", "set-url", "origin", str(tmp_path / "nowhere"), cwd=repo)
+    e, tid, branch = ready(cfg)
+    git("remote", "set-url", "origin", str(remote), cwd=repo)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "ready_to_merge" and branch in refs(remote)
+
+
+def test_the_hint_for_normal_starts_no_releases():
+    assert not any(k.startswith("git.") for k in project_kind.settings(project_kind.SMALL))

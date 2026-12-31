@@ -83,7 +83,7 @@ AI tool for this project: claude, codex, copilot, gemini, local-ai (found here: 
 Project name [your-project]:
 Merge by itself after review and tests? (y/N):
 Test command to verify merges (empty = none) [python3 -m pytest -q]:
-Release branch [main]:
+Release branch (work happens on a separate dev branch) [main]:
 Runner: docker (isolated) or local [docker]:
 ```
 
@@ -91,18 +91,21 @@ Runner: docker (isolated) or local [docker]:
 
 #### An existing project
 
-A repository is an existing project when it has code and at least 20 commits, or a first commit at least 30 days old (a shallow clone counts too). koi's own source and projects koi started from an idea never are. Setup then prints one line and how to change it:
+A repository is an existing project when it has code and at least 20 commits, or a first commit at least 30 days old (a shallow clone counts too). koi's own source and projects koi started from an idea never are. Setup then prints two lines, each with how to change it:
 
 ```
 existing project: small changes only
+branches from trunk, opens pull requests, you release
 ```
 
 - **Your repository stays as it is.** Setup commits nothing, writes no file and makes no branch in a repository that has commits or files, also with uncommitted work in it. Only an empty repository without commits gets a first commit, because agents need one to start from. Files that were never committed are yours to commit first; koi says so.
+- **Your branches stay as they are.** koi makes no `koi/dev`. Tickets start from the project's own branch and go back to it: the default branch of `origin` as your clone knows it, else `main` or `master`. A `dev` or `develop` branch that is still in use (on the remote, with all work of the default branch or a commit that is not older) is where tickets start from instead. The short questions ask for this branch, and `--branch NAME` sets it. It is written as `git.work_branch` and `git.release_branch`.
+- **You merge and you release.** koi writes `git.auto_merge: false` (unless you pass `--auto-merge` or say yes) and `git.release: manual`. A finished ticket ends as a pull request when the remote is on GitHub and the project has a `GITHUB_TOKEN`, as a link that opens one without the token, and as a branch with the merge command when there is no page for it ([how it ends](merging.md#when-you-merge-yourself)). `koi create release` works when you want it.
 - **koi looks for no work of its own.** It writes `code.small_changes: true`, `auto_ideas.enabled: false` and `architecture_review.enabled: false` into the project's yaml. kAI is told not to propose to modernise the code.
 - **Agents follow the project's own ways.** Every run of builder, uiux, reviewer and the conflict resolver gets a section "Existing project: small changes only" in its prompt: the smallest change that solves the ticket, the same line endings, encoding, language level and libraries, a changelog line and docs only where the project has them (none is created), and a test where there is a place for one, else the output before and after as proof. What an agent notices beside the ticket goes into its handoff, and runs are not asked for follow-up ideas ([how](roles.md#existing-projects)).
 - **Old files keep their format.** A run that rewrites the line endings or the encoding of a whole file goes back before review, and long old files get no size note ([old code](workflow.md#how-koi-works-on-its-own)).
 
-`--changes small` or `--changes normal` (`koi init`, `koi create project --repo PATH`) overrules the guess for all these values. Later, change them one by one: `koi set config code.small_changes --default`, and the same for the other two. `koi get project NAME` shows `small` or `normal` under CHANGES. koi looks only during setup: projects you already had keep their settings.
+`--changes small` or `--changes normal` (`koi init`, `koi create project --repo PATH`) overrules the guess for all these values, the branches and releases too. Later, change them one by one: `koi set config code.small_changes --default`, and the same for the other two; branches, merging and releases are the part `git:` of `koi edit config`. `koi get project NAME` shows `small` or `normal` under CHANGES. koi looks only during setup: projects you already had keep their settings.
 
 If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi describe todo DATA A1`.
 

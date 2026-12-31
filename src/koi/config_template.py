@@ -52,7 +52,7 @@ git:
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
-  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
+  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a link that opens one
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, finished_branches, gitcore, gitmerge, gitops, gitremote, ticket_ids
+from koi import coauthor, conflicts, finished_branches, gitcore, gitmerge, gitops, gitremote, pr_text, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
-from koi.engine_parts.common import _pr_body
 
 
 class ShippingMixin:
@@ -99,7 +98,8 @@ class ShippingMixin:
     def _publish_one(self, t: Ticket, partners: list[str]) -> None:
         branch = t.meta.get("branch")
         g = self.cfg.git
-        link = f"branch {branch}"
+        base = gitmerge.branch_base(g, self._hotfix_lane(t))
+        link = pr_text.merge_yourself(branch, base) if branch else "it has no branch"
         if g.push and branch and gitremote.has_remote(self.cfg.repo, g.remote):
             try:
                 gitremote.push(self.cfg.repo, g.remote, branch)
@@ -108,16 +108,33 @@ class ShippingMixin:
                 token = self.cfg.secret("GITHUB_TOKEN")
                 if t.meta.get("pr"):
                     link = str(t.meta["pr"])  # already open: the push updated it
-                elif slug and token and g.open_pr:
-                    link = gitremote.open_pr(slug, token, g.work_branch, branch, f"{t.id}: {t.title}",
-                                          _pr_body(t, self.board))
-                    self.board.update(t.id, pr=link, log=f"opened {link}")
                 elif slug:
-                    link = gitremote.compare_url(slug, g.work_branch, branch)
+                    link = gitremote.compare_url(slug, base, branch)
+                    if token and g.open_pr:
+                        link = self._open_pr(t, slug, token, base) or link
             except gitcore.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
+
+    def _open_pr(self, t: Ticket, slug: str, token: str, base: str) -> str | None:
+        """The address of the new pull request; None when GitHub refused it (the branch is pushed all the same)."""
+        try:
+            link = gitremote.open_pr(slug, token, base, t.meta["branch"], pr_text.title(t),
+                                     pr_text.for_ticket(self.cfg, self.store, t, self._base_ref(t)))
+        except gitcore.GitError as e:
+            self.notify(f"{t.id}: could not open the pull request: {e}", t.id, kind="error")
+            return None
+        self.board.update(t.id, pr=link, log=f"opened {link}")
+        return link
+
+    def _branch_gone(self, t: Ticket) -> None:
+        """The pushed branch is no longer on the remote and the merge is not recognised: only a person knows whether the
+        pull request was merged in another form or closed. Asks once; koi never pushes the branch again by itself."""
+        why = pr_text.branch_gone(t, gitmerge.branch_base(self.cfg.git, self._hotfix_lane(t)))
+        finished_branches.forget_pushed(self.store, t.meta["branch"])
+        self.board.update(t.id, pr=None)  # a retry pushes the branch and opens a new one
+        self._needs_human(self.board.get(t.id), why)
 
     def _hotfix_lane(self, t: Ticket) -> bool:
         """True when `t` takes the hotfix lane: `hotfix: true` and a separate work branch (with one branch there is

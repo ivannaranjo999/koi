@@ -63,6 +63,10 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     from koi import detect
 
     found = detect.detect(repo)
+    changes = project_kind.choose(repo, args.changes)
+    existing = changes == project_kind.SMALL
+    if existing:
+        found.base_branch, found.work_branch = detect.own_branches(repo)
     print("Detected:")
     print("\n".join("  " + ln for ln in detect.summary_lines(found)))
     if not found.docker:
@@ -73,7 +77,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
         print(f"koi: {e}", file=sys.stderr)
         return None
     if branch is None:
-        branch = found.base_branch
+        branch = existing and found.work_branch or found.base_branch
     if verify is None and not interactive:
         verify = found.verify_command
     if interactive:
@@ -92,18 +96,20 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
             guess = found.verify_command or ""
             verify = wizard.ask("Test command to verify merges (empty = none)", guess) or None
         if args.branch is None:
-            branch = wizard.ask("Release branch (work happens on a separate dev branch)", branch)
+            branch = wizard.ask("Branch your project works on (tickets start from it and go back to it)" if existing
+                                else "Release branch (work happens on a separate dev branch)", branch)
         if runner is None:
             while True:
                 runner = wizard.ask("Runner: docker (isolated) or local", found.runner)
                 if runner in ("docker", "local"):
                     break
                 print("  please answer docker or local")
-    changes = project_kind.choose(repo, args.changes)
+    own = {"work_branch": found.work_branch} if found.work_branch else {}
+    if existing:
+        own["work_branch"], branch = project_kind.branches(branch, found.base_branch, found.work_branch)
     try:
         pdir = projects.init_project(repo, name, args.billing, runner or found.runner, auto_merge, verify, branch,
-                                     tool=tool, local=local, changes=changes,
-                                     **({"work_branch": found.work_branch} if found.work_branch else {}))
+                                     tool=tool, local=local, changes=changes, **own)
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
         if args.cmd == "init" and isinstance(e, projects.ProjectExists):
@@ -115,6 +121,9 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     cfg = config_mod.load(pdir.name, with_secrets=False)
     if changes or project_kind.small(cfg):  # small may also come from the machine-wide level
         print(f"\n{project_kind.sentence(cfg)}\n  {project_kind.change_hint(cfg)}")
+        if project_kind.small(cfg):
+            print(f"{project_kind.ways(cfg, found.git_host == 'github')}\n"
+                  f"  To change it: `koi -p {cfg.name} edit config`, the part `git:`")
     if project_kind.uncommitted(repo):
         print(f"\n{project_kind.NOT_COMMITTED}")
     if not kai:

@@ -98,7 +98,7 @@ Coding agents (builder, uiux) run what they changed the way a user would and lea
 | --- | --- |
 | Test command | CI first (`.github/workflows/*.yml` `run:` lines, `.gitlab-ci.yml` `script:`), then `Makefile` `test:`, `package.json` `scripts.test`, `pyproject.toml`/`pytest.ini`/`tox.ini`/`tests/`, `Cargo.toml`, `go.mod`; the source is shown |
 | Git host | `origin` URL: github, gitlab, gitea, other, or none |
-| Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch |
+| Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch. [An existing project](getting-started.md#an-existing-project) uses its own branch: the default branch of `origin` first, and `dev`/`develop` only while in use |
 | Rules files | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`; agents are told to follow AGENTS.md/CONTRIBUTING.md/CLAUDE.md (names only) |
 | AI CLIs | `claude`, `codex`, `copilot`, `gemini` on PATH (claude is the default, else the first one found; logins are not checked) |
 | Docker | `docker info` answers within 5 s; otherwise the `local` runner is suggested (it runs agents on your machine without isolation; Docker isolates them). You can still choose `docker` |
