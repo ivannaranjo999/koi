@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import coauthor, config as config_mod, config_template, executors, paths, project_kind, yamledit
+from koi import coauthor, config as config_mod, config_template, executors, paths, project_kind, textfile, yamledit
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -36,14 +36,15 @@ UNION_LINE = "CHANGELOG.md merge=union"
 def write_union_attribute(repo: Path) -> bool:
     """Make sure .gitattributes merges CHANGELOG.md with the union driver. True if the file changed."""
     path = repo / ".gitattributes"
-    text = path.read_text() if path.exists() else ""
+    text = textfile.read(path) if path.exists() else ""
     for line in text.splitlines():
         parts = line.split()
         if parts and parts[0] == "CHANGELOG.md" and "merge=union" in parts[1:]:
             return False
     if text and not text.endswith("\n"):
         text += "\n"
-    path.write_text(text + UNION_LINE + "\n")
+    path.touch()
+    textfile.write_like(path, text + UNION_LINE + "\n")
     return True
 
 

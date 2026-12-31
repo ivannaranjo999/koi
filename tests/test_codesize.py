@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from koi import codesize
@@ -168,3 +170,37 @@ def test_vendored_and_generated_files_have_no_limit(tmp_path):
     code = SimpleNamespace(max_file_lines=10, max_test_file_lines=10, size_exclude=[])
     assert [p for p, _, _ in codesize.over_limit(r, code)] == ["own.py"]
     assert codesize.vendored(r, ["lib/big.py", "gen.py", "own.py"]) == {"lib/big.py", "gen.py"}
+
+
+def test_only_new_files_count_in_a_project_with_small_changes(repo):
+    c = CodeConfig()
+    _commit(repo, "old.py", lines(5000))
+    _commit(repo, "moved.py", "".join(f"y{i} = {i}\n" for i in range(900)))
+    git("checkout", "-q", "-b", "t", cwd=repo)
+    _commit(repo, "old.py", lines(5100))
+    git("mv", "moved.py", "there.py", cwd=repo)
+    _commit(repo, "new.py", "".join(f"z{i} = {i}\n" for i in range(450)))
+    assert [f.path for f in codesize.growth(repo, "main", "refs/heads/t", c, True)] == ["new.py"]
+    assert {f.path for f in codesize.growth(repo, "main", "refs/heads/t", c)} == {"new.py", "old.py", "there.py"}
+
+
+@pytest.mark.parametrize("small", [True, False])
+def test_engine_growing_an_old_file(cfg, small):
+    _commit(cfg.repo, "big.py", "".join(f"y{i} = {i}\n" for i in range(5000)))
+    cfg.code.small_changes = small
+    cfg.proof.mode = "off"
+
+    def agent(role, spec):
+        if role != "builder":
+            return happy_agent(role, spec)
+        repo = spec.workdir / "repo"
+        _commit(repo, "feature.py", "x = 1\n")
+        _commit(repo, "big.py", (repo / "big.py").read_text() + "more = 1\n")
+        write_result(spec, {"status": "success", "summary": "built"})
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Job")
+    e.board.update(t.id, status="planned", role="programmer")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert any(d["kind"] == "size" for d in e.store.decisions(t.id)) is not small

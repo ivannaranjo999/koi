@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, release_recover
+from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, release_recover, textfile
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -43,7 +43,7 @@ class HotfixMixin:
         last = gitops.last_tag(repo, rel_ref)
         changelog = ws / "CHANGELOG.md"
         has_changelog = changelog.is_file()  # optional: never created here
-        text = changelog.read_text() if has_changelog else ""
+        text = textfile.read(changelog) if has_changelog else ""
         if has_changelog and "## Unreleased" not in text:
             text = text.rstrip("\n") + "\n\n## Unreleased\n"
         if not release_mod.unreleased_lines(text):  # the ticket's own changelog line, else one from its title
@@ -54,7 +54,7 @@ class HotfixMixin:
             self.notify(f"{t.id}: hotfix release tag {tag} already exists; will retry", t.id, kind="error")
             return False
         if has_changelog:
-            changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
+            textfile.write_like(changelog, release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
         release_mod.bump_files(ws, version)
         gitops.git("add", "-A", cwd=ws)
         if gitops.git("status", "--porcelain", cwd=ws):  # else tag the merge commit itself
@@ -85,7 +85,7 @@ class HotfixMixin:
                 f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
             self._bounce(self.board.get(t.id), f"`{self.cfg.commands.verify}` failed on the merged hotfix")
             return False
-        notes = (release_mod.section_text(changelog.read_text(), version) if changelog.is_file()
+        notes = (release_mod.section_text(textfile.read(changelog), version) if changelog.is_file()
                  else f"- {t.title} ({t.id})")
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)

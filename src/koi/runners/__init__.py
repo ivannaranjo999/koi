@@ -17,6 +17,10 @@ from koi.config import Config
 #   out/    agent output: handoff.md, result.json, tickets/, project-summary.md; plus stream.jsonl, stderr.log, exit_code
 #   home/   HOME for the agent (the agent tool's state)
 
+# How both runners read the output of a command (keyword arguments of `subprocess`): the tests of an old project may
+# print bytes that are not UTF-8; they become U+FFFD instead of an error.
+OUTPUT_TEXT = {"encoding": "utf-8", "errors": "replace"}
+
 
 @dataclass
 class RunSpec:

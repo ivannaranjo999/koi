@@ -46,9 +46,11 @@ def test_exception_while_finishing_removes_copies(cfg, monkeypatch, where):
 
 
 def test_unreadable_handoff_is_a_finish_error(cfg):
+    """A folder in its place cannot be read. Bytes that are not UTF-8 can: see tests/test_old_encodings.py."""
     def agent(role, spec):
         write_result(spec, {"status": "success", "summary": "x"})
-        (spec.workdir / "out" / "handoff.md").write_bytes(b"\xff\xfe\xff")
+        (spec.workdir / "out" / "handoff.md").unlink()
+        (spec.workdir / "out" / "handoff.md").mkdir()
         (spec.workdir / "repo" / "left.py").write_text("x = 1\n")  # never committed by the agent
     e, tid, run = _started(cfg, agent)
     e.check_runs()
