@@ -108,6 +108,7 @@ Speed causes (`speed.py`); a held limit uses its code's word above.
 | `unknown_usage` | usage unknown | `held` | waiting |
 | `api_cap` | spend cap | `usage_pause` | usage |
 | `paused` | paused | | |
+
 The table beside them: [when koi starts again](glance-more.md#the-usage-table).
 
 ## Terminal

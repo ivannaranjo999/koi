@@ -169,7 +169,7 @@ Badges with `!` at the top say that the agent may be stuck. koi finds this witho
 | `No file changed for 21 min` | a role that writes code edited nothing for 20 minutes, unless it commits or writes its handoff |
 
 Set either limit to 0 to turn its warning off. Edits made by a script the agent runs may not be recognized. The owner gets one
-message per run and kind of warning, and `koi status` shows a [short word](glance-more.md#the-usage-table) after the running
+message per run and kind of warning, and `koi status` shows a [short word](glance.md#words) after the running
 ticket. A badge goes away when its reason ends. Stop the agent with `koi pause T-3`; `limits.run_timeout_min` still ends a run that hangs.
 
 Above the sentences stands what the run did so far, also without AI:
