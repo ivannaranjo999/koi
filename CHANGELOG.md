@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Outside contributions: contributors agree to a contributor agreement once, by adding a file in their first pull request, and a `cla` check on GitHub shows who has not yet ([CONTRIBUTING](CONTRIBUTING.md)) (T-657).
 - koi is now licensed under AGPL-3.0-only (before: Apache-2.0; versions up to 0.14.28 stay Apache-2.0). Your projects get no licence from it, and the dashboard, the pairing page and `koi -h` name the source (T-656).
 
 ## v0.14.28 (2026-12-31)
