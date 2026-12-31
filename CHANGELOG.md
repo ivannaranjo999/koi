@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Connecting an existing project no longer creates a `koi/dev` branch or starts releases: tickets start from the project's own branch (the default branch of `origin`, without a remote the checked-out one, or a `dev`/`develop` in use) and end as a pull request or a ready branch, and you release. Pull request texts are written for people who do not know koi and follow the repository's template. A pull request that was squashed or rebased under another title now ends its ticket too, and koi no longer pushes a branch again that was deleted on the remote; when it cannot find the work it asks. A ticket whose local branch was deleted goes on from the copy of the remote, also with auto-merge. A ticket that only roles of your own worked on has no branch to merge and is now done after its last stage. Projects you already have keep their branches and releases ([docs](docs/getting-started.md#an-existing-project)) (T-639).
+
+## v0.14.29 (2026-12-31)
 - koi is now licensed under AGPL-3.0-only (before: Apache-2.0; versions up to 0.14.28 stay Apache-2.0). Your projects get no licence from it, and the dashboard, the pairing page and `koi -h` name the source (T-656).
 
 ## v0.14.28 (2026-12-31)
