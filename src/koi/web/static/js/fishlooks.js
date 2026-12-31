@@ -26,15 +26,16 @@ const FISH_GOLD = {name:"golden", gold:true, base:"#dc9d13", inks:["#b26d05"], s
 const FISH_GOLD_ONE_IN = 40;
 
 // The look a key asks for. Keys end in the run number (project/run): runs that follow each other differ.
-function fishOwnLook(key){
+// young: work without AI, which is never golden (that one belongs to agents).
+function fishOwnLook(key, young){
   const hash = fishHash(key);
-  if (fishSeed(hash, 30) < 1 / FISH_GOLD_ONE_IN) return FISH_GOLD;
+  if (!young && fishSeed(hash, 30) < 1 / FISH_GOLD_ONE_IN) return FISH_GOLD;
   const run = /^(.*)\/(\d+)$/.exec(key);
   return FISH_LOOKS[(run ? fishHash(run[1]) + Number(run[2]) : hash) % FISH_LOOKS.length];
 }
 // taken: the looks of the fish already in the water. A twin takes the next free look while there is one.
-function fishLookFor(key, taken){
-  const own = fishOwnLook(key);
+function fishLookFor(key, taken, young){
+  const own = fishOwnLook(key, young);
   if (own.gold || !taken.has(own)) return own;
   const at = FISH_LOOKS.indexOf(own);
   for (let n = 1; n < FISH_LOOKS.length; n++){

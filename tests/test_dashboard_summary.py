@@ -40,6 +40,30 @@ def test_sentence_covers_zero_one_many_paused_stopped_and_no_connection():
 
 
 @node
+def test_sentence_counts_work_without_ai():
+    js = (assets.JS_DIR / "sentence.js").read_text()
+    base = {"agents": 0, "needs": 0, "running": True, "start": glance.START, "paused": False, "offline": False}
+    one, two = ["running merge tests"], ["running merge tests", "running release tests"]
+    cases = [{"work": one}, {"work": two}, {"work": one + one}, {"work": two + ["running lint"]}, {"agents": 1, "work": one},
+             {"paused": True, "work": one}, {"paused": True, "agents": 2, "work": one},
+             {"running": False, "work": one}, {"work": one, "needs": 2}, {"work": []}]
+    out = run_js(js + f"console.log(JSON.stringify({json.dumps(cases)}.map(c=>pondSentence({{...{json.dumps(base)}, ...c}})"
+                 '.map(p=>typeof p === "string" ? p : "[" + p.link + "]").join(""))))')
+    assert out == [
+        "koi is running merge tests. Nothing needs you.",
+        "koi is running merge tests and running release tests. Nothing needs you.",
+        "koi is running merge tests. Nothing needs you.",
+        "koi is doing 3 jobs without AI. Nothing needs you.",
+        "One agent is at work. koi is also running merge tests. Nothing needs you.",
+        "koi is paused, but still running merge tests.",
+        "Two agents are still at work. koi is paused and also running merge tests.",
+        "koi is stopped. Start it with koi up -d.",
+        "koi is running merge tests. Two things [need you].",
+        "The pond is quiet. Nothing needs you.",
+    ]
+
+
+@node
 def test_usage_bar_has_no_pace_line_when_the_even_pace_is_unknown():
     glance = (assets.JS_DIR / "glance.js").read_text()
     out = run_js("const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || '', kids:kids.filter(Boolean)});\n" + glance +

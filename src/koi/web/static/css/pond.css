@@ -28,6 +28,9 @@ body[data-place=pond] .foot{display:none}
 .pondstage .fishtag{position:absolute;z-index:1;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
   width:max-content;max-width:min(240px,calc(100vw - 60px));min-height:var(--tap);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow);
   font-size:var(--fs-md);line-height:1.3;text-align:left;white-space:nowrap}
+/* the young koi of work without AI: the same label, a bit smaller */
+.pondstage .fishtag.young{font-size:var(--fs-sm);padding-inline:10px}
+.fishtag.young .meta{font-size:var(--fs-xs)}
 .pondstage .fishtag:hover{border-color:var(--muted)}
 .pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:2}
 .pondstage .fishtag.warned{border:2px solid var(--warn)}
@@ -45,3 +48,4 @@ body[data-place=pond] .foot{display:none}
   .pondfront .idealine textarea{flex-basis:200px}
 }
 .pondtext a{padding-block:4px}  /* an inline link: a 44px target without moving the lines */
+@media (max-width:640px){.pondstage .fishtag.young{max-width:180px} .fishtag.young .meta{white-space:normal}}  /* two fit side by side; the time is never cut off */
