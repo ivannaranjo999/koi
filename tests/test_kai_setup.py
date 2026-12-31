@@ -320,9 +320,9 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
         for word, value in VALUES.items():
             command = command.replace(word, value)
         argv = shlex.split(command)[1:]
-        if argv[0] in ("up", "chat", "init") or argv[2:] == ["edit", "config"]:  # the human's, on the host
+        if argv[0] in ("up", "chat", "init") or argv[2:] in (["edit", "config"], ["run", "image", "--for-project"]):  # the human's, on the host
             continue
-        want = 1 if "DATA" in argv else 0  # this repository has no data item
+        want = 1 if "DATA" in argv or "IMAGE" in argv else 0  # this repository has no such item
         assert cli.main(argv) == want, command
         if argv[-1] == "--dry-run":
             assert config_mod.load("demo").workflow == default_workflow()

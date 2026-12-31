@@ -69,7 +69,7 @@ The kinds:
 - approval gates (`G1`), see [approval gates](workflow.md#approval-gates);
 - held tickets: every ticket in Needs you (`needs_human`), with the reason and the command that lets it go on;
 - tickets that depend on a [dropped](#dropping-a-ticket) one, with the command that lets them go on without it;
-- actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `DATA` (data for agents), `TESTS` ([tests on GitHub](merging.md#tests-on-github) that keep failing) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes).
+- actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `IMAGE` ([language versions](getting-started.md#an-agent-image-with-the-projects-versions) the agent image lacks), `DATA` (data for agents), `TESTS` ([tests on GitHub](merging.md#tests-on-github) that keep failing) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes).
 
 The command for a held ticket depends on the reason. It is `koi answer T-3 "your answer"` when an agent asked something and `koi retry T-3` after a failure (`koi answer T-3 "…"` retries with a note). When a retry alone would stop at the same point, the command also removes the cause, for example `koi set config billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
 

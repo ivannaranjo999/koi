@@ -163,7 +163,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.dir.mkdir()
     c.git.push = False
     c.sweep.enabled = False  # sweeps are on by default; tests opt in
-    c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
+    c.jobs.disabled = ["tool_update", "image_refresh", "image_need", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
     c.workflow = preset("default")  # tests about a planner of your own set `planner_roles()` themselves
     return c
 

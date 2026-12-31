@@ -13,7 +13,7 @@ for b in python python2 python3 /usr/bin/python[23].[0-9]* /usr/local/bin/python
 for b in java /usr/lib/jvm/*/bin/java /usr/lib/jvm/*/jre/bin/java /opt/java/*/bin/java; do say java "$b" -version; done
 for b in php /usr/bin/php[0-9]* /usr/local/bin/php[0-9]*; do say php "$b" -v; done
 say ruby ruby --version
-say node node --version
+for b in node /usr/local/bin/node[0-9]*; do say node "$b" --version; done
 say go go version
 say uv uv --version
 true'''

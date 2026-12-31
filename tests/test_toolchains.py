@@ -166,7 +166,7 @@ def test_report_sentences(tmp_path, monkeypatch):
     both = {"pom.xml": POM, ".travis.yml": "python: ['2.7']\n"}
     found = report(tmp_path, monkeypatch, both, docker("node\tv22.1.0\n"))
     assert found.sentence == "needs Java 6 (pom.xml) and Python 2.7 (.travis.yml); the agent image has neither"
-    assert "runner.image" in found.hint and not found.ok
+    assert "koi run image --for-project" in found.hint and not found.ok
 
 
 def test_nothing_to_say_when_the_image_has_it(tmp_path, monkeypatch):

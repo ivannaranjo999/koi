@@ -26,14 +26,14 @@ def refresh(cfg, deadline: dt.datetime | None = None, run=subprocess.run, fetch=
     not be tried now."""
     if cfg.runner.kind != "docker":
         return "not using the docker runner; nothing to do"
-    image, deadline = cfg.runner.image, deadline or jobs.utcnow() + dt.timedelta(minutes=45)
+    image, deadline = tool_update.shared_image(cfg, run), deadline or jobs.utcnow() + dt.timedelta(minutes=45)
     with tool_update.build_slot(run):
         have = tool_update.installed(image, run)
         if have is None:
             return f"{image} was not built by koi; koi never changes it"
         base = _base(cfg, image, have, deadline, run)
         ahead = _build_ahead(cfg, image, have, deadline, run, fetch or tool_versions.fetch)
-    return "; ".join(t for t in (base, ahead) if t)
+        return tool_update.with_project_image(cfg, "; ".join(t for t in (base, ahead) if t), deadline, run)
 
 
 # ------------------------------------------------------------------ the base image
@@ -100,8 +100,9 @@ def _same_tools(cfg, image: str, versions: dict[str, str], run) -> str:
 # ------------------------------------------------------------------ the next tool update
 def update_is_near(cfg) -> bool:
     """The weekly `tool_update` may change this image and is due now or within a day."""
-    return (cfg.runner.tool_versions != "pinned" and not image_tools.pinned(cfg.runner.image)
-            and tool_update.JOB not in (cfg.jobs.disabled or []) and not tool_update.recent(tool_update.last(cfg.runner.image)))
+    image = tool_update.shared_image(cfg)
+    return (cfg.runner.tool_versions != "pinned" and not image_tools.pinned(image)
+            and tool_update.JOB not in (cfg.jobs.disabled or []) and not tool_update.recent(tool_update.last(image)))
 
 
 def _build_ahead(cfg, image: str, have: dict, deadline: dt.datetime, run, fetch) -> str:
