@@ -74,7 +74,7 @@ INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", 
 
 def read_result(out: Path) -> dict[str, Any]:
     try:
-        data = json.loads((out / "result.json").read_text())
+        data = json.loads((out / "result.json").read_text(errors="replace"))
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}

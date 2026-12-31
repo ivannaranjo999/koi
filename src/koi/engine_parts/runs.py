@@ -136,8 +136,8 @@ class RunsMixin:
             self._once("saved", lambda: self._save_work(run, branch))
 
         handoff = out / "handoff.md"
-        if handoff.exists() and handoff.read_text().strip():
-            self.board.add_handoff(tid, role, handoff.read_text())
+        if handoff.exists() and handoff.read_text(errors="replace").strip():
+            self.board.add_handoff(tid, role, handoff.read_text(errors="replace"))
 
         if stats.api_error in ("no_credential", "authentication_failed", "invalid_credential") or (
                 stats.is_error and "not logged in" in stats.text.lower()):
