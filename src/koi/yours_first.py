@@ -1,7 +1,8 @@
 """While a Claude usage window is ahead of its even pace, the person's tickets go before the ones koi filed itself.
 
-`giving_way` is the pure rule for which tickets may wait. `look` applies it in `Engine.candidates`; `waits_last` ranks them last there and in the
-supervisor's round; `note_ready` and `holds` decide in the supervisor's round, because projects on one subscription share its usage:
+`giving_way` is the pure rule for which tickets may wait. `look` applies it in `Engine.candidates`, and `waits_last`
+ranks them last there and in the supervisor's round. `note_ready` and `holds` decide in that round, because projects on
+one subscription share its usage:
 - a ticket of a person can start: koi's own ones wait, whatever tool they use (a run takes the slot in any case);
 - none can: they wait only while the week is slowed and only when they would use Claude, so the week catches up.
 Nothing is remembered between ticks. A window starts again at 0% used, which is on pace, so the wait ends with the
