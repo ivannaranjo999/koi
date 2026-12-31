@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from koi.config import Config
-from koi.runners import RunState
+from koi.runners import OUTPUT_TAIL, RunState
 from koi.workflow import preset
 
 
@@ -233,13 +233,12 @@ class FakeRunner:
         if self.command_gate is not None:
             self.command_gate.set()
 
-    def run_command(self, repo, command, timeout_s, name=None, cpus=None):
+    def run_command(self, repo, command, timeout_s, name=None, cpus=None, keep=OUTPUT_TAIL):
         self.verified.append(command)
         if self.command_gate is not None:
             self.command_gate.wait(10)
-        if callable(self.verify_result):
-            return self.verify_result(command)
-        return self.verify_result
+        code, output = self.verify_result(command) if callable(self.verify_result) else self.verify_result
+        return code, output[-keep:]  # cut like the real runners
 
 
 def settle(engine, timeout=10.0):

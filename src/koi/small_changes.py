@@ -78,8 +78,9 @@ def _names(names: tuple[str, ...]) -> str:
     return ", ".join(f"`{n}`" for n in names[:_SHOWN]) + more
 
 
-def prompt_block(found: Facts | None, role: str) -> str:
-    """The section for the user prompt of `role`. `found` is None when koi could not read the project's files."""
+def prompt_block(found: Facts | None, role: str, old: str = "") -> str:
+    """The section for the user prompt of `role`. `found` is None when koi could not read the project's files; `old`: the
+    line about tests that already fail (`old_failures.prompt_line`)."""
     lines = [TITLE, "",
              "This project already has a history and its own ways. Follow them.",
              "- Make the smallest change that solves the ticket. No reformatting, renaming, upgrades or refactoring on "
@@ -101,6 +102,7 @@ def prompt_block(found: Facts | None, role: str) -> str:
         "- Tests: " + (tests or "a small one where the project has a place for it; otherwise save the output before "
                        "and after the change in `out/proof/`."),
         "- Docs: " + (docs or "only where the project already documents this behaviour."),
+        *([old] if old else []),
         "- What you notice beside the ticket goes into `handoff.md`, not into the diff."]
     if role == "reviewer":
         lines.append("- As the reviewer: ask for nothing this section rules out. A change larger than the ticket needs "
@@ -108,7 +110,8 @@ def prompt_block(found: Facts | None, role: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def for_run(cfg: Any, repo: Path, role: str, rev: str | None, record: Callable[[str, str], None]) -> str:
+def for_run(cfg: Any, repo: Path, role: str, rev: str | None, record: Callable[[str, str], None],
+            old: str = "") -> str:
     """The section of one run, "" for a normal project. Never stops a run."""
     if not project_kind.small(cfg):
         return ""
@@ -117,4 +120,4 @@ def for_run(cfg: Any, repo: Path, role: str, rev: str | None, record: Callable[[
     except (OSError, gitcore.GitError) as e:
         record("stage_context_error", f"could not read the project's files: {e}")
         found = None
-    return prompt_block(found, role)
+    return prompt_block(found, role, old)

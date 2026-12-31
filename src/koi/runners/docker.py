@@ -13,7 +13,7 @@ from pathlib import Path
 from koi import ci_parity, mounts as data_mounts, package_cache, runner_health
 from koi.config import RunnerConfig
 from koi.local_ai import HOST_ALIAS
-from koi.runners import OUTPUT_TEXT, RunSpec, RunState, containers, read_exit_code, write_script
+from koi.runners import OUTPUT_TAIL, OUTPUT_TEXT, RunSpec, RunState, containers, read_exit_code, write_script
 
 ROOT = "/work"
 KOI_SRC = "/opt/koi-src"
@@ -164,7 +164,7 @@ class DockerRunner:
             time.sleep(0.1)
 
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
-                    cpus: str | None = None) -> tuple[int, str]:
+                    cpus: str | None = None, keep: int = OUTPUT_TAIL) -> tuple[int, str]:
         """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials.
         `name` is the job (so `stop_command(name)` can kill it); what an earlier koi process left of it is removed."""
         job = name or f"cmd-{os.getpid()}-{secrets.token_hex(4)}"
@@ -175,13 +175,14 @@ class DockerRunner:
         if name:
             containers.remove_leftover_commands(self.owner, job)
         container = containers.container_name("koi-verify-", self.owner, job)
-        code, output, conflict = self._run_container(container, job, args, timeout_s)
+        code, output, conflict = self._run_container(container, job, args, timeout_s, keep)
         if conflict:  # Docker works, only the name is taken: clear our leftover and try once more under a free name
             containers.remove_leftover_commands(self.owner, job)
-            code, output, _ = self._run_container(containers.fresh(container), job, args, timeout_s)
+            code, output, _ = self._run_container(containers.fresh(container), job, args, timeout_s, keep)
         return code, output
 
-    def _run_container(self, container: str, job: str, args: list[str], timeout_s: int) -> tuple[int, str, bool]:
+    def _run_container(self, container: str, job: str, args: list[str], timeout_s: int,
+                       keep: int = OUTPUT_TAIL) -> tuple[int, str, bool]:
         """(exit code, output, name conflict) of one `docker run --rm`."""
         container = containers.claim(container, self.owner, job)
         try:
@@ -190,7 +191,7 @@ class DockerRunner:
             proc = subprocess.run(["docker", "run", "--rm", "--name", container, *args],
                                   capture_output=True, timeout=timeout_s, **OUTPUT_TEXT)
             conflict = proc.returncode == 125 and runner_health.is_name_conflict(proc.stderr)
-            return proc.returncode, (proc.stdout + proc.stderr)[-6000:], conflict
+            return proc.returncode, (proc.stdout + proc.stderr)[-keep:], conflict
         except subprocess.TimeoutExpired:
             containers.remove(container)
             return 124, f"timed out after {timeout_s}s", False

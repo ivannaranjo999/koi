@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Connecting an existing project no longer creates a `koi/dev` branch or starts releases: tickets start from the project's own branch (the default branch of `origin`, without a remote the checked-out one, or a `dev`/`develop` in use) and end as a pull request or a ready branch, and you release. Pull request texts are written for people who do not know koi and follow the repository's template. A pull request that was squashed or rebased under another title now ends its ticket too, and koi no longer pushes a branch again that was deleted on the remote; when it cannot find the work it asks. Projects you already have keep their branches and releases ([docs](docs/getting-started.md#an-existing-project)) (T-639).
+- In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
+- In an existing project (`code.small_changes`) hotfixes and releases are stopped only by new test failures too, a test sweep files a ticket only for failures it did not know (the first one only records), agents are told which tests failed before, and `koi doctor` tells failing tests from a test command that does not start ([docs](docs/merging.md#old-failures-in-releases-hotfixes-sweeps-and-prompts)) (T-638).
 
 ## v0.14.27 (2026-12-31)
 - While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).

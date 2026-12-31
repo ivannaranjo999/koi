@@ -15,6 +15,7 @@ from pathlib import Path
 
 from koi import conflicts, fixed_values, gitcore, gitmerge, gitops, gitremote, gitworkspace, jobs, sweep, ticket_ids
 from koi.board import Ticket
+from koi.engine_parts.baseline import MERGE_KEYS
 
 
 class MergeMixin:
@@ -189,27 +190,31 @@ class MergeMixin:
         """Run `commands.verify` (or `rerun`) in ws on the background pool; `poll_background` goes on with the result."""
         name, timeout, runner = f"merge-{t.id}", self.cfg.git.verify_timeout_min * 60, self.runner
         members = members or [t]
-        cmd, cpus = self._verify_plan(ws, related=kind == "merge")
+        known = self._old_failures(ctx.get("base")) if kind == "merge" else None  # to compare, everything must run
+        cmd, cpus = self._verify_plan(ws, related=kind == "merge" and not (known and known.code))
+        kept = self._output_kept()
         ctx.setdefault("related_first", cmd != self._verify_plan(ws, related=False)[0])
         self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote, "rerun": rerun,
                               "members": [m.id for m in members], "verify_t0": time.monotonic(), **ctx}
         self._unpark_merge(t.id)
-        self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, rerun or cmd, timeout, name=name, cpus=cpus),
+        self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, rerun or cmd, timeout, name=name, cpus=cpus, **kept),
                                label=f"{kind} tests", ticket_id=t.id)
         for m in members:
             self.board.update(m.id, log="merging: running tests")
 
     def _rerun_failed(self, t: Ticket, members: list[Ticket], ctx: dict, output: str) -> bool:
         """Tests failed on the merged code: before anybody is blamed, run only the failed tests once more, alone.
-        A test that fails only now and then must not send the ticket back."""
-        if ctx["rerun"]:
+        A test that fails only now and then must not send the ticket back. Old failures do not run again."""
+        verdict = ctx.get("verdict")
+        if ctx["rerun"] or (verdict and verdict.only_old):
             return False
         plan = sweep.confirm_command(self.cfg.commands.verify or "", output, bool(ctx["related_first"]),
-                                     full=self._verify_plan(ctx["ws"], related=False)[0])
+                                     full=self._verify_plan(ctx["ws"], related=False)[0],
+                                     only=verdict.new if verdict else None)
         if plan is None:
             return False
         cmd, ids = plan
-        keep = {k: ctx[k] for k in ("info", "base", "timings", "related_first")}
+        keep = {k: ctx[k] for k in (*MERGE_KEYS, "verdict") if k in ctx}
         self._submit_verify("merge", t, ctx["ws"], ctx["remote"], members=members, rerun=cmd, rerun_ids=ids, **keep)
         self.store.event("merge", f"tests failed on the merge, running them once more: {', '.join(ids)}", t.id)
         return True
@@ -254,11 +259,14 @@ class MergeMixin:
                                      t.id)
                 elif ctx["kind"] == "rules":
                     self._after_rules(t, members, ctx["at"], ws, ctx["files"], fin.result)
-                elif ctx["kind"] == "hotfix":
-                    code, output = fin.result
-                    self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output)
                 else:
-                    code, output = fin.result
+                    if (settled := self._settle_failures(t, members, ctx, *fin.result)) is None:
+                        continue  # another run decides, or a person
+                    code, output = settled
+                    if ctx["kind"] == "hotfix":
+                        self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output,
+                                              ctx.get("verdict"))
+                        continue
                     if code == 1 and self._rerun_failed(t, members, ctx, output):
                         continue  # the merge waits for the failed tests alone
                     if code == 0 and ctx["rerun"]:

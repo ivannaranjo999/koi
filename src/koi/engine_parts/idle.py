@@ -183,7 +183,8 @@ class IdleMixin:
             from koi import detect
             cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
             return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns, full=detect.parallel_verify(command, cpus), cpus=cpus)
+                                   self.cfg.sweep.reruns, full=detect.parallel_verify(command, cpus), cpus=cpus,
+                                   **self._output_kept())
         finally:
             shutil.rmtree(ws, ignore_errors=True)
 
@@ -207,7 +208,8 @@ class IdleMixin:
                                       f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
             routines.report(self, "test_sweep", True, f"{branch}: {'ok' if res.ok else 'failing'} "
                             f"({len(res.failing)} failing, {len(res.flaky)} flaky)", res.duration_s)
-            self._sweep_tickets(branch, res)
+            if (failing := self._sweep_failures(branch, sha, command, res)) is not None:
+                self._sweep_tickets(branch, res, failing)
         except Exception as e:  # recording must never stop the loop
             self.store.event("sweep_error", f"sweep failed: {e}")
 
@@ -259,12 +261,14 @@ class IdleMixin:
                 pass
             return None
 
-    def _sweep_tickets(self, branch: str, res: Any) -> None:
+    def _sweep_tickets(self, branch: str, res: Any, failing: list[str]) -> None:
+        """`failing`: what of the sweep's failures deserves a ticket (`_sweep_failures`)."""
+        unfiled: list[str] = []
         open_ = [t for t in self.board.tickets() if t.status != "done"]
-        if res.failing:
+        if failing:
             # ticket only the failing tests no open ticket already carries (partial overlap files the rest)
             carried = set().union(*(autoideas.idea_ids(t.body) for t in open_)) if open_ else set()
-            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in res.failing]
+            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in failing]
             fresh = [(i, fp) for i, fp in fresh if fp not in carried]
             if fresh:
                 detail = ("Failing tests:\n" + "\n".join(f"- `{i}`" for i, _ in fresh)
@@ -276,6 +280,9 @@ class IdleMixin:
                     where=branch, kind="bug", severity="failing_test", detail=detail))
                 if t:
                     self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
+                elif self.cfg.auto_ideas.enabled:  # over a limit: the next sweep tries again
+                    unfiled = [i for i, _ in fresh]
+        self._keep_unfiled(branch, unfiled)
         if res.flaky:
             existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
                                                              "Stabilize flaky tests")), None)

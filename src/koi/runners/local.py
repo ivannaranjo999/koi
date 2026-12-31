@@ -21,7 +21,7 @@ from pathlib import Path
 from koi import ci_parity, mounts as data_mounts, package_cache
 from koi.config_secrets import SECRET_NAMES
 from koi.executors import credentials
-from koi.runners import OUTPUT_TEXT, RunSpec, RunState, read_exit_code, write_script
+from koi.runners import OUTPUT_TAIL, OUTPUT_TEXT, RunSpec, RunState, read_exit_code, write_script
 
 
 def _local_command(command: str) -> str:
@@ -151,7 +151,7 @@ class LocalRunner:
             time.sleep(0.02)
 
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
-                    cpus: str | None = None) -> tuple[int, str]:
+                    cpus: str | None = None, keep: int = OUTPUT_TAIL) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
                if k not in SECRET_NAMES}
         with self._cmd_lock:
@@ -164,7 +164,7 @@ class LocalRunner:
             self._cmd_procs[key] = proc
         try:
             out, _ = proc.communicate(timeout=timeout_s)
-            return proc.returncode, (out or "")[-6000:]
+            return proc.returncode, (out or "")[-keep:]
         except subprocess.TimeoutExpired:
             self._kill_group(proc)
             proc.communicate()
