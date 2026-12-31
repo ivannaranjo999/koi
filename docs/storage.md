@@ -11,6 +11,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   projects/<n>/board/            tickets, project-summary.md, handoffs/ (human-readable)
   projects/<n>/brain/            the project brain (see above)
   projects/<n>/house-rules.md    the project's house rules, one `- name: text` per line ([House rules](roles.md#house-rules))
+  projects/<n>/agent-image/      Dockerfile of the project's own agent image, yours to edit ([Getting started](getting-started.md#an-agent-image-with-the-projects-versions))
   kai/                           the kAI assistant's home, mode 700: brief, Claude Code settings, chats ([kAI](kai.md))
   state/koi.db                   machine-wide usage cache
   state/state.json, koi.pid      written by the running koi (read by the dashboard)
@@ -25,6 +26,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/*.lock                   locks of the machine-wide jobs `backup` and `home_cleanup` (empty files)
   state/logs/koi.log             log of `koi up -d`; older parts: koi.log.1.gz to koi.log.3.gz
   state/projects/<n>/koi.db      run history, costs, events
+  state/projects/<n>/image-need.json  language versions the agent image lacks, as last looked up
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
   state/projects/<n>/package-cache/ pip and npm downloads the project's runs share, under `runner.package_cache_gb` ([Package cache](executors.md#package-cache))
   state/projects/<n>/deploys/    output and exit codes of deploys, newest 20 per environment, mode 700 ([Deploys](deploy.md))
@@ -62,7 +64,7 @@ The result says what was removed, for example `12 run folders of T-3, T-7 delete
 
 The daily job `backup` (no AI, also runs beside agents) writes one archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), and keeps the newest 7 (`backup_keep`, `0` = make none):
 
-- **In it:** `config/koi.yaml`, `config/projects/*.yaml`, `config/skills/`, and of each project `board/`, `brain/`, `roles/` and `house-rules.md`.
+- **In it:** `config/koi.yaml`, `config/projects/*.yaml`, `config/skills/`, and of each project `board/`, `brain/`, `roles/`, `house-rules.md` and `agent-image/`.
 - **Not in it:** `.env` files and their editor copies, run folders, databases (run history and costs), and a brain that `brain.path` puts outside `~/.koi`.
 - **Secrets:** `koi set config backup_secrets true` also saves `config/secrets.env` and `config/projects/*.env`. These archives end in `-secrets.tar.gz`. They are not encrypted: only your user can read them, so take care where you copy them. Turning the setting off does not delete the ones already made. Agents and kAI never see them.
 

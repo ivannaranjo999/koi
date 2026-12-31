@@ -43,14 +43,15 @@ function renderNeeds(list, nq, error){
   showNeedsSection();
 }
 // A step only a person can take: Done, or Apply when koi can write the setting itself.
-const ACTION_KINDS = {tools:"Agent tools", tests:"Tests on the git host"};  // rows of koi itself, without a ticket
+const ACTION_KINDS = {tools:"Agent tools", tests:"Tests on the git host", image:"Language versions"};  // rows of koi itself, without a ticket
 function actionRow(a){
   const name = a.title || a.ticket, url = `/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}`;
   const post = async (button, verb, msg) => {
     button.disabled = true;
     if (!await act(`${url}/${verb}`, {project:a.project}, msg)) button.disabled = false;
   };
-  const done = el("button",{type:"button",class:"primary","aria-label":`${a.kind==="tests"?"Dismiss":"Done"}: ${timeStr(a.what)}`,onclick:e=>post(e.currentTarget, "resolve", a.kind==="tests"?"Dismissed":"Marked done")}, a.kind==="tests"?"Dismiss":"Done");
+  const dismiss = a.kind==="tests" || a.kind==="image", word = dismiss ? "Dismiss" : "Done";
+  const done = el("button",{type:"button",class:"primary","aria-label":`${word}: ${timeStr(a.what)}`,onclick:e=>post(e.currentTarget, "resolve", dismiss?"Dismissed":"Marked done")}, word);
   const st = a.setting;
   const apply = st && a.can_apply ? el("button",{type:"button",class:"primary","aria-label":`Apply ${st.key} = ${st.value}: ${a.what}`,
     title:`Writes ${st.key} (${st.scope}${st.name?" "+st.name:""}) and marks this done`,onclick:e=>post(e.currentTarget, "apply", "Applied")}, `Apply ${st.key} = ${st.value}`) : null;

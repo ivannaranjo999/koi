@@ -18,7 +18,7 @@ from koi import paths
 JOB = "backup"
 EVERY_HOURS = 24
 FRESH_HOURS = 20  # every project has the job, one archive holds them all: the first of the day makes it
-PROJECT_PARTS = ("board", "brain", "roles", "house-rules.md")
+PROJECT_PARTS = ("board", "brain", "roles", "house-rules.md", "agent-image")
 _STAMP = "%Y%m%dT%H%M%SZ"
 _NAME = re.compile(r"^koi-(\d{8}T\d{6}Z)(-secrets)?\.tar\.gz$")
 

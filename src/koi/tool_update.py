@@ -20,10 +20,18 @@ TICKET = "TOOLS"  # pseudo ticket id of a failed update in Needs you
 ACTION = "update"
 RETRY_HOURS = 24  # when something outside the image (network, Docker, a usage limit) stopped the update
 OTHER_PROJECT_DAYS = 6
+PROJECT_MINUTES = 20  # at least, for a project's own image after the shared one: it compiles old versions
 CHECK_MINUTES = 15  # of the job's time, kept for the check after the build
 
 
 # ------------------------------------------------------------------ last result per image
+def shared_image(cfg, run=subprocess.run) -> str:
+    """The image that has the agent tools: the shared one, also when the project has its own built on it."""
+    from koi import project_image
+
+    return project_image.base_of(cfg.runner.image, run)
+
+
 def _load() -> dict:
     try:
         data = json.loads(paths.tool_updates_json().read_text())
@@ -46,7 +54,7 @@ def _store(image: str, rec: dict) -> None:
 
 
 def _record(cfg, versions: dict[str, str], error: str | None = None) -> None:
-    _store(cfg.runner.image, {"project": cfg.name, "at": jobs.utcnow().isoformat(timespec="seconds"),
+    _store(shared_image(cfg), {"project": cfg.name, "at": jobs.utcnow().isoformat(timespec="seconds"),
                               "versions": versions, "error": error})
 
 
@@ -58,13 +66,22 @@ def job(engine, deadline: dt.datetime) -> str:
 def update(cfg, deadline: dt.datetime | None = None, run=subprocess.run, fetch=None) -> str:
     """Bring the project's agent image up to date; returns one line. RuntimeError: the update failed and the old
     image stays. `jobs.Later`: it could not be tried now."""
-    image, fetch = cfg.runner.image, fetch or tool_versions.fetch
+    image, fetch = shared_image(cfg, run), fetch or tool_versions.fetch
     if cfg.runner.kind != "docker":
         return "not using the docker runner; nothing to do"
     if cfg.runner.tool_versions == "pinned" or image_tools.pinned(image):
         return "runner.tool_versions is pinned; nothing to do"
     with build_slot(run):
-        return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
+        deadline = deadline or jobs.utcnow() + dt.timedelta(minutes=45)
+        return with_project_image(cfg, _update(cfg, image, deadline, run, fetch), deadline, run)
+
+
+def with_project_image(cfg, done: str, deadline: dt.datetime, run) -> str:
+    """After work on the shared image: the project's own image is built on it again when it changed. Inside `build_slot`."""
+    from koi import project_image
+
+    left = max(PROJECT_MINUTES * 60.0, (deadline - jobs.utcnow()).total_seconds())
+    return "; ".join(t for t in (done, project_image.rebuild(cfg.runner.image, run, left)) if t)
 
 
 @contextmanager
@@ -154,7 +171,7 @@ def build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], 
     if state["browser_unknown"]:  # a rebuild would drop koi-shot for good
         raise jobs.Later("could not find out whether the image has the browser", RETRY_HOURS)
     tmp = build_tag(image)
-    try:
+    with agent_images.replacing(image, tmp, run) as swap_in:
         left = max(60.0, (deadline - jobs.utcnow()).total_seconds() - CHECK_MINUTES * 60)
         p = run(docker_runner.build_command(tmp, state["browser"], tools, versions),
                 capture_output=True, text=True, timeout=left)
@@ -162,12 +179,7 @@ def build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], 
             raise RuntimeError("the build failed: " + " ".join((p.stderr or p.stdout or "").split())[-400:])
         checked = check(cfg, tmp, versions, run)
         before = id_and_tags(image, run)[0]
-        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise RuntimeError(f"could not give the new image the tag {image}: {(p.stderr or '').strip()[-300:]}")
-    finally:
-        run(["docker", "rmi", tmp], capture_output=True, text=True)
-        agent_images._IMAGE_CACHE.pop(image, None)
+        swap_in(f"could not give the new image the tag {image}")
     drop_untagged(before, run)
     return checked
 
@@ -187,7 +199,7 @@ def id_and_tags(ref: str, run) -> tuple[str, str]:
 # ------------------------------------------------------------------ Needs you
 def failures(cfg) -> list[dict]:
     """The failed update this project ran and nobody handled, shaped like a human action."""
-    rec = last(cfg.runner.image)
+    rec = last(shared_image(cfg))
     if (not rec.get("error") or rec.get("dismissed") or rec.get("project") != cfg.name
             or cfg.runner.kind != "docker" or cfg.runner.tool_versions == "pinned"):
         return []
@@ -200,4 +212,5 @@ def dismiss(cfg) -> None:
     """A person handled the failure. KeyError when there is none."""
     if not failures(cfg):
         raise KeyError(f"no failed tool update on {TICKET}")
-    _store(cfg.runner.image, {**last(cfg.runner.image), "dismissed": True})
+    image = shared_image(cfg)
+    _store(image, {**last(image), "dismissed": True})
