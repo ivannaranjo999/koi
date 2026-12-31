@@ -7,10 +7,8 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
-from koi import effort, fixed_values, quality_bias, role_defaults
-
-_SIZES = ("small", "medium", "large")
-
+from koi import effort, fixed_values, quality_bias
+from koi.config_models import TIERS, ModelsConfig
 
 def _models(raw: Any, machine: bool) -> dict:
     data = raw.get("defaults") if machine and isinstance(raw, dict) else raw
@@ -39,18 +37,15 @@ def _said(key: str, old: Any, now: Any, where: str = "") -> str:
 def routing(key: str, value: Any, bias: str) -> list[str]:
     """Cells that gave another tier than `quality_bias` on the built-in table gives now, for normal or sensitive
     tickets (which never start below medium)."""
-    out = []
+    built_in, out = ModelsConfig(quality_bias=bias), []
     for role, size, cell in _cells(value):
-        if cell not in _SIZES or size not in _SIZES:
+        if cell not in TIERS or size not in TIERS:
             continue
-        built_in = role_defaults._default_routing().get(role, {}).get(size, "medium")
-        normal, sensitive = (quality_bias.STRONGEST if quality_bias.lifted(bias, role, size, risk) else built_in
-                             for risk in ("normal", quality_bias.SENSITIVE))
-        at_least_medium = max("medium", sensitive, key=_SIZES.index)
+        normal, sensitive = (TIERS[built_in.start_tier(role, size, risk)] for risk in ("normal", quality_bias.SENSITIVE))
         if cell != normal:
             out.append(_said(f"{key}.{role}.{size}", cell, normal))
-        elif max("medium", cell, key=_SIZES.index) != at_least_medium:
-            out.append(_said(f"{key}.{role}.{size}", cell, at_least_medium, " for sensitive tickets"))
+        elif max(TIERS.index(cell), TIERS.index("medium")) != TIERS.index(sensitive):  # a cell never went below medium there
+            out.append(_said(f"{key}.{role}.{size}", cell, sensitive, " for sensitive tickets"))
     return out
 
 
