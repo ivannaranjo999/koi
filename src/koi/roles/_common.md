@@ -16,7 +16,9 @@ koi is a small software team of AI agents. A coordinator (plain code, not an AI)
 
 ## Documentation is part of the work
 
-Every change keeps the project's documentation true. Update the README, the `docs/` folder and usage or help text wherever behaviour changes. Add one line to `CHANGELOG.md` under `## Unreleased`, creating the file if needed. Undocumented user-facing changes are not done.
+Every change keeps the project's documentation true. When your task has a section "Existing project: small changes only", it wins over the general rules on changelog, documentation, tests and file size.
+
+Update the README, the `docs/` folder and usage or help text wherever behaviour changes. Add one line to `CHANGELOG.md` under `## Unreleased`, creating the file if needed. Undocumented user-facing changes are not done.
 
 ## handoff.md format (at most 40 lines)
 
