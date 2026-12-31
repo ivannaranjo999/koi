@@ -281,6 +281,17 @@ def test_compare(base, merged, new, old, unknown):
     assert v.only_old == (not new and not unknown)
 
 
+def test_tests_that_never_ran_do_not_land_because_the_new_failure_was_unreliable():
+    v = old_failures.compare(out("a"), out("a", "b", stopped=True))
+    assert v.new == ("b",) and not v.unknown
+    assert "stopped before" in v.rerun(True, []).unknown and not v.rerun(False, ["b"]).unknown
+
+
+def test_without_test_names_the_handoff_lists_only_the_new_lines():
+    text = old_failures.work(old_failures.compare(out(), out(lines={"boom": 1, "bang": 1})), "dev")
+    assert "- `bang`" in text and "boom" not in text and "on dev too" in text
+
+
 def test_the_message_says_that_an_early_stop_may_hide_failures():
     v = old_failures.compare(out("a", stopped=True), out("a", stopped=True))
     assert old_failures.landed(v, "dev") == ("1 test that already failed on dev still fails. They stop at a failure, so new "

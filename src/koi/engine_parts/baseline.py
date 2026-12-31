@@ -64,7 +64,10 @@ class BaselineMixin:
         waits for another run, or a person decides."""
         if ctx["rerun"]:
             if (v := ctx.get("verdict")) and code not in (124, old_failures.NOT_RUN):
-                ctx["verdict"] = v.rerun(code == 0, failed_tests.pytest_names(failed_tests.clean(output)))
+                ctx["verdict"] = v = v.rerun(code == 0, failed_tests.pytest_names(failed_tests.clean(output)))
+                if v.unknown:
+                    self._ask_about_failures(t, v.unknown)
+                    return None
             return code, output
         if "merged" in ctx:  # this was the run of the target branch
             if not self._baseline_known(t, ctx, code, output):

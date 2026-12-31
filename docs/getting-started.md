@@ -100,6 +100,7 @@ existing project: small changes only
 - **Your repository stays as it is.** Setup commits nothing, writes no file and makes no branch in a repository that has commits or files, also with uncommitted work in it. Only an empty repository without commits gets a first commit, because agents need one to start from. Files that were never committed are yours to commit first; koi says so.
 - **koi looks for no work of its own.** It writes `code.small_changes: true`, `auto_ideas.enabled: false` and `architecture_review.enabled: false` into the project's yaml. kAI is told not to propose to modernise the code.
 - **Old files keep their format.** A run that rewrites the line endings or the encoding of a whole file goes back before review, and long old files get no size note ([old code](workflow.md#how-koi-works-on-its-own)).
+- **Tests that already fail do not hold up a merge.** Only failures a ticket adds send it back ([how koi tells them apart](merging.md#tests-that-already-fail)).
 
 `--changes small` or `--changes normal` (`koi init`, `koi create project --repo PATH`) overrules the guess for all these values. Later, change them one by one: `koi set config code.small_changes --default`, and the same for the other two. `koi get project NAME` shows `small` or `normal` under CHANGES. koi looks only during setup: projects you already had keep their settings.
 

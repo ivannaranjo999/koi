@@ -69,6 +69,7 @@ class Verdict:
     new: tuple[str, ...] = ()  # tests, or failure lines when the tool names no tests
     old: tuple[str, ...] = ()
     unknown: str = ""  # why koi cannot tell
+    doubt: str = ""  # why it could not tell if the new failures were not there
 
     @property
     def only_old(self) -> bool:
@@ -78,7 +79,7 @@ class Verdict:
         """The new failures ran once more, alone. `still`: the ones that failed again (none named = all of them)."""
         again = () if passed else tuple(i for i in self.new if i in still) or self.new
         ids = [i for i in self.after.ids if i not in self.new or i in again]
-        return replace(self, new=again, after=replace(self.after, ids=ids) if ids else GREEN)
+        return replace(self, new=again, unknown="" if again else self.doubt, after=replace(self.after, ids=ids) if ids else GREEN)
 
 
 def compare(base: Outcome, merged: Outcome) -> Verdict:
@@ -105,13 +106,14 @@ def compare(base: Outcome, merged: Outcome) -> Verdict:
             return unknown("the output no longer names the tests that fail")
         if not new and (merged.total > base.total or any(n > base.lines[x] for x, n in merged.lines.items())):
             return unknown("there are more failures than before, and the output does not name them")
-    if new:
-        return Verdict(merged, new, old)
+    doubt = ""
     if merged.code > base.code:
-        return unknown(f"the tests end with exit code {merged.code} instead of {base.code}")
-    if merged.stopped and not base.stopped:
-        return unknown("the tests stopped before they had all run")
-    return Verdict(merged, (), old)
+        doubt = f"the tests end with exit code {merged.code} instead of {base.code}"
+    elif merged.stopped and not base.stopped:
+        doubt = "the tests stopped before they had all run"
+    if doubt and not new:
+        return unknown(doubt)
+    return Verdict(merged, new, old, doubt=doubt)
 
 
 # ------------------------------------------------------------------ the sentences
@@ -149,7 +151,9 @@ def work(v: Verdict, branch: str) -> str:
         return "\n".join([*(f"- `{n}`" for n in names[:LISTED]), *more])
 
     text = f"\nNew failures, to be fixed:\n{bullets(v.new)}\n"
-    if v.old:
+    if v.old and not v.after.ids:
+        text += f"\nThe other failures in the output are on {branch} too. They are not part of this ticket, do not fix them.\n"
+    elif v.old:
         text += f"\nAlready failing on {branch}, not part of this ticket, do not fix them:\n{bullets(v.old)}\n"
     if v.after.stopped:
         text += "\nThe tests stop at a failure, so more new failures may be hidden behind it.\n"
