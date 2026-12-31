@@ -43,7 +43,7 @@ def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     assert snap["running"][1]["since"]  # koi knows when the tests started
     assert snap["now"]["agents_used"] == 1 and snap["now"]["work"] == {"merge": 1}
     text = queue.render_text(snap)
-    assert text.splitlines()[0].startswith(f"agents #- 1/{snap['now']['agents_max']}  1 merge")
+    assert text.splitlines()[0].startswith(f"1 of {snap['now']['agents_max']} agents  1 merge")
     assert any(ln.split()[:4] == [b.id, "merge", "no", "AI"] for ln in text.splitlines())
     assert "ID" in text and "ROLE" in text
     assert get_cmd._queue_notes(snap)[b.id] == "running: merge (no AI)"
