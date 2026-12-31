@@ -24,7 +24,7 @@ returns a generic entry, never an error.
 
 `{"ts", "now": {"agents_used", "agents_max", "work", "limit", "changes_at"}, "stages": [{status, count, gates}],
 "running", "next", "waiting", "unexplained", "release", "merge_queue"}`. Entries have `id, title, status, role, rank, tags, key, lost_to,
-reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, depth, overlap, number);
+reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, depth, overlap, number, and `gives_way` for a ticket koi filed itself that goes last while usage is tight);
 `lost_to` names the first part where the ticket lost to the one ranked above it. `running` is described below. `waiting` is grouped by the first reason code.
 `unexplained` lists tickets in an active status that are neither running nor started this tick and have no
 reason: it must stay empty (`tests/test_queue_contract.py`). Every `ready_to_merge` ticket must also have a reason with `blocks: merge` (T-330). `release` lists the
@@ -138,6 +138,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
 | `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |
+| `yours_first` | usage is ahead of its pace, and koi filed this ticket itself: `your tickets first while usage is tight` (T-646, [workflow.md](workflow.md#your-tickets-first-while-usage-is-tight)) |
 | `role_limit` | the role's limit reached (`roles.<role>.max_parallel`) |
 | `mcp_wait` | an MCP server of its stage is being checked or is down |
 | `start_retry` | the start itself did not work; koi tries again next tick |
