@@ -5,77 +5,75 @@ import json
 import pytest
 
 from conftest import git
-from koi import release as rel, release_decide
-from koi.release_decide import Decision, ReleaseRules, ReleaseTicket as RT, decide
+from koi import fixed_values, release as rel, release_decide
+from koi.release_decide import Decision, ReleaseTicket as RT, decide
 from test_release import _auto_setup, changelog_agent, make_engine, run_until_quiet
 
-R5 = ReleaseRules(release_every=5)
 FIX = ["- Fix a crash"]
 
 
 def test_nothing_unreleased_waits():
-    assert decide([], [], R5, {}) == Decision("wait", "nothing unreleased")
-    assert decide([], FIX, R5, {}, commits=2).action == "unsure"  # hand commits only
+    assert decide([], [], {}) == Decision("wait", "nothing unreleased")
+    assert decide([], FIX, {}, commits=2).action == "unsure"  # hand commits only
 
 
 def test_docs_only_waits():
-    d = decide([RT("T-1")], ["- docs: explain x", "- chore: bump"], R5, {})
+    d = decide([RT("T-1")], ["- docs: explain x", "- chore: bump"], {})
     assert d.action == "wait" and "docs" in d.reason
-    assert decide([RT("T-1", touches=["README.md", "docs/a.md"])], FIX, R5, {}).action == "wait"
-    assert decide([RT("T-1", touches=["src/a.py"])], FIX, R5, {}).action == "release"
-    assert decide([RT("T-1", touches=["README.md"])], FIX, R5, {}).blocked  # max-wait clock runs
+    assert decide([RT("T-1", touches=["README.md", "docs/a.md"])], FIX, {}).action == "wait"
+    assert decide([RT("T-1", touches=["src/a.py"])], FIX, {}).action == "release"
+    assert decide([RT("T-1", touches=["README.md"])], FIX, {}).blocked  # max-wait clock runs
     many = [RT(f"T-{i}") for i in range(6)]
-    assert decide(many, ["- docs: x"], R5, {}).action == "wait"  # docs-only beats the count
+    assert decide(many, ["- docs: x"], {}).action == "wait"  # docs-only beats the count
 
 
 def test_n_tickets_release():
     kids = {"T-p": ["T-x"]}
-    d = decide([RT(f"T-{i}", parent="T-p") for i in range(5)], FIX, R5, kids)
-    assert d.action == "wait" and d.blocked  # the open-parent hold beats release_every
-    assert decide([RT(f"T-{i}") for i in range(2)], FIX, R5, {}).action == "release"  # parentless: finished
-    assert decide([RT(f"T-{i}", parent="T-p") for i in range(9)], FIX, ReleaseRules(0), kids).action == "wait"  # 0 = off
+    d = decide([RT(f"T-{i}", parent="T-p") for i in range(5)], FIX, kids)
+    assert d.action == "wait" and d.blocked  # the open-parent hold beats the count
+    assert decide([RT(f"T-{i}") for i in range(2)], FIX, {}).action == "release"  # parentless: finished
 
 
 def test_finished_feature_triggers_release():
-    assert decide([RT("T-2")], FIX, R5, {}) == Decision("release", "feature T-2 finished")
-    d = decide([RT("T-2", parent="T-1")], FIX, R5, {})  # last child merged
+    assert decide([RT("T-2")], FIX, {}) == Decision("release", "feature T-2 finished")
+    d = decide([RT("T-2", parent="T-1")], FIX, {})  # last child merged
     assert d == Decision("release", "feature T-2 finished (all its tickets are merged)")
 
 
 def test_open_parent_holds_a_child_back_without_asking():
     only_child = [RT("T-2", parent="T-1")]
-    d = decide(only_child, FIX, R5, {"T-1": ["T-3"]})
+    d = decide(only_child, FIX, {"T-1": ["T-3"]})
     assert d.action == "wait" and d.blocked and "T-1" in d.reason and "T-3" in d.reason
-    assert decide([RT("T-2", parent="T-1", kind="bug")], FIX, R5, {"T-1": ["T-3"]}).action == "release"
-    assert decide(only_child, FIX, R5, {"T-1": ["T-3"]}, idle=True).action == "release"
-    d = decide(only_child + [RT("T-5")], FIX, R5, {"T-1": ["T-3"]})
+    assert decide([RT("T-2", parent="T-1", kind="bug")], FIX, {"T-1": ["T-3"]}).action == "release"
+    assert decide(only_child, FIX, {"T-1": ["T-3"]}, idle=True).action == "release"
+    d = decide(only_child + [RT("T-5")], FIX, {"T-1": ["T-3"]})
     assert d == Decision("release", "feature T-5 finished")  # includes T-2 (release ships all unreleased)
 
 
 def test_debounce_waits_then_releases():
-    d = decide([RT("T-2")], FIX, R5, {}, settled=False, debounce_minutes=10)
+    d = decide([RT("T-2")], FIX, {}, settled=False)
     assert d == Decision("wait", "feature T-2 finished; releasing after the 10-minute debounce")
-    assert decide([RT(f"T-{i}", parent="T-p") for i in range(5)], FIX, R5, {"T-p": ["T-x"]}, settled=False).action == "wait"
+    assert decide([RT(f"T-{i}", parent="T-p") for i in range(5)], FIX, {"T-p": ["T-x"]}, settled=False).action == "wait"
     # idle and hotfix ignore the debounce
-    assert decide([RT("T-2")], FIX, R5, {}, idle=True, settled=False).action == "release"
-    assert decide([RT("T-2", kind="bug")], FIX, R5, {}, settled=False) == Decision("release", "hotfix: T-2 is a bug fix")
+    assert decide([RT("T-2")], FIX, {}, idle=True, settled=False).action == "release"
+    assert decide([RT("T-2", kind="bug")], FIX, {}, settled=False) == Decision("release", "hotfix: T-2 is a bug fix")
 
 
 def test_only_waiting_for_tokens_is_idle():
     kids = {"T-1": ["T-3"]}
-    d = decide([RT("T-2", parent="T-1")], ["- docs: x"], R5, kids, settled=False, only_tokens=True)
+    d = decide([RT("T-2", parent="T-1")], ["- docs: x"], kids, settled=False, only_tokens=True)
     assert d == Decision("release", "idle: every open ticket only waits for usage")
-    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, kids, only_tokens=True).action == "wait"
-    assert decide([], [], R5, {}, only_tokens=True).action == "wait"
+    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, kids, only_tokens=True).action == "wait"
+    assert decide([], [], {}, only_tokens=True).action == "wait"
 
 
 def test_incomplete_ships_with_group_waits():
-    d = decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {})
+    d = decide([RT("T-2", ships_pending=["T-3"])], FIX, {})
     assert d.action == "wait" and "T-3" in d.reason
 
 
 def test_ambiguous_is_unsure():
-    assert decide([], FIX, R5, {}, commits=2).action == "unsure"
+    assert decide([], FIX, {}, commits=2).action == "unsure"
 
 
 def test_prompt_has_only_the_given_unreleased_lines():
@@ -112,8 +110,8 @@ def _with_lines(e):
     e._release_inputs = lambda: (lambda r: (r[0], ["- Fix a crash"], *r[2:]))(real())
 
 
-def _merged_engine(cfg, tmp_path, mode="manual", busy=True):
-    remote = _auto_setup(cfg, tmp_path)
+def _merged_engine(cfg, tmp_path, monkeypatch, mode="manual", busy=True):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     cfg.git.release = mode
     e = make_engine(cfg, changelog_agent)
     parent = None
@@ -126,8 +124,8 @@ def _merged_engine(cfg, tmp_path, mode="manual", busy=True):
     return remote, e
 
 
-def test_unsure_model_yes_releases(cfg, tmp_path, unsure):
-    remote, e = _merged_engine(cfg, tmp_path)
+def test_unsure_model_yes_releases(cfg, tmp_path, monkeypatch, unsure):
+    remote, e = _merged_engine(cfg, tmp_path, monkeypatch)
     calls = []
     e.release_model_fn = lambda p, m: calls.append((p, m)) or "YES: useful fix"
     cfg.git.release = "auto"
@@ -141,9 +139,9 @@ def test_unsure_model_yes_releases(cfg, tmp_path, unsure):
     assert "input sent to the model" in ops_status.decisions_text(e.store, kind="release") and "Ship it" in ops_status.decisions_text(e.store, kind="release")
 
 
-def test_child_of_open_parent_waits_and_never_asks_the_model(cfg, tmp_path):
+def test_child_of_open_parent_waits_and_never_asks_the_model(cfg, tmp_path, monkeypatch):
     """T-268/T-269 shape: the parent still has an open child, the merged child has an Unreleased line."""
-    remote, e = _merged_engine(cfg, tmp_path)
+    remote, e = _merged_engine(cfg, tmp_path, monkeypatch)
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     cfg.git.release = "auto"
     e.tick(); e.tick()
@@ -153,8 +151,8 @@ def test_child_of_open_parent_waits_and_never_asks_the_model(cfg, tmp_path):
 
 
 @pytest.mark.parametrize("answer", ["NO: too small", "garbage", RuntimeError("down")])
-def test_unsure_model_no_or_error_waits_and_is_cached(cfg, tmp_path, answer, unsure):
-    remote, e = _merged_engine(cfg, tmp_path)
+def test_unsure_model_no_or_error_waits_and_is_cached(cfg, tmp_path, monkeypatch, answer, unsure):
+    remote, e = _merged_engine(cfg, tmp_path, monkeypatch)
     calls = []
 
     def fn(p, m):
@@ -174,21 +172,21 @@ def test_unsure_model_no_or_error_waits_and_is_cached(cfg, tmp_path, answer, uns
     assert len([m for m in _checks(e) if m.startswith("wait: small model")]) == 1
 
 
-def test_clear_rules_do_not_call_the_model(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
-    cfg.git.release_every = 1
+def test_clear_rules_do_not_call_the_model(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
+    monkeypatch.setattr(fixed_values, "RELEASE_EVERY", 1)
     e = make_engine(cfg, changelog_agent)
     parent = e.board.create("Waiting for you", status="needs_human")
     e.board.create("Sibling", status="needs_human", parent=parent.id)
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     e.board.create("Ship it", parent=parent.id)
     run_until_quiet(e)
-    assert git("tag", "--list", cwd=remote) == ""  # the open parent holds it even with release_every=1
+    assert git("tag", "--list", cwd=remote) == ""  # the open parent holds it even when one ticket is enough
     assert any("still has open tickets" in m for m in _checks(e))
 
 
-def test_manual_mode_records_but_never_releases(cfg, tmp_path):
-    remote, e = _merged_engine(cfg, tmp_path, "manual")
+def test_manual_mode_records_but_never_releases(cfg, tmp_path, monkeypatch):
+    remote, e = _merged_engine(cfg, tmp_path, monkeypatch, "manual")
     e.release_model_fn = lambda p, m: pytest.fail("manual mode does not ask the model")
     e.tick()
     assert git("tag", "--list", cwd=remote) == ""
@@ -197,16 +195,16 @@ def test_manual_mode_records_but_never_releases(cfg, tmp_path):
     assert e.release_text() == "released v0.1.0"  # the manual command still works
 
 
-def test_manual_mode_idle_records_release_but_does_not_act(cfg, tmp_path):
-    remote, e = _merged_engine(cfg, tmp_path, "manual", busy=False)
+def test_manual_mode_idle_records_release_but_does_not_act(cfg, tmp_path, monkeypatch):
+    remote, e = _merged_engine(cfg, tmp_path, monkeypatch, "manual", busy=False)
     e.tick()
     assert git("tag", "--list", cwd=remote) == ""
     d = json.loads(e.store.get("release_last_decision"))
     assert d["action"] == "release" and d["reason"] == "idle: no open tickets left"
 
 
-def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path):
-    _auto_setup(cfg, tmp_path)
+def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path, monkeypatch):
+    _auto_setup(cfg, tmp_path, monkeypatch)
     cfg.git.self_update = True
     cfg.git.release = "manual"
     e = make_engine(cfg, changelog_agent)
@@ -217,12 +215,17 @@ def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path):
 
 def test_idle_releases_at_once():
     docs = [RT("T-1", touches=["README.md"])]
-    assert decide(docs, ["- docs: x"], R5, {}, idle=True) == Decision("release", "idle: no open tickets left")
-    assert decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-3"]}, idle=True).action == "release"
-    assert decide([RT("T-2")], FIX, ReleaseRules(0), {}, blocked_long=True).action == "release"
-    assert decide([], [], R5, {}, idle=True).action == "wait"  # nothing unreleased
-    half = decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {}, idle=True)
+    assert decide(docs, ["- docs: x"], {}, idle=True) == Decision("release", "idle: no open tickets left")
+    assert decide([RT("T-2", parent="T-1")], FIX, {"T-1": ["T-3"]}, idle=True).action == "release"
+    assert decide([RT("T-2")], FIX, {}, blocked_long=True).action == "release"
+    assert decide([], [], {}, idle=True).action == "wait"  # nothing unreleased
+    half = decide([RT("T-2", ships_pending=["T-3"])], FIX, {}, idle=True)
     assert half.action == "wait" and "T-3" in half.reason
+
+
+def test_the_fixed_numbers_are_the_old_defaults():
+    assert (fixed_values.RELEASE_EVERY, fixed_values.RELEASE_IDLE_BLOCKED_HOURS, fixed_values.RELEASE_MAX_WAIT_DAYS,
+            fixed_values.RELEASE_DEBOUNCE_MINUTES) == (5, 24, 3, 10)
 
 
 def test_engine_idle_inputs(cfg):
@@ -236,31 +239,21 @@ def test_engine_idle_inputs(cfg):
     assert e._release_idle([tk]) == (False, False)  # fresh
     tk.meta["updated"] = "2020-01-01 00:00"
     assert e._release_idle([tk]) == (False, True)
-    cfg.git.release_idle_blocked_hours = 0
-    assert e._release_idle([tk]) == (False, False)
     done = e.board.create("z", status="done")
     assert e._release_idle([e.board.get(done.id)]) == (True, False)
 
 
-def test_idle_config_validation():
-    from koi.config import GitConfig
-    assert GitConfig().release_idle_blocked_hours == 24
-    with pytest.raises(ValueError):
-        GitConfig(release_idle_blocked_hours=-1)
-
-
 def test_bug_fix_releases_at_once_but_waits_for_ships_with():
     bug = RT("T-9", kind="bug")
-    d = decide([bug], FIX, R5, {}, commits=1)
+    d = decide([bug], FIX, {}, commits=1)
     assert d == Decision("release", "hotfix: T-9 is a bug fix")
     # open parent and docs-only do not hold a bug back
-    assert decide([RT("T-9", parent="T-1", touches=["README.md"], kind="bug")], FIX, R5, {"T-1": ["T-2"]}).action == "release"
-    assert decide([RT("T-9", kind="bug", ships_pending=["T-8"])], FIX, R5, {}).action == "wait"
+    assert decide([RT("T-9", parent="T-1", touches=["README.md"], kind="bug")], FIX, {"T-1": ["T-2"]}).action == "release"
+    assert decide([RT("T-9", kind="bug", ships_pending=["T-8"])], FIX, {}).action == "wait"
 
 
-def test_engine_bug_ticket_releases_right_after_merge(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
-    cfg.git.release_every = 5
+def test_engine_bug_ticket_releases_right_after_merge(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
     e.board.create("Waiting for you", status="needs_human")
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
@@ -271,18 +264,10 @@ def test_engine_bug_ticket_releases_right_after_merge(cfg, tmp_path):
 
 
 def test_blocked_decision_flag():
-    d = decide([RT("T-2", touches=["README.md"])], ["- docs: x"], R5, {})
+    d = decide([RT("T-2", touches=["README.md"])], ["- docs: x"], {})
     assert d.action == "wait" and d.blocked
-    assert not decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {}).blocked  # never forced
-    assert not decide([RT("T-2")], FIX, R5, {}).blocked
-
-
-def test_max_wait_config_default_and_validation():
-    from koi.config import GitConfig
-    assert GitConfig().release_max_wait_days == 3  # old koi.yaml without the key
-    GitConfig(release_max_wait_days=0)
-    with pytest.raises(ValueError):
-        GitConfig(release_max_wait_days=-1)
+    assert not decide([RT("T-2", ships_pending=["T-3"])], FIX, {}).blocked  # never forced
+    assert not decide([RT("T-2")], FIX, {}).blocked
 
 
 def test_max_wait_forces_release_of_finished_work(cfg):
@@ -296,15 +281,13 @@ def test_max_wait_forces_release_of_finished_work(cfg):
     old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=4)).isoformat()
     e.store.set("release_blocked_since", old)
     assert e._apply_max_wait(blocked).action == "release"
-    cfg.git.release_max_wait_days = 0  # never force
-    assert e._apply_max_wait(blocked).action == "wait"
     assert e._apply_max_wait(release_decide.Decision("wait", "x")).action == "wait"
     assert not e.store.get("release_blocked_since")  # unblocked: cleared
 
 
-def test_release_info_real_last_tag_and_no_null(cfg, tmp_path):
+def test_release_info_real_last_tag_and_no_null(cfg, tmp_path, monkeypatch):
     from koi.views.ticket import release_info
-    _auto_setup(cfg, tmp_path)
+    _auto_setup(cfg, tmp_path, monkeypatch)
     git("tag", "v0.1.0", cwd=cfg.repo)
     e = make_engine(cfg, changelog_agent)
     e.store.set("release_blocked_since", "2026-12-01T10:00:00+00:00")
@@ -313,18 +296,10 @@ def test_release_info_real_last_tag_and_no_null(cfg, tmp_path):
     assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["mode"] == cfg.git.release
 
 
-def test_debounce_config_default_and_validation():
-    from koi.config import GitConfig
-    assert GitConfig().release_debounce_minutes == 10  # old koi.yaml without the key
-    GitConfig(release_debounce_minutes=0)
-    with pytest.raises(ValueError):
-        GitConfig(release_debounce_minutes=-1)
-
-
-def test_engine_debounce_one_wait_then_one_release(cfg, tmp_path):
+def test_engine_debounce_one_wait_then_one_release(cfg, tmp_path, monkeypatch):
     import datetime as dt
-    remote = _auto_setup(cfg, tmp_path)
-    cfg.git.release_debounce_minutes = 10
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
+    monkeypatch.setattr(fixed_values, "RELEASE_DEBOUNCE_MINUTES", 10)
     e = make_engine(cfg, changelog_agent)
     e.board.create("Waiting for you", status="needs_human")
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
@@ -340,18 +315,18 @@ def test_engine_debounce_one_wait_then_one_release(cfg, tmp_path):
     assert any(m == f"release: feature {t.id} finished" for m in _checks(e))
 
 
-def test_release_every_does_not_release_children_of_an_open_parent():
+def test_enough_tickets_do_not_release_children_of_an_open_parent():
     from koi import release_decide
     ts = [release_decide.ReleaseTicket(f"T-27{i}", "x", "T-252", ["src/a.py"], [], "feature") for i in range(5)]
-    d = release_decide.decide(ts, ["- a"], release_decide.ReleaseRules(5), {"T-252": ["T-270"]})
+    d = release_decide.decide(ts, ["- a"], {"T-252": ["T-270"]})
     assert d.action == "wait" and d.blocked and "still has open tickets" in d.reason
 
 
-def test_wait_names_the_tickets_it_waits_for(cfg, tmp_path):
+def test_wait_names_the_tickets_it_waits_for(cfg, tmp_path, monkeypatch):
     """T-188: Needs you reads them to say what holds the next release."""
-    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {}).waits_for == ("T-3",)
-    assert decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-4", "T-5"]}).waits_for == ("T-4", "T-5")
-    _, e = _merged_engine(cfg, tmp_path)
+    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, {}).waits_for == ("T-3",)
+    assert decide([RT("T-2", parent="T-1")], FIX, {"T-1": ["T-4", "T-5"]}).waits_for == ("T-4", "T-5")
+    _, e = _merged_engine(cfg, tmp_path, monkeypatch)
     cfg.git.release = "auto"
     e.tick()
     last = json.loads(e.store.get("release_last_decision"))

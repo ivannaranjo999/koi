@@ -23,8 +23,6 @@ class IntegrateMixin:
         `poll_background` applies it) and a ticket's result is "queued" (or "busy"/"running" as below).
         Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error" | "queued"}."""
         g, repo = self.cfg.git, self.cfg.repo
-        if not g.integrate_early:
-            return {}
         skip = set(merged_ids or [])
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         pending = set(json.loads(self.store.get("integrate_pending") or "[]"))

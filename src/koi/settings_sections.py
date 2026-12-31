@@ -86,31 +86,13 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi create release`",
                     {"choices": ("auto", "manual")}),
-        "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
-        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "
-                                      "you (needs_human, approval gates) older than this many hours remain (0 = off)", {"min": 0}),
-        "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days without a "
-                                  "clear release signal (docs-only or unclear; 0 = never force)", {"min": 0}),
-        "release_debounce_minutes": ("float", "git", "after a merge wait this many minutes before a finished-feature "
-                                     "or release_every release, so a burst of merges ships once (0 = no wait)",
-                                     {"min": 0}),
-        "release_ask_model": ("bool", "git", "unclear cases: ask the small model whether to release", {}),
         "push": ("bool", "git", "push branches that pass review and tests", {}),
-        "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
-        "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
-                      "instead of the requester's git identity, or off for none (null: the requester)",
+        "co_author": ("str", "git", "who authors the commits of tickets without a requester: \"Name <email>\" (e.g. a GitHub "
+                      "noreply address); null: the repository's git user; off: koi authors every commit, no credit for anybody",
                       {"nullable": True}),
-        "commit_identity": ("enum", "git", "who authors commits: human-author (the requester or git.co_author authors, "
-                            "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit)",
-                            {"choices": ("human-author", "koi-author", "off")}),
-        "verify_related_first": ("bool", "git", "pytest verify: run the tests related to the change first (a failure "
-                                 "stops at once); the full suite always follows; with more than 10 related files "
-                                 "only the full suite", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
-        "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
-        "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
     }),
     "commands": (config_mod.CommandsConfig, {  # commands.deploy: settings_registry.py
         "verify": ("str", "commands", "run on the merged code before pushing (null: skip)", {"nullable": True}),

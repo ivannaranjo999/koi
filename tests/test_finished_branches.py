@@ -121,13 +121,11 @@ def test_remote_branch_goes_only_when_koi_pushed_it(cfg, engine, bare):
     assert f"origin/{names[0]} " in events(engine)[0]
 
 
-def test_no_remote_delete_without_push_and_no_branch_delete_when_switched_off(cfg, engine, bare):
+def test_no_remote_delete_without_push(cfg, engine, bare):
     _, b = add(engine, "done")
     merged(cfg, b, push=True)
     fb.note_pushed(engine.store, b)
-    cfg.git.delete_merged_branch = False
-    assert fb.clean(cfg, LATER) == []
-    cfg.git.delete_merged_branch, cfg.git.push = True, False
+    cfg.git.push = False
     assert fb.clean(cfg, LATER) == ["1 merged branch of T-1 removed"] and b in heads(bare)
 
 

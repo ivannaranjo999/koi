@@ -79,7 +79,7 @@ def _clean(cfg, store, deadline: dt.datetime) -> list[str]:
     trees = sum(attempt(f"worktree entry {path}", sha, lambda: gitclean.forget_worktree(repo, path))
                 for path, sha in gitclean.gone_worktrees(repo, [paths.home(), cfg.runs_dir]))
     branches, ids = 0, {}
-    left, finished, _ = _left(cfg, store) if g.delete_merged_branch else ([], {}, [])
+    left, finished, _ = _left(cfg, store)
     in_use = {b.name for b, _ in left if b.checked_out}
     for b, merged in left:
         if dt.datetime.now(dt.timezone.utc) >= deadline:

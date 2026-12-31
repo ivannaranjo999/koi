@@ -30,6 +30,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `ui_work.py` | which tickets are design work (`is_design`, for `when: design` gates) or change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
 | `fixed_values.py` | values koi decides itself that were settings once, with the reason; read as `fixed_values.NAME` when used |
 | `removed_settings.py` | the table of settings koi no longer has; `clean` takes them out of the yaml of one file (pure; every load calls it), `clean_files` edits the files once when a command starts. Temporary |
+| `removed_identity.py` | what the removed `git.commit_identity` means for `git.co_author`, read from koi.yaml and the project file together (pure). Temporary |
 | `yamlflow.py`, `envedit.py`, `filewrite.py` | behind `yamledit.py`: deletes from mappings on one line (pure text); edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |

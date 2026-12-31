@@ -1,4 +1,4 @@
-"""Who asked for a ticket, and the `Co-authored-by` trailer that gives them credit. Pure helpers, stdlib only."""
+"""Who asked for a ticket, who authors its commits, and the `Co-authored-by` lines that give credit. Pure helpers, stdlib only."""
 from __future__ import annotations
 
 import re
@@ -36,41 +36,17 @@ def parse(s: object) -> tuple[str, str] | None:
     return (m.group(1).strip(), m.group(2)) if m else None
 
 
+def is_off(setting: object) -> bool:
+    """`git.co_author: off`. YAML 1.1 reads an unquoted `off` as False."""
+    return setting is False or isinstance(setting, str) and setting.strip().lower() == OFF
+
+
 def valid_setting(value: str) -> bool:
-    return value.strip().lower() == OFF or parse(value) is not None
-
-
-def trailer(requested_by: object, setting: str | None = None) -> str | None:
-    """The `Co-authored-by: Name <email>` line, or None (setting `off`, nothing valid, or koi's own identity)."""
-    if isinstance(setting, str) and setting.strip():
-        if setting.strip().lower() == OFF:
-            return None
-        who = parse(setting) or parse(requested_by)  # an invalid override falls back to the ticket's value
-    else:
-        who = parse(requested_by)
-    if who is None or who[1].lower() == KOI_EMAIL:
-        return None
-    return f"Co-authored-by: {who[0]} <{who[1]}>"
-
-
-def trailers_for(tickets, setting: str | None = None) -> list[str]:
-    """Trailers for tickets (objects with `requested_by`, or plain strings), one per email, first appearance first."""
-    out: list[str] = []
-    seen: set[str] = set()
-    for t in tickets:
-        t_line = trailer(getattr(t, "requested_by", t), setting)
-        if t_line is None:
-            continue
-        key = t_line.rsplit("<", 1)[1].lower()
-        if key not in seen:
-            seen.add(key)
-            out.append(t_line)
-    return out
+    return is_off(value) or parse(value) is not None
 
 
 # --- commit identity: who authors commits and who is credited -------------------------------------------------
 KOI_IDENTITY = f"koi <{KOI_EMAIL}>"  # the only koi identity; no other email is ever invented
-MODES = ("human-author", "koi-author", "off")
 
 
 def project_human(repo: Path | str, setting: str | None = None) -> str | None:
@@ -91,24 +67,22 @@ def resolve_human(requested_by: object, repo: Path | str, setting: str | None = 
     return project_human(repo, setting)
 
 
-def commit_identity(mode: str, humans, repo: Path | str, setting: str | None = None) -> tuple[str | None, list[str]]:
+def commit_identity(humans, repo: Path | str, setting: str | None = None) -> tuple[str | None, list[str]]:
     """(author "Name <email>" or None, trailer lines) for commits.
 
-    `humans`: requested_by strings (or objects with `requested_by`), first = author. `human-author`: the first
-    human authors and koi plus the other humans are co-authors. `koi-author` (and no human resolvable): no author
-    override, requester trailers via `trailers_for`. `off`: nothing."""
-    if mode == OFF:
+    `humans`: requested_by strings (or objects with `requested_by`). The first one authors; koi and the other humans are
+    co-authors. No human resolvable, or `git.co_author: off`: koi authors (None) and nobody is credited."""
+    if is_off(setting):
         return None, []
-    if mode == "human-author":
-        resolved: list[str] = []
-        seen: set[str] = set()
-        for h in humans:
-            who = resolve_human(getattr(h, "requested_by", h), repo, setting)
-            if who and (key := parse(who)[1].lower()) not in seen:
-                seen.add(key)
-                resolved.append(who)
-        if not resolved and (who := project_human(repo, setting)):
+    resolved: list[str] = []
+    seen: set[str] = set()
+    for h in humans:
+        who = resolve_human(getattr(h, "requested_by", h), repo, setting)
+        if who and (key := parse(who)[1].lower()) not in seen:
+            seen.add(key)
             resolved.append(who)
-        if resolved:
-            return resolved[0], [f"Co-authored-by: {KOI_IDENTITY}"] + [f"Co-authored-by: {w}" for w in resolved[1:]]
-    return None, trailers_for(humans, setting)
+    if not resolved and (who := project_human(repo, setting)):
+        resolved.append(who)
+    if not resolved:
+        return None, []
+    return resolved[0], [f"Co-authored-by: {KOI_IDENTITY}"] + [f"Co-authored-by: {w}" for w in resolved[1:]]
