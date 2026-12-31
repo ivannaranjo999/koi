@@ -44,6 +44,10 @@ def run(args) -> int:
             return 1
         print(f"{plan.base} has every language version the project needs; nothing to build")
         return 0
+    image = project_image.tag(cfg.name)
+    if cfg.runner.image == image and project_image.current(cfg.name, plan.text):
+        print(f"{image} is already built from {paths.project_image_file(cfg.name)} and in use; nothing to build")
+        return 0
     _show(cfg, plan)
     if not args.yes:
         if not prompt.interactive(args):
@@ -59,7 +63,6 @@ def run(args) -> int:
         return _say(f"{e}, and runner.image is still {cfg.runner.image}")
     finally:
         agent_images.BUILD_LOCK.release()
-    image = project_image.tag(cfg.name)
     try:
         settings.set_value("project", cfg.name, "runner.image", image)
     except (OSError, ValueError) as e:

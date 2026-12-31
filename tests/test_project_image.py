@@ -103,7 +103,8 @@ def use(monkeypatch, fake):
         real = getattr(agent_images, name)
         monkeypatch.setattr(agent_images, name, lambda *a, _real=real, **kw: _real(*with_run(a, kw, fake, _real), **kw))
     for module, name in ((project_image, "plan"), (project_image, "build"), (project_image, "rebuild"),
-                         (project_image, "rebuild_all"), (project_image, "owner"), (project_image, "base_of"),
+                         (project_image, "rebuild_all"), (project_image, "current"),
+                         (project_image, "owner"), (project_image, "base_of"),
                          (toolchain_image, "installed"), (agent_images, "kept_versions"), (tool_update, "shared_image")):
         real = getattr(module, name)
         monkeypatch.setattr(module, name, lambda *a, _real=real, **kw: _real(*with_run(a, kw, fake, _real), **kw))
@@ -253,6 +254,23 @@ def test_a_failed_first_build_keeps_the_shared_image(tmp_path, monkeypatch, caps
     assert koi("run", "image", "--for-project", "--yes") == 1
     assert f"runner.image is still {SHARED}" in capsys.readouterr().err
     assert image_of() == SHARED and OWN not in fake.images and project_image.images() == []
+
+
+def test_a_second_call_builds_only_after_a_change(tmp_path, docker, capsys):
+    make(tmp_path)
+    build = lambda: koi("run", "image", "--for-project", "--yes")
+    assert build() == 0 and len(docker.builds()) == 1
+    capsys.readouterr()
+    assert build() == 0 and len(docker.builds()) == 1
+    assert f"{OWN} is already built from" in capsys.readouterr().out
+    file = paths.project_image_file("old")
+    file.write_text(file.read_text() + "RUN true\n")  # the owner edited it
+    assert build() == 0 and len(docker.builds()) == 2
+    assert build() == 0 and len(docker.builds()) == 2
+    docker.shared(SHARED, "2.1.400", "new")  # another shared image below it
+    assert build() == 0 and len(docker.builds()) == 3
+    assert koi("set", "config", "runner.image", SHARED) == 0  # built, but not in use
+    assert build() == 0 and image_of() == OWN
 
 
 def test_a_version_without_a_recipe_is_named(tmp_path, docker, capsys):

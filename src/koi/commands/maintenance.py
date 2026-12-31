@@ -51,7 +51,7 @@ def run_ci_check(args) -> int:
 
 
 def run_image(args) -> int:
-    if args.for_project:
+    if getattr(args, "for_project", False):
         from koi.commands import project_image_cmd
 
         return project_image_cmd.run(args)

@@ -104,7 +104,7 @@ The most trusted files that name a language decide; a lower one that says someth
 
 #### An agent image with the project's versions
 
-`koi run image --for-project` (with `-p NAME` outside the repository) shows the image koi would build for this project: the versions, where they are downloaded, and the whole Dockerfile. It builds only after your yes (`--yes` in a script), and then sets `runner.image` to `koi-agent-<project>:latest` for this project. Other projects keep the shared image. A build that fails, or an image in which a version does not answer, changes neither the setting nor the image in use. kAI can explain the proposal but has no Docker: you run the command on your computer.
+`koi run image --for-project` (with `-p NAME` outside the repository) shows the image koi would build for this project: the versions, where they are downloaded, and the whole Dockerfile. It builds only after your yes (`--yes` in a script), and then sets `runner.image` to `koi-agent-<project>:latest` for this project. Other projects keep the shared image. When the image in use was already built from this file on the current shared image, there is nothing to build. A build that fails, or an image in which a version does not answer, changes neither the setting nor the image in use. kAI can explain the proposal but has no Docker: you run the command on your computer.
 
 | Language | Versions koi can add |
 |---|---|

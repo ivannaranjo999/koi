@@ -1,11 +1,13 @@
 """The agent image of one project: the shared agent image plus the language versions only this project needs.
 
 Its Dockerfile is in `~/.koi` (`paths.project_image_file`), made by `toolchain_recipes.dockerfile` and kept when the
-owner edited it. The image is told apart by its tag and its labels: `koi.project` and `koi.base` (the id of the shared
-image it was built on; the other koi labels come from that image). The shared image is never built from this file, and
-this image never from the shared Dockerfile: every rebuild goes base first (`base_of`), then `rebuild`.
+owner edited it. The image is told apart by its tag and its labels: `koi.project`, `koi.base` (the id of the shared
+image it was built on) and `koi.file` (hash of the Dockerfile); the other koi labels come from the shared image. The
+shared image is never built from this file, and this image never from the shared Dockerfile: every rebuild goes base
+first (`base_of`), then `rebuild`.
 
-Callers hold `agent_images.BUILD_LOCK` around `build` and `rebuild`."""
+Callers in the running koi, where jobs build on several threads, hold `agent_images.BUILD_LOCK` around `build` and
+`rebuild`; a CLI command that builds on its one thread needs no lock."""
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +18,7 @@ from dataclasses import dataclass, field
 from koi import agent_images, filewrite, paths, tool_smoke, tool_update, toolchain_recipes, toolchains
 from koi import config as config_mod
 
-PROJECT, BASE = "koi.project", "koi.base"  # labels
+PROJECT, BASE, FILE = "koi.project", "koi.base", "koi.file"  # labels
 SHARED = f"{agent_images.AGENT_IMAGE_REPO}:latest"
 BUILD_MINUTES = 60  # old versions are compiled
 _HEAD = "# Made by koi. Edit it as you like: koi then keeps it. sha256="
@@ -27,7 +29,7 @@ _REPOSITORY = re.compile(r"[a-z0-9]+(?:(?:\.|__?|-+)[a-z0-9]+)*")  # what Docker
 def tag(project: str) -> str:
     name = project
     if not _REPOSITORY.fullmatch(name):  # a project may be called `a..b`; the hash keeps two such names apart
-        name = re.sub(r"[^a-z0-9]+", "-", name).strip("-") + "-" + hashlib.sha256(project.encode()).hexdigest()[:8]
+        name = re.sub(r"[^a-z0-9]+", "-", name).strip("-") + "-" + _hash(project)[:8]
     return f"{agent_images.AGENT_IMAGE_REPO}-{name}:latest"
 
 
@@ -46,6 +48,10 @@ def owner(image: str, run=subprocess.run) -> str | None:
     if name and (paths.project_image_file(name).is_file() or _label(image, PROJECT, run) == name):
         return name
     return None
+
+
+def _hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def read(project: str) -> str:
@@ -77,12 +83,12 @@ def base_of(image: str, run=subprocess.run) -> str:
 def edited(text: str) -> bool:
     """The owner changed the file (or wrote it): koi leaves it alone."""
     head, _, body = text.partition("\n")
-    return bool(text) and head != _HEAD + hashlib.sha256(body.encode()).hexdigest()
+    return bool(text) and head != _HEAD + _hash(body)
 
 
 def render(base: str, recipes: list[toolchain_recipes.Recipe]) -> str:
     body = toolchain_recipes.dockerfile(base, recipes)
-    return f"{_HEAD}{hashlib.sha256(body.encode()).hexdigest()}\n{body}"
+    return f"{_HEAD}{_hash(body)}\n{body}"
 
 
 def recipes_in(text: str) -> list[toolchain_recipes.Recipe]:
@@ -128,6 +134,12 @@ def plan(cfg, run=subprocess.run) -> Plan:
 
 
 # ------------------------------------------------------------------ building
+def current(project: str, text: str, run=subprocess.run) -> bool:
+    """The project's image was built from exactly this file, on the shared image of today."""
+    image, base_id = tag(project), tool_update.id_and_tags(_base_in(text), run)[0]
+    return bool(base_id) and _label(image, BASE, run) == base_id and _label(image, FILE, run) == _hash(text)
+
+
 def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], run) -> None:
     """Every version answers under its names, and the agent CLIs are the ones of the shared image."""
     for command, says in toolchain_recipes.checks(recipes):
@@ -157,8 +169,9 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
         filewrite.atomic_write(file, text)
     done = False
     try:
-        p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}", "-t", new,
-                 str(file.parent)], text=True, timeout=timeout, **({} if show else {"capture_output": True}))
+        p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}",
+                 "--label", f"{FILE}={_hash(text)}", "-t", new, str(file.parent)],
+                text=True, timeout=timeout, **({} if show else {"capture_output": True}))
         if p.returncode != 0:
             why = " ".join((p.stderr or p.stdout or "").split())[-400:]
             raise RuntimeError("the build failed" + (f": {why}" if why else ""))
