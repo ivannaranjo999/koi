@@ -49,6 +49,12 @@ def test_the_top_bar_has_one_short_button_and_no_usage_bar():
     assert "koi up" not in JS.replace("needs koi down, then koi up.", "")  # the server words how to start koi
 
 
+def test_a_refresh_keeps_the_element_under_a_press():
+    assert re.search(r'id="speedPill"[^>]*><span class="stext">', HTML)  # replaced during a press, the click would be lost
+    for name in ("renderStatus", "barError"):
+        assert 'b.querySelector(".stext").textContent = ' in _fn(name) and "fill(b" not in _fn(name)
+
+
 def test_the_speed_box_holds_what_left_the_top_bar():
     fill = _fn("fillSpeed")
     for part in ("usageWindows(o)", "o.supervisor.activity", "o.image.warning", "#speedLegend"):
