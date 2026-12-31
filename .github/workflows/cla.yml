@@ -1,0 +1,45 @@
+# Has the author of a pull request agreed to the contributor agreement (CONTRIBUTING.md)?
+# pull_request_target runs this file as it is on the target branch, so a pull request cannot change its own check.
+# It checks out nothing and runs no code of the pull request: it only reads file names through the GitHub API.
+name: cla
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Contributor agreement
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          # The owner's pull requests, also the ones koi opens with the owner's token.
+          if [ "$AUTHOR" = "$OWNER" ]; then
+            echo "$AUTHOR owns this repository: nothing to agree to."
+            exit 0
+          fi
+          record="contributors/${AUTHOR,,}.md"
+          if gh api -X GET "repos/$REPO/contents/$record" -f ref="$BASE" --silent 2>/dev/null; then
+            echo "$AUTHOR agreed before: $record"
+            exit 0
+          fi
+          added=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | select(.status == "added") | .filename')
+          if grep -qxF "$record" <<<"$added"; then
+            echo "$AUTHOR agrees in this pull request: $record"
+            exit 0
+          fi
+          echo "::error::Please agree to the contributor agreement first: add the file $record to this pull request, as CONTRIBUTING.md says."
+          exit 1

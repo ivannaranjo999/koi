@@ -93,6 +93,10 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 
 Agents work in isolated checkouts and never push. The coordinator saves their work to a `koi/T-…` branch. With `git.auto_merge` on, koi merges after the review and the tests of the merged code pass. With it off, koi pushes the branch after the review and opens a PR (or sends you a compare link), and **you merge**. Agents get only their AI tool's credential, never your GitHub token.
 
+## Contributing
+
+To contribute, read [CONTRIBUTING](CONTRIBUTING.md) first: it has the contributor agreement.
+
 ## License
 
 koi is licensed under [AGPL-3.0-only](LICENSE); third-party parts it bundles keep their own licences ([NOTICE](NOTICE)).

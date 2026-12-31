@@ -211,7 +211,7 @@ koi runs all agents up to a few points ahead, 1 agent a little further, and beyo
 | 90% passed | 81% | 83% | 85.5% |
 | reset | 90% | 90% | 90% |
 
-After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment. A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers.
+After a pause koi goes on when usage is `billing.pace_resume_margin` points (2) under the 1-agent limit, or on the even pace when the limit is smaller than that. The resume time shown is that moment, and it is not fixed: while koi waits, the pause sentence, the resume time and the usage table come from the same, newest reading, so the time can move earlier or later (no new message). A pause after a refused run never ends earlier because `/usage` says less (it lags behind). A new `reserve_for_me` counts at once, also in the middle of a window or a pause. The rule is in `src/koi/pacing.py` (`Pace`); every surface shows its numbers, in whole points ("ahead" is used minus even pace as both are shown).
 
 ## Reports: cost, models, digest
 

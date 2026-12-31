@@ -17,7 +17,7 @@ from typing import Callable
 from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
-from koi.pacing import PaceHold, bands, length_of, pace_of, points, stop_line, week_key
+from koi.pacing import PaceHold, bands, length_of, pace_of, stop_line, week_key
 from koi.store import Store
 
 
@@ -123,9 +123,9 @@ class SubscriptionBudget:
             state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), paced)
             if paced and self.pace_hold.holds(key, w, length_of(name), p):
                 state = "stop"
-            target = p and round(p.target)
+            _, target, ahead = p.shown if p else (None, None, None)
             out.append({**exact, "pct": round(w.pct), "passed": p and round(p.share * 100), "target": target,
-                        "ahead": p and round(w.pct - target), "full": round(full), "slow": round(slow), "state": state})
+                        "ahead": ahead, "full": round(full), "slow": round(slow), "state": state})
         return out
 
     def _gate(self, fresh: bool = False) -> Gate:
@@ -226,8 +226,9 @@ class SubscriptionBudget:
             return None, True
         kind = f"{name}_pace"
         setting = "billing.pace_week_slow" if name == "week" else "billing.pace"
-        numbers = (f"{name} {w.pct:.0f}% used, even pace {p.target:.0f}% ({p.share * 100:.0f}% of the {noun} passed), "
-                   f"{points(p.ahead)} ahead (limit +{points(p.slow)})")
+        used, even, ahead = p.shown
+        numbers = (f"{name} {used}% used, even pace {even}% ({p.share * 100:.0f}% of the {noun} passed), "
+                   f"{ahead} ahead (limit +{round(p.slow)})")
         if not wait:
             return Gate(1, f"{numbers}: pacing to 1 agent", kind=kind,
                         message=f"Slowed to 1 of {b.max_parallel} agents: {numbers} (billing.pace: {b.pace})",

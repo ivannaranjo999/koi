@@ -2,6 +2,10 @@
 
 ## Unreleased
 - The top bar has one status button (`2 agents working`, `Paused until 11:48 · week pace`); the usage bars are only in the Speed box, the Board's usage line is gone, and `‖` and the `■□` slot squares are gone from the dashboard and the terminal (T-631).
+
+## v0.14.30 (2026-12-31)
+- Outside contributions: contributors agree to a contributor agreement once, by adding a file in their first pull request, and a `cla` check on GitHub shows who has not yet ([CONTRIBUTING](CONTRIBUTING.md)) (T-657).
+- During a usage pause the sentence and the resume time now follow the newest usage reading, like the table beside them, without a new message; both show "ahead" in whole points (T-659).
 - Connecting an existing project no longer creates a `koi/dev` branch or starts releases: tickets start from the project's own branch (the default branch of `origin`, without a remote the checked-out one, or a `dev`/`develop` in use) and end as a pull request or a ready branch, and you release. Pull request texts are written for people who do not know koi and follow the repository's template. A pull request that was squashed or rebased under another title now ends its ticket too, and koi no longer pushes a branch again that was deleted on the remote; when it cannot find the work it asks. A ticket whose local branch was deleted goes on from the copy of the remote, also with auto-merge. A ticket that only roles of your own worked on has no branch to merge and is now done after its last stage. Projects you already have keep their branches and releases ([docs](docs/getting-started.md#an-existing-project)) (T-639).
 
 ## v0.14.29 (2026-12-31)
