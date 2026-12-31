@@ -167,7 +167,7 @@ def test_the_label_and_now_share_the_warning_mark():
     const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || "", kids, style:{setProperty(){}}, dataset:{}});
     const text = (n)=>n == null ? "" : typeof n === "string" ? n : n.kids.map(text).join("");
     const find = (n, cls)=>n == null || typeof n === "string" ? [] : [...(n.cls.includes(cls) ? [n] : []), ...n.kids.flatMap(k=>find(k, cls))];
-    const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[];
+    const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[], camView = ()=>null;
     """ + FILES["pond.js"] + FILES["summary.js"] + """
     const state = {};
     const a = {project:"p", run:1, ticket:"T-1", role:"builder", role_name:"builder", title:"t", warnings:["w"], warning_word:"looping",

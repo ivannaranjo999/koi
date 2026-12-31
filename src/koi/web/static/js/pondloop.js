@@ -65,14 +65,15 @@ function pondResize(){
   if (!width || !height) return false;
   const sharp = Math.min(window.devicePixelRatio || 1, 1.5) * POND_LEVELS[pondLevel].sharp;
   const words = pondWords(pondTexts()), moved = JSON.stringify(words) !== JSON.stringify(pondBox);
-  if (width === pondWidth && height === pondHeight && sharp === pondSharp && !moved) return true;
+  const unplaced = [...pondKois.values()].some(f=>f.homeless && !f.leaving);  // first seen on Summary (fishcam.js)
+  if (width === pondWidth && height === pondHeight && sharp === pondSharp && !moved && !unplaced) return true;
   const resized = width !== pondWidth || height !== pondHeight;
   if (resized || sharp !== pondSharp){
     [pondWidth, pondHeight, pondSharp] = [width, height, sharp];
     for (const c of [pondSurface, pondShoal]){ c.width = Math.round(width * sharp); c.height = Math.round(height * sharp); }
   }
   pondBox = words;
-  if (resized || moved){
+  if (resized || moved || unplaced){
     pondHome(resized);
     if (resized){ pondSnap = true; pondMeasure(); }
   }
@@ -90,10 +91,20 @@ function pondHome(move){
     const at = share[i], room = pondSwim(rooms[at]);
     const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
     const k = Math.max(.22, Math.min(scale, size / 200));
+    const own = k * (.9 + fishSeed(f.hash, 2) * .2);
     f.zone = zone;
-    f.k = k * (.9 + fishSeed(f.hash, 2) * .2);
-    f.bounds = fishBounds(room, f.k);
+    f.bounds = fishBounds(room, own);
     f.beside = room[0] > 0;
+    // A fish Summary has shown goes on in the same pose: it is carried to its water, never made anew.
+    if (f.watched){
+      if (move || f.homeless || !fishInside(f, f.bounds)){
+        fishCarry(f, [(zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2], own);
+        f.tx = f.x; f.ty = f.y; f.jumped = true;
+      } else f.k = own;
+      f.watched = f.homeless = f.entering = f.fresh = false;
+      return;
+    }
+    f.k = own;
     if (!move && !f.fresh && (f.entering ? fishInside(f, fishDoor(f.bounds, f.fromLeft)) : fishInside(f, f.bounds))) return;
     Object.assign(f, fishMake(f.key, zone, k), {order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false, jumped:true});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);

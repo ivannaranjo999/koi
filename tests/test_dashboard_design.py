@@ -32,6 +32,9 @@ def test_dashboard_js_has_no_scroll_listeners_raf_observers_or_animation_libs():
     # one exception, not an animation: the Done column loads its next page when its end comes into view (T-180)
     js = js.replace((assets.JS_DIR / "donecol.js").read_text(), "", 1)
     js = js.replace((assets.JS_DIR / "pondloop.js").read_text(), "", 1)  # T-563: the one animation, stopped when unseen
+    # T-594, wanted by the ticket: on Summary each agent's own fish of the pond swims beside its text. Its one loop
+    # stops when unseen, without agents and with reduced motion (test_dashboard_fishcam.py).
+    js = js.replace((assets.JS_DIR / "fishcam.js").read_text(), "", 1)
     for bad in (r"addEventListener\(\s*[\"']scroll", r"\bonscroll\b", r"requestAnimationFrame", r"IntersectionObserver",
                 r"\bgsap\b", r"anime\(", r"framer-motion", r"\.animate\(", r"ScrollTrigger", r"lottie"):
         assert not re.search(bad, js, re.I), bad
