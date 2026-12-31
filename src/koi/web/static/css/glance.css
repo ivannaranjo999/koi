@@ -1,6 +1,5 @@
 /* ---------- glance look: usage bar, wait word, closed "why". Colour never carries meaning alone. ---------- */
 .gsym{letter-spacing:0}
-.gslots{white-space:nowrap}
 .ubar{display:grid;grid-template-columns:5em minmax(60px,1fr) 3em 3em 3em 15em;align-items:center;gap:4px 8px;font-variant-numeric:tabular-nums}
 .upct,.upace{text-align:right}
 .uword{font-weight:600}
@@ -28,14 +27,7 @@ details.why p{margin:6px 0;overflow-wrap:anywhere}
 details.hrow{margin:0;padding:0 8px}
 .health .hrow>summary{gap:4px 6px;flex-wrap:wrap;padding:6px 0;color:var(--text);font-weight:400}
 .health ul+p{margin-top:8px}
-#projPanel .speedline{max-width:64ch}
-#projPanel .speedline .ubar{display:flex;flex-wrap:wrap}
-#projPanel .speedline .utrack{width:100px}
-#projPanel .speedline .ureset{white-space:nowrap}
 @media (max-width:500px){
-  #projPanel .speedline{max-width:none}
-  #projPanel .speedline .ubar{display:grid;grid-template-columns:1fr auto auto auto}
-  #projPanel .speedline .utrack{width:auto}
   .ubar{grid-template-columns:1fr auto auto auto}
   .uname{grid-row:1;font-weight:600}
   .upct{grid-row:1}

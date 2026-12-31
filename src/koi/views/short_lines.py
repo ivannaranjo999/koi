@@ -40,6 +40,6 @@ def header(name: str, alive: bool, paused: dict | None, running: int, maximum: i
     if not alive:
         state = " · ".join(x for x in (glance.STOPPED, status_view.pause_word(paused)) if x)
     state = state or glance.headline("full", n, maximum)
-    top = f"koi {name}  {mark('on', unicode)} {state}"
+    top = f"koi {name}  {mark('on', unicode)} {glance.plain_words(state, unicode)}"
     need = f"needs you {count}"
     return [f"{top}   {need}"] if len(top) + len(need) + 3 <= LINE else [top, need]

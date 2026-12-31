@@ -77,7 +77,7 @@ older koi has no `merge_queue`: readers then show no such section.
 ## Reading the snapshot (T-331)
 
 `koi get tickets --queue [-p project]` prints it in short words ([glance.md](glance.md#koi-get-tickets---queue)): one first line with the agent
-slots, the work without AI and the global reason (`agents ■□ 1/2  1 check  slow: session pace`), then `RUNNING`,
+slots, the work without AI and the global reason (`1 of 2 agents  1 check  slow: session pace`), then `RUNNING`,
 `MERGING` (the merge queue in order: what runs now with its word, then the other ids), `NEXT` (place and id) and one row
 per wait word (`WAITS FOR`, count, tickets and, from 100 columns, `STARTS WHEN`). Empty sections are left out. Sentences,
 numbers and settings are in `koi describe T-x`. `koi get tickets --queue -o json` prints the stored snapshot unchanged. Before the first tick it says

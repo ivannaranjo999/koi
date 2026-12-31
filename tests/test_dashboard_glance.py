@@ -1,6 +1,12 @@
 """T-491: the dashboard shows bars and short words; sentences only behind a closed "why"."""
 
+import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from koi import glance, merge_queue, speed
 from koi.web import assets
@@ -31,11 +37,36 @@ def test_speed_panel_why_is_closed_static_markup():
     assert "sp.detail" in _fn("fillSpeed") and "$(\"#speedSaid\")" in _fn("fillSpeed")
 
 
-def test_pill_and_board_line_hold_no_sentence():
-    for name in ("renderStatus", "renderPauseLine"):
-        body = _fn(name)
-        assert "timeNodes(sp.text" not in body and "timeNodes(txt" not in body
-    assert "o.gate || " not in _fn("renderUsage")  # the gate sentence is not printed in the header
+def test_the_top_bar_has_one_short_button_and_no_usage_bar():
+    header = HTML[HTML.index("<header>"):HTML.index("</header>")]
+    assert header.count('id="speedPill"') == 1 and "meter" not in header and "ubar" not in header
+    assert 'id="boardSpeed"' not in HTML
+    body = _fn("renderStatus")
+    assert "usage" not in body and "sp.detail" not in body and "sp.text" not in body
+    assert 'b.title = sp ? "Click for more info" : "Click for more info. Start koi with: koi up -d";' in body
+    assert "statusWords(o)" in body and "statusWords(o)" in _fn("fillSpeed")  # the same words at the top of the box
+
+
+def test_the_speed_box_holds_what_left_the_top_bar():
+    fill = _fn("fillSpeed")
+    for part in ("usageWindows(o)", "o.supervisor.activity", "o.image.warning", "#speedLegend"):
+        assert part in fill, part
+    assert "koi stops here" in HTML[HTML.index('id="speedPanel"'):]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_day_is_named_only_when_it_is_not_today():
+    core = (assets.JS_DIR / "core.js").read_text()
+    line = lambda start: next(x for x in core.splitlines() if x.startswith(start))
+    parts = "\n".join([line("function parseTs"), line("const DT_ABS"), line("function fmtTime"), line("const DT_WHEN"),
+                        line("function fmtWhen"), line("const DT_TIME"), line("function fmtShort")])
+    script = parts.replace("undefined", '"en-GB"') + """
+const noon = new Date(); noon.setHours(12,0,0,0);
+console.log(JSON.stringify([0,3,30].map(d => fmtShort(new Date(noon.getTime()+d*86400000).toISOString()))));"""
+    r = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    today, soon, far = json.loads(r.stdout)
+    assert today == "12:00" and re.fullmatch(r"[A-Z][a-z]{2},? 12:00", soon) and re.search(r"\d{4}", far)
 
 
 def test_redraws_keep_open_parts_and_focus():
@@ -56,8 +87,8 @@ def test_queue_row_says_once_when_it_starts():
 def test_js_words_come_from_the_server():
     assert "r.short || r.word || r.title" in _fn("waitWord")
     assert 'replace(/_/g, " ")' in _fn("waitWord")  # an older snapshot never shows a raw code like usage_slow
-    assert speed.speed_info(None, 0, 2, paused=True)["why"] == "by you"
-    assert speed.speed_info(None, 2, 2)["why"] == "full speed"
+    assert speed.speed_info(None, 0, 2, paused=True)["button"] == "Paused by you"
+    assert speed.speed_info(None, 2, 2)["button"] == "2 agents working"
 
 
 def test_merge_line_words_and_alert_lines():

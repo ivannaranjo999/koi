@@ -32,7 +32,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
     if t.status == "done":
         return State("done", "ok", "done", needs=mine)
     if t.status == "dropped":
-        return State("dropped", "off", "dropped")
+        return State("dropped", "waits", "dropped")
     if t.status == "split":
         return State("split", "waits", split_groups.state_text(board.children(t.id)), needs=mine)
     place, entry = queue.entry(snap, t.id)
@@ -42,7 +42,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
         word = f"running {entry.get('role') or ''}".strip() if agent else activities.label_for(entry, symbols())
         return State("running", "now", word, reasons, mine)
     if t.status == "paused":
-        return State("paused", "off", "paused", needs=mine)
+        return State("paused", "waits", "paused", needs=mine)
     if mine and mine[0].waits:
         n = mine[0]
         asks = n.kind == "hold" and needs.wants_answer(n.raw.get("reason") or "")
@@ -52,7 +52,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
     if not reasons and place != "next" and (everyone := queue.global_reason(snap)):
         reasons = [everyone]
     if not alive:
-        return State("stopped", "off", "koi is stopped", reasons, mine)
+        return State("stopped", "waits", "koi is stopped", reasons, mine)
     if reasons:
         word = glance.word(str(reasons[0].get("code") or ""), reasons[0])
         return State("waits", "you" if word.startswith("you") else "waits", word, reasons, mine)

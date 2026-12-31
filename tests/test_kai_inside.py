@@ -60,7 +60,7 @@ def test_status_says_running_and_stopped(proj, capsys):
     state(age_s=300)
     assert cli.main(["status"]) == 0
     stale = capsys.readouterr().out
-    assert "stopped" not in fresh and "stopped" in stale
+    assert "Stopped" not in fresh and "Stopped" in stale
 
 
 def test_the_pid_cannot_be_signalled(proj):

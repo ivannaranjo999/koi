@@ -120,7 +120,7 @@ def agents(running: int, maximum: int | None) -> str:
 
 
 STOPPED = "Stopped"
-STOPPED_HINT = f"{STOPPED} · koi up -d"  # the dashboard's button, which has no line under it to say how to start
+STOPPED_HINT = f"{STOPPED} · koi\u00a0up\u00a0-d"  # the dashboard's button, which has no line under it to say how to start
 
 
 def headline(cause: str, running: int | None, maximum: int | None = None, *, paused: bool = False, stop: bool = False,
@@ -149,6 +149,11 @@ def headline(cause: str, running: int | None, maximum: int | None = None, *, pau
     else:
         parts = [agents(running, maximum), word]
     return " · ".join(p for p in parts if p)
+
+
+def plain_words(text: str, unicode: bool) -> str:
+    """A headline as a terminal prints it: without symbols the middle dot is a comma."""
+    return text if unicode else text.replace(" · ", ", ")
 
 
 def window_state(window: dict[str, Any], stop_at: float = 100, slow_at: float = 100, paced: bool = True) -> str:

@@ -24,7 +24,7 @@ def test_only_pond_summary_and_board_are_places():
 
 def test_bar_has_every_control_and_works_without_ai():
     header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
-    for i in ("projSel", "speedPill", "meters", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"):
+    for i in ("projSel", "speedPill", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"):
         assert f'id="{i}"' in header, i
     assert '${p.paused?"resume":"pause"}' in HTML and 'act("/api/stop")' in HTML
     assert 'if (confirm(`Stop every running agent' in HTML  # stop asks first
@@ -53,7 +53,7 @@ def test_routing_and_a11y_hooks():
 
 def test_js_ids_and_panels_still_exist():
     for i in ("needs", "ideaText", "nowList", "newProj", "stopall",
-              "meters", "speedPill", "projPanel"):
+              "speedPill", "projPanel"):
         assert f'id="{i}"' in HTML, i
     assert re.findall(r'id="tab-(\w+)"', HTML) == ["board", "deps", "queue"]
 

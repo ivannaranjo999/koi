@@ -206,7 +206,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
         button = times.short(button)
     return {"cause": cause, "label": label, "text": text, "detail": detail, "button": button,
-            "word": glance.cause_word(cause), "running": running, "max": mx,
+            "running": running, "max": mx,
             "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 

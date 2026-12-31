@@ -76,7 +76,7 @@ def test_the_sample_fits_and_names_every_reason_once(sample, capsys, monkeypatch
         out = koi(capsys, "status")
         assert out.count("slow") == 1 and out.count("T-34") == 2  # it runs, and T-23 or T-24 waits for it
         assert "koi run job deploy" in out and "more: koi get todo" in out and "more: koi get tickets" in out
-        assert ("■□ 1/2" if unicode else "#- 1/2") in out.splitlines()[0]
+        assert "1 of 2 agents" in out.splitlines()[0]
 
 
 def test_status_and_usage_draw_the_same_bar(sample, capsys):
@@ -90,13 +90,13 @@ def test_all_lists_every_open_ticket(sample, capsys):
     assert all(i in out for i in waiting) and "more: koi get tickets" not in out
 
 
-def test_running_names_a_limit_the_bars_do_not_show(one):
+def test_running_names_the_limit_like_the_dashboard_button(one):
     runs(one[1], AGENT)
     out = status.render(*one, True, gate_info=gate(), speed=FACTS)
-    assert out.splitlines()[0] == "koi test  * running   agents #- 1/2   needs you 0"
+    assert out.splitlines()[0] == "koi test  * 1 of 2 agents, session pace   needs you 0"
     held = [{"code": "no_slot", "count": 1, "used": 1, "limit": 1, "setting": "x"}]
     out = status.render(*one, True, speed={**FACTS, "windows": windows("ok"), "held": held})
-    assert "agents #- 1/2 agents busy" in out.splitlines()[0]
+    assert "1 of 2 agents, agents busy" in out.splitlines()[0]
 
 
 def test_a_command_stage_is_no_agent(one):
@@ -108,28 +108,28 @@ def test_a_command_stage_is_no_agent(one):
     runs(store, AGENT, CHECK)
     facts = {"running": 2, "max": 2, "windows": windows("ok")}
     out = status.render(*one, True, speed=facts)
-    assert out.splitlines()[0] == "koi test  * running   agents #- 1/2 1 merge   needs you 0"
+    assert out.splitlines()[0] == "koi test  * 1 of 2 agents, 1 merge   needs you 0"
     assert out.count("> running") == 1 and "> merging, no AI" in out
     runs(store, CHECK)
-    assert "agents -- 0/2 1 merge" in status.render(*one, True, speed=facts)
+    assert "0 of 2 agents, 1 merge" in status.render(*one, True, speed=facts)
     runs(store, AGENT, {**AGENT, "id": "T-2", "ticket": "T-2"})  # newer than the facts: no word beside 2/2
-    assert "agents ## 2/2   needs" in status.render(*one, True, speed={**facts, "running": 1})
+    assert "2 agents, no work   needs" in status.render(*one, True, speed={**facts, "running": 1})
 
 
 def test_stopped_runs_nothing(one):
     cfg, store, board = one
     store.set("queue", json.dumps({"running": [{"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}]}))
     lines = status.render(*one, False).splitlines()
-    assert lines[:2] == ["koi test  = stopped   agents -- 0/2   needs you 0", "start it: koi up -d"]
-    assert any("T-1" in ln and "= stopped" in ln for ln in lines) and "running" not in "\n".join(lines)
+    assert lines[:2] == ["koi test  * Stopped   needs you 0", "start it: koi up -d"]
+    assert any("T-1" in ln and ". stopped" in ln for ln in lines) and "running" not in "\n".join(lines)
 
 
 def test_paused_by_you(one):
     runs(one[1], AGENT)
     one[1].set("paused", "1")
     lines = status.render(*one, True, speed=FACTS).splitlines()
-    assert lines[0].startswith("koi test  = paused by you   agents #- 1/2") and lines[1] == "go on: koi resume"
-    assert "stopped, paused by you" in status.render(*one, False)
+    assert lines[0].startswith("koi test  * Paused by you, 1 still running") and lines[1] == "go on: koi resume"
+    assert "Stopped, Paused by you" in status.render(*one, False)
 
 
 def test_paused_for_usage(one):
@@ -137,7 +137,7 @@ def test_paused_for_usage(one):
     one[1].set("paused_until", until.isoformat())
     one[1].set("pause_info", json.dumps({"cause": "session_pace", "numbers": "session 80% used"}))
     out = status.render(*one, True, gate_info=gate(), speed={**FACTS, "windows": windows("stop")})
-    assert f"= paused: session pace until {until.astimezone():%a %H:%M}" in out.splitlines()[0]
+    assert f"* Paused until " in out.splitlines()[0]
     assert out.splitlines()[1] == "go on: koi resume --force" and out.count("session pace") == 1
 
 
@@ -184,16 +184,16 @@ def test_several_projects_share_usage_reason_and_machine_alerts(repo, tmp_path, 
     monkeypatch.chdir(tmp_path)
     assert cli.main(["status"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("koi  * running   agents #- 1/2   needs you 0")
-    assert out.count("36%") == out.count("91% full") == out.count("paused by you") == 1
-    assert "PROJECT one   needs you 0" in out and "PROJECT two  = paused by you" in out
+    assert out.startswith("koi  * 1 of 2 agents, session pace   needs you 0")
+    assert out.count("36%") == out.count("91% full") == out.count("Paused by you") == 1
+    assert "PROJECT one   needs you 0" in out and "PROJECT two  * Paused by you" in out
     # one project alone still counts the agents of all, from the same queues
     state = paths.state_json()
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"projects": {"one": {}, "two": {}, "gone": {}}}))
     for name in ("one", "two"):
         assert cli.main(["-p", name, "status"]) == 0
-        assert "agents #- 1/2" in capsys.readouterr().out.splitlines()[0]
+        assert "1 of 2 agents" in capsys.readouterr().out.splitlines()[0]
 
 
 def test_no_tickets(cfg):
@@ -218,7 +218,7 @@ def test_the_tables_and_json_agree_on_what_runs(one, monkeypatch, capsys):
     assert cli.main(["get", "tickets"]) == 0
     shown = {ln.split()[0] for ln in capsys.readouterr().out.splitlines() if "> running" in ln}
     assert noted == shown == {"T-1"}
-    assert "agents #- 1/2" in status.render(cfg, store, board, True)
+    assert "1 of 2 agents" in status.render(cfg, store, board, True)
 
 
 @pytest.mark.parametrize("kind, message, want", [

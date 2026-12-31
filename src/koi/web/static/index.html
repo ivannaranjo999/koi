@@ -24,7 +24,6 @@
   </nav>
   <label class="projsel" id="projWrap"><span class="sr">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="speedPill" class="status" type="button" aria-haspopup="dialog" aria-controls="speedPanel" disabled><span>…</span></button>
-  <div class="meters" id="meters" aria-label="Claude usage"></div>
   <nav class="controls" aria-label="Controls">
     <button id="pauseBtn" type="button" disabled>Pause</button>
     <button id="stopall" type="button" class="danger">Stop</button>
@@ -56,7 +55,10 @@
 <dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
   <div class="row"><h2 id="speedH" style="margin:0">Speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">×</button></div>
   <p id="speedText" class="speedtext"></p>
+  <p id="speedBusy" class="muted small" hidden></p>
   <div id="speedWins"></div>
+  <p id="speedLegend" class="ulegend muted small" hidden><span><i class="lpace" aria-hidden="true"></i>Even pace</span> <span><i class="lstop" aria-hidden="true"></i>koi stops here</span></p>
+  <p id="speedImage" class="tag warn small" hidden></p>
   <details id="speedWhy" class="why"><summary>why</summary>
     <div id="speedSaid"></div>
     <div id="speedSet"></div>
@@ -138,7 +140,6 @@
       <div class="row" style="margin-bottom:12px">
         <h2 style="margin:0" id="projTitle"></h2>
         <span class="fit muted small" id="projMeta"></span>
-        <button class="fit speedline small" id="boardSpeed" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
         <button class="fit danger" id="projStop" hidden></button>
       </div>
       <div class="tabs" role="tablist" aria-label="Views of the Board">

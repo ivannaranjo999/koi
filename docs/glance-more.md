@@ -52,20 +52,18 @@ tool_update  ✓ ok      3d ago  in 4d      6m  newest agent CLIs
 
 ## Dashboard
 
-Same words, symbols and bars. Scope: Summary, Speed panel, pause line, health alerts, Queue tab. A bar is a
+Same words, symbols and bars. Scope: Summary, Speed box, health alerts, Queue tab. A bar is a
 graphic there (same rounding rules not needed: exact percent width), with the mark as a 2px line and the
 number as text. Each bar has a text label for screen readers: `session: 36% used, even pace 13%, slow`.
 
 | part | shows first | behind a closed "why" |
 |---|---|---|
-| Top-bar pill | `■□ 1/2 · session pace` | (opens the panel) |
-| Speed panel | agents `1/2` + word; one row per window: name, bar, used, pace, word, reset | the sentence, time passed, even pace, bands as they are now, settings with their command |
-| Pause line | `‖ paused · by you` or `‖ paused · usage · until 02:59` | what still runs, how to resume |
+| Top-bar button | `● 1 of 2 agents · week pace` (`glance.headline`, the words of `koi status`) | (opens the Speed box) |
+| Speed box | the button's words, `busy:` line, one row per window: name, bar, used, pace, word, reset | the sentence, time passed, even pace, bands as they are now, settings with their command |
 | Health alerts | one row each: symbol, name, fact (`✗ deploy production · 502`) | full text and the fix |
 | Queue tab | counts, running, then `waits for` groups: word + count + ids | each ticket's sentence and setting |
 
-A usage bar has a line where koi stops (your reserve) and a line for the even pace. The top bar,
-Summary and the speed panel draw the same bar (`usageTrack` in `glance.js`) and take its words from one function,
+A usage bar has a line where koi stops (your reserve) and a line for the even pace. Summary and the Speed box draw the same bar (`usageTrack` in `glance.js`) and take its words from one function,
 `usageWords`; a line koi cannot know is left out. The states have no new words.
 
 "why" is a native `<details>`: closed by default, keyboard operable. On a phone (under 500px) each window

@@ -192,7 +192,7 @@ def overview() -> dict:
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None}
     return {"version": __version__, "source": licence.source_url(__version__), "image": image,
             "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "speed": speed,
+            "gate": state.get("gate"), "speed": speed, "stopped": glance.STOPPED_HINT,
             "projects": projects, "requests": results, "disk": disk_usage(), "ai_tools": tool_offer.offer(state)}
 
 

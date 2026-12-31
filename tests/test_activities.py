@@ -149,9 +149,9 @@ def test_stopping_koi_clears_the_command_work(cfg):
 def test_the_count_stands_before_the_limit_and_plurals():
     snap = {"now": {"agents_used": 2, "agents_max": 2, "work": {"check": 1, "merge": 2},
                     "limit": {"text": "2 of 2 agents: all slots are busy."}}}
-    assert queue.render_text(snap).splitlines()[0] == "agents ## 2/2  1 check, 2 merges  2 of 2 agents: all slots are busy."
+    assert queue.render_text(snap).splitlines()[0] == "2 agents  1 check, 2 merges  2 of 2 agents: all slots are busy."
     snap["now"]["limit"] = {"text": "Paused: week usage over 90%."}
-    assert queue.render_text(snap).splitlines()[0] == "agents ## 2/2  1 check, 2 merges  Paused: week usage over 90%."
+    assert queue.render_text(snap).splitlines()[0] == "2 agents  1 check, 2 merges  Paused: week usage over 90%."
     assert activities.work_text({"refresh": 2, "smoke_test": 1}) == "2 refreshes, 1 smoke test"
     assert activities.work_text(None) == ""
 

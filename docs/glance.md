@@ -21,14 +21,12 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 
 | meaning | UTF-8 | ASCII | word |
 |---|---|---|---|
-| koi runs | `●` | `*` | running |
-| koi stopped or paused | `‖` | `=` | stopped, paused |
+| koi itself | `●` | `*` | its state in words (below) |
 | needs a person | `!` | `!` | you |
 | failed | `✗` | `x` | failed |
 | fine / done | `✓` | `+` | ok, done |
 | running now | `▸` | `>` | running |
 | waits | `·` | `.` | the reason word |
-| agent slot busy / free | `■` / `□` | `#` / `-` | after it: `1/2` |
 | cut title | `...` | `...` | |
 
 ## The bar
@@ -107,9 +105,25 @@ Speed causes (`speed.py`); a held limit uses its code's word above.
 | `week_pace` | week pace | `same_file_cap` | same files |
 | `session_pace` | session pace | `no_work` | no work |
 | `usage_line` | usage line | `full` | full speed |
-| `unknown_usage` | usage ? | `held` | waiting |
+| `unknown_usage` | usage unknown | `held` | waiting |
 | `api_cap` | spend cap | `usage_pause` | usage |
 | `paused` | paused | | |
+
+## What koi does now
+
+One headline (`glance.headline`) for the dashboard's button, its Speed box and `koi status`:
+
+| state | words |
+|---|---|
+| full speed | `2 agents working`, `1 agent working` |
+| slowed | `1 of 2 agents · week pace` |
+| paused by a limit | `Paused until 11:48 · week pace` |
+| paused by you | `Paused by you · 1 still running` |
+| nothing to do | `No work` |
+| agents held back | `Waiting` |
+| koi is stopped | `Stopped · koi up -d` (the terminal says `start it: koi up -d` on the next line) |
+
+A day is named only when it is not today. Without symbols the `·` is a comma.
 
 ## Terminal
 
@@ -119,7 +133,7 @@ Widths are terminal columns: a wide character (CJK, most emoji) counts as two.
 ### koi status
 
 ```text w80
-koi shop  ● running   agents ■□ 1/2   needs you 4
+koi shop  ● 1 of 2 agents · session pace   needs you 4
 
 ✗ Deploy to production failed: health check returned 502
   fix: koi run job deploy
@@ -150,7 +164,7 @@ RECENT  2026-12-24 23:48  T-063  done x2
 ```
 
 ```text w120
-koi shop  ● running   agents ■□ 1/2   needs you 4
+koi shop  ● 1 of 2 agents · session pace   needs you 4
 
 ✗ Deploy to production failed: health check returned 502   fix: koi run job deploy
 ! disk: 91% full   fix: koi doctor
@@ -222,7 +236,7 @@ T-043  1  feature  testing   · tool budget     -  Count MCP server usage per ro
 ### koi get tickets --queue
 
 ```text w80
-agents ■□ 1/2  slow: session pace
+1 of 2 agents  slow: session pace
 
 RUNNING   T-034  reviewer  opus   4m
 MERGING   T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
@@ -237,7 +251,7 @@ same files     2  T-025 T-026
 ```
 
 ```text w120
-agents ■□ 1/2  slow: session pace
+1 of 2 agents  slow: session pace
 
         ID     ROLE      MODEL  FOR  TITLE
 RUNNING T-034  reviewer  opus    4m  Knowledge sources: agents read an Obsidian vault first

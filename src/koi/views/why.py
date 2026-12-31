@@ -111,6 +111,6 @@ def usage(project: str | None, alive: bool, gate_info, facts) -> str:
     if not (gate_info or facts):
         return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
     info = speed.all_projects_info(gate_info, facts)
-    head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
+    head = glance.plain_words(info["button"], symbols())
     return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),
                                    setting_lines(project, info["settings"])) if p)

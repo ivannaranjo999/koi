@@ -1,20 +1,7 @@
 // ---- Glance look (docs/glance.md): the usage bar, the wait word and the short agent line. Pure DOM and CSS.
-// The words come from the server fields `short`, `state`, `word` and `why`; this file holds no word list. An older
+// The words come from the server (`button`, `state`, `short`); this file holds no word list. An older
 // snapshot without them falls back to the title. The symbols are decoration: a word or number is always beside them.
 function mark(sym){ return el("span",{class:"gsym","aria-hidden":"true"}, sym); }
-function agentSlots(running, max){
-  const r = running || 0;
-  if (!max) return running == null ? "" : String(r);
-  const n = Math.min(r, max);
-  return el("span",{class:"gslots"}, max > 8 ? null : mark("■".repeat(n) + "□".repeat(max - n) + " "), `${r}/${max}`);
-}
-// The parts of the one short line on speed, joined with " · ": `‖ paused · by you` or `■□ 1/2 · session pace`.
-function speedParts(sp){
-  const word = sp.why || sp.word || sp.label || sp.cause || "";
-  const head = sp.paused ? [[mark("‖ "), "paused"], word !== "paused" ? word : null] : [agentSlots(sp.running, sp.max), word];
-  return [...head, sp.resume_at ? "until " + fmtWhen(sp.resume_at) : null].filter(Boolean);
-}
-function speedNodes(sp){ return speedParts(sp).flatMap((p,i)=>i ? [" · ", ...[p].flat()] : [p].flat()); }
 const clampPct = v => Math.max(0, Math.min(100, v));
 // The one bar of a usage window: used, the even-pace line (`target`; none when unknown) and where koi stops.
 function usageTrack(w, stop, attrs){
@@ -22,14 +9,13 @@ function usageTrack(w, stop, attrs){
     w.target == null ? null : el("b",{class:"upassed",style:`left:${clampPct(Math.round(w.target))}%`,title:"Even pace: where usage should be now"}),
     stop == null ? null : el("b",{class:"ustop",style:`left:${clampPct(stop)}%`,title:"koi stops here (your reserve)"}));
 }
-// The words of one usage window, for every place that shows it: `pct`, `reset`, `short` (the reset in the least room,
-// for the phone sheet) and `label`, all of it as one text for screen readers.
+// The words of one usage window: `pct`, `state`, `reset` and `label`, all of it as one text for screen readers.
 function usageWords(w){
   const pct = w.pct == null ? "?" : Math.round(w.pct) + "%", state = w.state && w.state !== "?" ? w.state : "";
-  const at = fmtWhen(w.resets), reset = at ? "resets " + at : "reset ?";
+  const at = fmtShort(w.resets), reset = at ? "resets " + at : "reset ?";
   const label = [`${w.name} ${w.pct == null ? "usage unknown" : pct + " used"}`,
     w.target == null ? "even pace unknown" : `even pace ${Math.round(w.target)}%`, state, at ? reset : "reset time unknown"].filter(Boolean).join(", ");
-  return {pct, state, reset, short: at ? "resets " + fmtReset(w.resets) : reset, label};
+  return {pct, state, reset, label};
 }
 // One usage window: name, bar (used, with a line at the even pace), number, pace, state word, reset.
 function usageBar(w){

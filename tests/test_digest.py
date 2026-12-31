@@ -20,7 +20,7 @@ def setup(cfg):
 def test_empty_project(cfg):
     store, board = setup(cfg)
     out = digest.render(digest.build(cfg, store, board, now=NOW))
-    assert out.splitlines()[:3] == ["koi test  ● running 0/2   needs you 0", "done 0 · failed 0 · $0.00", "usage ?"]
+    assert out.splitlines()[:3] == ["koi test  ● 0 of 2 agents working   needs you 0", "done 0 · failed 0 · $0.00", "usage ?"]
     assert not any(x in out for x in ("merged", "unreleased", "resumes", "runs first", "routines", "ideas"))
 
 
@@ -99,7 +99,7 @@ def test_header_names_the_pause_and_failed_tickets(cfg):
     board.update(t.id, log="needs human: programmer failed 9 times; last: x")
     store.set("paused", "1")
     out = digest.render(digest.build(cfg, store, board, now=NOW))
-    assert out.splitlines()[0].startswith("koi test  ‖ paused by you 0/2") and "failed 1" in out
-    assert "‖ stopped" not in out
+    assert out.splitlines()[0].startswith("koi test  ● Paused by you") and "failed 1" in out
+    assert "Stopped" not in out
     stopped = digest.render(digest.build(cfg, store, board, now=NOW, alive=False), False)
-    assert "= stopped, paused by you 0/2" in stopped and "·" not in stopped
+    assert "* Stopped, Paused by you" in stopped and "●" not in stopped

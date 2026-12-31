@@ -77,6 +77,7 @@ def header(name: str, alive: bool, paused: dict | None, info: dict, count: int) 
     else:
         state = " · ".join(x for x in (glance.STOPPED, pause_word(paused)) if x)
     symbol = glance.symbol("on", textfmt.symbols())
+    state = glance.plain_words(state, textfmt.symbols())
     out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", f"needs you {count}"], "   ")
     if not alive:
         out += "\nstart it: koi up -d"
@@ -299,7 +300,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     for (cfg, store, board), own, p, w in zip(projects, mine, pauses, warned):
         block = [problems(board.broken(), own, [a for a in w if a not in common])]
         if many:
-            state = f"  {glance.symbol('on', textfmt.symbols())} {pause_word(p, until=False)}" if p and not paused else ""
+            state = f"  {glance.symbol('on', textfmt.symbols())} {glance.plain_words(pause_word(p, until=False), textfmt.symbols())}" if p and not paused else ""
             top_line = f"PROJECT {cfg.name}{state}   needs you {len(own)}"
             block[0] = f"{top_line}\n{block[0]}".rstrip()
         elif claude:

@@ -1,9 +1,8 @@
-// ---- Top bar: status sentence, usage, pause/resume, stop. Plain API calls: no AI is needed.
+// ---- Top bar: the status button, pause/resume, stop. Plain API calls: no AI is needed.
 function renderBar(o){
   $("#ver").textContent = "v"+o.version;
   const src = $("#src"); src.href = o.source; src.hidden = !o.source;
-  renderSpeed(o);  // also draws the status sentence
-  renderUsage(o);
+  renderSpeed(o);  // draws the status button and the open Speed box
   renderStopPause(o);
   const d = $("#disk");
   d.hidden = !o.disk;
@@ -22,18 +21,17 @@ function renderStopPause(o){
   own.hidden = !many; own.textContent = "Stop this project";
   own.title = p ? `Stop the running agents of ${p.name} and pause it. Other projects go on.` : "";
 }
-// The pill: the short speed line, or that koi is stopped. It opens the speed panel; the sentence is its tooltip.
+// The one status button: the headline of the server (`glance.headline`), or that koi is stopped. It opens the Speed box.
+function statusWords(o){ const sp = speedOf(o); return sp ? shortStr(sp.button) : o.stopped; }
 function renderStatus(o){
-  const b = $("#speedPill"), sp = speedOf(o), on = !!(o && o.supervisor && o.supervisor.running);
-  const busy = on && (o.supervisor.activity || o.supervisor.busy) ? `busy: ${o.supervisor.activity || "working"}` : "";
-  const usage = pillUsage(o);
-  fill(b, el("span",{class:"stext"}, ...(!on ? [mark("‖ "), "stopped · koi up -d"] : sp ? speedNodes(sp) : [mark("● "), "running"])), usage);
-  b.disabled = !sp; b.onclick = sp ? ()=>openSpeed() : null;
-  b.title = !on ? "koi is not running: start it with koi up -d" : sp ? timeStr([busy, sp.detail || sp.text].filter(Boolean).join(" · ")) + " (click for details)" : busy;
-  b.className = "status " + (!on ? "bad" : SPEED_WARN.has(sp && sp.cause) ? "warn" : "ok") + (!on || !usage || sp && sp.paused ? " say" : "");
+  const b = $("#speedPill"), sp = speedOf(o);
+  fill(b, el("span",{class:"stext"}, statusWords(o)));
+  b.disabled = false; b.onclick = ()=>openSpeed();
+  b.title = sp ? "Click for more info" : "Click for more info. Start koi with: koi up -d";
+  b.className = "status " + (!sp ? "bad" : SPEED_WARN.has(sp.cause) ? "warn" : "ok");
 }
 function barError(text){
-  const b = $("#speedPill"); b.className = "status bad say"; b.disabled = true; fill(b, el("span",{class:"stext"}, text));
+  const b = $("#speedPill"); b.className = "status bad"; b.disabled = true; fill(b, el("span",{class:"stext"}, text));
 }
 // The windows of the bars: what the meter reports, with the time passed, pace and state of the speed panel's reading.
 function usageWindows(o){
@@ -45,22 +43,6 @@ function usageWindows(o){
 }
 // Where koi stops: your reserve, as percent of a window; null when no meter reports it.
 function stopAt(o){ return o && o.usage ? (1-(o.usage.reserve_for_me||0))*100 : null; }
-function renderUsage(o){
-  const m = $("#meters"); m.replaceChildren();
-  const windows = usageWindows(o);
-  if (windows.length){
-    for (const w of windows){
-      const t = usageWords(w);
-      const bar = usageTrack(w, stopAt(o), {class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":t.label});
-      m.append(el("span",{class:"meter",title:t.reset}, el("span",{}, w.name), bar, el("span",{}, t.pct), el("span",{class:"mreset"}, t.short)));
-    }
-  } else {  // no meter data: numbers only, the sentence is the tooltip and in the speed panel
-    const ws = o.speed && o.speed.windows || [];
-    m.append(el("span",{}, ws.length ? ws.map(w=>`${w.name} ${usageWords(w).pct}`).join(" · ") : "usage ?"));
-  }
-  if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
-  if (o.gate) m.title = timeStr(o.gate);
-}
 $("#pauseBtn").addEventListener("click", ()=>{
   const p = state.overview.projects.find(x=>x.name===state.selected); if (!p) return;
   act(`/api/projects/${encodeURIComponent(p.name)}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{});

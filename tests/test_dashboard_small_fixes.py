@@ -25,7 +25,7 @@ def node(script):
 def bar(projects, paused=False):
     """The texts of the three stop and pause buttons for this many projects."""
     shell = (JS / "shell.js").read_text()
-    fn = shell[shell.index("function renderStopPause"):shell.index("// The pill:")]
+    fn = shell[shell.index("function renderStopPause"):shell.index("// The one status button")]
     o = {"projects": [{"name": f"p{i}", "paused": paused} for i in range(projects)]}
     return node(f"""const els = {{}}; const $ = s=>els[s] ||= {{}}; const state = {{selected:"p0"}};
 {fn}
