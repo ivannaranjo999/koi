@@ -34,7 +34,7 @@ function renderNow(){
     }
     if (list.children[i] !== row.node) list.insertBefore(row.node, list.children[i] || null);
     if (item.agent) row.node.querySelector(".ptime").textContent = pondTime(item.agent);
-    if (item.work) row.node.querySelector(".ptime").textContent = pondWorkTime(item.work);
+    if (item.work) row.node.querySelector(".ptime").textContent = workText(item.work, ", ");
   });
   if (!items.length) list.append(el("li",{class:"muted","data-row":"none"}, "Nothing is running."));
   const note = pondData.notes.join(" ");

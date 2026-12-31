@@ -32,11 +32,10 @@ function pondWarn(text){ return "!\u00a0" + text; }
 // Work without AI (`work` of the answer): the pieces old enough for a fish, the name of each and its row.
 function pondYoung(d){ return (d.work || []).filter(w=>w.fish); }
 function pondWorkKey(w){ return `work:${w.project}/${w.key}`; }
-function pondWorkTime(w){ return [w.label, forTime(w.since)].filter(Boolean).join(", "); }
 // A ticket opens its ticket view; work without one is listed in Summary's Now.
 function pondWorkOpen(w){ if (w.tickets.length) openTicket(w.project, w.tickets[0]); else location.hash = "#/summary"; }
 function pondYoungRow(w){
-  return {key:pondWorkKey(w), order:`work ${w.since || ""} ${pondWorkKey(w)}`, title:w.title, meta:pondWorkTime(w), brief:w.label,
+  return {key:pondWorkKey(w), order:`work ${w.since || ""} ${pondWorkKey(w)}`, title:w.title, meta:workText(w, ", "), brief:w.label,
     warned:false, young:true, open:()=>pondWorkOpen(w)};
 }
 // The label of one fish. brief is what stays when there is no room for the rest.

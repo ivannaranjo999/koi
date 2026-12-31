@@ -298,7 +298,9 @@ def test_a_young_koi_is_forty_percent_of_an_agents_never_golden_and_quicker():
 
 @node
 def test_the_label_of_work_is_its_title_the_words_of_the_label_and_the_time():
-    code = "const forTime = ()=>'3 min', location = {};\n" + FILES["pond.js"] + """
+    glance = (assets.JS_DIR / "glance.js").read_text()
+    work_text = next(line for line in glance.splitlines() if line.startswith("function workText("))
+    code = "const forTime = ()=>'3 min', location = {};\n" + work_text + "\n" + FILES["pond.js"] + """
       const work = [{project:"p", key:"merge:T-1", tickets:["T-1"], title:"Receipts", label:"merge tests, no AI", since:"x", fish:true},
                     {project:"p", key:"refresh:T-2", tickets:["T-2"], title:"r", label:"refreshing branch, no AI", fish:false}];
       console.log(JSON.stringify(pondYoung({work}).map(pondYoungRow).map(r=>[r.key, r.title, r.meta, r.brief, r.young])));
