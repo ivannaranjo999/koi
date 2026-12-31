@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 import time
 from pathlib import Path
@@ -10,6 +11,22 @@ import pytest
 from koi.config import Config
 from koi.runners import OUTPUT_TAIL, RunState
 from koi.workflow import preset
+
+_connect = sqlite3.connect
+
+
+def _connect_without_disk_wait(*args, **kwargs):
+    """`sqlite3.connect` for tests: a commit does not wait until the data is on disk. Nearly all test time was that
+    wait, and no test needs a database that survives a power cut. koi itself keeps SQLite's safe default."""
+    db = _connect(*args, **kwargs)
+    try:
+        db.execute("PRAGMA synchronous=OFF")
+    except sqlite3.DatabaseError:  # not a database or locked: the test meets that at its own statement
+        pass
+    return db
+
+
+sqlite3.connect = _connect_without_disk_wait  # on import, so fixtures of every scope get it too
 
 
 @pytest.fixture(autouse=True)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.14.31 (2026-12-31)
+- Agents are told to run only the tests related to their change (koi runs the full suite at the merge), also after a rebase or a conflict and in the tickets koi files itself; koi's own tests no longer wait for the disk and run much faster (T-662).
+
 ## v0.14.30 (2026-12-31)
 - Outside contributions: contributors agree to a contributor agreement once, by adding a file in their first pull request, and a `cla` check on GitHub shows who has not yet ([CONTRIBUTING](CONTRIBUTING.md)) (T-657).
 - During a usage pause the sentence and the resume time now follow the newest usage reading, like the table beside them, without a new message; both show "ahead" in whole points (T-659).

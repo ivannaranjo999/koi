@@ -44,8 +44,8 @@ class ResolverMixin:
         self.board.add_handoff(m.id, "coordinator", (
             f"# {m.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
             f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{notes}\n## Next step\n"
-            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
-            "commit.\n"))
+            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run "
+            f"{prompts.RELATED_TESTS} and commit.\n"))
 
     def _resolver_blocker(self, active: list | None = None) -> str | None:
         """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
