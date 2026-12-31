@@ -43,7 +43,7 @@ def estimate(store, cfg, harm: dict[int, float] | None = None, role: str | None 
     table = modelstats.scores(store, now, lc.half_life_days, harm, lc.damage_weight)
     stuck = modelstats.out_of_turns(store, now)
     for (tool, ro, size, risk), n in sorted(counts.items()):
-        if (role and ro != role) or not m.lifted(ro, size) or not modelstats.can_pick(cfg, tool, ro):
+        if (role and ro != role) or not m.lifted(ro, size, risk) or not modelstats.can_pick(cfg, tool, ro):
             continue
         before = modelstats.pick_now(table, stuck, cfg, tool, ro, size, risk, bias=False)[0]
         after = modelstats.pick_now(table, stuck, cfg, tool, ro, size, risk)[0]

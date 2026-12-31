@@ -226,6 +226,15 @@ def test_redundant_routing_override_is_informational(cfg):
     assert "reviewer.large" in (detail := doctor.check_routing(cfg)[0].detail) and "reviewer.small" not in detail
 
 
+def test_a_medium_builder_tier_is_not_redundant_with_balanced(cfg):
+    """It repeats the default of normal tickets but takes sensitive ones off the large tier."""
+    cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg.config_path.write_text("models:\n  routing:\n    builder: {medium: medium}\n")
+    assert cfg.models.quality_bias == "balanced" and doctor.check_routing(cfg) == []
+    cfg.models.quality_bias = "cost"
+    assert "builder.medium" in doctor.check_routing(cfg)[0].detail
+
+
 def _mcp_cfg(cfg, servers, kind="docker"):
     from koi import mcp as mcp_mod
     cfg.runner.kind = kind

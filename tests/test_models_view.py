@@ -31,7 +31,7 @@ def test_models_empty(proj, capsys):
     out = json.loads(capsys.readouterr().out)
     out.pop("overhead")
     assert out.pop("damage") == {"tickets": [], "models": {}}
-    assert out.pop("quality_bias") == {"bias": "quality", "days": 30, "rows": [], "total_week_delta": 0}
+    assert out.pop("quality_bias") == {"bias": "balanced", "days": 30, "rows": [], "total_week_delta": 0}
     assert out == {"rows": [], "picks": [], "builds": [], "escalated": [], "learning": True, "min_samples": 5,
                    "effort": {"rows": [], "suggestions": []}}
 
@@ -65,6 +65,7 @@ def seed_builds(cfg, low=6, top=6, low_cost=1.0, top_cost=3.0):
 
 
 def test_build_comparison_in_both_views(proj, capsys, monkeypatch):
+    settings.set_value("project", "demo", "models.quality_bias", "quality")
     seed_builds(proj)
     command = "koi set config models.routing.builder.medium medium"
     for width in (80, 120):
@@ -109,6 +110,7 @@ def test_show_prints_model_reason(proj, capsys):
 
 
 def test_quality_bias_section(proj, capsys):
+    settings.set_value("project", "demo", "models.quality_bias", "quality")
     store = Store(proj.db_path)
     seed(store, model="haiku", good=6, complexity="medium")
     seed(store, role="reviewer", model="opus", good=3, complexity="medium")

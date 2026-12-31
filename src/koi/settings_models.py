@@ -49,7 +49,8 @@ def build(setting) -> list:
         for complexity in TIERS:
             out.append(setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
                                "model tier this role uses for tickets of this complexity; unset, builder "
-                               "and reviewer follow `models.quality_bias`", "models",
+                               "and reviewer follow `models.quality_bias` (`balanced` also lifts sensitive medium builds); "
+                               "a tier set here counts for sensitive tickets too, but never below medium", "models",
                                choices=TIERS, family="models.routing.<role>.<complexity>"))
     for role, row in effort_mod.default_table().items():
         for size, level in row.items():
