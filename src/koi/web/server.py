@@ -22,6 +22,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
+from koi import __version__, licence
 from koi.web import assets
 from koi.web.common import ApiError, STATIC, load_project
 from koi.web.api_board import closed_page, overview, project_detail, ticket_detail
@@ -163,7 +164,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 self._json(403, {"error": "unknown host"})
                 return True
             if method == "GET" and path == "/pair":
-                self._send(200, (STATIC / "pair.html").read_bytes(), "text/html; charset=utf-8")
+                page = (STATIC / "pair.html").read_text(encoding="utf-8")
+                page = page.replace("__SOURCE_URL__", licence.source_url(__version__))
+                self._send(200, page.encode(), "text/html; charset=utf-8")
                 return True
             if method == "GET" and path == "/koi.css":  # static styles, no data: the pair page needs them before pairing
                 self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
