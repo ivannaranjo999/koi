@@ -48,7 +48,7 @@ def disk_usage() -> dict:
 def run_row(r) -> dict:
     return {
         "id": r["id"], "ticket": r["ticket_id"], "role": r["role"], "model": r["model"], "status": r["status"],
-        "outcome": r["outcome"],
+        "outcome": reason_words.plain_code(r["outcome"]),
         "cost": round(r["cost_usd"] or 0, 4), "turns": r["num_turns"],
         "model_reason": reason_words.plain(r["model_reason"]), "effort": r["effort"],
         "input_tokens": (r["input_tokens"] or 0) + (r["cache_read_tokens"] or 0), "output_tokens": r["output_tokens"],

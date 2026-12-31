@@ -78,7 +78,7 @@ function workStages(columns){ return (columns||[]).filter(c=>!STAGES_OFF.has(c.i
 function sec(title, ...kids){ return el("section",{class:"sec"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
-function nextStepText(t){ return NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
+function nextStepText(t){ return NEXT_STEP[t.status] || `Now: ${stageLabel(t.status)}. koi moves it on by itself.`; }
 document.addEventListener("keydown", e=>{
   if (e.key!=="Tab" || !$("#drawer").classList.contains("open") || document.querySelector("dialog[open]")) return;
   const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && (x.checkVisibility ? x.checkVisibility() : x.offsetParent!==null));
@@ -184,8 +184,6 @@ function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", ti
 // Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
 const STAGE_NAMES = Object.fromEntries(COLS);  // until the project's own names are loaded
 function stageLabel(st){ return STAGE_NAMES[st] || st; }
-// A stored code such as "changes_requested" as words.
-function plainCode(code){ return String(code).replaceAll("_", " "); }
 // The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
 function fillStageSelect(board){
   const sel = $("#stageSel");

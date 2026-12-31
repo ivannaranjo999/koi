@@ -1,12 +1,14 @@
 """T-595: one pair of Pause and Stop, and plain words in the ticket view."""
+import datetime as dt
 import json
 import shutil
 import subprocess
 
 import pytest
 
-from koi import reason_words
+from koi import reason_words, ticket_times
 from koi.web import assets
+from koi.web.api_board import run_row
 from webpage import page_source
 
 JS = assets.JS_DIR
@@ -61,4 +63,14 @@ def test_stored_model_reasons_are_read_in_plain_words():
 def test_the_ticket_view_shows_the_stage_name_not_the_stored_key():
     ticket = (JS / "ticket.js").read_text()
     assert '"Status key"' not in ticket and '["Stage",stageLabel(t.status)]' in ticket
-    assert "plainCode(r.outcome||r.status)" in ticket
+    assert "r.outcome||r.status" in ticket
+    assert "Now: ${stageLabel(t.status)}." in (JS / "core.js").read_text()
+
+
+def test_the_server_sends_run_and_step_outcomes_in_plain_words():
+    row = {"id": 1, "ticket_id": "T-1", "role": "reviewer", "model": "haiku", "status": "finished",
+           "outcome": "changes_requested", "cost_usd": 0, "num_turns": 1, "model_reason": None, "effort": None,
+           "input_tokens": 0, "cache_read_tokens": 0, "output_tokens": 0, "started_at": None, "ended_at": None}
+    assert run_row(row)["outcome"] == "changes requested"
+    now = dt.datetime.now(dt.timezone.utc)
+    assert ticket_times.build([row], [], now).steps[0].outcome == "changes requested"

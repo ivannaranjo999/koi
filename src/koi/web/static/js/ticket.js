@@ -111,7 +111,7 @@ function ticketActions(t, project, base){
 // Details: the rest of what koi knows about the ticket.
 function ticketDetails(t, project){
   const [front, body] = splitFront(t.text);
-  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, plainCode(r.outcome||r.status)), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Stage",stageLabel(t.status)],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   return [
