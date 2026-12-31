@@ -238,7 +238,7 @@ class RunStartMixin:
             guide = "" if tool == "command" else self._design_guide(t, role)
             small = "" if tool == "command" or role == arch_review.ROLE else small_changes.for_run(
                 self.cfg, workdir / "repo", role, "refs/remotes/origin/main",
-                lambda kind, msg: self.store.event(kind, msg, t.id))
+                lambda kind, msg: self.store.event(kind, msg, t.id), self._tell_old_failures(t, ctx, root))
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     has_staged_brain=has_staged,

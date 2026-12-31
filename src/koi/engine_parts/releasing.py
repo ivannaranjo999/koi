@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Callable
 
 from koi import (
-    coauthor, fixed_values, gitops, release_recover, routines, runner_health, releases_log, gitcore, gitremote,
-    gitmerge, gitworkspace, textfile,
+    coauthor, fixed_values, gitops, old_failures, release_recover, routines, runner_health, releases_log, gitcore, gitremote,
+    gitmerge, gitworkspace, project_kind, textfile,
 )
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
@@ -112,7 +112,8 @@ class ReleaseMixin:
     def _release_lock(self, by: str):
         from koi.release import ReleaseLock
 
-        return ReleaseLock(self.cfg.release_lock_path, by, (self.cfg.git.verify_timeout_min + 30) * 60)
+        runs = 2 if project_kind.small(self.cfg) else 1  # the release branch may be tested too (baseline.py)
+        return ReleaseLock(self.cfg.release_lock_path, by, (runs * self.cfg.git.verify_timeout_min + 30) * 60)
 
     def _finish_release(self, rec: dict) -> None:
         """The bookkeeping of a published release; the caller holds the release lock. After a crash it runs again, but
@@ -128,7 +129,8 @@ class ReleaseMixin:
             release_recover.save(self.store, rec)
             where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
             self.notify(f"{self.cfg.name} released {tag} ({where})"
-                        + (f": {', '.join(ids)}" if ids else ""), kind="release")
+                        + (f": {', '.join(ids)}" if ids else "")
+                        + (f" ({rec['still']})" if rec.get("still") else ""), kind="release")
         release_recover.clear(self.store, self.cfg.repo, rec)  # before the restart, so that it cannot repeat
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
@@ -295,34 +297,40 @@ class ReleaseMixin:
                 if not ok:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             job = {"ws": ws, "tag": tag, "notes": notes, "included": included, "remote": remote,
-                   "branches": [rel, work] if split else [work], "command": self.cfg.commands.verify, "test": lambda: (0, "")}
+                   "branches": [rel, work] if split else [work], "command": self.cfg.commands.verify, "test": lambda: (0, ""),
+                   "base": rel_sha, "old": self._old_failures(rel_sha, rel)}
             if self.cfg.commands.verify:
-                # same CPUs and xdist as a merge verify (the whole suite, not related-first): serial on an
-                # agent's CPUs this took ~9 min on koi itself
-                cmd, cpus = self._verify_plan(ws, related=False)
-                runner, timeout = self.runner, g.verify_timeout_min * 60
-                job["test"] = lambda: runner.run_command(ws, cmd, timeout, name="release", cpus=cpus)
+                job["test"] = self._release_test(job)
             return job
         except BaseException:
             shutil.rmtree(ws, ignore_errors=True)
             raise
 
-    def _publish_tested(self, job: dict, code: int, output: str) -> dict:
+    def _publish_tested(self, job: dict, code: int, output: str, base_run: tuple[int, str] | None = None) -> dict:
         """The tests of a prepared release ended: refuse it, or tag and publish it. Returns its record."""
         from koi import release as release_mod
 
         ws, tag, notes = job["ws"], job["tag"], job["notes"]
-        problem = runner_health.infra_result(code, output) if code != 0 and self.cfg.runner.kind == "docker" else None
-        if problem is not None:
-            self._runner_infra(problem, None)
-            raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
-        if code != 0:
+        for ran, said in [(code, output), *([base_run] if base_run else [])]:
+            problem = runner_health.infra_result(ran, said) if ran != 0 and self.cfg.runner.kind == "docker" else None
+            if problem is not None:
+                self._runner_infra(problem, None)
+                raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
+        verdict = self._release_verdict(job, code, output, base_run)
+        if verdict and verdict.new:
+            raise release_mod.ReleaseError(f"{old_failures.rejected(verdict, job['command'])}; nothing was published")
+        if code != 0 and not verdict:
             raise release_mod.ReleaseError(f"`{job['command']}` failed on the release (exit {code}); "
                                            f"nothing was published.\n{output[-1500:]}")
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)
         ids = [t.id for t in self.unreleased_tickets() if t.id in job["included"]]
-        return self._publish_release(ws, sha, tag, job["remote"], job["branches"], included=job["included"], tickets=ids)
+        rec = self._publish_release(ws, sha, tag, job["remote"], job["branches"], included=job["included"], tickets=ids,
+                                    still=old_failures.landed(verdict, job["branches"][0]) if verdict else "")
+        known = verdict.after if verdict else old_failures.GREEN
+        for branch in job["branches"]:  # all of them are at the release now
+            self._save_failures(sha, known, branch)
+        return rec
 
     def _partial_release_lines(self, included: list[str]) -> list[str]:
         """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""

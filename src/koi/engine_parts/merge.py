@@ -192,7 +192,7 @@ class MergeMixin:
         members = members or [t]
         known = self._old_failures(ctx.get("base")) if kind == "merge" else None  # to compare, everything must run
         cmd, cpus = self._verify_plan(ws, related=kind == "merge" and not (known and known.code))
-        kept = self._output_kept() if kind == "merge" else {}
+        kept = self._output_kept()
         ctx.setdefault("related_first", cmd != self._verify_plan(ws, related=False)[0])
         self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote, "rerun": rerun,
                               "members": [m.id for m in members], "verify_t0": time.monotonic(), **ctx}
@@ -259,13 +259,14 @@ class MergeMixin:
                                      t.id)
                 elif ctx["kind"] == "rules":
                     self._after_rules(t, members, ctx["at"], ws, ctx["files"], fin.result)
-                elif ctx["kind"] == "hotfix":
-                    code, output = fin.result
-                    self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output)
                 else:
                     if (settled := self._settle_failures(t, members, ctx, *fin.result)) is None:
                         continue  # another run decides, or a person
                     code, output = settled
+                    if ctx["kind"] == "hotfix":
+                        self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output,
+                                              ctx.get("verdict"))
+                        continue
                     if code == 1 and self._rerun_failed(t, members, ctx, output):
                         continue  # the merge waits for the failed tests alone
                     if code == 0 and ctx["rerun"]:

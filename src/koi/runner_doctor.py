@@ -78,6 +78,7 @@ def check_ci(cfg: Config) -> list[Check]:
         out.append(Check("verify command", True, f"{cfg.commands.verify} (setting commands.verify)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
+    out += _check_old_failures(cfg, cfg.commands.verify or det.verify_command)
     if not info.found:
         out.append(Check("ci", False, f"no CI test command found ({info.source})", required=False))
     for name, vers in info.runtimes.items():
@@ -95,6 +96,25 @@ def check_ci(cfg: Config) -> list[Check]:
             out.append(Check(f"ci {name} installed", False, "not installed: " + ", ".join(missing),
                              f"install {name} {', '.join(missing)} to reproduce CI locally", required=False))
     return out
+
+
+def _check_old_failures(cfg: Config, command: str | None) -> list[Check]:
+    """An existing project: do its tests fail already, or does the command not even start? Runs nothing: it reads what
+    the last merge, release or sweep found (`koi.old_failures`)."""
+    from koi import old_failures, project_kind
+    from koi.doctor import Check
+    from koi.store import Store
+    if not command or not project_kind.small(cfg) or not cfg.db_path.exists():
+        return []
+    store, branch = Store(cfg.db_path), cfg.git.work_branch
+    if found := old_failures.last(store.get(old_failures.not_run_key(branch)), command):
+        return [Check("test command", False, old_failures.cannot_start(found[1], found[0], branch),
+                      "install what the command needs where koi runs the tests, or correct `commands.verify`",
+                      required=False)]
+    found = old_failures.last(store.get(old_failures.key(branch)), command)
+    if not found or not found[1].code:
+        return []
+    return [Check("old failures", True, old_failures.doctor_line(found[1], found[0], branch), required=False)]
 
 
 def _ci_runtimes_in_image(cfg: Config, name: str, vers: list[str], runner=None) -> list[Check]:
