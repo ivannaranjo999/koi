@@ -1,6 +1,9 @@
-// ---- The pond's koi: where they swim and how they are drawn on a 2D canvas. One fish per running agent;
+// ---- The pond's koi: where they swim and how they are drawn on a 2D canvas. One fish per running agent, and a young
+// one (age0 below 1) per piece of work without AI;
 // the first place comes from its key, so it stays (the look: fishlooks.js). Nothing here runs by itself (pondloop.js).
 const FISH_SHAPE = [.42,.74,.93,1,1,.96,.88,.77,.65,.53,.42,.32,.24,.18];  // half width along the spine, nose to tail
+const FISH_YOUNG = .4;    // a young koi beside an agent's: 40% of the length
+const FISH_LIVELY = 1.6;  // and it swims, turns and beats its tail that much quicker
 function fishHash(text){
   let h = 2166136261;
   for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -22,7 +25,7 @@ function fishDoor([x0, y0, x1, y1], fromLeft){ return [fromLeft ? -Infinity : x0
 function fishMake(key, zone, scale){
   const hash = fishHash(key), x = (zone[0] + zone[2]) / 2, y = (zone[1] + zone[3]) / 2, h = fishSeed(hash, 1) * 6.283;
   const size = scale * (.9 + fishSeed(hash, 2) * .2);
-  return {key, hash, x, y, h, v:.5, k:size, wave:fishSeed(hash, 3) * 6, tx:x, ty:y, zone, leaving:false, age:0,
+  return {key, hash, x, y, h, v:.5, k:size, age0:1, wave:fishSeed(hash, 3) * 6, tx:x, ty:y, zone, leaving:false, age:0,
           sp:FISH_SHAPE.map((_, j)=>[x - Math.cos(h) * j * 13 * size, y - Math.sin(h) * j * 13 * size])};
 }
 // A fish beside the words comes and goes on the right, so it never passes under them.
@@ -49,9 +52,10 @@ function fishSwim(f, dt, width){
   }
   let turn = Math.atan2(f.ty - f.y, f.tx - f.x) - f.h;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-  f.h += Math.max(-1, Math.min(1, turn)) * dt * (hurry ? 1.9 : .75);
-  f.v += ((hurry ? 130 : 34) * Math.min(1, f.k + .2) - f.v) * dt * 1.5;
-  f.wave += dt * (2 + f.v * .045);
+  const lively = f.age0 < 1 ? FISH_LIVELY : 1;
+  f.h += Math.max(-1, Math.min(1, turn)) * dt * (hurry ? 1.9 : .75) * lively;
+  f.v += ((hurry ? 130 : 34) * Math.min(1, f.k + .2) * lively - f.v) * dt * 1.5;
+  f.wave += dt * (2 + f.v * .045) * lively;
   const heading = f.h + Math.sin(f.wave) * .13, step = 13 * f.k;
   f.x += Math.cos(heading) * f.v * dt; f.y += Math.sin(heading) * f.v * dt;
   // Once it has arrived, a fish never leaves its room: nose and every point of the spine are held inside.

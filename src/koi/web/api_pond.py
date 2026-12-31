@@ -1,10 +1,11 @@
-"""The Pond page (`GET /api/pond`): one row per running agent, across all projects (they share the machine and the usage
+"""The Pond page (`GET /api/pond`): one row per running agent and per piece of work without AI, across all projects (they share the machine and the usage
 limit). What runs comes only from the saved queue snapshot of each project (the one source, as in the Queue tab); the
 run's stream only adds facts about a row. Read-only; every sentence the page shows is built here or in the modules used.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from koi import activities, config as config_mod, feed, glance, queue, run_load, run_signals, run_warnings, streamfile
@@ -14,6 +15,9 @@ from koi.web.api_activity import _run_stream
 from koi.web.common import ApiError
 
 QUIET = "The pond is quiet: no agent is running."
+# Work without AI gets its young fish only once it has run this long (seconds), so nothing darts in and out: a branch
+# refresh or a resolve by rules ends within seconds, merge tests, sweeps and release tests take minutes.
+FISH_AFTER = 10
 
 # (project, run id) -> (stamp of the stream, phase and tokens, signals). A stream grows to megabytes and the page asks
 # every few seconds, so it is parsed again only when its size or time changed. Runs that left the pond are dropped.
@@ -24,25 +28,56 @@ def pond_view() -> dict:
     """`agents`: those with a warning first, then the longest running. `empty`: the sentence when there is none.
     `notes`: the projects that could not be read."""
     state = common.read_state()
+    running = (state.get("supervisor") or {}).get("running")
     agents: list[dict] = []
+    work: list[dict] = []
     notes: list[str] = []
     seen: set[tuple[str, int]] = set()
     for name in config_mod.projects():
         try:
-            agents += _project_agents(name, state, seen)
+            store = Store(common.load_project(name).db_path)
+            rows = (queue.load(store) or {}).get("running") or []
+            agents += _project_agents(name, store, rows, state, seen)
+            if running:  # a stopped koi does none of it; its last snapshot may still list some
+                work += _project_work(name, rows)
         except Exception:  # one broken project must not hide the others
             notes.append(f"koi cannot read the project {name}.")
     for key in list(_parsed):
         if key not in seen:
             _parsed.pop(key, None)
     agents.sort(key=lambda a: (not a["warnings"], a["started_at"] or "9"))
-    running = (state.get("supervisor") or {}).get("running")
-    return {"agents": agents, "notes": notes, "empty": QUIET if running else glance.START}
+    work.sort(key=lambda w: w["since"] or "")
+    return {"agents": agents, "work": work, "notes": notes, "empty": QUIET if running else glance.START}
 
 
-def _project_agents(name: str, state: dict, seen: set) -> list[dict]:
-    store = Store(common.load_project(name).db_path)
-    rows = (queue.load(store) or {}).get("running") or []
+def _project_work(name: str, rows: list[dict]) -> list[dict]:
+    """One entry per piece of work without AI: the rows of one `activity` (tickets that merge together) are one."""
+    pieces: dict[str, list[dict]] = {}
+    for row in rows:
+        if not activities.is_ai(row):
+            pieces.setdefault(str(row.get("activity") or row.get("id")), []).append(row)
+    out = []
+    for key, same in pieces.items():
+        first, tickets = same[0], [r["ticket"] for r in same if r.get("ticket")]
+        title = first.get("title") or str(first.get("id") or key)
+        since = first.get("since")
+        out.append({"project": name, "key": key, "tickets": tickets, "since": since,
+                    "title": f"{title} and {len(tickets) - 1} more" if len(tickets) > 1 else title,
+                    "label": activities.label(first, unicode=False), "verb": activities.verb(first),
+                    "fish": _long_enough(since)})
+    return out
+
+
+def _long_enough(since: str | None) -> bool:
+    """Also when koi does not know since when: hiding the work for ever would be worse."""
+    try:
+        then = dt.datetime.fromisoformat(str(since).replace("Z", "+00:00"))
+        return (dt.datetime.now(dt.timezone.utc) - then).total_seconds() >= FISH_AFTER
+    except (ValueError, TypeError):
+        return True
+
+
+def _project_agents(name: str, store: Store, rows: list[dict], state: dict, seen: set) -> list[dict]:
     warned = run_warnings.saved(store)
     return [_agent(name, row, store, state, warned, seen) for row in rows if activities.is_ai(row)]
 

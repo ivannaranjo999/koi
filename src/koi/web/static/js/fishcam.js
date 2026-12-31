@@ -46,7 +46,7 @@ function camPaint(view, f, now, time){
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, pixels, pixels);
   // room for the largest fish (1.1) and 4px for its shadow; each keeps its own size, as in the pond
-  const own = (size - 8) / (2 * CAM_REACH * 1.1) * (.9 + fishSeed(f.hash, 2) * .2), by = own / f.k;
+  const own = (size - 8) / (2 * CAM_REACH * 1.1) * (.9 + fishSeed(f.hash, 2) * .2) * f.age0, by = own / f.k;
   const [x, y] = fishMiddle(f);
   g.setTransform(sharp * by, 0, 0, sharp * by, sharp * (size / 2 - x * by), sharp * (size / 2 - y * by));
   fishPaint(g, f, time);
