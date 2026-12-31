@@ -176,7 +176,6 @@ def test_file_of_one_old_version(key, own, plain):
     assert text.count("curl -fsSL --proto '=https' --proto-redir '=https'") == text.count("sha256sum -c -") == text.count("url='")
     assert f"/usr/local/bin/{own};" in text and re.search(rf"/usr/local/bin/{plain}(;|\n)", text)
     assert ("JAVA_HOME=/usr/lib/jvm/java-6" in text) == (key == "java-6")
-    assert "define ALIGNMENT" not in text and "define ALIGNMENT" in text_for("python-3.6")  # 2.7.18 has the fix
     assert "/usr/local/bin/python3" not in text  # koi's own tools run on Debian's
 
 
@@ -203,6 +202,7 @@ def test_choice_of_recipes():
     assert chosen(("php", ">=5.3", "range"), ("php", "7.4", "pin")) == (["php-7.4"], [])  # one is enough
     assert chosen(("java", "5", "level")) == (["java-6"], [])
     assert chosen(("php", "5.3", "pin"), ("ruby", "1.9", "pin")) == ([], ["5.3", "1.9"])
+    assert chosen(("python", "3.6", "pin")) == ([], ["3.6"])  # crashes when built with the compiler of the agent image
 
 
 # ------------------------------------------------------------------ asking and building

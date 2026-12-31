@@ -109,7 +109,7 @@ The most trusted files that name a language decide; a lower one that says someth
 | Language | Versions koi can add |
 |---|---|
 | Java | 6, 7 (Azul Zulu, only on x86-64), 8, 11, 17 (Eclipse Temurin) |
-| Python | 2.7, 3.6 (compiled from python.org; 3.7 and newer come from `uv`) |
+| Python | 2.7 (compiled from python.org; 3.7 and newer come from `uv`; not 3.6: it crashes when built with the image's compiler) |
 | PHP | 5.6, 7.4 (compiled from php.net, with curl, mbstring, mysqli, PDO for MySQL and SQLite, openssl, sockets, zip) |
 | Node | 14, 16, 18 (nodejs.org) |
 

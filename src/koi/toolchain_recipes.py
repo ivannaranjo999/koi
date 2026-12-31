@@ -85,9 +85,6 @@ RECIPES = (
     Recipe("python", "2.7", "2.7.18", "python.org", {ANY: Download(
         "https://www.python.org/ftp/python/2.7.18/Python-2.7.18.tar.xz",
         "b62c0e7937551d0cc02b8fd5cb0f544f9405bafc9a54d3808ed4594812edef43")}, "Python 2.7.18", "1.1.1w"),
-    Recipe("python", "3.6", "3.6.15", "python.org", {ANY: Download(
-        "https://www.python.org/ftp/python/3.6.15/Python-3.6.15.tar.xz",
-        "6e28d7cdd6dd513dd190e49bca3972e20fcf455090ccf2ef3f1a227614135d91")}, "Python 3.6.15", "1.1.1w"),
     Recipe("php", "5.6", "5.6.40", "php.net", {ANY: Download(
         "https://www.php.net/distributions/php-5.6.40.tar.xz",
         "1369a51eee3995d7fbd1c5342e5cc917760e276d561595b6052b21ace2656d1c")}, "PHP 5.6.40", "1.0.2u"),
@@ -117,7 +114,6 @@ _PACKAGES = {
     "php": ("pkg-config", "zlib1g-dev", "libxml2-dev", "libcurl4-gnutls-dev", "libzip-dev", "libonig-dev",
             "libsqlite3-dev", "libreadline-dev"),
 }
-_ALLOCATOR = "Objects/obmalloc.c"
 _PHP_BOTH = ("--enable-mbstring --enable-bcmath --enable-pcntl --enable-sockets --with-mysqli=mysqlnd "
              "--with-pdo-mysql=mysqlnd --with-zlib --with-readline")
 
@@ -213,16 +209,11 @@ def _node_steps(r: Recipe, default: bool) -> list[str]:
 def _python(r: Recipe, default: bool) -> list[str]:
     ssl = f"{HOME}/openssl-{r.openssl}"
     names = {f"python{r.release}": f"python{r.release}", f"pip{r.release}": f"pip{r.release}"}
-    if r.release.startswith("2"):  # python3 stays Debian's: koi's own tools run on it
-        names |= {"python2": f"python{r.release}", "pip2": f"pip{r.release}"}
+    names |= {"python2": f"python{r.release}", "pip2": f"pip{r.release}"}  # python3 stays Debian's: koi's tools run on it
     if default:
         names["python"] = f"python{r.release}"
-    ucs4 = " --enable-unicode=ucs4" if r.release.startswith("2") else ""  # as Linux distributions built it
-    # today's compilers expect memory in steps of 16 bytes and the allocator of 3.6 gives 8, which crashes (ctypes).
-    # The same change as in 3.7 and in 2.7.18 (bpo-27987).
-    align = [f"sed -i -E 's/^(#define ALIGNMENT +)8( |$)/\\116\\2/; s/^(#define ALIGNMENT_SHIFT +)3( |$)/\\14\\2/' {_ALLOCATOR}",
-             f"grep -Eq '^#define ALIGNMENT +16' {_ALLOCATOR}", f"grep -Eq '^#define ALIGNMENT_SHIFT +4' {_ALLOCATOR}"] if r.release == "3.6" else []
-    return [*_fetch(r.name, r.files, "/tmp/src"), "cd /tmp/src", *align,
+    ucs4 = " --enable-unicode=ucs4"  # as Linux distributions built Python 2
+    return [*_fetch(r.name, r.files, "/tmp/src"), "cd /tmp/src",
             f"CPPFLAGS=-I{ssl}/include LDFLAGS=-L{ssl}/lib ./configure --prefix={r.folder} --with-ensurepip=install{ucs4}",
             'make -j"$(nproc)"', "make install", "cd /", "rm -rf /tmp/src", *_link(r, names)]
 
