@@ -3,6 +3,7 @@
 ## Unreleased
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
 - Ten `git` settings are gone. Always on now: early integration, related tests first, removing merged branches, pull requests (still only without `git.auto_merge` and with a token) and asking the small model in unclear release cases. Automatic releases use fixed values: 5 tickets, 24 hours, 3 days, 10 minutes. `git.co_author: off` now does what `git.commit_identity: off` did: koi authors every commit and nobody is credited (before, it did not change who is the author); the mode `koi-author` is gone. Old files keep loading; koi moves `commit_identity: off` to `co_author: off`, keeps a copy and says what changes for you ([docs](docs/roles.md)) (T-624).
+- Opening the kAI panel no longer shows a "starting kAI" pop-up over the terminal's last line; the panel says when kAI starts, and failures still pop up (T-651).
 
 ## v0.14.33 (2026-12-31)
 - Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).

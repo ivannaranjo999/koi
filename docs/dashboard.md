@@ -208,7 +208,8 @@ The full text, handoffs and `.md` proof files are shown formatted (headings, lis
 
 **kAI** (or **Ctrl+Shift+K**) opens a terminal with [kAI](kai.md), the assistant for using koi, on the right; on a phone
 it covers the page. Drag its left edge, or use the arrow keys on it, to change the width. Closing it only disconnects:
-kAI keeps running. Click the path of an agent's screenshot in the chat to see the picture.
+kAI keeps running. Click the path of an agent's screenshot in the chat to see the picture. While kAI starts, the panel says
+so; no message pops up over the terminal.
 
 The terminal takes every key while it has the focus; Ctrl+Shift+K leaves it. Firefox may keep that shortcut for itself:
 use the buttons there. If kAI cannot start, the panel says why and what to do.
