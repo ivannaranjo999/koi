@@ -16,6 +16,7 @@ DOCS = {"finding_kinds": ["docs", "changelog"], "blocking_kind": "docs"}
 
 @pytest.fixture
 def e(cfg):
+    cfg.models = _build_models({"quality_bias": "quality"})  # normal medium builds start on the strongest tier
     eng = make_engine(cfg, happy_agent)
     eng._explore_roll = lambda: 1.0
     return eng
@@ -211,6 +212,7 @@ def _agent(reviews, before=lambda role, spec: False):
 
 def test_the_loop_and_koi_describe(cfg):
     small = {"verdict": "changes_requested", **DOCS}
+    cfg.models = _build_models({"quality_bias": "quality"})
     e = make_engine(cfg, _agent([dict(small), dict(small)]))
     e._explore_roll = lambda: 1.0
     t = e.board.create("X", complexity="medium")
@@ -232,6 +234,7 @@ def test_an_outage_keeps_the_cheap_round(cfg):
             return True
         return False
 
+    cfg.models = _build_models({"quality_bias": "quality"})
     e = make_engine(cfg, _agent([{"verdict": "changes_requested", **DOCS}], before))
     e._explore_roll = lambda: 1.0
     t = e.board.create("X", complexity="medium")

@@ -135,8 +135,7 @@ def test_too_few_tickets_give_the_missing_number(env):
 ])
 def test_result(env, low, top, routed, command, words):
     cfg, store, board = env
-    if routed:
-        cfg.models = _build_models({"routing": {"builder": {"medium": routed}}})
+    cfg.models = _build_models({"quality_bias": "quality", **({"routing": {"builder": {"medium": routed}}} if routed else {})})
     seed(board, store, low, top)
     before = repr(cfg.models)
     b, *_ = groups(cfg, store, board)

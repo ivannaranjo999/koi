@@ -12,7 +12,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation; building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
-| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi get models` |
+| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles, sizes and risks run on the strongest tier (pure); its expected cost per week for `koi get models` |
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store |
 | `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
 | `ticket_ids.py` | how a ticket id is written and sorted: plain numbers for new tickets, padded ids of older boards; `Board.resolve` finds the real id from any spelling |

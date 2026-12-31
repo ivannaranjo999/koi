@@ -54,7 +54,7 @@ class ModelsMixin:
         routing tier (a learned choice, see choose_model). `failures=False`/`floor=False` leave that escalation out."""
         m = self.cfg.models
         if base is None:
-            base = TIERS.index(m.routing.get(role, {}).get(self._complexity(t), "medium"))
+            base = m.start_tier(role, self._complexity(t), str(t.meta.get("risk") or "normal"))
         tier = base
         if t.meta.get("risk") == "sensitive":
             tier = max(tier, TIERS.index("medium"))
@@ -122,7 +122,7 @@ class ModelsMixin:
         default = self._tier_index(t, role)
         failures = self._failures(t, role)
         lc = m.learning
-        lift = m.lifted(role, complexity)  # models.quality_bias: learning never goes below the routed tier
+        lift = m.lifted(role, complexity, risk)  # models.quality_bias: learning never goes below the routed tier
         try_lower = lift and self._first_normal_build(t, role, complexity, risk)  # the one exception: a small share
         note = f" (quality_bias {m.quality_bias})" if lift else ""
         pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
