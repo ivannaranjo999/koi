@@ -4,13 +4,14 @@ import json
 
 import pytest
 
-from koi import autoideas, glance, limit_reasons, ops, queue, yours_first
+from koi import autoideas, glance, limit_reasons, ops, paths, projects, queue, yours_first
 from koi.budget import ApiBudget, Gate
 from koi.supervisor import Supervisor
 from koi.views import why
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
 from test_pacing import Clock
+from test_supervisor_web import home, make_repo, supervisor  # noqa: F401  (home is a fixture)
 
 ME = "Ann <ann@example.com>"
 
@@ -198,3 +199,19 @@ def test_the_terminal_and_the_dashboard_get_the_same_reason(cfg):
     text = why.ticket(cfg, e.board, e.store, c.id, True)
     assert "Your tickets first while usage is tight." in text and "Ends when usage is back on pace." in text
     assert "billing.pace" in text
+
+
+def test_across_projects_an_own_ticket_of_a_higher_priority_ranks_after_yours(home, tmp_path):
+    """One agent for both: alpha is on the paced subscription, beta has a budget of its own, so nothing holds alpha's."""
+    for name in ("alpha", "beta"):
+        projects.init_project(make_repo(tmp_path, name), name)
+    paths.global_config().write_text("max_agents_total: 1\n")
+    sup, _ = supervisor(agent=lambda role, spec: None)
+    sup.refresh_projects()
+    alpha, beta = sup.engines["alpha"], sup.engines["beta"]
+    sup.sub_budget.gate = Paced(3, "session").gate
+    beta.budget = FixedBudget(3)
+    c, m = chore(alpha, priority=2), mine(beta)
+    sup.tick()
+    assert running(beta) == [m.id] and running(alpha) == []
+    assert alpha.gives_way == {c.id}

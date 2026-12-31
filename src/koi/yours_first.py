@@ -1,6 +1,6 @@
 """While a Claude usage window is ahead of its even pace, the person's tickets go before the ones koi filed itself.
 
-`giving_way` is the pure rule for which tickets may wait. `look` applies it in `Engine.candidates`, which ranks them last;
+`giving_way` is the pure rule for which tickets may wait. `look` applies it in `Engine.candidates`; `waits_last` ranks them last there and in the supervisor's round;
 `note_ready` and `holds` decide in the supervisor's round, because projects on one subscription share its usage:
 - a ticket of a person can start: koi's own ones wait, whatever tool they use (a run takes the slot in any case);
 - none can: they wait only while the week is slowed and only when they would use Claude, so the week catches up.
@@ -69,17 +69,22 @@ def look(e, ready: list[Ticket], tickets: list[Ticket]) -> set[str]:
     return e.gives_way
 
 
+def waits_last(e, t: Ticket) -> bool:
+    """The first part of every sort key of candidates (one engine's and the supervisor's): what gives way goes last."""
+    return t.id in e.gives_way
+
+
 def note_ready(sup, cands: list[tuple]) -> None:
     """Remember for this round on which budgets a ticket of a person can start. `cands`: (engine, ticket, role)."""
     sup._yours_ready = []
     for e, t, role in cands:
-        if t.id not in e.gives_way and not e.is_command_role(role) and (
+        if not waits_last(e, t) and not e.is_command_role(role) and (
                 not filed_by_koi(t) or _wanted(t, {})) and not any(b is e.budget for b in sup._yours_ready):
             sup._yours_ready.append(e.budget)
 
 
 def holds(sup, e, t: Ticket, role: str) -> bool:
     """True when this ticket does not start in this round, so that usage is left for the person's tickets."""
-    if t.id not in e.gives_way:
+    if not waits_last(e, t):
         return False
     return any(b is e.budget for b in sup._yours_ready) or (e.week_slowed and not e.is_unmetered_by_claude(t, role))

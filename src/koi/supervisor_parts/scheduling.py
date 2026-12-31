@@ -75,7 +75,7 @@ class SchedulingMixin:
             for k, (t, role) in enumerate(cands):
                 # fair: at equal bug flag, priority and place, the project whose last start is longest ago goes first
                 fair = self.start_order.key(e.cfg.name, index[e.cfg.name])
-                pending.append(((t.id in e.gives_way, t.kind != "bug"), t.priority, k, fair, e, t, role))
+                pending.append(((yours_first.waits_last(e, t), t.kind != "bug"), t.priority, k, fair, e, t, role))
         if not pending:
             return
         self._reserved = reserved
