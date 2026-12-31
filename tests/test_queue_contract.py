@@ -22,7 +22,6 @@ def _codes(snap):
 
 def _wide(cfg, n=3):
     cfg.billing.max_parallel = n
-    cfg.roles["builder"].max_parallel = n
 
 
 def s_paused(cfg):
@@ -49,15 +48,6 @@ def s_needs_human(cfg):
     e = make_engine(cfg, happy_agent)
     e.board.create("A", status="needs_human")
     return e, "status:needs_human"
-
-
-def s_role_limit(cfg):
-    _wide(cfg)
-    cfg.roles["builder"].max_parallel = 1
-    e = make_engine(cfg, happy_agent, FixedBudget(3))
-    for n in "AB":
-        e.board.create(n, status="planned", role="programmer")
-    return e, "role_limit"
 
 
 def s_wip_full(cfg):
@@ -87,7 +77,7 @@ def s_no_slot(cfg):
     return e, "no_slot"
 
 
-SCENARIOS = [s_paused, s_usage, s_depends, s_needs_human, s_role_limit, s_wip_full, s_same_files,
+SCENARIOS = [s_paused, s_usage, s_depends, s_needs_human, s_wip_full, s_same_files,
              s_no_slot]
 
 
@@ -104,7 +94,7 @@ def test_every_hold_is_explained(cfg, build):
 
 
 def test_forgotten_hold_is_unexplained(cfg, monkeypatch):
-    e, _ = s_role_limit(cfg)
+    e, _ = s_no_slot(cfg)
     monkeypatch.setattr(type(e), "_hold", lambda self, *a, **k: None)
     e.tick()
     assert _snap(e)["unexplained"] != []

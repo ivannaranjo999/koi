@@ -208,8 +208,6 @@ _SECTIONS["local"] = local_ai.SETTINGS
 
 _ROLE_FIELDS = {
     "model": ("str", "models", "auto (pick by ticket complexity) or a fixed model for this role, e.g. opus", {}),
-    "max_parallel": ("int", "limits", "agents of this role at once", {"min": 0}),
-    "max_turns": ("int", "limits", "most agent turns per run of this role", {"min": 1}),
 }
 
 _SECRETS = {

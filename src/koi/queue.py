@@ -61,7 +61,6 @@ CODES: dict[str, CodeInfo] = {
     "yours_first": CodeInfo("Your tickets first", "budget", "⏳"),
     "mcp_wait": CodeInfo("Waiting for an MCP server", "gate", "🔌"),
     "start_retry": CodeInfo("Start will be retried", "other", "•"),
-    "role_limit": CodeInfo("Role limit reached", "capacity", "👥"),
     "resolver_reserved": CodeInfo("Slot kept for the conflict resolver", "capacity", "🔧"),
     "wip_full": CodeInfo("Too many tickets in Merging", "wip", "🚧"),
     "depends_on": CodeInfo("Waiting for another ticket", "dependency", "🔗"),
@@ -124,11 +123,6 @@ class TickReasons:
 
     def all(self) -> list[Reason]:
         return list(self._items)
-
-    def remove(self, r: Reason) -> None:
-        """Take back a reason that turned out not to be what holds its tickets."""
-        self._items.remove(r)
-        self._seen.discard((r.code, tuple(r.tickets), r.blocks))
 
     def clear(self) -> None:
         self._items.clear()
