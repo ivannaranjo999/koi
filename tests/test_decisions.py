@@ -100,8 +100,8 @@ def test_same_file_wait_is_recorded_once(cfg):
     assert len(got) == 1 and got[0]["choice"] == "wait" and "max_same_file=1" in got[0]["reason"]
 
 
-def test_release_decision_and_release_are_recorded(cfg, tmp_path):
-    _auto_setup(cfg, tmp_path)
+def test_release_decision_and_release_are_recorded(cfg, tmp_path, monkeypatch):
+    _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
     e.release_model_fn = lambda prompt, model: "YES: a complete fix"
     e.board.create("Ship it")

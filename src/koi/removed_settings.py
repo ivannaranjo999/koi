@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from koi import filewrite, fixed_values, paths, role_defaults, upkeep_lock, yamledit
+from koi import filewrite, fixed_values, paths, removed_identity, role_defaults, upkeep_lock, yamledit
 
 UNUSED = object()  # nothing read the key, so no value takes its place
 
@@ -67,6 +67,16 @@ PROJECT = (
     Removed("limits.learn_turns", True),
     # 0 was the default and meant what koi does now
     Removed("limits.max_turns_cap", 0, words=f"{fixed_values.TURN_CAP_FACTOR}x the role's built-in turns"),
+    Removed("git.release_every", fixed_values.RELEASE_EVERY),
+    Removed("git.release_idle_blocked_hours", fixed_values.RELEASE_IDLE_BLOCKED_HOURS),
+    Removed("git.release_max_wait_days", fixed_values.RELEASE_MAX_WAIT_DAYS),
+    Removed("git.release_debounce_minutes", fixed_values.RELEASE_DEBOUNCE_MINUTES),
+    Removed("git.release_ask_model", True),
+    Removed("git.open_pr", True),
+    Removed("git.verify_related_first", True),
+    Removed("git.delete_merged_branch", True),
+    Removed("git.integrate_early", True),
+    Removed("git.commit_identity"),  # `_move_identity` takes it first: what it meant depends on both files
     Removed("roles.*.max_parallel", told=_agents_of_a_role),
     Removed("roles.*.max_turns", told=_turns_of_a_role),
 )
@@ -80,9 +90,10 @@ MACHINE = (
 @dataclass
 class Edit:
     """One removed key: where it was, what goes with it and what to tell the person."""
-    path: list[str]
+    path: list[str]  # empty when only `carried` changes the file
     emptied: list[list[str]] = field(default_factory=list)  # sections it was the only content of, innermost first
     carried: tuple[list[str], Any] | None = None  # (path, value) written instead
+    identity: bool = False  # `git.commit_identity`, which needs koi.yaml and the project files to change together
     lost: str = ""  # `limits.max_merging was 4, now always 2`; "" when nothing changes for the person
 
     @property
@@ -128,11 +139,34 @@ def _with(data: Any, path: list[str], value: Any) -> Any:
     return {**data, path[0]: _with(data.get(path[0]), path[1:], value)}
 
 
-def clean(raw: Any, *, machine: bool = False) -> tuple[Any, list[Edit]]:
+def _git(raw: Any, machine: bool) -> Any:
+    """The `git` section of a project file, or the machine-wide one of koi.yaml."""
+    data = raw.get("defaults") if machine and isinstance(raw, dict) else raw
+    return data.get("git") if isinstance(data, dict) else None
+
+
+def _move_identity(raw: Any, above: Any, machine: bool) -> tuple[Any, list[Edit]]:
+    """`git.commit_identity` of one file becomes `git.co_author`."""
+    at = ["defaults", "git"] if machine else ["git"]
+    moved = removed_identity.move(_git(raw, machine), _git(above, True), ".".join(at) + ".")
+    if moved is None:
+        return raw, []
+    value, lost = moved
+    old = [*at, removed_identity.OLD]
+    edit = Edit(old if _has(raw, old) else [], lost=lost, identity=True)
+    if value is not removed_identity.KEEP:
+        edit.carried = ([*at, removed_identity.NEW], value)
+        raw = _with(raw, *edit.carried)
+    if edit.path:
+        raw, edit.emptied = _without(raw, edit.path)
+    return raw, [edit]
+
+
+def clean(raw: Any, *, machine: bool = False, above: Any = None) -> tuple[Any, list[Edit]]:
     """The yaml of one file without the removed keys, and what was taken out. `machine`: it is koi.yaml, not a project
-    file. `raw` is never changed."""
+    file. `above`: for a project file the yaml of koi.yaml, not cleaned. `raw` is never changed."""
     rows = [("", r) for r in MACHINE] + [("defaults.", r) for r in PROJECT] if machine else [("", r) for r in PROJECT]
-    edits = []
+    raw, edits = _move_identity(raw, above, machine)
     for prefix, row in rows:
         for path in _matches(raw, (prefix + row.key).split(".")):
             value: Any = raw
@@ -167,7 +201,7 @@ def _edited(text: str, edits: list[Edit]) -> tuple[str, list[Edit], list[Edit]]:
     for edit in edits:
         try:
             new = yamledit.set_value(text, *edit.carried) if edit.carried else text
-            for path in (edit.path, *edit.emptied):
+            for path in filter(None, (edit.path, *edit.emptied)):
                 new = yamledit.delete_key(new, path)
         except ValueError:  # UnsupportedYaml, or a value the editor cannot write
             by_hand.append(edit)
@@ -177,13 +211,23 @@ def _edited(text: str, edits: list[Edit]) -> tuple[str, list[Edit], list[Edit]]:
     return text, done, by_hand
 
 
-def _read(path: Path, machine: bool) -> tuple[str, list[Edit]]:
+def _above() -> Any:
+    """koi.yaml as it is now, for `clean` of the project files; None when it says nothing about who authors commits."""
+    try:
+        text = paths.global_config().read_bytes().decode()
+        return yaml.safe_load(text) if removed_identity.OLD in text or removed_identity.NEW in text else None
+    except (OSError, ValueError, yaml.YAMLError):
+        return None
+
+
+def _read(path: Path, machine: bool, above: Any) -> tuple[str, list[Edit]]:
     """The file's text (line ends kept) and its removed keys; none for a file that cannot be read, which loading reports."""
     try:
         text = path.read_bytes().decode()
-        if not any(row.key.rsplit(".", 1)[-1] in text for row in (*PROJECT, *MACHINE)):
+        names = {row.key.rsplit(".", 1)[-1] for row in (*PROJECT, *MACHINE)} | ({removed_identity.NEW} if above else set())
+        if not any(name in text for name in names):
             return text, []  # the usual case, without parsing every file at every command
-        return text, clean(yaml.safe_load(text), machine=machine)[1]
+        return text, clean(yaml.safe_load(text), machine=machine, above=None if machine else above)[1]
     except (OSError, ValueError, yaml.YAMLError):
         return "", []
 
@@ -203,12 +247,15 @@ def _write(path: Path, text: str) -> Path | None:
     return copy
 
 
-def _clean_file(path: Path, machine: bool) -> list[str]:
-    """Take the removed keys out of one file. Returns the lines to say."""
-    text, edits = _read(path, machine)
+def _clean_file(path: Path, machine: bool, above: Any, hold_identity: bool) -> list[str]:
+    """Take the removed keys out of one file. Returns the lines to say. `hold_identity`: leave `git.commit_identity`,
+    because koi.yaml still has its own and the two only mean the same as before together."""
+    text, edits = _read(path, machine, above)
     if not edits:
         return []
-    new, done, by_hand = _edited(text, edits)
+    held = [e for e in edits if e.identity and hold_identity]
+    new, done, by_hand = _edited(text, [e for e in edits if e not in held])
+    by_hand += held
     lines = []
     if done:
         try:
@@ -221,8 +268,8 @@ def _clean_file(path: Path, machine: bool) -> list[str]:
             lines.append(f"{path}: settings koi no longer has: {'; '.join(said)} (copy of the old file: {copy})")
     if by_hand:
         said = [e.lost or e.key for e in by_hand]
-        lines.append(f"{path}: koi ignores settings it no longer has and cannot edit this file, "
-                     f"delete them by hand: {'; '.join(said)}")
+        lines.append(f"{path}: koi ignores settings it no longer has and could not take these out, "
+                     f"change them by hand: {'; '.join(said)}")
     return lines
 
 
@@ -232,14 +279,17 @@ def clean_files(events: bool = False) -> None:
     root = paths.projects_config_dir()
     projects = sorted(root.glob("*.yaml")) if root.is_dir() else []
     files = [(paths.global_config(), True), *((p, False) for p in projects)]
-    if not any(_read(path, machine)[1] for path, machine in files):
+    above = _above()
+    if not any(_read(path, machine, above)[1] for path, machine in files):
         return
     try:
         with upkeep_lock.hold("removed-settings") as mine:
             if not mine:
                 return  # another koi is doing it right now
+            above = _above()  # before koi.yaml changes: the project files are read against what it said
             for path, machine in files:
-                for line in _clean_file(path, machine):
+                hold = not machine and removed_identity.OLD in (_git(_above(), True) or {})
+                for line in _clean_file(path, machine, above, hold):
                     print(f"koi: {line}", file=sys.stderr)
                     if events:
                         _event([p.stem for p in projects] if machine else [path.stem], line)

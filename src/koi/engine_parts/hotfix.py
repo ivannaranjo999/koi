@@ -118,7 +118,7 @@ class HotfixMixin:
 
     def _hotfix_published(self, t: Ticket, sha: str, tag: str, rel: str, remote: str | None,
                           still: str = "") -> None:
-        g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
+        repo, branch = self.cfg.repo, t.meta["branch"]
         self._judge_merged(t.id)
         if not int(self.board.get(t.id).meta.get("conflicts") or 0):
             self.store.event("merge", "kind=none", t.id)
@@ -129,8 +129,7 @@ class HotfixMixin:
         self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔" + (f" ({still})" if still else ""), t.id,
                     kind="release")
         self.apply_brain(self.board.get(t.id))
-        if g.delete_merged_branch:
-            gitops.delete_branch(repo, branch, remote)
+        gitops.delete_branch(repo, branch, remote)
 
     def _merge_back(self, t: Ticket, tag: str, remote: str | None) -> None:
         """Merge the hotfix release into the work branch so dev has the fix. A conflict is never left half-merged:

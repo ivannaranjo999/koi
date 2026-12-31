@@ -118,8 +118,7 @@ class MergeCompleteMixin:
         for m in members:
             self._note_unreleased(m.id)
             self.apply_brain(self.board.get(m.id))
-            if g.delete_merged_branch:
-                gitops.delete_branch(repo, m.meta["branch"], remote)
+            gitops.delete_branch(repo, m.meta["branch"], remote)
         if (remote and gitmerge.fast_forward_checkout(repo, remote, g.work_branch)
                 and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True

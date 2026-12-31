@@ -153,21 +153,20 @@ class ShippingMixin:
 
     def _identity(self, tickets, lead: str | None = None, release: bool = False) -> tuple[str | None, list[str]]:
         """(author "Name <email>" or None, `Co-authored-by` lines) for commits made for these tickets, per
-        `git.commit_identity` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
+        `git.co_author` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
         authors instead of the first requester."""
         humans = list(tickets)
-        g = self.cfg.git
-        if lead and g.commit_identity == "human-author":
+        if lead:
             humans.insert(0, lead)
-        author, tr = coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
-        if release and not lead and author and g.commit_identity == "human-author":
+        author, tr = coauthor.commit_identity(humans, self.cfg.repo, self.cfg.git.co_author)
+        if release and not lead and author:
             # no project human: koi stays the author of the release commit, requesters are co-authors
             tr.insert(1, f"Co-authored-by: {author}")
             author = None
         return author, tr
 
     def _agent_env(self, ticket_id: str, role: str, author: str | None) -> dict[str, str]:
-        """Git identity env for an agent container: koi commits, but the human is the author in human-author mode."""
+        """Git identity env for an agent container: koi commits, but the human is the author, if there is one."""
         parsed = coauthor.parse(author) if author else None
         name, email = parsed if parsed else ("koi", coauthor.KOI_EMAIL)
         return {"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": "koi",
