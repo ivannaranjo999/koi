@@ -118,9 +118,10 @@ class ScheduleMixin:
             # order: koi's own tickets last while usage is tight (they take no slot or file from yours), then
             # bug fixes first, then priority (1 before 5), then closer to done (later workflow stage), then fewer overlapping
             # files (touches), then ticket number
+            last = {x.id for x in remaining if yours_first.waits_last(self, x)}
             keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
                            "depth": self.cfg.workflow.depth(x.status), "overlap": overlaps(x),
-                           "number": x.number, **({"gives_way": True} if yours_first.waits_last(self, x) else {})} for x in remaining}
+                           "number": x.number, **({"gives_way": True} if x.id in last else {})} for x in remaining}
             t = min(remaining, key=lambda x: queue_mod.sort_tuple(keys[x.id]))
             remaining.remove(t)
             role = self.role_for(t)
