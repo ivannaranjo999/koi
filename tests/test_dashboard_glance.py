@@ -43,7 +43,7 @@ def test_the_top_bar_has_one_short_button_and_no_usage_bar():
     assert 'id="boardSpeed"' not in HTML
     body = _fn("renderStatus")
     assert "usage" not in body and "sp.detail" not in body and "sp.text" not in body
-    assert 'b.title = sp ? "Click for more info" : `Click for more info. ${o.start}`;' in body
+    assert "b.title = o.tip;" in body and "Click for" not in JS  # the server words the tooltip
     assert "statusWords(o)" in body and "statusWords(o)" in _fn("fillSpeed")  # the same words at the top of the box
     assert "sp ? sp.text : o.start" in _fn("fillSpeed")
     assert "koi up" not in JS.replace("needs koi down, then koi up.", "")  # the server words how to start koi
@@ -57,7 +57,7 @@ def test_a_refresh_keeps_the_element_under_a_press():
 
 def test_the_speed_box_holds_what_left_the_top_bar():
     fill = _fn("fillSpeed")
-    for part in ("usageWindows(o)", "o.supervisor.activity", "o.image.warning", "#speedLegend"):
+    for part in ("usageWindows(o)", "o.busy", "o.image.warning", "#speedLegend"):
         assert part in fill, part
     assert "koi stops here" in HTML[HTML.index('id="speedPanel"'):]
 
@@ -113,3 +113,10 @@ def test_merge_line_words_and_alert_lines():
     assert a["text"].endswith("(fix: koi run job deploy)")  # nothing is lost
     long = glance.alert({"key": "health:x", "text": "x: one two three four five six seven eight nine"})
     assert long["fact"] == "one two three four five six seven..."
+
+
+def test_the_server_words_the_tooltip_and_the_busy_line():
+    assert glance.tip(True) == "Click for more info"
+    assert glance.tip(False) == f"Click for more info. {glance.START}"
+    assert glance.busy(None) == "" and glance.busy(None, True) == "busy: working"
+    assert glance.busy("merging T-3", True) == "busy: merging T-3"

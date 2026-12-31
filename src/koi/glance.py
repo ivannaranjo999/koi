@@ -128,6 +128,17 @@ STOPPED_HINT = f"{STOPPED} · " + START_COMMAND.replace(" ", "\u00a0")
 START = f"koi is stopped. Start it with {START_COMMAND}."
 
 
+def tip(running: bool) -> str:
+    """The tooltip of the dashboard's button: short; only a stopped koi also says how to start it."""
+    return "Click for more info" if running else f"Click for more info. {START}"
+
+
+def busy(activity: str | None, working: bool = False) -> str:
+    """The Speed box's line on a long step of koi itself; "" without one."""
+    what = activity or ("working" if working else "")
+    return f"busy: {what}" if what else ""
+
+
 def headline(cause: str, running: int | None, maximum: int | None = None, *, paused: bool = False, stop: bool = False,
              until: str = "", word: str | None = None) -> str:
     """The short words for what koi does now, the same on the dashboard's button, in its Speed box and in the terminal:

@@ -27,7 +27,7 @@ function renderStatus(o){
   const b = $("#speedPill"), sp = speedOf(o);
   b.querySelector(".stext").textContent = statusWords(o);  // the same element stays: a refresh during a press must not lose the click
   b.disabled = false; b.onclick = ()=>openSpeed();
-  b.title = sp ? "Click for more info" : `Click for more info. ${o.start}`;
+  b.title = o.tip;
   b.className = "status " + (!sp ? "bad" : SPEED_WARN.has(sp.cause) ? "warn" : "ok");
 }
 function barError(text){

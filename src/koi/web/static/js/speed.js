@@ -26,8 +26,7 @@ function winRow(w, lead){
 function fillSpeed(o){
   const sp = speedOf(o), ws = usageWindows(o), lead = sp && leadWindow(sp);
   $("#speedText").textContent = statusWords(o);
-  const busy = $("#speedBusy"), activity = sp && (o.supervisor.activity || o.supervisor.busy && "working");
-  busy.hidden = !activity; busy.textContent = activity ? `busy: ${activity}` : "";
+  $("#speedBusy").hidden = !(o && o.busy); $("#speedBusy").textContent = o && o.busy || "";
   fill($("#speedWins"), ws.length ? el("div",{class:"speedwinlist"}, ...ws.map(w=>usageBar(w))) : el("p",{class:"muted small"}, "no usage reading"));
   $("#speedLegend").hidden = !ws.length;
   const image = o.image && o.image.warning;

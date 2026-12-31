@@ -101,8 +101,7 @@ def _digest(args, now):
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     return digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive()),
-                        gate_info=daemon._gate_info(), facts=daemon._speed_facts(),
-                        others=daemon._other_queues([cfg.name])), store
+                        **daemon.live_facts([cfg.name])), store
 
 
 def get_digest(args) -> int:
