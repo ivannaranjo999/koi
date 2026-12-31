@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 import shlex
 import time
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
+from koi import failed_tests
+
 SUITE = "<suite>"
-_FAILED = re.compile(r"^(?:FAILED|ERROR)\s+(\S+?::\S.*?)(?:\s+-\s.*)?$", re.M)
 
 
 @dataclass
@@ -24,8 +26,8 @@ class SweepResult:
 
 
 def parse_failures(output: str, code: int = 1) -> list[str]:
-    """Test ids from pytest `-q` lines `FAILED path::name - ...`. Exit != 0 with none found = `<suite>`."""
-    ids = list(dict.fromkeys(m.group(1).strip() for m in _FAILED.finditer(output)))
+    """The failing tests the output names, by pytest id when it has some. Exit != 0 with none found = `<suite>`."""
+    ids = failed_tests.pytest_ids(output) or failed_tests.names(output)
     if not ids and code != 0:
         return [SUITE]
     return ids
@@ -43,17 +45,23 @@ _STOPPED = re.compile(r"stopping after \d+ failures|Interrupted:")
 
 
 def confirm_command(command: str, output: str, related_first: bool, most: int = 5,
-                    full: str | None = None) -> tuple[str, list[str]] | None:
+                    full: str | None = None, only: Collection[str] | None = None) -> tuple[str, list[str]] | None:
     """(command, test ids) that runs only the failed tests of a verify again: passing means the whole verify is green.
     When the full suite did not finish (the related tests failed before it, or pytest stopped early) it runs again
-    too, as `full` (default `command`; e.g. the parallel form). None when a rerun proves nothing: not one plain pytest command, no test names, or more than `most` failed."""
-    ids = parse_failures(output)
+    too, as `full` (default `command`; e.g. the parallel form). None when a rerun proves nothing: not one plain pytest command, no test names, or more than `most` failed.
+    `only`: just these failures count, because the suite itself is known to fail: it never runs again."""
+    known = failed_tests.pytest_ids(output)
+    if only is not None:
+        known = [i for i in failed_tests.pytest_names(failed_tests.clean(output)) if i in only]
+        if len(known) != len(only):
+            return None  # another tool failed too
+    ids = known or [SUITE]
     parts = command.split("&&")
     plain = "pytest" in parts[-1] and not any("pytest" in p for p in parts[:-1]) and not re.search(r"[;|\n]", command)
     if not plain or SUITE in ids or len(ids) > most:
         return None
     again = rerun_command(command, ids)
-    finished = not _STOPPED.search(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
+    finished = only is not None or not _STOPPED.search(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
     return (again if finished else f"{again} && {full or command}"), ids
 
 

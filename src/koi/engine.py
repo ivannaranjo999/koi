@@ -25,6 +25,7 @@ from koi.store import Store
 from koi.workflow import BUILD_ROLES, Stage
 from koi.engine_parts.common import INFRA_OUTCOMES, active_statuses, role_for, run_role, run_stage
 from koi.engine_parts.architecture import ArchitectureMixin
+from koi.engine_parts.baseline import BaselineMixin
 from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
@@ -62,7 +63,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
-             CiWatchMixin):
+             CiWatchMixin, BaselineMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects

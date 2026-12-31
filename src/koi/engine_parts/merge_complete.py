@@ -6,7 +6,7 @@ import datetime as dt
 import time
 from pathlib import Path
 
-from koi import gitcore, gitmerge, gitops, gitremote, ticket_ids
+from koi import gitcore, gitmerge, gitops, gitremote, old_failures, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -39,13 +39,14 @@ class MergeCompleteMixin:
         fixes it. When the base moved meanwhile the merge starts over."""
         g, repo = self.cfg.git, self.cfg.repo
         info, grouped = ctx["info"], len(members) > 1
+        verdict = ctx.get("verdict")  # only when the target branch fails too (baseline.py)
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "merge tests could not start (Docker); the merge waits", t.id)
             return False  # stays ready_to_merge; no bounce, no counters; `merge` waits for the gate
         if code == 124:  # too slow or a hanging test, not failed code: nobody is blamed, the merge starts over
             self._merge_timed_out(t)
             return False
-        if code != 0:
+        if code != 0 and not (verdict and verdict.only_old):
             group_note = (f"\nThe merged code held {', '.join(m.id for m in members)} together "
                           "(they ship together); any of them may cause it.\n") if grouped else ""
             solved = [m.id for m in members if self.store.get(f"resolution:{m.id}")]
@@ -55,10 +56,12 @@ class MergeCompleteMixin:
                     self._judge(m.id, BUILD_ROLES, 0)
                 self.board.add_handoff(m.id, "coordinator", (
                     f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
-                    f"{g.work_branch}\nCommand: `{self.cfg.commands.verify}` (exit {code})\n{group_note}\n"
+                    f"{g.work_branch}\nCommand: `{self.cfg.commands.verify}` (exit {code})\n{group_note}"
+                    f"{old_failures.work(verdict, g.work_branch) if verdict else ''}\n"
                     f"```\n{output[-3000:]}\n```\n\n"
-                    f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
-            why = f"`{self.cfg.commands.verify}` failed on the merged code"
+                    f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the {'new ' if verdict else ''}failures.\n"))
+            why = (old_failures.rejected(verdict, self.cfg.commands.verify) if verdict
+                   else f"`{self.cfg.commands.verify}` failed on the merged code")
             for mid in solved:
                 self.store.set(f"resolution:{mid}", None)
             if solved:  # the solved conflict may have caused it, not the builder: not a bounce
@@ -82,6 +85,8 @@ class MergeCompleteMixin:
             return self._base_moved(t, ctx["base"], now)
         finally:
             self._landing = None
+        self._save_failures(info, verdict.after if verdict else old_failures.GREEN)
+        still = old_failures.landed(verdict, g.work_branch) if verdict else ""
         if remote:
             self.note_ci_push("work", info, [g.work_branch], bool(self.cfg.commands.verify))
         timings = {**ctx["timings"], "push": time.monotonic() - p0}
@@ -103,15 +108,13 @@ class MergeCompleteMixin:
             while_ = f"; merged while {', '.join(waits)} waits" if waits else ""
             self._unpark_merge(m.id)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
-                              log=f"merged into {g.work_branch} ({info[:12]}{together}{while_})")
-            self._decide("merge", "merged", f"checks passed, merged into {g.work_branch}{together}", m.id,
+                              log=f"merged into {g.work_branch} ({info[:12]}{together}{while_})" + (f"; {still}" if still else ""))
+            self._decide("merge", "merged", f"{still or 'checks passed'}, merged into {g.work_branch}{together}", m.id,
                          {"sha": info[:12], "conflict": solved_by or "none", **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
-        if grouped:
-            self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
-        else:
-            self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
+        what = f"{', '.join(ids)} merged together" if grouped else f"{t.id} “{t.title}” merged"
+        self.notify(f"{what} into {g.work_branch} ✔" + (f" ({still})" if still else ""), t.id, kind="done")
         for m in members:
             self._note_unreleased(m.id)
             self.apply_brain(self.board.get(m.id))
