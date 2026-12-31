@@ -193,7 +193,7 @@ def test_several_projects_share_usage_reason_and_machine_alerts(repo, tmp_path, 
     state.write_text(json.dumps({"projects": {"one": {}, "two": {}, "gone": {}}}))
     for name in ("one", "two"):
         assert cli.main(["-p", name, "status"]) == 0
-        assert "Paused by you" in capsys.readouterr().out.splitlines()[0]
+        assert ("1 of 2 agents" if name == "one" else "Paused by you") in capsys.readouterr().out.splitlines()[0]
 
 
 def test_no_tickets(cfg):
