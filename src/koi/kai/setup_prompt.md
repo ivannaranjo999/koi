@@ -16,6 +16,9 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 - Commands: `koi -p {{name}} set config commands.verify "COMMAND"` (tests that run before every merge).
   If the project has a UI: `runner.app_command` and `runner.app_url`.
+- Language versions: only if a fact above says the agent image lacks some. Say which and why agents need them. You have no
+  Docker: ask the human to run `koi -p {{name}} run image --for-project` on their computer. It shows the image and builds
+  it only after their yes, for this project only. Not wanted: `koi -p {{name}} delete todo IMAGE versions`, once it is listed.
 - Gates: who merges and releases (`git.auto_merge`, `git.release`). Leave `git.auto_merge` off unless the human wants
   koi to merge by itself. Without a git remote, propose `koi -p {{name}} set config git.push false`.
 - Design changes: only if the project has a UI (or will have one), ask: "Do you want to see design changes before they

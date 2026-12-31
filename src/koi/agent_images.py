@@ -116,6 +116,23 @@ def kept_versions(image: str, tools: list[str], run=subprocess.run) -> dict:
 
 
 def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
+    """Bring the image a project uses up to date: the shared agent image, then the project's own one when it has one.
+    Returns a one-line result; raises RuntimeError when a build fails (the old image stays)."""
+    from koi import project_image
+
+    base = project_image.base_of(image, run)
+    done = _rebuild_shared(base, run, build)
+    if base == image or not docker_ok(run):
+        return done
+    if not BUILD_LOCK.acquire(blocking=False):
+        return f"{done}; {image}: another image build is running; nothing done"
+    try:
+        return f"{done}; {project_image.rebuild(image, run) or f'{image}: up to date'}"
+    finally:
+        BUILD_LOCK.release()
+
+
+def _rebuild_shared(image: str, run, build) -> str:
     """Rebuild an agent image that is stale or has no `koi.browser` label, under a temporary tag, then retag
     (the old image works until then).
 
@@ -173,19 +190,22 @@ def docker_ok(run=subprocess.run) -> bool:
 
 
 def agent_images() -> list[str]:
-    """Agent image tags in use: the default plus every project's runner image."""
+    """Shared agent image tags in use: the default plus every project's runner image, or the one its own is built on."""
+    from koi import project_image
+
     tags = {f"{AGENT_IMAGE_REPO}:latest"}
     for name in config_mod.projects():
         try:
-            tags.add(config_mod.load(name).runner.image)
+            tags.add(project_image.base_of(config_mod.load(name).runner.image))
         except Exception:
             continue
     return sorted(tags)
 
 
 def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]:
-    """Rebuild existing agent images whose koi.code label differs from the shipped files. Returns rebuilt tags."""
-    from koi import image_tools
+    """Rebuild existing agent images whose koi.code label differs from the shipped files, then the projects' own images
+    on them. Returns the rebuilt shared tags."""
+    from koi import image_tools, project_image
     from koi.runners import docker as docker_runner
 
     build = build or docker_runner.build_image
@@ -211,4 +231,5 @@ def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]
             say(f"agent image {tag}: build failed; run `koi run image --tag {tag}`")
         else:
             rebuilt.append(tag)
+    project_image.rebuild_all(None, run, say)
     return rebuilt

@@ -1,0 +1,233 @@
+"""The agent image of one project: the shared agent image plus the language versions only this project needs.
+
+Its Dockerfile is in `~/.koi` (`paths.project_image_file`), made by `toolchain_recipes.dockerfile` and kept when the
+owner edited it. The image is told apart by its tag and its labels: `koi.project` and `koi.base` (the id of the shared
+image it was built on; the other koi labels come from that image). The shared image is never built from this file, and
+this image never from the shared Dockerfile: every rebuild goes base first (`base_of`), then `rebuild`.
+
+Callers hold `agent_images.BUILD_LOCK` around `build` and `rebuild`."""
+from __future__ import annotations
+
+import hashlib
+import re
+import subprocess
+from dataclasses import dataclass, field
+
+from koi import agent_images, filewrite, paths, tool_smoke, tool_update, toolchain_recipes, toolchains
+from koi import config as config_mod
+
+PROJECT, BASE = "koi.project", "koi.base"  # labels
+SHARED = f"{agent_images.AGENT_IMAGE_REPO}:latest"
+BUILD_MINUTES = 60  # old versions are compiled
+_HEAD = "# Made by koi. Edit it as you like: koi then keeps it. sha256="
+_REPOSITORY = re.compile(r"[a-z0-9]+(?:(?:\.|__?|-+)[a-z0-9]+)*")  # what Docker takes as a name
+
+
+# ------------------------------------------------------------------ which image is whose
+def tag(project: str) -> str:
+    name = project
+    if not _REPOSITORY.fullmatch(name):  # a project may be called `a..b`; the hash keeps two such names apart
+        name = re.sub(r"[^a-z0-9]+", "-", name).strip("-") + "-" + hashlib.sha256(project.encode()).hexdigest()[:8]
+    return f"{agent_images.AGENT_IMAGE_REPO}-{name}:latest"
+
+
+def _label(image: str, key: str, run) -> str:
+    try:
+        found = agent_images.image_label(image, run, key) or ""
+    except (OSError, subprocess.SubprocessError):  # the dashboard has no Docker
+        return ""
+    return "" if found == "<no value>" else found
+
+
+def owner(image: str, run=subprocess.run) -> str | None:
+    """The project this image was made for; None for the shared image and images of the user. The label decides when the
+    file is gone: such an image must not be rebuilt from the shared Dockerfile."""
+    name = next((n for n in config_mod.projects() if tag(n) == image), None)
+    if name and (paths.project_image_file(name).is_file() or _label(image, PROJECT, run) == name):
+        return name
+    return None
+
+
+def read(project: str) -> str:
+    try:
+        return paths.project_image_file(project).read_text()
+    except OSError:
+        return ""
+
+
+def _base_in(text: str) -> str:
+    m = re.search(r"^FROM\s+(\S+)", text, re.MULTILINE | re.IGNORECASE)
+    return m[1] if m else SHARED
+
+
+def base_of(image: str, run=subprocess.run) -> str:
+    """The shared image below a project's image; any other image itself."""
+    name = owner(image, run)
+    return _base_in(read(name)) if name else image
+
+
+# ------------------------------------------------------------------ the file
+def edited(text: str) -> bool:
+    """The owner changed the file (or wrote it): koi leaves it alone."""
+    head, _, body = text.partition("\n")
+    return bool(text) and head != _HEAD + hashlib.sha256(body.encode()).hexdigest()
+
+
+def render(base: str, recipes: list[toolchain_recipes.Recipe]) -> str:
+    body = toolchain_recipes.dockerfile(base, recipes)
+    return f"{_HEAD}{hashlib.sha256(body.encode()).hexdigest()}\n{body}"
+
+
+def recipes_in(text: str) -> list[toolchain_recipes.Recipe]:
+    """The versions a file names in its `koi.toolchains` label."""
+    m = re.search(r'^LABEL koi\.toolchains="?([^"\n]*)', text, re.MULTILINE)
+    return [r for key in (m[1].split() if m else []) if (r := toolchain_recipes.by_key(key))]
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What koi would build for a project."""
+    base: str
+    text: str = ""  # the Dockerfile; "" when there is nothing to build
+    edited: bool = False
+    lacking: list[toolchains.Need] = field(default_factory=list)  # what the shared image does not have
+    without: list[toolchains.Need] = field(default_factory=list)  # of these: no recipe
+
+    @property
+    def recipes(self) -> list[toolchain_recipes.Recipe]:
+        return recipes_in(self.text)
+
+
+def plan(cfg, run=subprocess.run) -> Plan:
+    """Reads only. RuntimeError with one sentence when koi cannot say."""
+    base = base_of(cfg.runner.image, run)
+    try:
+        code = agent_images.image_label(base, run)
+    except OSError:
+        raise RuntimeError("Docker is not available") from None
+    if code is None:
+        raise RuntimeError(f"the agent image {base} is not built here (or Docker does not run): `koi run image` first")
+    if code in ("", "<no value>"):
+        raise RuntimeError(f"`runner.image` is {base}, an image koi did not build: add the versions there, or go back to "
+                           "koi's own first (`koi set config runner.image --default`)")
+    lacking = toolchains.missing(toolchains.needs(cfg.repo), base, run)
+    if lacking is None:
+        raise RuntimeError(f"could not ask {base} which versions it has")
+    recipes, without = toolchains.recipes_for(lacking)
+    now = read(cfg.name)
+    if edited(now):
+        return Plan(_base_in(now), now, True, lacking, without)
+    return Plan(base, render(base, recipes) if recipes else "", False, lacking, without)
+
+
+# ------------------------------------------------------------------ building
+def _check(image: str, base: str, recipes: list[toolchain_recipes.Recipe], run) -> None:
+    """Every version answers under its names, and the agent CLIs are the ones of the shared image."""
+    for command, says in toolchain_recipes.checks(recipes):
+        p = run(["docker", "run", "--rm", "--network", "none", "--entrypoint", command[0], image, *command[1:]],
+                capture_output=True, text=True, timeout=60)
+        said = " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
+        if p.returncode != 0 or says not in said:
+            raise RuntimeError(f"`{' '.join(command)}` in the new image does not say {says.strip(chr(34))}: {said[:200]}")
+    from koi import image_tools
+
+    for tool in image_tools.label_tools(_label(base, "koi.tools", run)):
+        want, got = tool_smoke.installed(base, tool, run)[0], tool_smoke.installed(image, tool, run)[0]
+        if want != got:
+            raise RuntimeError(f"{tool} is {got or 'not working'} in the new image, not {want}")
+
+
+def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False) -> str:
+    """Build `text` under a temporary tag, check it and give it the project's tag. RuntimeError: it was no good, and the
+    old image and file are as before (a first file stays, so its owner can edit it). `show`: Docker's output on the terminal."""
+    file, image, base = paths.project_image_file(project), tag(project), _base_in(text)
+    before = read(project)
+    base_id = tool_update.id_and_tags(base, run)[0]
+    if not base_id:
+        raise RuntimeError(f"the agent image {base} is not built here: `koi run image` first; {image} was not changed")
+    new = f"{image}-new"
+    if text != before:
+        filewrite.atomic_write(file, text)
+    done = False
+    try:
+        p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}", "-t", new,
+                 str(file.parent)], text=True, timeout=timeout, **({} if show else {"capture_output": True}))
+        if p.returncode != 0:
+            why = " ".join((p.stderr or p.stdout or "").split())[-400:]
+            raise RuntimeError("the build failed" + (f": {why}" if why else ""))
+        _check(new, base, recipes_in(text), run)
+        old = tool_update.id_and_tags(image, run)[0]
+        p = run(["docker", "tag", new, image], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError(f"could not give the new image its tag: {(p.stderr or '').strip()[-300:]}")
+        done = True
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{image}: it took too long; the old image was kept") from None
+    except (OSError, RuntimeError) as e:
+        raise RuntimeError(f"{image}: {e}; the old image was kept") from None
+    finally:
+        run(["docker", "rmi", new], capture_output=True, text=True)
+        agent_images._IMAGE_CACHE.pop(image, None)
+        if not done and before and before != text:
+            filewrite.atomic_write(file, before)
+    tool_update.drop_untagged(old, run)
+    return f"{image}: built on {base}"
+
+
+def rebuild(image: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False) -> str:
+    """Build a project's image again from its own file when the shared image below it changed; "" when `image` is not a
+    project's, is not built yet or is current. RuntimeError: it failed, the old image stays."""
+    project = owner(image, run)
+    if project is None or agent_images.image_label(image, run) is None:
+        return ""
+    text = read(project)
+    if not text:
+        raise RuntimeError(f"{image}: its file {paths.project_image_file(project)} is gone; the image was kept "
+                           f"(`koi -p {project} run image --for-project` makes it again)")
+    if _label(image, BASE, run) == tool_update.id_and_tags(_base_in(text), run)[0]:
+        return ""
+    return build(project, text, run, timeout, show)
+
+
+def images() -> list[str]:
+    """The image of every project that has its own and uses the Docker runner."""
+    out = []
+    for name in config_mod.projects():
+        try:
+            image = config_mod.load(name, with_secrets=False).runner.image
+        except Exception:  # noqa: BLE001 - a broken project must not stop the others
+            continue
+        if image == tag(name) and owner(image) and image not in out:
+            out.append(image)
+    return out
+
+
+def rebuild_all(base: str | None, run=subprocess.run, say=print, show: bool = False) -> bool:
+    """After a build of the shared image `base` (None: of all of them): every project image on it. False when one failed."""
+    ok = True
+    for image in images():
+        if base is not None and base_of(image, run) != base:
+            continue
+        try:
+            done = rebuild(image, run, show=show)
+        except RuntimeError as e:
+            ok, done = False, str(e)
+        if done:
+            say(f"agent image {done}")
+    return ok
+
+
+# ------------------------------------------------------------------ what agents are told
+def prompt_line(cfg) -> str:
+    """The names of the versions, for a run in the project's own image; "" otherwise."""
+    if cfg.runner.kind != "docker" or cfg.runner.image != tag(cfg.name):
+        return ""
+    recipes = recipes_in(read(cfg.name))
+    if not recipes:
+        return ""
+    plain = toolchain_recipes.defaults(recipes)
+    names = [f"`{r.language}` and `{r.command}` are {r.name}" if r in plain else f"`{r.command}` is {r.name}" for r in recipes]
+    node = next((r for r in recipes if r.language == "node"), None)
+    own = (f" `node` is the agent tools' own: run the project with `node{node.release}` and `npm{node.release}`, or put "
+           f"`{node.folder}/bin` first in PATH for a command.") if node else ""
+    return f"- Language versions in this image: {', '.join(names)}.{own}"

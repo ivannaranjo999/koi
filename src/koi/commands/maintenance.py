@@ -51,6 +51,10 @@ def run_ci_check(args) -> int:
 
 
 def run_image(args) -> int:
+    if args.for_project:
+        from koi.commands import project_image_cmd
+
+        return project_image_cmd.run(args)
     from koi.runners.docker import build_image, parse_tools
 
     try:
@@ -58,8 +62,10 @@ def run_image(args) -> int:
     except ValueError as e:
         raise SystemExit(f"koi: --tools: {e}")
     cfg = cli._cfg(args) if config_mod.projects() else None
-    tag = args.tag or (cfg.runner.image if cfg else "koi-agent:latest")
-    from koi import agent_images, first_tool, image_tools
+    from koi import agent_images, first_tool, image_tools, project_image
+
+    # a project's own image is never built from the shared Dockerfile: the shared one below it is, then its own file
+    tag = project_image.base_of(args.tag or (cfg.runner.image if cfg else project_image.SHARED))
 
     if not tools:  # no --tools: the tools chosen for this machine, what the config needs, what the existing image has
         try:
@@ -81,8 +87,8 @@ def run_image(args) -> int:
     if versions:
         print("versions: " + ", ".join(f"{t} {v}" for t, v in versions.items()) + " (from the current image)")
         kw["versions"] = versions
-    return build_image(tag,
-                       browser=not getattr(args, "no_browser", False), **kw)
+    code = build_image(tag, browser=not getattr(args, "no_browser", False), **kw)
+    return code or (0 if project_image.rebuild_all(tag, show=True) else 1)
 
 
 def cmd_update(args) -> int:
