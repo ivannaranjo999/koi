@@ -27,7 +27,7 @@ def test_bar_has_every_control_and_works_without_ai():
     for i in ("projSel", "speedPill", "meters", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"):
         assert f'id="{i}"' in header, i
     assert '${p.paused?"resume":"pause"}' in HTML and 'act("/api/stop")' in HTML
-    assert 'if (confirm("Stop every running agent' in HTML  # stop asks first
+    assert 'if (confirm(`Stop every running agent' in HTML  # stop asks first
     assert 'renderStatus(o)' in HTML and "koi is not running" in HTML
 
 

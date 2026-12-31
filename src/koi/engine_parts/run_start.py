@@ -12,7 +12,7 @@ from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts,
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_shell
+from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
 from koi import project_kind, small_changes
 from koi.executors import credentials
@@ -203,9 +203,9 @@ class RunStartMixin:
             else:
                 try:
                     max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
-                                                             self.cfg.roles[role].max_turns, tool=tool)
+                                                             role_defaults.turns(role), tool=tool)
                 except Exception as e:  # learning must never stop a run from starting
-                    max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
+                    max_turns, cap_why = role_defaults.turns(role), f"role cap ({e})"
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
@@ -238,7 +238,7 @@ class RunStartMixin:
             guide = "" if tool == "command" else self._design_guide(t, role)
             small = "" if tool == "command" or role == arch_review.ROLE else small_changes.for_run(
                 self.cfg, workdir / "repo", role, "refs/remotes/origin/main",
-                lambda kind, msg: self.store.event(kind, msg, t.id))
+                lambda kind, msg: self.store.event(kind, msg, t.id), self._tell_old_failures(t, ctx, root))
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     has_staged_brain=has_staged,

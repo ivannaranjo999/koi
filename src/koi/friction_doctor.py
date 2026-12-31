@@ -70,5 +70,5 @@ def check_friction(cfg) -> list:
     except Exception:  # noqa: BLE001  never breaks doctor
         return []
     return [Check(f"runs {role}", False, f"last runs: {what}",
-                  f"raise roles.{role}.max_turns (or the stage's max_turns), or allow the commands in "
+                  f"raise the stage's max_turns (`koi edit workflow`), or allow the commands in "
                   f"roles.{role}.tools; `koi logs TICKET` shows them", required=False) for role, what in found]

@@ -13,7 +13,6 @@ from engine_helpers import FixedBudget, happy_agent, make_engine
 def _engine(cfg, cap=1, script=happy_agent, parallel=4):
     cfg.limits.max_same_file = cap
     cfg.billing.max_parallel = parallel
-    cfg.roles["builder"].max_parallel = parallel
     return make_engine(cfg, script, FixedBudget(parallel))
 
 

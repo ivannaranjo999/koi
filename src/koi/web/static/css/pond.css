@@ -25,11 +25,11 @@ body[data-place=pond] .foot{display:none}
 .idea textarea{border-color:transparent;background:transparent;font-size:var(--fs-lg)}
 .idea .ideaopts{padding-inline:8px}
 .pondtags{position:absolute;inset:0;margin:0;padding:0;list-style:none;pointer-events:none}
-.pondstage .fishtag{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+.pondstage .fishtag{position:absolute;z-index:1;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
   width:max-content;max-width:min(240px,calc(100vw - 60px));min-height:var(--tap);padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow);
   font-size:var(--fs-md);line-height:1.3;text-align:left;white-space:nowrap}
 .pondstage .fishtag:hover{border-color:var(--muted)}
-.pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:1}
+.pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:2}
 .pondstage .fishtag.warned{border:2px solid var(--warn)}
 .pondstage .fishtag.gone{opacity:0;pointer-events:none;transition:opacity .9s ease-in}  /* its agent ended */
 .fishtag b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600}

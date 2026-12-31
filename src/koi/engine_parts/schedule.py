@@ -40,7 +40,7 @@ class ScheduleMixin:
         return f"at {when}" if when else ""
 
     def candidates(self) -> list[tuple[Ticket, str]]:
-        """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets.
+        """Tickets that could start a run now, in order, respecting the ticket budgets.
 
         Finish before starting: conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than `fixed_values.MAX_MERGING` tickets in Merging hold new builds."""
@@ -60,9 +60,6 @@ class ScheduleMixin:
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}
-        per_role: dict[str, int] = {}
-        for r in active:
-            per_role[r["role"]] = per_role.get(r["role"], 0) + 1
         # tickets that hold their files; a fresh ticket waits when max_same_file of them share a file with it
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = same_files.holders(self.cfg, tickets)
@@ -130,17 +127,12 @@ class ScheduleMixin:
                 self._hold("no_role", "no agent is set for this stage", t.id)
                 continue
             fresh = is_fresh(t)
-            # before the role limit: the file is what the ticket still waits for when a slot is free again
             if fresh and (blocked := same_files.blockers(t.id, files(t), holders, cap, tickets)):
                 why = same_files.wait_text(blocked, cap)
                 self._hold("same_files", why, t.id, clears_when=same_files.clears_when(blocked, cap),
                            data={"holders": same_files.holder_ids(blocked), "cap": cap, "files": list(blocked)})
                 self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits (max_same_file={cap}): {why}", t.id, once=True)
-                continue
-            if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
-                self._hold("role_limit", tid=t.id, **limit_reasons.reason(
-                    "role_limit", per_role.get(role, 0), self._role_cfg(role).max_parallel, role))
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
@@ -175,7 +167,6 @@ class ScheduleMixin:
                 continue
             if fresh:
                 holders.append((t.id, files(t)))
-            per_role[role] = per_role.get(role, 0) + 1
             out.append((t, role))
         return out
 
@@ -313,7 +304,7 @@ class ScheduleMixin:
                     waiting.append(tid)
             except (KeyError, BrokenTicketError):
                 continue
-        room = self.cfg.roles["resolver"].max_parallel - sum(
+        room = fixed_values.MAX_RESOLVERS - sum(
             r["role"] == "resolver" for r in self.store.active_runs())
         waiting = [] if self._service_until(self.cfg.tool) else waiting[:max(0, room)]  # an outage: others use the slot
         if waiting:

@@ -14,9 +14,10 @@ def run(args) -> int:
         print(f"koi: no failed tool update {args.action_id or ''}".rstrip() + f" on {tool_update.TICKET}", file=sys.stderr)
         return 1
     if args.action == "show":
-        rec = tool_update.last(cfg.runner.image)
+        image = tool_update.shared_image(cfg)
+        rec = tool_update.last(image)
         print(textfmt.kv([("Ticket", tool_update.TICKET), ("Action", item["id"]), ("What", item["what"]),
-                          ("Why", item["why"]), ("How", item["how"]), ("Image", cfg.runner.image),
+                          ("Why", item["why"]), ("How", item["how"]), ("Image", image),
                           ("Tried", tool_versions.text(rec.get("versions") or {})), ("When", textfmt.when(rec["at"]))]))
         return 0
     if args.action == "dismiss":

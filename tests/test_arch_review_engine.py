@@ -7,7 +7,7 @@ import re
 import pytest
 
 from koi import fixed_values
-from koi import arch_review, needs, routines
+from koi import arch_review, needs, role_defaults, routines
 from koi.workflow import preset
 from workflows import planner_roles
 
@@ -238,7 +238,7 @@ def test_the_run_uses_the_large_tier_its_own_prompt_and_read_only_tools(twins):
     e = engine(twins, agent)
     once(e)
     (spec,) = agent.specs
-    assert spec.model == twins.models.large and twins.roles["architect"].max_turns == 60
+    assert spec.model == twins.models.large and role_defaults.turns("architect") == 60
     assert f"Edit(/{spec.workdir}/out/**)" in spec.tools and not {"Edit", "Write", "Bash"} & set(spec.tools)
     prompt = (spec.workdir / "ctx" / "prompt.md").read_text()
     assert "ctx/architecture.md" in prompt and "out/tickets/01-cleanup.md" in prompt and "read-only for you" in prompt

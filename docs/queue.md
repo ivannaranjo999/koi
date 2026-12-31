@@ -9,7 +9,7 @@ the dashboard on top of it.
 
 | field | meaning |
 | --- | --- |
-| `code` | short id, e.g. `role_limit` (see table); `status:<status>` for a ticket in a status koi does not start |
+| `code` | short id, e.g. `same_files` (see table); `status:<status>` for a ticket in a status koi does not start |
 | `text` | one plain sentence |
 | `tickets` | tickets it holds; empty = global (holds every ticket) |
 | `blocks` | `start`, `merge` or `release` |
@@ -99,8 +99,8 @@ and the reason's own text. All server text goes in as text nodes.
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
 `limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi get tickets --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
-`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
-builder 2/2 (roles.<role>.max_parallel)`, are in `koi describe T-x`, `koi describe usage`, `now.limit.detail` and the dashboard's speed details.
+`src/koi/reason.py`): `3 of 5 agents: same-file cap, 5 tickets wait.` The numbers and the setting, `Agent limit of all projects: 3/3
+(max_agents_total)`, are in `koi describe T-x`, `koi describe usage`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
@@ -139,7 +139,6 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
 | `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |
 | `yours_first` | usage is ahead of its pace, and koi filed this ticket itself: `your tickets first while usage is tight` (T-646, [workflow.md](workflow.md#your-tickets-first-while-usage-is-tight)) |
-| `role_limit` | the role's limit reached (`roles.<role>.max_parallel`) |
 | `mcp_wait` | an MCP server of its stage is being checked or is down |
 | `start_retry` | the start itself did not work; koi tries again next tick |
 | `resolver_reserved` | the free slot is kept for the conflict resolver |
@@ -180,7 +179,7 @@ Times inside sentences in the API and in `koi get tickets --queue -o json` are U
 
 ## The speed sentence
 
-Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi get tickets --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
+Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: same-file cap, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi get tickets --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
 
 - **Agent counts** cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the detail reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 it reads `2 of 3 agents (limit 2)`.
 - **The long sentence** (`speed.detail`) has the numbers, the other window (`also …`), the way back and the setting. The dashboard shows it under **why**, with the `koi set config …` command of each setting that changes it.

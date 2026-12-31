@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from koi import doctor, runner_doctor
-from koi.ci import detect_ci
+from koi import doctor
+from koi.ci import detect_ci, versions
 from koi.detect import detect
 
 
@@ -51,6 +51,29 @@ def test_gitlab(tmp_path):
     assert i.found and i.test == ["pytest"] and i.runtimes == {"python": ["3.12"]}
 
 
+def test_only_the_runtimes_ci_check_can_install(tmp_path):
+    """`versions` shares the reading and knows more languages; `detect_ci` stays with Python, Node and Go."""
+    wf(tmp_path, """
+jobs:
+  t:
+    strategy:
+      matrix: {java: [8], go-version: ["1.21"]}
+    steps:
+      - uses: actions/setup-java@v4
+        with: {java-version: 17}
+      - run: make test
+""")
+    assert detect_ci(tmp_path).runtimes == {"go": ["1.21"]}
+    assert versions(tmp_path / ".github/workflows/ci.yml") == [("go", "1.21"), ("java", "8"), ("java", "17")]
+    lab = tmp_path / "lab"
+    lab.mkdir()
+    (lab / ".gitlab-ci.yml").write_text(
+        "image: {name: 'node:20-alpine'}\na: {image: 'php:5.6', script: [make test]}\n"
+        "b: {image: 'maven:3-jdk-8'}\nc: {image: 'docker.io/library/python:3.12'}\nd: {image: [1]}\n")
+    assert detect_ci(lab).runtimes == {"node": ["20"]}
+    assert versions(lab / ".gitlab-ci.yml") == [("node", "20"), ("php", "5.6"), ("java", "8"), ("python", "3.12")]
+
+
 def test_fallbacks_and_empty(tmp_path):
     assert detect_ci(tmp_path).found is False and detect_ci(tmp_path).test == []
     (tmp_path / "go.mod").write_text("module x\n")
@@ -74,9 +97,10 @@ def test_doctor_check_ci(repo, tmp_path, monkeypatch):
     assert "check command" not in cs
     assert "3.99" in cs["ci python"].detail
     assert not cs["ci python installed"].ok and not cs["ci python installed"].required
-    cfg.runner.kind = "docker"  # docker runner: asked inside the agent image instead (docker down: no check)
-    monkeypatch.setattr(runner_doctor, "_ci_runtimes_in_image", lambda c, n, v: [doctor.Check("ci python installed", True, "x")])
-    assert {c.name: c for c in doctor.check_ci(cfg)}["ci python installed"].ok
+    cfg.runner.kind = "docker"  # docker runner: compared with the agent image instead
+    cs = {c.name: c for c in doctor.check_ci(cfg)}
+    assert "ci python installed" not in cs
+    assert cs["language versions"].detail.startswith("needs Python 3.99 (.github/workflows/")
 
 
 def test_install_of_test_tool_is_not_a_test(tmp_path):

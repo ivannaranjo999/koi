@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import fixed_values, outage, small_changes, times, verify_env
+from koi import fixed_values, outage, role_defaults, small_changes, times, verify_env
 from koi import budget as budget_mod
 from koi import (
     conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery,
@@ -54,7 +54,7 @@ class ResolverMixin:
         if self.store.get("paused") == "1" or (self.usage_paused() and not own_caps):
             until = self.paused_until()
             return f"paused until {times.token(until)}" if until else "paused"
-        if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
+        if sum(r["role"] == "resolver" for r in active) >= fixed_values.MAX_RESOLVERS:
             return "no free resolver slot"
         if until := self._service_until(self.cfg.tool):
             return f"{outage.text(self.cfg.tool)}, next try at {times.token(until)}"
@@ -114,7 +114,7 @@ class ResolverMixin:
             shutil.move(str(ws), str(workdir / "repo"))
             spec = RunSpec(
                 run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
-                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
+                tools=self.cfg.roles["resolver"].tools, max_turns=role_defaults.turns("resolver"), tool=self.cfg.tool,
                 effort=effort_mod.flag(effort),
                 max_budget_usd=self.budget.run_budget_usd(m.id),
                 secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode) + local_secrets,

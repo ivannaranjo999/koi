@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.14.28 (2026-12-31)
+- Dashboard: fish labels on the Pond stay close to their own fish (with reduced motion too), one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
+- Fixed: the board no longer has a fade, like a shadow, down its right edge over the last column (T-649).
+- On Summary each working agent has its own koi from the pond beside its text, followed by a camera; a click opens what the pond opens ([docs](docs/dashboard.md#summary)) (T-594).
+- The settings `roles.<role>.max_parallel` and `roles.<role>.max_turns` are gone: only `billing.max_parallel` and `max_agents_total` limit how many agents run (plus the rules for shared files and merging; still one conflict resolver at a time), and each role's built-in turns are the floor of the learned cap. Old files keep loading; koi removes the keys, keeps a copy and says what changes for you.
+- `koi run image --for-project` shows an agent image with the old Java, Python, PHP or Node versions the project needs, builds it after your yes and uses it for this project only; rebuilds and tool updates keep the versions, and Needs you has one row while some are missing ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-641).
+- `koi init`, `koi doctor` and kAI say which language versions the project needs (Java, Python, PHP, Node, Ruby, Go), where they read them and which ones the agent image does not have ([docs](docs/getting-started.md#language-versions-the-project-needs)) (T-640).
+- In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
+- In an existing project (`code.small_changes`) hotfixes and releases are stopped only by new test failures too, a test sweep files a ticket only for failures it did not know (the first one only records), agents are told which tests failed before, and `koi doctor` tells failing tests from a test command that does not start ([docs](docs/merging.md#old-failures-in-releases-hotfixes-sweeps-and-prompts)) (T-638).
+
 ## v0.14.27 (2026-12-31)
 - While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).
 - In an existing project (`code.small_changes`) agents follow the project's own ways and make the smallest change: they no longer demand a changelog, docs or tests the project does not have, create no changelog, and are not asked for follow-up ideas. A `t/` folder at the top of a repository counts as tests ([docs](docs/roles.md#existing-projects)) (T-635).

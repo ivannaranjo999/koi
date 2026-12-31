@@ -15,7 +15,7 @@ The rules, symbols, bar and words are in [glance.md](glance.md).
 
 With several projects (outside a project's folder) state, usage and the reason stand once at the top, then one block per project.
 
-A ticket waits for one word (`usage`, `role limit`, `same files`, `merge queue`), a ticket id (`T-034`) or you (`! you`). `koi get T-3` and `koi describe T-3` say more.
+A ticket waits for one word (`usage`, `tool budget`, `same files`, `merge queue`), a ticket id (`T-034`) or you (`! you`). `koi get T-3` and `koi describe T-3` say more.
 
 ## koi doctor
 

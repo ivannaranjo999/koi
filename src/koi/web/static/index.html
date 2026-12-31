@@ -27,7 +27,7 @@
   <div class="meters" id="meters" aria-label="Claude usage"></div>
   <nav class="controls" aria-label="Controls">
     <button id="pauseBtn" type="button" disabled>Pause</button>
-    <button id="stopall" type="button" class="danger" title="Stop every running agent and pause all projects">Stop all</button>
+    <button id="stopall" type="button" class="danger">Stop</button>
     <button id="phoneBtn" type="button" aria-haspopup="dialog" aria-controls="phoneDlg">Phone <span id="lan" class="pill lanbadge" hidden></span></button>
   <button id="kaiBtn" class="ghost kaibtn" type="button" aria-expanded="false" aria-controls="kaiPanel" aria-keyshortcuts="Control+Shift+K" title="kAI, the koi assistant (Ctrl+Shift+K)" data-v="__KOI_VERSION__">kAI</button>
     <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg><span class="tlabel">Switch between light and dark</span></button>
@@ -139,8 +139,7 @@
         <h2 style="margin:0" id="projTitle"></h2>
         <span class="fit muted small" id="projMeta"></span>
         <button class="fit speedline small" id="boardSpeed" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
-        <button class="fit" id="projPause">Pause</button>
-        <button class="fit danger" id="projStop">Stop runs</button>
+        <button class="fit danger" id="projStop" hidden></button>
       </div>
       <div class="tabs" role="tablist" aria-label="Views of the Board">
         <button data-tab="board" role="tab" aria-selected="false">Board</button>

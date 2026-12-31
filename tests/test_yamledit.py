@@ -59,7 +59,7 @@ def test_insert_missing_section_appended():
     assert new.startswith(t)
     assert new[len(t):] == "\nroles:\n  builder:\n    model: opus\n"
     cfg = config_mod.load(_tmp_yaml(new), with_secrets=False)
-    assert cfg.roles["builder"].model == "opus" and cfg.roles["builder"].max_parallel == 2
+    assert cfg.roles["builder"].model == "opus" and cfg.billing.max_parallel == 2
 
 
 def test_insert_nested_into_existing_section():

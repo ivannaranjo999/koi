@@ -3,12 +3,23 @@ function renderBar(o){
   $("#ver").textContent = "v"+o.version;
   renderSpeed(o);  // also draws the status sentence
   renderUsage(o);
-  const p = o.projects.find(x=>x.name===state.selected), b = $("#pauseBtn");
-  b.disabled = !p; b.textContent = p && p.paused ? "Resume" : "Pause";
-  b.title = p ? `${b.textContent} ${p.name}` : "No project yet";
+  renderStopPause(o);
   const d = $("#disk");
   d.hidden = !o.disk;
   if (o.disk) d.textContent = ".koi " + bytes(o.disk.bytes);
+}
+// One pair of buttons. With one project "Pause" and "Stop" say all there is to say. With several, the words
+// name the reach: Pause works on the picked project, Stop all on every project, and the Board stops its own.
+function renderStopPause(o){
+  const p = o.projects.find(x=>x.name===state.selected), b = $("#pauseBtn"), many = o.projects.length > 1;
+  b.disabled = !p; b.textContent = (p && p.paused ? "Resume" : "Pause") + (many ? " project" : "");
+  b.title = p ? `${p.paused ? "Resume" : "Pause"} ${p.name}` : "No project yet";
+  const all = $("#stopall");
+  all.textContent = many ? "Stop all projects" : "Stop";
+  all.title = many ? "Stop every running agent and pause all projects" : "Stop every running agent and pause the project";
+  const own = $("#projStop");
+  own.hidden = !many; own.textContent = "Stop this project";
+  own.title = p ? `Stop the running agents of ${p.name} and pause it. Other projects go on.` : "";
 }
 // The pill: the short speed line, or that koi is stopped. It opens the speed panel; the sentence is its tooltip.
 function renderStatus(o){
@@ -53,7 +64,10 @@ $("#pauseBtn").addEventListener("click", ()=>{
   const p = state.overview.projects.find(x=>x.name===state.selected); if (!p) return;
   act(`/api/projects/${encodeURIComponent(p.name)}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{});
 });
-$("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
+$("#stopall").addEventListener("click", ()=>{
+  const many = state.overview && state.overview.projects.length > 1;
+  if (confirm(`Stop every running agent and pause ${many ? "all projects" : "the project"}? Work is kept.`)) act("/api/stop");
+});
 
 // The Board panel's height depends on the sticky header, which wraps on narrow windows.
 const hdrEl = document.querySelector("header");

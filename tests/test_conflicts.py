@@ -397,7 +397,7 @@ def test_old_config_without_new_keys_gets_resolver_defaults(tmp_path, monkeypatc
         """))
     cfg = config_mod.load("old")
     assert cfg.git.conflict_rules == []
-    assert cfg.roles["resolver"].max_parallel == 1 and cfg.roles["resolver"].model == "auto"
+    assert cfg.roles["resolver"].model == "auto"
     assert cfg.models.routing["resolver"] == {"small": "small", "medium": "small", "large": "small"}
 
 
