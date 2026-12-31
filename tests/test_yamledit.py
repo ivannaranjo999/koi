@@ -38,9 +38,9 @@ def test_set_existing_keeps_comment_and_every_other_line():
 
 def test_every_template_line_survives_a_set():
     t = template()
-    new = y.set_value(t, "git.release_every", 5)
-    assert [ln for ln in t.splitlines() if "release_every" not in ln] == \
-           [ln for ln in new.splitlines() if "release_every" not in ln]
+    new = y.set_value(t, "limits.run_timeout_min", 5)
+    assert [ln for ln in t.splitlines() if "run_timeout_min" not in ln] == \
+           [ln for ln in new.splitlines() if "run_timeout_min" not in ln]
 
 
 def test_insert_missing_key_at_end_of_section():
@@ -71,9 +71,9 @@ def test_insert_nested_into_existing_section():
 
 def test_reset_removes_only_that_key():
     t = template()
-    new = y.delete_key(t, "git.release_every")
+    new = y.delete_key(t, "limits.run_timeout_min")
     removed, added = changed_lines(t, new)
-    assert added == [] and len(removed) == 1 and removed[0].startswith("  release_every:")
+    assert added == [] and len(removed) == 1 and removed[0].startswith("  run_timeout_min:")
     assert y.delete_key(t, "git.no_such_key") == t
     assert y.delete_key(t, "nosection.key") == t
 
@@ -219,7 +219,7 @@ def _tmp_yaml(text: str):
 @pytest.mark.parametrize("text,path,new", [
     ("roles:\n  builder: { model: opus, max_parallel: 1 }   # mine\n", "roles.builder.max_parallel",
      "roles:\n  builder: { model: opus }                    # mine\n"),
-    ("git:   {open_pr: false, push: true}\r\nx: 1\r\n", "git.open_pr", "git:   {push: true}\r\nx: 1\r\n"),
+    ("git:   {remote: up, push: true}\r\nx: 1\r\n", "git.remote", "git:   {push: true}\r\nx: 1\r\n"),
     ("d: {limits: {a: 1}, b: [1, 2], 'c': \"x, }#\"}\n", "d.b", "d: {limits: {a: 1}, 'c': \"x, }#\"}\n"),
     ("d: {limits: {a: 1, z: 2}, b: 1}\n", "d.limits.a", "d: {limits: {z: 2}, b: 1}\n"),
     ("g: {a: 'it''s, x', b: 2,}\n", "g.b", "g: {a: 'it''s, x',}\n"),

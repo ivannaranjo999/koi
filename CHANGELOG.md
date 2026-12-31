@@ -2,7 +2,11 @@
 
 ## Unreleased
 - The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
+- Ten `git` settings are gone. Always on now: early integration, related tests first, removing merged branches, pull requests (still only without `git.auto_merge` and with a token) and asking the small model in unclear release cases. Automatic releases use fixed values: 5 tickets, 24 hours, 3 days, 10 minutes. `git.co_author: off` now does what `git.commit_identity: off` did: koi authors every commit and nobody is credited (before, it did not change who is the author); the mode `koi-author` is gone. Old files keep loading; koi moves `commit_identity: off` to `co_author: off`, keeps a copy and says what changes for you ([docs](docs/roles.md)) (T-624).
+
+## v0.14.33 (2026-12-31)
 - Docs: "An existing project" says which second line setup prints for a repository without a GitHub remote (T-642).
+- An open dashboard tab moves to the new version after koi updates: it reloads once and comes back to the same place, project and ticket. While you have unsent text, an open dialog or the kAI panel open, a strip says `koi was updated` with a Reload button instead ([docs](docs/dashboard.md#after-koi-updates)) (T-650).
 
 ## v0.14.32 (2026-12-31)
 - The top bar has one status button (`2 agents working`, `Paused until 11:48 · week pace`); the usage bars are only in the Speed box, the Board's usage line is gone, and `‖` and the `■□` slot squares are gone from the dashboard and the terminal (T-631).

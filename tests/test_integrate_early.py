@@ -125,16 +125,6 @@ def test_branch_with_running_agent_is_never_touched_then_updated_after_the_run(c
     assert e.store.get("integrate_pending") is None
 
 
-def test_disabled_by_config(cfg, tmp_path):
-    _setup(cfg, tmp_path)
-    cfg.git.integrate_early = False
-    e = make_engine(cfg, happy_agent)
-    a, b, b_head = _tickets(e, cfg, {19: "B changed"})
-    assert e.merge(e.board.get(a.id))
-    settle(e)
-    assert git("rev-parse", "koi/b", cwd=cfg.repo) == b_head
-
-
 def test_push_failure_is_logged_not_fatal(cfg, tmp_path):
     bare = _setup(cfg, tmp_path)
     e = make_engine(cfg, happy_agent)

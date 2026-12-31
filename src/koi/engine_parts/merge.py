@@ -166,16 +166,15 @@ class MergeMixin:
             return None
 
     def _verify_plan(self, ws: Path, related: bool = True) -> tuple[str, str]:
-        """(command, cpus) of a merge verify: pytest gets xdist when installed and, with `git.verify_related_first`,
-        its related tests first (`related && full`, one background job). Other commands run as configured."""
+        """(command, cpus) of a merge verify: pytest gets xdist when installed and
+        its related tests first (`related && full`, one background job; `related=False`: only the full suite). Other commands run as configured."""
         from koi import detect
-        g = self.cfg.git
         cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
         cmd = self.cfg.commands.verify or ""
         if not detect.is_pytest(cmd):
             return cmd, cpus
         rel: list[str] = []
-        if related and g.verify_related_first:
+        if related:
             try:
                 changed = gitops.git("diff", "--name-only", "HEAD^1", "HEAD", cwd=ws).splitlines()
                 tests = [f for f in gitops.git("ls-files", "*test_*.py", cwd=ws).splitlines()]

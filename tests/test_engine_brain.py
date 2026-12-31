@@ -220,8 +220,8 @@ def test_every_role_prompt_mentions_the_brain():
     assert "brain_areas" in prompts.system_prompt("builder")
 
 
-def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
-    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
+def test_with_credit_off_commits_are_authored_by_plain_koi_for_every_role(cfg):
+    cfg.git.co_author = "off"
     specs = []
 
     def agent(role, spec):

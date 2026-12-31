@@ -25,6 +25,12 @@ MAX_CONFLICT_RETRIES = 3  # merge conflicts in a row sent back for a rebase (not
 MAX_REPLANS = 1  # times the builder re-plans a stuck ticket before a person is asked: a second plan rarely helps
 MAX_RESOLVER_RUNS = 3  # conflict resolver runs per ticket, never reset: a ticket that needs more conflicts again and again
 
+# ---- when `git.release: auto` releases (`release_decide.py`, `engine_parts/release_auto.py`)
+RELEASE_EVERY = 5  # merged tickets that are enough on their own: a release stays small enough to look through
+RELEASE_IDLE_BLOCKED_HOURS = 24  # only tickets that wait for a person are left, untouched for this long: they may take days
+RELEASE_MAX_WAIT_DAYS = 3  # finished work without a clear signal (only docs, or unsure) is released after this long
+RELEASE_DEBOUNCE_MINUTES = 10  # quiet time after the last merge, so a burst of merges ships as one release
+
 # ---- turn cap of a run, learned from past runs (`modelstats.turn_cap`)
 # built-in turns per role, the floor of the learned cap: building takes the most, a review or one conflict much less
 ROLE_TURNS = {"builder": 60, "uiux": 30, "reviewer": 25, "resolver": 30, "architect": 60}

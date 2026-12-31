@@ -23,9 +23,3 @@ def test_integrate_early_merges_clean_flags_conflict_and_skips_busy(cfg, tmp_pat
     assert gitcore.is_ancestor(cfg.repo, "main", "koi/clean")
     assert git("rev-parse", "koi/clash", cwd=cfg.repo) == clash_head
     assert e.board.get(k.id).meta.get("conflict_with_base") is True
-
-
-def test_integrate_early_respects_integrate_early_off(cfg, tmp_path):
-    _setup(cfg, tmp_path, remote=False)
-    cfg.git.integrate_early = False
-    assert make_engine(cfg, happy_agent).integrate_early() == {}

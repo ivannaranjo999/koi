@@ -207,7 +207,7 @@ def layers(project: str | Path) -> tuple[dict, dict]:
     raw = yaml.safe_load(path.read_text()) or {}
     gpath = paths.global_config()
     graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
-    return _global_defaults(removed_settings.clean(graw, machine=True)[0]), removed_settings.clean(raw)[0]
+    return _global_defaults(removed_settings.clean(graw, machine=True)[0]), removed_settings.clean(raw, above=graw)[0]
 
 
 def load(project: str | Path, *, with_secrets: bool = True) -> Config:

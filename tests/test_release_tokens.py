@@ -11,9 +11,9 @@ from test_release import _auto_setup, changelog_agent
 
 
 @pytest.fixture
-def held(cfg, tmp_path):
+def held(cfg, tmp_path, monkeypatch):
     """(remote, engine, parent id): one merged part of a split idea; its other part keeps it from being released."""
-    remote = _auto_setup(cfg, tmp_path)
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
     parent = e.board.create("Big idea", status="split").id
     sibling = e.board.create("Other part", parent=parent, status="needs_human")
