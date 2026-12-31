@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Dashboard: one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
+
+## v0.14.26 (2026-12-31)
 - **The default of `models.quality_bias` changed from `quality` to `balanced`**, and `balanced` now builds sensitive medium tickets on the large tier (Opus); normal medium builds and reviews of medium tickets start on the medium tier (Sonnet). Projects that set a value keep it. To get the old default back: `koi set config models.quality_bias quality` ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-648).
 - Fixed: koi works on old code. A ticket that changes a Latin-1 or CRLF file no longer stops at the review, in a merge or in a release, and koi keeps every byte it did not change. In an existing project (`code.small_changes`) a run that rewrites a whole file's line endings or encoding goes back before review, and long old files get no size note ([docs](docs/workflow.md#how-koi-works-on-its-own)) (T-636).
 
