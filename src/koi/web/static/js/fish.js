@@ -70,11 +70,19 @@ function fishSwim(f, dt, width){
     if (b) f.sp[j] = fishHold(f.sp[j], b);
   }
 }
+// The middle of a fish: the mean of its spine.
+function fishMiddle(f){ return [0, 1].map(i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length); }
+// Carry a fish to another place and size in the pose it has: its middle goes to [x, y].
+function fishCarry(f, [x, y], k){
+  const [mx, my] = fishMiddle(f), by = k / f.k;
+  f.sp = f.sp.map(p=>[x + (p[0] - mx) * by, y + (p[1] - my) * by]);
+  [f.x, f.y] = f.sp[0]; f.k = k;
+}
 // Where this fish's label wants to be: under its middle. Taken from the mean of the spine and the heading, not
 // from the lowest point, so the label does not tremble with each stroke of the tail (T-616).
 function fishAnchor(f){
-  const mean = i=>f.sp.reduce((sum, p)=>sum + p[i], 0) / f.sp.length;
-  return [mean(0), mean(1) + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
+  const [x, y] = fishMiddle(f);
+  return [x, y + (Math.abs(Math.sin(f.h)) * 64 + 30) * f.k];
 }
 // The box a label should leave to the fish itself.
 function fishBox(f){

@@ -12,6 +12,16 @@ body[data-place=summary] .placeh{font-family:var(--serif);font-weight:400;font-s
 .ulegend i{display:inline-block;width:2px;height:12px;margin-right:6px;vertical-align:-1px}
 .lpace{background:var(--text)}
 .lstop{background:var(--koi)}
+/* each agent's fish beside its text (js/fishcam.js): a square without ground or frame, as wide as the fish is long
+   in any direction. Work without AI keeps the same column free. */
+.homelist li.nowrow,.homelist li.nowwork{--fishbox:112px;--fishgap:12px}
+.homelist li.nowrow{display:grid;grid-template-columns:var(--fishbox) minmax(0,1fr);column-gap:var(--fishgap);align-items:start}
+.homelist li.nowwork{padding-left:calc(var(--fishbox) + var(--fishgap))}
+.nowtext{min-width:0}
+.nowfish{width:var(--fishbox);height:var(--fishbox);cursor:pointer}
+/* the shadow under a fish, as in the pond: a pale koi stays visible on the day page */
+.nowfish canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 3px var(--fish-shadow))}
+@media (max-width:640px){.homelist li.nowrow,.homelist li.nowwork{--fishbox:88px;--fishgap:8px}}
 .nowhead{display:flex;flex-direction:column}
 .nowrow .ptitle{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;box-shadow:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
 .nowrow p{margin:2px 0}

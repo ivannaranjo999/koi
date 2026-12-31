@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Fixed: the board no longer has a fade, like a shadow, down its right edge over the last column (T-649).
+- On Summary each working agent has its own koi from the pond beside its text, followed by a camera; a click opens what the pond opens ([docs](docs/dashboard.md#summary)) (T-594).
 - The settings `roles.<role>.max_parallel` and `roles.<role>.max_turns` are gone: only `billing.max_parallel` and `max_agents_total` limit how many agents run (plus the rules for shared files and merging; still one conflict resolver at a time), and each role's built-in turns are the floor of the learned cap. Old files keep loading; koi removes the keys, keeps a copy and says what changes for you.
 - `koi run image --for-project` shows an agent image with the old Java, Python, PHP or Node versions the project needs, builds it after your yes and uses it for this project only; rebuilds and tool updates keep the versions, and Needs you has one row while some are missing ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-641).
 - `koi init`, `koi doctor` and kAI say which language versions the project needs (Java, Python, PHP, Node, Ruby, Go), where they read them and which ones the agent image does not have ([docs](docs/getting-started.md#language-versions-the-project-needs)) (T-640).
