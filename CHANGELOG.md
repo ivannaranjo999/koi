@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- In an existing project (`code.small_changes`) agents follow the project's own ways and make the smallest change: they no longer demand a changelog, docs or tests the project does not have, create no changelog, and are not asked for follow-up ideas. A `t/` folder at the top of a repository counts as tests ([docs](docs/roles.md#existing-projects)) (T-635).
 
 ## v0.14.26 (2026-12-31)
 - **The default of `models.quality_bias` changed from `quality` to `balanced`**, and `balanced` now builds sensitive medium tickets on the large tier (Opus); normal medium builds and reviews of medium tickets start on the medium tier (Sonnet). Projects that set a value keep it. To get the old default back: `koi set config models.quality_bias quality` ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-648).

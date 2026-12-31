@@ -33,6 +33,8 @@ def _match(path: str, patterns) -> bool:
 def is_test(path: str) -> bool:
     """Whether a file belongs to the tests, by its folder or its name."""
     *folders, name = path.split("/")
+    if folders[:1] == ["t"]:  # Perl's and git's own test folder
+        return True
     return bool(TEST_DIRS.intersection(folders)) or name == "conftest.py" or _match(path, TEST_GLOBS)
 
 
