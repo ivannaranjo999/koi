@@ -30,6 +30,12 @@ def test_phone_board_shows_one_stage_with_snap_and_selector():
     assert 'col.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)")' in INDEX
 
 
+def test_the_board_paints_no_background_of_its_own():  # T-649: an edge fade lay over the Done column
+    rules = re.findall(r"(?<![\w-])\.board\{([^}]*)\}", CSS)
+    assert rules
+    assert not [r for r in rules if re.search(r"background|shadow|gradient|mask", r)]
+
+
 def test_stagebar_is_hidden_on_desktop_and_off_the_board_tab():
     code = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
     desktop = code[:code.index("@media (max-width:700px){\n  .stagebar")]

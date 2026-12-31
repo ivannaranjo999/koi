@@ -24,7 +24,6 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 /* columns share the width; only the board scrolls sideways, each column scrolls inside itself.
    A column contains only vertical scrolling: a sideways swipe or shift+wheel over it goes on to the board */
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(216px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:24px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
-.board{background:linear-gradient(90deg,var(--page-bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--line-soft),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 /* no box around a column; its serif title and the space beside it hold it together */
 .col{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .col h3{flex:none;margin:8px 0 12px;font-size:22px;line-height:1.25;color:var(--text);display:flex;justify-content:space-between;align-items:baseline;gap:8px;overflow-wrap:anywhere}
@@ -81,7 +80,6 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
   main{overflow-x:clip}
   .col{min-width:0}
   .board{grid-auto-columns:100%;gap:0}
-  .board{background:none}  /* the Stage selector says there is more; the shadow would lie on the counts */
   .col{scroll-snap-stop:always}
   .col{padding:0 6px}
   /* the column heading names the stage, so a card is its title, a hint and one row of id and tags */
