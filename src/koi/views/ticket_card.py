@@ -163,9 +163,9 @@ def next_step(t, st: State, store, alive: bool = True) -> str:
     if st.kind in ("done", "split"):
         return ""
     if st.kind == "running":
-        return "goes on by itself" if alive else "koi up -d"
+        return "goes on by itself" if alive else glance.START_COMMAND
     if st.kind == "stopped":
-        return "koi up -d"
+        return glance.START_COMMAND
     if st.kind == "new":
         return "koi looks at it at its next tick"
     if st.kind == "next":

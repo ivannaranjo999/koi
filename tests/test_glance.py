@@ -154,3 +154,9 @@ def test_warning_words_are_on_the_approved_page():
     assert glance.warning_word([]) == ""
     assert glance.warning_word([{"code": "errors"}, {"code": "no_output"}]) == "no output +1"
     assert glance.warning_word([{"code": "new_rule"}]) == "new rule"
+
+
+def test_the_terminal_takes_the_start_command_from_glance():
+    views = Path(glance.__file__).parent / "views"
+    assert glance.START_LINE == f"start it: {glance.START_COMMAND}"
+    assert [p.name for p in sorted(views.glob("*.py")) if glance.START_COMMAND in p.read_text(encoding="utf-8")] == []

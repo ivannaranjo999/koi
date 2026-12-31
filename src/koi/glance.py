@@ -121,6 +121,7 @@ def agents(running: int, maximum: int | None) -> str:
 
 STOPPED = "Stopped"
 START_COMMAND = "koi up -d"
+START_LINE = f"start it: {START_COMMAND}"  # the terminal: under the state of `koi status`, and inside a sentence
 # The dashboard's button, which has no line under it to say how to start; and the sentence for its tooltip, the Speed box
 # and the Pond.
 STOPPED_HINT = f"{STOPPED} · " + START_COMMAND.replace(" ", "\u00a0")

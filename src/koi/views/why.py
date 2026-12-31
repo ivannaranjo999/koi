@@ -81,7 +81,7 @@ _PLAIN = {"done": "It is done.", "split": "It was split: it is done when its par
 
 def _stopped(more: str = "") -> str:
     """The one sentence that koi is stopped; `more`: what that means for the thing asked about."""
-    return _wrap(f"koi is stopped, so no agent starts (start it: koi up -d). {more}")
+    return _wrap(f"koi is stopped, so no agent starts ({glance.START_LINE}). {more}")
 
 
 def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:

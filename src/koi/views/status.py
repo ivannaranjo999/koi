@@ -83,7 +83,7 @@ def header(name: str, alive: bool, paused: dict | None, info: dict, count: int) 
     """The line "koi shop  ● 1 of 2 agents · week pace   needs you 3", and under it how to start or resume."""
     out = _flow([title(name, alive, paused, info, textfmt.symbols()), f"needs you {count}"], "   ")
     if not alive:
-        out += "\nstart it: koi up -d"
+        out += f"\n{glance.START_LINE}"
     if paused:
         out += "\ngo on: koi resume" + ("" if paused["by"] == "you" else " --force")
     return out
