@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi is now licensed under AGPL-3.0-only (before: Apache-2.0; versions up to 0.14.28 stay Apache-2.0). Your projects get no licence from it, and the dashboard, the pairing page and `koi -h` name the source (T-656).
 
 ## v0.14.28 (2026-12-31)
 - Dashboard: fish labels on the Pond stay close to their own fish (with reduced motion too), one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)

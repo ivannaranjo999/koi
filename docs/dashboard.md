@@ -24,6 +24,10 @@ With several projects the words say how far a button reaches: **Pause project** 
 **Stop all projects**, and **Stop this project** beside the project's name on the Board.
 The koi logo goes to the Pond.
 
+The line at the foot of the page shows the version and **Source and licence**, a link to the source of that version (koi is
+AGPL-3.0-only). It is on the pairing page of a new phone too. The Pond page has no foot line. In a changed koi, set
+`SOURCE_REPO` in `src/koi/licence.py` to your own source.
+
 Each usage bar has two lines: **koi stops here** (your reserve) and **even pace** (where usage should be now, left out
 when koi does not know how much of the window has passed).
 

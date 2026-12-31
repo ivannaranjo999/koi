@@ -23,10 +23,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from koi import config as config_mod, paths
+from koi import config as config_mod, licence, paths
 from koi.kai import IMAGE as KAI_IMAGE, RUN_VOLUME as KAI_VOLUME
 
-DEFAULT_REPO = "https://github.com/ivannaranjo999/koi"
+DEFAULT_REPO = licence.SOURCE_REPO
 PACKAGE_NAME = "koi-factory"
 METHODS = ("uv", "pipx", "venv")
 NOT_INSTALLED = "koi was not installed by install.sh; update it yourself (git pull / pip install -U)"

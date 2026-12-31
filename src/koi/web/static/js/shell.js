@@ -1,6 +1,7 @@
 // ---- Top bar: status sentence, usage, pause/resume, stop. Plain API calls: no AI is needed.
 function renderBar(o){
   $("#ver").textContent = "v"+o.version;
+  const src = $("#src"); src.href = o.source; src.hidden = !o.source;
   renderSpeed(o);  // also draws the status sentence
   renderUsage(o);
   renderStopPause(o);
