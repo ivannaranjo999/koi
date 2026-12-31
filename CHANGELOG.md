@@ -2,6 +2,7 @@
 
 ## Unreleased
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
+- The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
 
 ## v0.14.34 (2027-01-01)
 - Ten `git` settings are gone. Always on now: early integration, related tests first, removing merged branches, pull requests (still only without `git.auto_merge` and with a token) and asking the small model in unclear release cases. Automatic releases use fixed values: 5 tickets, 24 hours, 3 days, 10 minutes. `git.co_author: off` now does what `git.commit_identity: off` did: koi authors every commit and nobody is credited (before, it did not change who is the author); the mode `koi-author` is gone. Old files keep loading; koi moves `commit_identity: off` to `co_author: off`, keeps a copy and says what changes for you ([docs](docs/roles.md)) (T-624).
