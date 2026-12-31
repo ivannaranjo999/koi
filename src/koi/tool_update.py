@@ -171,7 +171,7 @@ def build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], 
     if state["browser_unknown"]:  # a rebuild would drop koi-shot for good
         raise jobs.Later("could not find out whether the image has the browser", RETRY_HOURS)
     tmp = build_tag(image)
-    try:
+    with agent_images.replacing(image, tmp, run) as swap_in:
         left = max(60.0, (deadline - jobs.utcnow()).total_seconds() - CHECK_MINUTES * 60)
         p = run(docker_runner.build_command(tmp, state["browser"], tools, versions),
                 capture_output=True, text=True, timeout=left)
@@ -179,12 +179,7 @@ def build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], 
             raise RuntimeError("the build failed: " + " ".join((p.stderr or p.stdout or "").split())[-400:])
         checked = check(cfg, tmp, versions, run)
         before = id_and_tags(image, run)[0]
-        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise RuntimeError(f"could not give the new image the tag {image}: {(p.stderr or '').strip()[-300:]}")
-    finally:
-        run(["docker", "rmi", tmp], capture_output=True, text=True)
-        agent_images._IMAGE_CACHE.pop(image, None)
+        swap_in(f"could not give the new image the tag {image}")
     drop_untagged(before, run)
     return checked
 

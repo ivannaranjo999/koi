@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from koi import agent_images, cli, image_need, paths, project_image, prompt, settings, toolchain_recipes, toolchains
+from koi import cli, image_need, paths, project_image, prompt, settings, toolchain_recipes, toolchains
 
 
 def _say(text: str) -> int:
@@ -55,14 +55,10 @@ def run(args) -> int:
         if not prompt.confirm("Build this image and use it for this project? Compiling old versions takes some minutes", False):
             print(f"nothing was built or changed. To stop koi from proposing it: koi delete todo {image_need.TICKET} {image_need.ACTION}")
             return 0
-    if not agent_images.BUILD_LOCK.acquire(blocking=False):
-        return _say("another image build is running; nothing changed")
     try:
         print(project_image.build(cfg.name, plan.text, show=True))
     except RuntimeError as e:
         return _say(f"{e}, and runner.image is still {cfg.runner.image}")
-    finally:
-        agent_images.BUILD_LOCK.release()
     try:
         settings.set_value("project", cfg.name, "runner.image", image)
     except (OSError, ValueError) as e:

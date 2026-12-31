@@ -5,7 +5,8 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
-from typing import Callable
+from contextlib import contextmanager
+from typing import Callable, Iterator
 
 from koi import config as config_mod
 
@@ -115,6 +116,24 @@ def kept_versions(image: str, tools: list[str], run=subprocess.run) -> dict:
     return {t: v for t, v in have.items() if t in tools and tool_versions.newer(v, tool_versions.pin(t))}
 
 
+@contextmanager
+def replacing(image: str, tmp: str, run=subprocess.run) -> Iterator[Callable[[str], None]]:
+    """The one way a new image takes the place of `image`: build it under the tag `tmp` in this block, check it, then
+    call the function this gives. That moves the tag `image` to the new one, or raises RuntimeError with the caller's
+    sentence and Docker's reason. Until then, and when anything fails, `image` stays the old one; `tmp` always goes."""
+    def swap_in(failed: str) -> None:
+        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
+        if p.returncode != 0:
+            why = (getattr(p, "stderr", "") or "").strip()[-300:]
+            raise RuntimeError(f"{failed}: {why}" if why else failed)
+
+    try:
+        yield swap_in
+    finally:
+        _IMAGE_CACHE.pop(image, None)
+        run(["docker", "rmi", tmp], capture_output=True, text=True)
+
+
 def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
     """Bring the image a project uses up to date: the shared agent image, then the project's own one when it has one.
     Returns a one-line result; raises RuntimeError when a build fails (the old image stays)."""
@@ -167,15 +186,12 @@ def _rebuild_shared(image: str, run, build) -> str:
     if not BUILD_LOCK.acquire(blocking=False):
         return f"{image}: another image build is running; nothing done"
     try:
-        if build(tmp, browser, **kw) != 0:
-            raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi run image` to see why)")
-        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
+        with replacing(image, tmp, run) as swap_in:
+            if build(tmp, browser, **kw) != 0:
+                raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi run image` to see why)")
+            swap_in(f"retag {tmp} -> {image} failed; {image} kept")
     finally:
         BUILD_LOCK.release()
-    if p.returncode != 0:
-        raise RuntimeError(f"retag {tmp} -> {image} failed; {image} kept")
-    run(["docker", "rmi", tmp], capture_output=True, text=True)
-    _IMAGE_CACHE.pop(image, None)
     why = "stale" if st["stale"] else "no koi.browser label" if st["label_missing"] else "tools changed"
     added = image_tools.missing_tools(label, tools)
     return f"{image}: rebuilt ({'with' if browser else 'without'} browser; {why}" + (

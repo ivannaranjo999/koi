@@ -43,7 +43,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `run_control.py` | `restart`: ends one running agent for a person so that its stage starts again; the supervisor calls it for the dashboard's `restart_run` request |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; `_split_from` splits or closes a ticket, `_plan_meta` reads what the run rated |
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
-| `agent_images.py` | agent image state, stale rebuilds and tags in use |
+| `agent_images.py` | agent image state, stale rebuilds and tags in use; `replacing`, the one way a new image takes over a tag |
 | `toolchains.py` | language versions a project needs and the agent image lacks (`toolchain_files.py`, `toolchain_spec.py`, `toolchain_image.py`) |
 | `project_image.py`, `toolchain_recipes.py`, `image_need.py` | the agent image of one project: whose image it is, build, rebuild on the shared one, prompt line; the table of versions koi can add and the Dockerfile steps (pure); the daily look and its IMAGE row in Needs you |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |

@@ -165,30 +165,28 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
     if not base_id:
         raise RuntimeError(f"the agent image {base} is not built here: `koi run image` first; {image} was not changed")
     new = f"{image}-new"
-    if text != before:
-        filewrite.atomic_write(file, text)
-    done = False
+    written = done = False
     try:
-        p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}",
-                 "--label", f"{FILE}={_hash(text)}", "-t", new, str(file.parent)],
-                text=True, timeout=timeout, **({} if show else {"capture_output": True}))
-        if p.returncode != 0:
-            why = " ".join((p.stderr or p.stdout or "").split())[-400:]
-            raise RuntimeError("the build failed" + (f": {why}" if why else ""))
-        _check(new, _shared_in(text, run), recipes_in(text), run)
-        old = tool_update.id_and_tags(image, run)[0]
-        p = run(["docker", "tag", new, image], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise RuntimeError(f"could not give the new image its tag: {(p.stderr or '').strip()[-300:]}")
-        done = True
+        if text != before:
+            filewrite.atomic_write(file, text)
+            written = True
+        with agent_images.replacing(image, new, run) as swap_in:
+            p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}",
+                     "--label", f"{FILE}={_hash(text)}", "-t", new, str(file.parent)],
+                    text=True, timeout=timeout, **({} if show else {"capture_output": True}))
+            if p.returncode != 0:
+                why = " ".join((p.stderr or p.stdout or "").split())[-400:]
+                raise RuntimeError("the build failed" + (f": {why}" if why else ""))
+            _check(new, _shared_in(text, run), recipes_in(text), run)
+            old = tool_update.id_and_tags(image, run)[0]
+            swap_in("could not give the new image its tag")
+            done = True
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{image}: it took too long; the old image was kept") from None
     except (OSError, RuntimeError) as e:
         raise RuntimeError(f"{image}: {e}; the old image was kept") from None
     finally:
-        run(["docker", "rmi", new], capture_output=True, text=True)
-        agent_images._IMAGE_CACHE.pop(image, None)
-        if not done and before and before != text:
+        if written and not done and before:
             filewrite.atomic_write(file, before)
     tool_update.drop_untagged(old, run)
     return f"{image}: built on {base}"

@@ -23,7 +23,7 @@ class Docker:
     project's file has those its label names, and the labels of its base."""
 
     def __init__(self, build=0, breaks="", code=None):
-        self.calls, self.build, self.breaks, self.n = [], build, breaks, 0
+        self.calls, self.build, self.breaks, self.n, self.no_tag = [], build, breaks, 0, False
         self.images = {}
         self.shared(SHARED, "2.1.355", code or docker_runner.agent_image_hash())
 
@@ -71,6 +71,8 @@ class Docker:
             base = self.images[re.findall(r"^FROM (\S+)", text, re.M)[-1]]
             self.add(new, labels={**base["labels"], **labels}, claude=base["claude"], has=project_image.recipes_in(text))
         elif cmd[1] == "tag":
+            if self.no_tag:
+                return out(1, err="no space left")
             self.images[cmd[3]] = self.images[cmd[2]]
         elif cmd[1] == "rmi":
             self.images.pop(cmd[2], None)
@@ -254,6 +256,34 @@ def test_a_failed_first_build_keeps_the_shared_image(tmp_path, monkeypatch, caps
     assert koi("run", "image", "--for-project", "--yes") == 1
     assert f"runner.image is still {SHARED}" in capsys.readouterr().err
     assert image_of() == SHARED and OWN not in fake.images and project_image.images() == []
+
+
+def test_a_failed_retag_keeps_the_old_image_on_every_path(tmp_path, docker):
+    built(tmp_path, docker)
+    own, shared = docker.images[OWN], docker.images[SHARED]
+    docker.no_tag = True
+    with pytest.raises(RuntimeError, match="could not give the new image its tag: no space left; the old image was kept"):
+        project_image.build("old", project_image.read("old") + "RUN true\n", docker)
+    assert not project_image.edited(project_image.read("old"))
+    shared["labels"]["koi.code"] = "older"
+    build = lambda tag, browser, **kw: docker.call(docker_runner.build_command(tag, browser, **kw))
+    with pytest.raises(RuntimeError, match=f"retag {SHARED}-new -> {SHARED} failed; {SHARED} kept: no space left"):
+        agent_images.rebuild_stale_image(SHARED, docker, build)
+    with pytest.raises(RuntimeError, match=f"could not give the new image the tag {SHARED}: no space left"):
+        tool_update.build_and_swap(config.load("old"), SHARED, ["claude"], {"claude": "9.9.9"}, jobs.utcnow(), docker,
+                                   lambda *a: "checked")
+    assert docker.images == {OWN: own, SHARED: shared}  # the temporary tags are gone too
+
+
+def test_a_file_that_cannot_be_written_changes_nothing(tmp_path, docker, monkeypatch):
+    make(tmp_path)
+
+    def full(*a, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(project_image.filewrite, "atomic_write", full)
+    with pytest.raises(RuntimeError, match="disk full; the old image was kept"):
+        project_image.build("old", text_for("java-6"), docker)
+    assert not docker.builds() and list(docker.images) == [SHARED]
 
 
 def test_a_second_call_builds_only_after_a_change(tmp_path, docker, capsys):
