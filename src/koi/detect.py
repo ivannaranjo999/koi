@@ -58,8 +58,9 @@ def detect_work_branch(repo: Path, run=subprocess.run) -> str | None:
 
 def own_branches(repo: Path, run=subprocess.run) -> tuple[str, str | None]:
     """The branches a project with a history works on: (its default branch, its `dev` or `develop` branch when that is
-    still in use). What the remote has counts; local branches only without a remote, so an old local `master` misleads
-    nobody and a private `dev` is never pushed. Reads only what is already fetched."""
+    still in use). What the remote has counts, so a private `dev` is never pushed. Without a remote the local branches
+    count, the checked-out one first (a dev branch only when it is the only choice): an old `master` beside it misleads
+    nobody. Reads only what is already fetched."""
     def names(prefix: str) -> list[str]:
         refs = _git(repo, "for-each-ref", "--format=%(refname)", prefix, run=run).splitlines()
         return [r.removeprefix(prefix) for r in refs if r != f"{prefix}HEAD"]
@@ -71,7 +72,8 @@ def own_branches(repo: Path, run=subprocess.run) -> tuple[str, str | None]:
         found = names(prefix)
     head = _git(repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", run=run).removeprefix("refs/remotes/origin/")
     here = _git(repo, "symbolic-ref", "-q", "--short", "HEAD", run=run)
-    base = next((b for b in (head, "main", "master", here) if b and b in found),
+    first = here if prefix == "refs/heads/" and here not in ("dev", "develop") else head
+    base = next((b for b in (first, "main", "master", here) if b and b in found),
                 found[0] if len(found) == 1 else detect_branch(repo, run=run))
     dev = next((b for b in ("dev", "develop") if b in found and b != base
                 and _in_use(repo, prefix + b, prefix + base, run)), None)

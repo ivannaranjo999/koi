@@ -133,6 +133,29 @@ def test_a_remote_without_a_known_default_branch(tmp_path):
     assert detect.own_branches(repo) == ("trunk", None)
 
 
+def test_without_a_remote_the_checked_out_branch_wins(tmp_path):
+    repo = make(tmp_path / "shop", days=400)
+    git("branch", "-m", "main", "master", cwd=repo)
+    git("checkout", "-q", "-b", "trunk", cwd=repo)
+    commit(repo, "b.py", "b\n", "trunk went on")
+    assert detect.own_branches(repo) == ("trunk", None)
+    before = refs(repo)
+    cfg = init(repo)
+    assert (cfg.git.work_branch, cfg.git.release_branch) == ("trunk", "trunk")
+    make_engine(cfg, happy_agent).tick()
+    assert refs(repo) == before
+    git("checkout", "-q", "--detach", cwd=repo)
+    assert detect.own_branches(repo) == ("master", None)  # nothing checked out: the usual names
+
+
+def test_without_a_remote_a_checked_out_dev_branch_is_not_the_default(tmp_path):
+    repo = make(tmp_path / "shop", days=400)
+    git("checkout", "-q", "-b", "dev", cwd=repo)
+    assert detect.own_branches(repo) == ("main", "dev")
+    git("branch", "-D", "main", cwd=repo)
+    assert detect.own_branches(repo) == ("dev", None)
+
+
 @pytest.mark.parametrize("name", ["dev", "develop"])
 def test_a_dev_branch_in_use_stays_the_work_branch(tmp_path, name):
     repo, remote = cloned(tmp_path)
