@@ -7,7 +7,6 @@ that `koi status`, `koi get tickets`, `/api/queue`, `/api/overview` and the dash
 from __future__ import annotations
 
 import datetime as dt
-import json
 
 from koi import pause_check, reason, times
 
@@ -46,6 +45,18 @@ def info_of_gate(gate, until: dt.datetime, tool: str | None = None, hit: bool = 
             **({"hit": True, "used": pause_check.used(gate)} if hit else {})}
 
 
+def renewed(info: dict, until: dt.datetime, gate, now: dt.datetime) -> tuple[dt.datetime, dict]:
+    """The end and record of a usage pause that goes on, taken from `gate` (a newer reading, still no room).
+    A refused run knows more than `/usage`: its pause keeps `hit` and the `used` values of its start, and never
+    ends earlier."""
+    end = gate.resume_at if gate.resume_at and gate.resume_at > now else until
+    hit = bool(info.get("hit"))
+    new = info_of_gate(gate, max(end, until) if hit else end, info.get("tool"))
+    if hit:
+        new.update(hit=True, used=info.get("used") or {})
+    return dt.datetime.fromisoformat(new["until"]), new
+
+
 def pause_state(store, now: dt.datetime | None = None) -> dict | None:
     """`{"by", "cause", "until", "numbers", "window", "line"}` (and `"tool"` when stored) while koi is paused (manual first, then a usage pause), else None.
     A pause without `pause_info` (made before T-365) is cause `usage_pause`."""
@@ -63,11 +74,7 @@ def pause_state(store, now: dt.datetime | None = None) -> dict | None:
         return None
     if until <= now:
         return None
-    try:
-        info = json.loads(store.get("pause_info") or "{}")
-    except ValueError:
-        info = {}
-    info = info if isinstance(info, dict) else {}
+    info = pause_check.stored_info(store)
     cause = info.get("cause") if info.get("cause") in USAGE_CAUSES else "usage_pause"
     line = info.get("line") if isinstance(info.get("line"), int) else None
     return {"by": cause, "cause": cause, "until": until.isoformat(), "numbers": str(info.get("numbers") or ""),
