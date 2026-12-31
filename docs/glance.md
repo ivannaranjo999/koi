@@ -108,13 +108,7 @@ Speed causes (`speed.py`); a held limit uses its code's word above.
 | `unknown_usage` | usage unknown | `held` | waiting |
 | `api_cap` | spend cap | `usage_pause` | usage |
 | `paused` | paused | | |
-
-The table of usage windows (Speed box under **why**, `koi describe usage`) has the column **koi starts again**: when a
-window that holds koi lets it go on (waiting for the pace to catch up: that time; at the stop line: the reset; unknown
-reset: `unknown`), and `-` for a window that does not hold it. No sentence repeats the table. One stands above it only
-for what it cannot show: paused by you, API budget, files in use, usage unknown, a tool's own limit, no window details,
-or a pause (after a refused run) that ends at another time than the table says. A second cause of that kind gets its own
-sentence. While koi is stopped, the box says how to start it.
+The table beside them: [when koi starts again](glance-more.md#the-usage-table).
 
 ## Terminal
 

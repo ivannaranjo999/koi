@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance.md#words)) (T-652).
+- The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
 
 ## v0.14.32 (2026-12-31)
 - The top bar has one status button (`2 agents working`, `Paused until 11:48 · week pace`); the usage bars are only in the Speed box, the Board's usage line is gone, and `‖` and the `■□` slot squares are gone from the dashboard and the terminal (T-631).
