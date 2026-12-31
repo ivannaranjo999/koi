@@ -42,8 +42,8 @@ async function renderings(){
   useProject(false);
   for (const [name, t] of Object.entries(CARDS)) out[name] = describe(boardCard("p", t));
   out.split = describe(splitColumn("p", "Split", SPLIT));
-  renderUsage(state.overview);
-  out.usage = describe($("#meters"));
+  fillSpeed(state.overview);  // the usage lines live in the Speed box
+  out.usage = describe($("#speedWins"));
   renderHealth(state.overview);
   out.health = describe($("#healthList"));
   state.project = {...NOTHING, name:"p"};

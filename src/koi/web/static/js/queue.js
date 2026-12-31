@@ -57,7 +57,7 @@ function renderQueue(name, snap){
   if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
   const now = snap.now || {};
   const limit = now.limit;
-  box.append(el("p",{class:"qnow"}, "agents ", agentSlots(now.agents_used||0, now.agents_max), limit ? [" ", waitWord(limit, qInfo(limit.code, limit).title)] : null,
+  box.append(el("p",{class:"qnow"}, now.agents, limit ? [" ", waitWord(limit, qInfo(limit.code, limit).title)] : null,
     qWork(now) ? el("span",{class:"qwork"}, ` · without AI: ${qWork(now)}`) : null, now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
   const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"}), said = limit ? [qNowSentence(now)] : [];
   for (const s of snap.stages||[]){

@@ -168,10 +168,10 @@ def overview() -> dict:
             except (OSError, json.JSONDecodeError):
                 pass
     gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
-    speed = None
+    speed, sup = None, {}
     if (state.get("supervisor") or {}).get("running"):  # one sentence on speed, always (old state.json too)
         sp = state.get("speed") if isinstance(state.get("speed"), dict) else {}
-        sup = state.get("supervisor") or {}
+        sup = state["supervisor"]
         mx = sum(p.get("max_parallel") or 0 for p in projects) or None  # old state.json: every project's ceiling
         if mx and sup.get("max_agents_total"):
             mx = min(mx, sup["max_agents_total"])
@@ -192,7 +192,8 @@ def overview() -> dict:
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None}
     return {"version": __version__, "source": licence.source_url(__version__), "image": image,
             "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "speed": speed,
+            "gate": state.get("gate"), "speed": speed, "stopped": glance.STOPPED_HINT, "start": glance.START,
+            "tip": glance.tip(speed is not None), "busy": glance.busy(sup.get("activity"), bool(sup.get("busy"))),
             "projects": projects, "requests": results, "disk": disk_usage(), "ai_tools": tool_offer.offer(state)}
 
 

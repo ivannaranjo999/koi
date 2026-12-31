@@ -53,8 +53,8 @@ def narrow(request, monkeypatch):
     ("backlog", "> plan   build", "no reason yet"), ("planned", "+ plan   > build", "no reason yet"),
     ("in_progress", "+ plan   > build", "no reason yet"), ("review", "+ build   > review   merge", "no reason yet"),
     ("ready_to_merge", "+ review   > merge", "no reason yet"),
-    ("done", "+ merge", "+ done"), ("dropped", "plan   build   review   merge", "= dropped"),
-    ("split", "+ plan   > build", "split, no parts found"), ("paused", "+ plan   > build", "= paused"),
+    ("done", "+ merge", "+ done"), ("dropped", "plan   build   review   merge", "dropped"),
+    ("split", "+ plan   > build", "split, no parts found"), ("paused", "+ plan   > build", "paused"),
     ("needs_human", "+ plan   > build", "! you: answer")])
 def test_card_in_every_status_without_runs_or_snapshot(proj, narrow, status, stage, row):
     cfg, board, store = proj
@@ -121,7 +121,7 @@ def test_what_runs_comes_only_from_the_queue_snapshot(proj):
     assert "running" not in card(proj, t.id)  # not in the saved list: the CLI has no second opinion
     works(store, t.id, "merge", ai=False)
     assert "now      > merging, no AI" in card(proj, t.id)
-    assert "waits    = koi is stopped" in card(proj, t.id, alive=False)  # work without AI ends with koi
+    assert "waits    koi is stopped" in card(proj, t.id, alive=False)  # work without AI ends with koi
 
 
 @pytest.mark.parametrize("code", list(queue.CODES))

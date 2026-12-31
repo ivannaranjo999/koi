@@ -30,7 +30,7 @@ SNAP = {
 def test_render_text_parts_and_unknown_code():
     out = queue.render_text(SNAP)
     lines = out.splitlines()
-    assert lines[0] == "agents ##- 2/3  waits: agents busy, when T-1 finishes"
+    assert lines[0] == "2 of 3 agents  waits: agents busy, when T-1 finishes"
     assert any(ln.split()[:4] == ["RUNNING", "T-1", "programmer", "sonnet"] for ln in lines) and "no AI" in out
     assert any(ln.split() == ["NEXT", "1", "T-4"] for ln in lines)
     assert "agents busy" in out and "2 programmers" not in out
@@ -78,5 +78,5 @@ def test_api_and_json_carry_the_same_merge_queue(web, home, capsys):
 def test_api_queue(web):
     assert json.loads(call(f"{web}/api/queue?project=webby")[1]) == {"queue": None}
     Store(load_project("webby").db_path).set("queue", json.dumps(SNAP))
-    assert json.loads(call(f"{web}/api/queue?project=webby")[1]) == {"queue": SNAP}
-    assert json.loads(call(f"{web}/api/queue")[1]) == {"queue": SNAP}  # the only project
+    assert json.loads(call(f"{web}/api/queue?project=webby")[1]) == {"queue": {**SNAP, "now": {**SNAP["now"], "agents": "2 of 3 agents"}}}
+    assert json.loads(call(f"{web}/api/queue")[1]) == json.loads(call(f"{web}/api/queue?project=webby")[1])  # the only project

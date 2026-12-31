@@ -8,15 +8,13 @@ header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:c
 .places a[aria-current=page]{color:var(--text);border-bottom-color:var(--koi)}
 .projsel{display:flex;min-width:0}
 .projsel select{min-height:var(--tap);min-width:120px;max-width:220px}
-button.status{flex:1 1 140px;min-width:0;min-height:var(--tap);border:0;background:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
+button.status{flex:0 1 auto;min-width:0;min-height:var(--tap);padding:0 14px;border:1px solid var(--line-soft);border-radius:var(--r-pill);background:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
+button.status:hover:not(:disabled){border-color:var(--line)}
 button.status:disabled{opacity:1;cursor:default}
-.status::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:8px}
+.status::before{content:"";flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:8px}
 .status.warn::before{background:var(--warn)}
 .status.bad::before{background:var(--bad)}
-.meters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
-.meter{display:flex;align-items:center;gap:6px}
-.meter .bar{display:block;width:48px}
-.mreset,.pillusage,.tlabel,#moreBtn{display:none}  /* phones only: phonebar.css */
+.tlabel,#moreBtn{display:none}  /* phones only: phonebar.css */
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .controls>*{min-height:var(--tap)}
 .lanbadge{margin-left:4px;font-size:11px;border-color:var(--ok-line);color:var(--ok)}

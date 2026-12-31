@@ -53,6 +53,21 @@ def localize(text: str) -> str:
     return TOKEN_RE.sub(lambda m: local(m.group()) or m.group(), text)
 
 
+def short(text: str, now: dt.datetime | None = None) -> str:
+    """Like `localize`, naming the day only when it is not today: `11:48`, `Wed 11:48`, `08 Jan 11:48`."""
+    now = (now or dt.datetime.now(dt.timezone.utc)).astimezone()
+
+    def form(m) -> str:
+        d = _parse(m.group())
+        if not d:
+            return m.group()
+        d = d.astimezone()
+        days = (d.date() - now.date()).days
+        return d.strftime("%H:%M" if days == 0 else "%a %H:%M" if abs(days) <= 6 else "%d %b %H:%M")
+
+    return TOKEN_RE.sub(form, text)
+
+
 def _loadable(name: str) -> str | None:
     try:
         ZoneInfo(name)

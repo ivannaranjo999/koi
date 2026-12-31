@@ -28,7 +28,7 @@ def _cause(limit: dict) -> str:
 
 def _header(now: dict, unicode: bool) -> str:
     used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
-    parts = [f"agents {glance.slots(used, mx, unicode) if mx is not None else used}"]
+    parts = [glance.agents(used, mx)]
     if others := activities.work_text(_g(now, "work")):
         parts.append(others)
     changes = str(_g(now, "changes_at") or "")

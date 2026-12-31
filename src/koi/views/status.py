@@ -52,44 +52,38 @@ def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
     slots = next((v for v in (_int(sp.get("running")), _int(gi.get("running"))) if v is not None), n)
     info = speed_mod.speed_info(gate_info, running=slots, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
                           pause=paused, same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                          ready=_int(sp.get("ready")), held=sp.get("held"))
-    word = info["word"]
-    if n >= info["max"]:
-        word = ""
-    elif info["cause"] == "full":  # every slot is used, some by work without AI: name that work
-        word = queue_places.work_text(snaps)
-    return {"cause": info["cause"], "word": word, "running": n, "max": info["max"]}
+                          ready=_int(sp.get("ready")), held=sp.get("held"), raw=True)
+    # every slot is used, some by work without AI: name that work
+    work = queue_places.work_text(snaps) if info["cause"] == "full" and n < info["max"] else None
+    text = glance.headline(info["cause"], n, info["max"], stop=info["allowed"] == 0,
+                           until=times.token(info["resume_at"]), word=work or None)
+    return {"cause": info["cause"], "text": times.short(text), "running": n, "max": info["max"]}
 
 
-def pause_word(p: dict | None, until: bool = True) -> str:
+def pause_word(p: dict | None, running: int = 0, until: bool = True) -> str:
+    """The words of a pause, as on the dashboard's button; "" without one."""
     if not p:
         return ""
-    if p["by"] == "you":
-        return "paused by you"
+    cause = "paused" if p["by"] == "you" else p["by"]
     tool = f"{pause_mod.tool_name(p['tool'])} " if p.get("tool") else ""
-    at = times.localize(times.token(p.get("until"))) if until else ""
-    return f"paused: {tool}{glance.cause_word(p['by'])}" + (f" until {at}" if at else "")
+    return times.short(glance.headline(cause, running, paused=True, word=tool + glance.cause_word(cause),
+                                       until=times.token(p.get("until")) if until else ""))
 
 
-def fewer_word(alive: bool, paused: dict | None, info: dict, bars: list[dict]) -> str:
-    """Why fewer agents run, for `koi status`: "" when stopped, paused or a usage window already says so.
-    A window with unknown usage (`?`) explains nothing."""
-    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
-    return info["word"] if alive and not paused and not shown else ""
+def title(name: str, alive: bool, paused: dict | None, info: dict, unicode: bool = True) -> str:
+    """"koi shop  ● 1 of 2 agents · week pace": the first line of `koi status` and of the digest. `info`: of `speed_of`."""
+    if alive:
+        state = pause_word(paused, info["running"]) or info["text"]
+    else:
+        state = " · ".join(x for x in (glance.STOPPED, pause_word(paused)) if x)
+    return f"koi {name}".strip() + f"  {glance.symbol('on', unicode)} {glance.plain_words(state, unicode)}"
 
 
-def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[dict], count: int) -> str:
-    """The line "koi shop  ● running   agents ■□ 1/2   needs you 3", and under it how to start or resume. The word after the
-    agents says why fewer run, unless a usage bar says so."""
-    uni = textfmt.symbols()
-    state = ", ".join(x for x in ("" if alive else "stopped", pause_word(paused)) if x) or "running"
-    agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
-    if word := fewer_word(alive, paused, info, bars):
-        agents += f" {word}"
-    symbol = glance.symbol("on" if state == "running" else "off", uni)
-    out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", agents, f"needs you {count}"], "   ")
+def header(name: str, alive: bool, paused: dict | None, info: dict, count: int) -> str:
+    """The line "koi shop  ● 1 of 2 agents · week pace   needs you 3", and under it how to start or resume."""
+    out = _flow([title(name, alive, paused, info, textfmt.symbols()), f"needs you {count}"], "   ")
     if not alive:
-        out += "\nstart it: koi up -d"
+        out += f"\n{glance.START_LINE}"
     if paused:
         out += "\ngo on: koi resume" + ("" if paused["by"] == "you" else " --force")
     return out
@@ -147,7 +141,7 @@ def bars_of(cfg, reading, facts) -> list[dict]:
 
 def usage_bars(bars: list[dict]) -> str:
     if not bars:
-        return "usage ?  koi has no reading yet: koi get usage"
+        return f"{glance.cause_word('unknown_usage')}: koi get usage"
     return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
 
 
@@ -301,7 +295,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     held = _held(info, alive, paused)
     # the same alert in several projects is about this machine: once, at the top
     common = [a for a in dict.fromkeys(a for w in warned for a in w) if many and sum(a in w for w in warned) > 1]
-    top = [header("" if many else projects[0][0].name, alive, paused, info, bars, sum(map(len, mine)))]
+    top = [header("" if many else projects[0][0].name, alive, paused, info, sum(map(len, mine)))]
     top += sign_ins()
     if many:
         top += [problems([], [], common), usage_bars(bars) if claude else ""]
@@ -309,7 +303,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     for (cfg, store, board), own, p, w in zip(projects, mine, pauses, warned):
         block = [problems(board.broken(), own, [a for a in w if a not in common])]
         if many:
-            state = f"  {glance.symbol('off', textfmt.symbols())} {pause_word(p, until=False)}" if p and not paused else ""
+            state = f"  {glance.symbol('on', textfmt.symbols())} {glance.plain_words(pause_word(p, until=False), textfmt.symbols())}" if p and not paused else ""
             top_line = f"PROJECT {cfg.name}{state}   needs you {len(own)}"
             block[0] = f"{top_line}\n{block[0]}".rstrip()
         elif claude:

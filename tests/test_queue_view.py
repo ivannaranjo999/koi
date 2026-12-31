@@ -33,7 +33,7 @@ def test_the_global_reason_stands_once_in_the_header(monkeypatch):
     out = queue.render_text({"now": {"agents_used": 0, "agents_max": 2,
                                      "limit": {"code": "paused", "text": "Paused by you."}},
                              "waiting": [_group("paused", ["T-1", "T-2"], "until you resume (koi resume)")]})
-    assert out.splitlines()[0] == "agents -- 0/2  paused: by you"
+    assert out.splitlines()[0] == "0 of 2 agents  paused: by you"
     assert out.count("by you") == 1 and out.count("paused") == 1
     assert any(line.split()[:4] == ["held", "2", "T-1", "T-2"] for line in out.splitlines())
 

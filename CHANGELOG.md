@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.14.32 (2026-12-31)
+- The top bar has one status button (`2 agents working`, `Paused until 11:48 · week pace`); the usage bars are only in the Speed box, the Board's usage line is gone, and `‖` and the `■□` slot squares are gone from the dashboard and the terminal (T-631).
+
 ## v0.14.31 (2026-12-31)
 - Agents are told to run only the tests related to their change (koi runs the full suite at the merge), also after a rebase or a conflict and in the tickets koi files itself; koi's own tests no longer wait for the disk and run much faster (T-662).
 
