@@ -101,7 +101,7 @@ def _open_kai(pdir: Path) -> int:
         found = toolchains.report(cfg.repo, cfg.runner.kind, cfg.runner.image)
         text = setup.opening_prompt(cfg.name, cfg.repo, data_paths=_save_data_proposal(cfg),
                                     small=project_kind.sentence(cfg) if project_kind.small(cfg) else "",
-                                    versions=found.sentence if found else "")
+                                    ways=project_kind.ways(cfg), versions=found.sentence if found else "")
         print("\nkAI sets up the rest with you.", flush=True)
         chat_cmd.start()
         container.new_window(cfg.name, text)

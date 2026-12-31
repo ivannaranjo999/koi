@@ -125,6 +125,35 @@ def settings(kind: str | None) -> dict[str, Any]:
     return {"code.small_changes": False} if kind == NORMAL else {}
 
 
+def git_settings(kind: str | None) -> dict[str, Any]:
+    """The `git` values setup writes for an existing project beside its branches: releases are the owner's. Not part of
+    `settings`: allowing changes of any size must not start releases."""
+    return {"git.release": "manual"} if kind == SMALL else {}
+
+
+def branches(branch: str, base: str, dev: str | None) -> tuple[str, str]:
+    """(work branch, release branch) of an existing project whose tickets start from `branch`: one branch is both,
+    except for the project's own dev branch. `base` and `dev` come from `detect.own_branches`."""
+    return (branch, base) if branch == dev else (branch, branch)
+
+
+def ways(cfg: Any) -> str:
+    """How finished work reaches the project, in one line."""
+    from koi import gitremote
+
+    g = cfg.git
+    if g.auto_merge:
+        lands = "merges by itself after review and tests"
+    else:
+        lands = "opens pull requests" if gitremote.opens_prs(cfg.repo, g) else "leaves finished branches for you to merge"
+    return f"branches from {g.work_branch}, {lands}, {'koi releases' if g.release == 'auto' else 'you release'}"
+
+
+def ways_hint(cfg: Any) -> str:
+    """How to change what `ways` says."""
+    return f"To change it: `koi -p {cfg.name} edit config`, the part `git:`"
+
+
 def small(cfg: Any) -> bool:
     """Whether agents keep changes to this project small. The one question other modules ask."""
     return bool(cfg.code.small_changes)

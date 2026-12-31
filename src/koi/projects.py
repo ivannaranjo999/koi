@@ -114,7 +114,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
         work_branch=work_branch or base_branch,
         auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"),
         tool, local)
-    for key, value in project_kind.settings(changes).items():
+    for key, value in {**project_kind.settings(changes), **project_kind.git_settings(changes)}.items():
         text = yamledit.set_value(text, key, value)
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     cfg_path.write_text(text)

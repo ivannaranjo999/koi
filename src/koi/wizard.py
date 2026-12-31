@@ -31,6 +31,13 @@ def _tool_step(cfg, check) -> str:
     return check.fix[:1].upper() + check.fix[1:]
 
 
+def _wants_pr_key(cfg) -> bool:
+    """An existing project on GitHub whose work should end as pull requests, without the token they need."""
+    from koi import gitremote, project_kind
+
+    return project_kind.small(cfg) and not cfg.secret("GITHUB_TOKEN") and gitremote.opens_prs(cfg.repo, cfg.git)
+
+
 def next_steps(cfg, checks, running: bool) -> list[str]:
     """Numbered, short steps for what is still missing."""
     from koi.config import load_global
@@ -57,6 +64,9 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
         elif c.required:
             steps.append(f"Fix {c.name}: {c.fix or c.detail}")
     steps = list(dict.fromkeys(steps))  # codex and local-ai share a CLI: one step is enough
+    if _wants_pr_key(cfg):
+        steps.append(f"Let koi open pull requests: `koi set config GITHUB_TOKEN -p {cfg.name}` (fine-grained token, this repo "
+                     "only, Contents and Pull requests: write). Without it you get a link that opens each one")
     if not running:
         steps.append("Start koi: `koi up -d`")
     steps.append('Give it a first idea: `koi idea "what you want built"`')
