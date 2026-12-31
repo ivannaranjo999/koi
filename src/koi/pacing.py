@@ -64,6 +64,13 @@ class Pace:
         return round(self.used - self.target, 9)  # 17 - 7 is 10, not 10.000000000000002
 
     @property
+    def shown(self) -> tuple[int, int, int]:
+        """Used %, even pace and points ahead as every surface shows them (usage table and pause sentence): whole
+        points, and "ahead" is the difference of the two numbers beside it."""
+        used, even = round(self.used), round(self.target)
+        return used, even, used - even
+
+    @property
     def slow(self) -> float:
         """1 agent up to this many points ahead, further ahead koi waits."""
         return round(min(self.slow_max, (self.line - self.target) * LEFT_SHARE), 9)
@@ -106,11 +113,6 @@ def forecast(name: str, w: usage_mod.Window, now: dt.datetime) -> float | None:
     exactly when the window is ahead of its even pace."""
     share = share_passed(w.resets, length_of(name), now)
     return w.pct / share if share and w.pct > 0 else None
-
-
-def points(value: float) -> str:
-    """Points in a sentence: `10`, `7.5`, `0`."""
-    return f"{round(value, 1) + 0.0:g}"
 
 
 class PaceHold:
