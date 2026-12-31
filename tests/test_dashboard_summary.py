@@ -55,9 +55,9 @@ def test_usage_words_are_one_text_for_every_place():
                  'console.log(JSON.stringify([{name:"week", pct:62.6, target:50.4, state:"slow", resets:"x"},'
                  '{name:"session", pct:null, state:"?"}].map(usageWords)))')
     assert out == [
-        {"pct": "63%", "state": "slow", "reset": "resets Fri 14:00", 
+        {"pct": "63%", "state": "slow", "reset": "resets Fri 14:00",
          "label": "week 63% used, even pace 50%, slow, resets Fri 14:00"},
-        {"pct": "?", "state": "", "reset": "reset ?", 
+        {"pct": "?", "state": "", "reset": "reset ?",
          "label": "session usage unknown, even pace unknown, reset time unknown"},
     ]
 

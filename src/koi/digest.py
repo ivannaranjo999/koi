@@ -5,9 +5,9 @@ import datetime as dt
 import json
 from dataclasses import dataclass, field
 
-from koi import idea_skips, needs, pacing, pause as pause_mod, queue, queue_places, times
+from koi import glance, idea_skips, needs, pacing, pause as pause_mod, queue, times
 from koi.engine import active_statuses
-from koi.views import short_lines, usage as usage_view
+from koi.views import short_lines, status as status_view, usage as usage_view
 
 MAX_ITEMS = 8
 
@@ -33,8 +33,7 @@ class Digest:
     ideas_skipped: str = ""  # sentence with the count of ideas not filed in the period
     alive: bool = True
     paused: dict | None = None  # `pause.pause_state`
-    running: int = 0  # AI agents that run now
-    max_agents: int = 0
+    speed: dict = field(default_factory=lambda: {"text": glance.headline("no_work", 0), "running": 0})  # `status.speed_of`
     failed: int = 0  # tickets held because their runs failed
     windows: list[dict] = field(default_factory=list)  # rows of `budget.windows_info`
 
@@ -55,7 +54,8 @@ def _local_updated(t) -> dt.datetime | None:
 
 
 def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, since: dt.datetime | None = None,
-          alive: bool = True) -> Digest:
+          alive: bool = True, gate_info=None, facts=None, others: list | tuple = ()) -> Digest:
+    """`gate_info`, `facts`: of the running koi; `others`: queue snapshots of its other projects (as `koi status`)."""
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     since = since or _aware(store.get("digest_last")) or now - dt.timedelta(hours=24)
     since = since.astimezone(dt.timezone.utc)
@@ -82,8 +82,8 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
     by_id = {t.id: t for t in tickets}
     d.failed = sum(n.kind == "hold" and needs.gave_up(by_id[n.ticket], n.raw["reason"])
                    for n in mine)
-    d.alive, d.paused, d.max_agents = alive, pause_mod.pause_state(store, now), cfg.billing.max_parallel
-    d.running = queue_places.agents([queue.load(store)]) if alive else 0
+    d.alive, d.paused = alive, pause_mod.pause_state(store, now)
+    d.speed = status_view.speed_of(cfg, [queue.load(store), *others], gate_info, facts, d.paused)
 
     until = _aware(store.get("paused_until"))
     if until and until > now:
@@ -143,7 +143,7 @@ def _asks(rows: list[dict], unicode: bool) -> list[str]:
 def _week(d: Digest) -> list[str]:
     """The usage windows with their state, then the week forecast."""
     if not d.usage_known or d.week_pct is None:
-        return ["usage ?"]
+        return [glance.cause_word("unknown_usage")]
     states = [f"{w['name']} {w['pct']:.0f}% {w['state']}" for w in d.windows] or [f"week {d.week_pct:.0f}%"]
     out = [" · ".join(states)]
     if d.week_projected is not None:
@@ -155,7 +155,7 @@ def _week(d: Digest) -> list[str]:
 def render(d: Digest, unicode: bool = True) -> str:
     """Short lines, the fact first (docs/glance-more.md). An empty section is left out; "needs you" always shows."""
     fmt = lambda s: dt.datetime.fromisoformat(s).astimezone().strftime("%m-%d %H:%M")  # noqa: E731
-    L = short_lines.header(d.project, d.alive, d.paused, d.running, d.max_agents, len(d.needs_you), unicode)
+    L = short_lines.header(d.project, d.alive, d.paused, d.speed, len(d.needs_you), unicode)
     L += short_lines.flow([f"done {len(d.merged)}", f"failed {d.failed}", f"${d.cost:.2f}"], unicode)
     L += short_lines.flow([w for line in _week(d) for w in line.split(" · ")], unicode)
     L += _asks(d.needs_you, unicode)

@@ -31,15 +31,8 @@ def capped(rows: list[list[str]], where: str = "", cap: int = MAX_ROWS) -> list[
     return out
 
 
-def header(name: str, alive: bool, paused: dict | None, running: int, maximum: int, count: int,
-           unicode: bool = True) -> list[str]:
-    """The line "koi shop  ● 1 of 2 agents working   needs you 3"; a pause takes the place of the agents and may need a
-    second line."""
-    n = running if alive else 0
-    state = status_view.pause_word(paused, n)
-    if not alive:
-        state = " · ".join(x for x in (glance.STOPPED, status_view.pause_word(paused)) if x)
-    state = state or glance.headline("full", n, maximum)
-    top = f"koi {name}  {mark('on', unicode)} {glance.plain_words(state, unicode)}"
+def header(name: str, alive: bool, paused: dict | None, speed: dict, count: int, unicode: bool = True) -> list[str]:
+    """The first line of `koi status` (`status.title`) with "needs you N", on two lines where it gets too long."""
+    top = status_view.title(name, alive, paused, speed, unicode)
     need = f"needs you {count}"
     return [f"{top}   {need}"] if len(top) + len(need) + 3 <= LINE else [top, need]

@@ -143,7 +143,7 @@ def test_paused_for_usage(one):
 
 def test_no_usage_reading(one):
     out = status.render(*one, True)
-    assert "usage ?" in out and "koi get usage" in out and "%" not in out
+    assert "usage unknown" in out and "koi get usage" in out and "%" not in out
 
 
 def test_an_old_reading_of_a_window_that_ended_is_unknown():
@@ -157,7 +157,7 @@ def test_api_billing_shows_money(one):
     cfg.billing.mode, cfg.billing.per_day_usd = "api", 10
     store.update_run(store.add_run("T-1", "programmer", "opus"), status="finished", cost_usd=2.5)
     out = status.render(*one, True, speed=FACTS)
-    assert "25%  ok  $2.50 of $10.00" in out and "session" not in out and "usage ?" not in out
+    assert "25%  ok  $2.50 of $10.00" in out and "session" not in out and "usage unknown" not in out
     cfg.billing.per_day_usd = 0
     assert "stop  $2.50 of $0.00" in status.render(*one, True)
 

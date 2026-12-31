@@ -20,7 +20,7 @@ def setup(cfg):
 def test_empty_project(cfg):
     store, board = setup(cfg)
     out = digest.render(digest.build(cfg, store, board, now=NOW))
-    assert out.splitlines()[:3] == ["koi test  ● 0 of 2 agents working   needs you 0", "done 0 · failed 0 · $0.00", "usage ?"]
+    assert out.splitlines()[:3] == ["koi test  ● No work   needs you 0", "done 0 · failed 0 · $0.00", "usage unknown"]
     assert not any(x in out for x in ("merged", "unreleased", "resumes", "runs first", "routines", "ideas"))
 
 
@@ -103,3 +103,14 @@ def test_header_names_the_pause_and_failed_tickets(cfg):
     assert "Stopped" not in out
     stopped = digest.render(digest.build(cfg, store, board, now=NOW, alive=False), False)
     assert "* Stopped, Paused by you" in stopped and "●" not in stopped
+
+
+def test_header_names_the_limit_koi_waits_for_as_status_does(cfg):
+    from koi.views import status as status_view
+
+    store, board = setup(cfg)
+    gate = {"kind": "slow", "cause": "week_pace", "message": "ahead", "allowed": 1, "max": 2, "running": 0}
+    d = digest.build(cfg, store, board, now=NOW, gate_info=gate)
+    first = digest.render(d).splitlines()[0]
+    assert first.startswith("koi test  ● 0 of 2 agents · week pace") and "working" not in first
+    assert first.startswith(status_view.title("test", True, None, status_view.speed_of(cfg, [{}], gate, None, None)))

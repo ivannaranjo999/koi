@@ -70,15 +70,18 @@ def pause_word(p: dict | None, running: int = 0, until: bool = True) -> str:
                                        until=times.token(p.get("until")) if until else ""))
 
 
-def header(name: str, alive: bool, paused: dict | None, info: dict, count: int) -> str:
-    """The line "koi shop  ● 1 of 2 agents · week pace   needs you 3", and under it how to start or resume."""
+def title(name: str, alive: bool, paused: dict | None, info: dict, unicode: bool = True) -> str:
+    """"koi shop  ● 1 of 2 agents · week pace": the first line of `koi status` and of the digest. `info`: of `speed_of`."""
     if alive:
         state = pause_word(paused, info["running"]) or info["text"]
     else:
         state = " · ".join(x for x in (glance.STOPPED, pause_word(paused)) if x)
-    symbol = glance.symbol("on", textfmt.symbols())
-    state = glance.plain_words(state, textfmt.symbols())
-    out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", f"needs you {count}"], "   ")
+    return f"koi {name}".strip() + f"  {glance.symbol('on', unicode)} {glance.plain_words(state, unicode)}"
+
+
+def header(name: str, alive: bool, paused: dict | None, info: dict, count: int) -> str:
+    """The line "koi shop  ● 1 of 2 agents · week pace   needs you 3", and under it how to start or resume."""
+    out = _flow([title(name, alive, paused, info, textfmt.symbols()), f"needs you {count}"], "   ")
     if not alive:
         out += "\nstart it: koi up -d"
     if paused:
@@ -138,7 +141,7 @@ def bars_of(cfg, reading, facts) -> list[dict]:
 
 def usage_bars(bars: list[dict]) -> str:
     if not bars:
-        return "usage ?  koi has no reading yet: koi get usage"
+        return f"{glance.cause_word('unknown_usage')}: koi get usage"
     return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
 
 
