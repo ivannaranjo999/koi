@@ -56,7 +56,7 @@ def test_one_status_message_and_the_lists_are_not_live():
 
 def test_empty_states_and_new_project():
     for words in ("This project has nothing yet", "Nothing is running.", "Nothing is waiting to start.",
-                  "Nothing finished yet today.", "koi is not running", "Lost the connection",
+                  "Nothing finished yet today.", "Lost the connection",
                   "What do you want to build?", "koi init", "koi create project --repo PATH"):
         assert words in HTML, words
     assert 'mode:"new"' in HTML and "proposeName" in HTML and "NEW_PROJECT" in HTML

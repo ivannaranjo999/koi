@@ -68,7 +68,7 @@ def test_list_is_short_and_show_has_the_long_text(proj, capsys, monkeypatch):
         lines = capsys.readouterr().out.splitlines()
         assert ("WHAT" in lines[0]) == (columns == 120) and max(map(len, lines)) <= columns
         assert any(ln.split()[:3] == ["boom", "x", "failed"] for ln in lines)
-        assert any(ln.split()[:3] == ["fallback_tool", "=", "off"] for ln in lines)
+        assert any(ln.split()[:3] == ["fallback_tool", ".", "off"] for ln in lines)
         assert not any("fallback_tool is" in ln or "no fallback_tool" in ln for ln in lines)  # setting names are in `describe job` only
     assert cli.main(["describe", "job", "boom"]) == 0
     assert "division by zero" in capsys.readouterr().out

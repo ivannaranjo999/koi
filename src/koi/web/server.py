@@ -41,14 +41,18 @@ ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}  # blocks DNS-rebinding pages 
 
 def queue_view(project: str | None) -> dict:
     """The project's saved queue snapshot (None before its first tick)."""
-    from koi import queue as queue_mod
+    from koi import glance, queue as queue_mod
 
     if not project:
         names = config_mod.projects()
         if len(names) != 1:
             raise ApiError(400, "project is required")
         project = names[0]
-    return {"queue": queue_mod.load(Store(load_project(project).db_path))}
+    snap = queue_mod.load(Store(load_project(project).db_path))
+    if snap:  # the agents in the words of the top bar and the terminal
+        now = snap.setdefault("now", {})
+        now["agents"] = glance.agents(now.get("agents_used") or 0, now.get("agents_max"))
+    return {"queue": snap}
 
 
 # --------------------------------------------------------------------- HTTP

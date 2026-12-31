@@ -8,7 +8,6 @@ from __future__ import annotations
 from typing import Any
 
 CELLS = 20  # cells of a usage bar, without the time mark
-MAX_SLOTS = 8  # more agent slots than this are shown as the number alone
 
 WORDS = {
     "paused": "paused", "docker_gate": "no docker", "usage_gate": "usage", "tool_gate": "tool budget",
@@ -27,11 +26,11 @@ WORDS = {
 _FREE_SLOT = ("no_slot", "agents_total")
 _WAIT_LABELS = {"usage_slow": "paced", "merge_check": "merge queue"}
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
-               "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
+               "unknown_usage": "usage unknown", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
                "no_work": "no work", "full": "full speed", "held": "waiting", "usage_pause": "usage"}
 STAGE_WORDS = {"backlog": "plan", "in_progress": "build", "review": "review", "testing": "test", "approve": "your OK",
                "ready_to_merge": "merge"}  # a custom stage uses its own title
-SYMBOLS = {"on": ("●", "*"), "off": ("‖", "="), "you": ("!", "!"), "failed": ("✗", "x"), "ok": ("✓", "+"),
+SYMBOLS = {"on": ("●", "*"), "you": ("!", "!"), "failed": ("✗", "x"), "ok": ("✓", "+"),
            "now": ("▸", ">"), "waits": ("·", ".")}  # (UTF-8, ASCII); always printed next to a word
 # Codes whose `data` names the blocking tickets. Two or more ids are shown only where the ticket is the reason
 # itself; for shared files several holders are the word "same files".
@@ -112,6 +111,67 @@ def cause_word(cause: str) -> str:
     return CAUSE_WORDS.get(str(cause or "")) or word(cause)
 
 
+def agents(running: int, maximum: int | None) -> str:
+    """`1 of 2 agents` while fewer run than may, else `2 agents`, `1 agent`."""
+    running = max(0, int(running or 0))
+    if maximum is not None and running < maximum:
+        return f"{running} of {maximum} agent{'' if maximum == 1 else 's'}"
+    return f"{running} agent{'' if running == 1 else 's'}"
+
+
+STOPPED = "Stopped"
+START_COMMAND = "koi up -d"
+START_LINE = f"start it: {START_COMMAND}"  # the terminal: under the state of `koi status`, and inside a sentence
+# The dashboard's button, which has no line under it to say how to start; and the sentence for its tooltip, the Speed box
+# and the Pond.
+STOPPED_HINT = f"{STOPPED} · " + START_COMMAND.replace(" ", "\u00a0")
+START = f"koi is stopped. Start it with {START_COMMAND}."
+
+
+def tip(running: bool) -> str:
+    """The tooltip of the dashboard's button: short; only a stopped koi also says how to start it."""
+    return "Click for more info" if running else f"Click for more info. {START}"
+
+
+def busy(activity: str | None, working: bool = False) -> str:
+    """The Speed box's line on a long step of koi itself; "" without one."""
+    what = activity or ("working" if working else "")
+    return f"busy: {what}" if what else ""
+
+
+def headline(cause: str, running: int | None, maximum: int | None = None, *, paused: bool = False, stop: bool = False,
+             until: str = "", word: str | None = None) -> str:
+    """The short words for what koi does now, the same on the dashboard's button, in its Speed box and in the terminal:
+    `2 agents working`, `1 of 2 agents · week pace`, `Paused until 11:48 · week pace`, `Paused by you · 1 still running`.
+
+    `cause`: of `speed.speed_info`; `paused`: a pause is on; `stop`: koi starts nothing (a gate allows 0); `until`: the
+    text or time token of its end; `word`: replaces the cause's word."""
+    own = word is not None
+    word = word if own else cause_word(cause)
+    still = f"{running} still running" if running else ""
+    if cause == "paused":
+        parts = ["Paused by you", still]
+    elif paused or stop:
+        parts = [f"Paused until {until}" if until else "Paused", word, still]
+    elif cause == "no_work" and not running:
+        parts = ["No work"]
+    elif cause == "held" and not running:
+        parts = ["Waiting"]
+    elif running is None:
+        parts = ["Running" if cause == "full" else word]
+    elif cause == "full":
+        count = agents(running, maximum)
+        parts = [count, word] if own and word else [f"{count} working"]
+    else:
+        parts = [agents(running, maximum), word]
+    return " · ".join(p for p in parts if p)
+
+
+def plain_words(text: str, unicode: bool) -> str:
+    """A headline as a terminal prints it: without symbols the middle dot is a comma."""
+    return text if unicode else text.replace(" · ", ", ")
+
+
 def window_state(window: dict[str, Any], stop_at: float = 100, slow_at: float = 100, paced: bool = True) -> str:
     """`ok` (full speed), `slow` (fewer agents) or `stop` (no new agent) for one row of `budget.windows_info`; `?`
     when its usage is unknown. Same rules as `SubscriptionBudget._gate`, for this window alone.
@@ -160,16 +220,3 @@ def bar(pct: float | None, target: float | None = None, width: int = CELLS, unic
         at = _cells(_clamp(target), width)
         cells = f"{cells[:at]}|{cells[at:]}"
     return (cells if unicode else f"[{cells}]") + end
-
-
-def slots(running: int, maximum: int | None, unicode: bool = True) -> str:
-    """The agent slots, busy ones first, with their number: `■□ 1/2`. Many slots or an unknown limit: the number alone."""
-    running = max(0, int(running or 0))
-    if not maximum or maximum < 0:
-        return str(running)
-    number = f"{running}/{maximum}"
-    if maximum > MAX_SLOTS:
-        return number
-    busy, free = ("■", "□") if unicode else ("#", "-")
-    n = min(running, maximum)
-    return f"{busy * n}{free * (maximum - n)} {number}"

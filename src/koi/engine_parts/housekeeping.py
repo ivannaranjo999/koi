@@ -62,12 +62,13 @@ class HousekeepingMixin:
 
     def build_digest(self, now: dt.datetime | None = None):
         from koi import digest
+        from koi.commands.daemon import live_facts
         from koi.commands.reports import _digest_usage
         try:
             usage = _digest_usage()
         except Exception:
             usage = None
-        return digest.build(self.cfg, self.store, self.board, now=now, usage=usage)
+        return digest.build(self.cfg, self.store, self.board, now=now, usage=usage, **live_facts([self.cfg.name]))
 
     def send_digest(self, now: dt.datetime | None = None) -> None:
         """Record the digest as an event and make now the start of the next one. Never raises."""

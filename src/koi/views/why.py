@@ -81,7 +81,7 @@ _PLAIN = {"done": "It is done.", "split": "It was split: it is done when its par
 
 def _stopped(more: str = "") -> str:
     """The one sentence that koi is stopped; `more`: what that means for the thing asked about."""
-    return _wrap(f"koi is stopped, so no agent starts (start it: koi up -d). {more}")
+    return _wrap(f"koi is stopped, so no agent starts ({glance.START_LINE}). {more}")
 
 
 def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
@@ -111,6 +111,6 @@ def usage(project: str | None, alive: bool, gate_info, facts) -> str:
     if not (gate_info or facts):
         return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
     info = speed.all_projects_info(gate_info, facts)
-    head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
+    head = glance.plain_words(info["button"], symbols())
     return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),
                                    setting_lines(project, info["settings"])) if p)

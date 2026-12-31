@@ -65,7 +65,7 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     assert snap["now"]["limit"]["text"] == SHORT and snap["now"]["limit"]["detail"].startswith("Same-file cap: src/0.py")
     assert _group(snap, "same_files")["entries"]
     text = queue.render_text(snap)
-    assert text.splitlines()[0] == "agents ###-- 3/5  waits: same files"
+    assert text.splitlines()[0] == "3 of 5 agents  waits: same files"
     assert "max_same_file" not in text and "when T-1 merges" in text  # setting: `koi describe`
 
 

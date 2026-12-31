@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from koi import activities, config as config_mod, paths, queue
+from koi import activities, config as config_mod, glance, paths, queue
 from koi.store import Store
 from koi.supervisor import state_path
 from koi.web import api_pond
@@ -71,7 +71,7 @@ def test_the_queue_snapshot_is_the_only_source(home):
 
 def test_empty_sentence_says_how_to_start_a_stopped_koi(home):
     project(home, "alpha")
-    assert api_pond.pond_view()["empty"] == api_pond.STOPPED
+    assert api_pond.pond_view()["empty"] == glance.START
     state_path().parent.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     state_path().write_text(json.dumps({"supervisor": {"running": True, "updated": now}}))

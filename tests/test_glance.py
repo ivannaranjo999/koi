@@ -78,10 +78,30 @@ def test_bar_examples_of_the_page_and_constant_length():
     assert len(glance.bar(36, 13, width=10)) == 11
 
 
-def test_slots():
-    assert glance.slots(1, 2) == "■□ 1/2" and glance.slots(1, 2, unicode=False) == "#- 1/2"
-    assert glance.slots(3, 2) == "■■ 3/2" and glance.slots(4, 12) == "4/12"
-    assert glance.slots(1, None) == "1" and glance.slots(0, 2) == "□□ 0/2"
+def test_agents_in_words():
+    assert glance.agents(2, 2) == "2 agents" and glance.agents(1, 1) == "1 agent"
+    assert glance.agents(1, 2) == "1 of 2 agents" and glance.agents(0, 1) == "0 of 1 agent"
+
+
+@pytest.mark.parametrize("args,kw,words", [
+    (("full", 2, 2), {}, "2 agents working"),
+    (("week_pace", 1, 2), {}, "1 of 2 agents · week pace"),
+    (("week_pace", 0, 2), {"paused": True, "until": "11:48"}, "Paused until 11:48 · week pace"),
+    (("paused", 0, 2), {"paused": True}, "Paused by you"),
+    (("paused", 1, 2), {"paused": True}, "Paused by you · 1 still running"),
+    (("no_work", 0, 2), {}, "No work"),
+    (("full", 1, 1), {}, "1 agent working"),
+    (("held", 0, 2), {}, "Waiting"),
+    (("unknown_usage", 1, 2), {}, "1 of 2 agents · usage unknown"),
+    (("unknown_usage", 0, 2), {"stop": True}, "Paused · usage unknown"),
+])
+def test_headline_words_of_each_state(args, kw, words):
+    assert glance.headline(*args, **kw) == words
+
+
+def test_stopped_says_how_to_start():
+    assert glance.STOPPED_HINT.replace("\u00a0", " ") == "Stopped · koi up -d"
+    assert glance.START == "koi is stopped. Start it with koi up -d."
 
 
 def _budget(cfg, tmp_path, u):
@@ -124,7 +144,7 @@ def test_new_fields_are_only_added(cfg, tmp_path):
         "name": "session", "pct": 36, "passed": 20, "target": 14, "ahead": 22, "full": row["full"], "slow": row["slow"]}
     json.dumps(row)
     info = speed.speed_info(None, running=1, mx=2)
-    assert info["word"] == "no work" and info["short"] == "No ready work · 1/2"
+    assert info["button"] == "1 of 2 agents · no work"
 
 
 def test_warning_words_are_on_the_approved_page():
@@ -134,3 +154,9 @@ def test_warning_words_are_on_the_approved_page():
     assert glance.warning_word([]) == ""
     assert glance.warning_word([{"code": "errors"}, {"code": "no_output"}]) == "no output +1"
     assert glance.warning_word([{"code": "new_rule"}]) == "new rule"
+
+
+def test_the_terminal_takes_the_start_command_from_glance():
+    views = Path(glance.__file__).parent / "views"
+    assert glance.START_LINE == f"start it: {glance.START_COMMAND}"
+    assert [p.name for p in sorted(views.glob("*.py")) if glance.START_COMMAND in p.read_text(encoding="utf-8")] == []

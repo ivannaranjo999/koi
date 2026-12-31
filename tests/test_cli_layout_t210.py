@@ -114,7 +114,7 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys, monkeypatch):
         "T-3": "running: tester (haiku)", "T-2": "next #1", "T-1": "paused for usage",
         "T-5": "waits: src/a.py (T-003 has it first)"}
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # a stopped koi runs nothing
-    assert koi("get", "tickets") == 0 and "= stopped" in capsys.readouterr().out
+    assert koi("get", "tickets") == 0 and  ". stopped" in capsys.readouterr().out
 
 
 def test_ls_queue(proj, capsys):

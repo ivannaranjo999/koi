@@ -68,16 +68,16 @@ def of(snap: dict | None, tickets, alive: bool = True, warned: dict[str, dict] |
     False) runs nothing, whatever its last snapshot says. `warned`: `run_warnings.saved`, to mark the agents that may be stuck."""
     notes = {i: _of_place(p, warned or {}) for i, p in queue_places.places(snap).items()}
     if not alive:
-        notes = {i: Note("off", "stopped") if n.symbol == "now" else n for i, n in notes.items()}
+        notes = {i: Note("waits", "stopped") if n.symbol == "now" else n for i, n in notes.items()}
     for t in tickets:
         if notes.get(t.id, Note("", "")).symbol == "now":
             continue
         if t.status == "done":
             notes[t.id] = Note("ok", "done")
         elif t.status == "dropped":
-            notes[t.id] = Note("off", "dropped")
+            notes[t.id] = Note("waits", "dropped")
         elif t.status == "paused":
-            notes[t.id] = Note("off", "paused")
+            notes[t.id] = Note("waits", "paused")
         elif gates.open_gate(t):
             notes[t.id] = _wait("approval")
         elif t.status == "needs_human":

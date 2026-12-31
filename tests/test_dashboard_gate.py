@@ -40,7 +40,7 @@ def test_gate_text_resume_time():
 
 def test_html_has_speed_line_and_setting_commands(web):
     html = page_source()
-    assert 'id="boardSpeed"' in html and "function setCommand(key)" in html
+    assert "function setCommand(key)" in html
 
 
 def _g(allowed, **kw):
@@ -155,7 +155,7 @@ def test_speed_full_speed_never_empty():
     assert speed.speed_sentence({"kind": "full", "allowed": 2, "max": 2, "message": "m", "running": 2}) \
         == "Full speed: 2 of 2 agents."
     assert speed.speed_sentence(None) == "Full speed."
-    assert speed.speed_info(None, 2, 2)["short"] == "Full speed · 2/2"
+    assert speed.speed_info(None, 2, 2)["button"] == "2 agents working"
 
 
 def test_overview_speed_old_and_new_state(web):
@@ -172,10 +172,10 @@ def test_overview_speed_old_and_new_state(web):
 def test_dashboard_speed_markup():
     html = page_source()
     assert "no total agent cap" not in html
-    for hook in ('id="speedPill"', 'id="boardSpeed"', '<dialog id="speedPanel"', "showModal()",
+    for hook in ('id="speedPill"', '<dialog id="speedPanel"', "showModal()",
                  "copyText(cmds[i]", 'id="speedSay"'):
         assert hook in html
-    assert html.count('aria-controls="speedPanel"') == 2
+    assert html.count('aria-controls="speedPanel"') == 1
 
 
 # --- T-299 review: the ceiling covers every project, not one project's max_parallel -----------------------
@@ -224,7 +224,7 @@ def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     gi = {"kind": "full", "allowed": 2, "max": 2, "message": "Running all 2 agents", "running": 2}
     text = status(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
-    assert "0/4" in text.splitlines()[0] and "/2" not in text  # the running count comes from the queue
+    assert "0 of 4 agents" in text.splitlines()[0] and "/2" not in text  # the running count comes from the queue
 
 
 # --- T-299 review 2: a gate limits only its own scope; the other projects keep their slots -----------------

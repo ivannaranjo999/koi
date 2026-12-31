@@ -6,7 +6,7 @@ import datetime as dt
 from koi import deploy_jobs, glance, textfmt
 from koi.views.notes import WIDE
 
-_STATES = {"ok": ("ok", "ok"), "off": ("off", "off"), "failing": ("failed", "failed"),
+_STATES = {"ok": ("ok", "ok"), "off": ("waits", "off"), "failing": ("failed", "failed"),
            "never ran": ("waits", "never ran"), "overdue": ("you", "overdue")}  # chip -> (symbol, word)
 _FACT_WORDS = 7
 

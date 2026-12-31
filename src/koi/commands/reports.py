@@ -96,9 +96,12 @@ def _digest(args, now):
     """(the digest of what happened up to now, the store)."""
     from koi import digest
 
+    from koi.commands import daemon
+
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    return digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive())), store
+    return digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive()),
+                        **daemon.live_facts([cfg.name])), store
 
 
 def get_digest(args) -> int:

@@ -18,11 +18,19 @@ A pressed button or card is tinted inside its own shape; tabs and links only cha
 There are three places, named in the top bar: **Pond** (opens first), **Summary** and **Board**. Old addresses such as
 `#/home` open the Pond.
 
-The **top bar** is on every place: the places, the project, one short status (click it for the reason), your Claude usage,
+The **top bar** is on every place: the places, the project, one status button,
 **Pause**, **Stop** (asks first), **Phone**, **kAI** and light or dark.
 With several projects the words say how far a button reaches: **Pause project** (the one in the picker),
 **Stop all projects**, and **Stop this project** beside the project's name on the Board.
 The koi logo goes to the Pond.
+
+The **status button** says in a few words what koi does now: `2 agents working`, `1 of 2 agents · week pace`,
+`Paused until 11:48 · week pace`, `Paused by you · 1 still running`, `No work`, `Waiting`, `usage unknown` or
+`Stopped · koi up -d`. A time names its day only when it is not today. The colour of its dot only repeats the words.
+Its tooltip says to click; the click opens the **Speed box**: the same words, what koi does without agents (`busy: …`),
+both usage bars with both lines, percent, points ahead (+) or behind (-), state and reset time, and under **why** the
+long explanation, the table of windows and the settings with their commands. It opens while koi is stopped too.
+The top bar shows no usage bar, on a computer or a phone.
 
 The line at the foot of the page shows the version and **Source and licence**, a link to the source of that version (koi is
 AGPL-3.0-only). It is on the pairing page of a new phone too. The Pond page has no foot line. In a changed koi, set

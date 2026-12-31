@@ -195,6 +195,11 @@ def _other_queues(shown: list[str]) -> list[dict]:
     return [snap for db in dbs if db.exists() and (snap := queue.load(Store(db)))]
 
 
+def live_facts(shown: list[str]) -> dict:
+    """What the running koi says about its speed, for `koi status` and the digest of the projects `shown`."""
+    return {"gate_info": _gate_info(), "facts": _speed_facts(), "others": _other_queues(shown)}
+
+
 def cmd_status(args) -> int:
     from koi.views import status as status_view
 
@@ -206,5 +211,5 @@ def cmd_status(args) -> int:
             names = config_mod.projects()
     cfgs = [config_mod.load(n) if n else cli._cfg(args) for n in names]
     print(status_view.render_all([(cfg, *cli._stores(cfg)) for cfg in cfgs], bool(cli._pid_alive()), args.all,
-                                 reports._digest_usage(), _gate_info(), _speed_facts(), _other_queues([c.name for c in cfgs])))
+                                 reports._digest_usage(), **live_facts([c.name for c in cfgs])))
     return 0
