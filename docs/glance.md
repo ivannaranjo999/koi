@@ -78,13 +78,13 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 | `usage_slow` | usage | `parked_resolver` | resolver |
 | `mcp_wait` | MCP | `ships_with` | `T-461` |
 | `start_retry` | retry | `approval` | you: OK |
-| `role_limit` | role limit | `auto_merge_off` | you: merge |
-| `resolver_reserved` | resolver | `merge_retry` | merge retry |
-| `wip_full` | merge queue | `no_branch` | no branch |
-| `depends_on` | `T-461` | `release_wait` | release |
-| `same_files` | same files | `release_failed` | release failed |
-| `pingpong` | same files | `release_merge_in_flight` | merging |
-| `yours_first` | after yours | `status:<status>` | you |
+| `resolver_reserved` | resolver | `auto_merge_off` | you: merge |
+| `wip_full` | merge queue | `merge_retry` | merge retry |
+| `depends_on` | `T-461` | `no_branch` | no branch |
+| `same_files` | same files | `release_wait` | release |
+| `pingpong` | same files | `release_failed` | release failed |
+| `yours_first` | after yours | `release_merge_in_flight` | merging |
+| `status:<status>` | you |  |  |
 
 Two merge queue stages have no queue code and have their own word:
 
@@ -137,7 +137,7 @@ YOU   T-054  Weekly job that updates the agent ...  blocks itself  ! answer
 NEXT  T-035  Keep the dashboard usable on a pho...  review         · usage
       T-036  Retry a full check once when the m...  review         · usage
       T-049  Run deploys and health checks on t...  merge          · merge queue
-      T-043  Count MCP server usage per role an...  testing        · role limit
+      T-043  Count MCP server usage per role an...  testing        · tool budget
       T-025  Run deploys and health checks on t...  planned        · same files
       T-023  Keep the dashboard usable on a pho...  planned        · T-034
              +31 more: koi get tickets
@@ -168,7 +168,7 @@ YOU   T-054  Weekly job that updates the agent CLIs in the image            bloc
 NEXT  T-035  Keep the dashboard usable on a phone screen at 390 pixels      review         · usage
       T-036  Retry a full check once when the machine was busy              review         · usage
       T-049  Run deploys and health checks on the host after every release  merge          · merge queue
-      T-043  Count MCP server usage per role and show it in the dashboard   testing        · role limit
+      T-043  Count MCP server usage per role and show it in the dashboard   testing        · tool budget
       T-025  Run deploys and health checks on the host after every release  planned        · same files
       T-023  Keep the dashboard usable on a phone screen at 390 pixels      planned        · T-034
              +31 more: koi get tickets
@@ -203,7 +203,7 @@ T-037  1  review    · next 3      Run deploys and health checks on the host a..
 T-016  1  planned   · usage       Show the merge queue with the reason each t...
 T-025  1  planned   · same files  Run deploys and health checks on the host a...
 T-023  2  planned   · T-034       Keep the dashboard usable on a phone screen...
-T-043  1  testing   · role limit  Count MCP server usage per role and show it...
+T-043  1  testing   · tool budget Count MCP server usage per role and show it...
 ```
 
 ```text w120
@@ -216,7 +216,7 @@ T-037  1  feature  review    · next 3      $0.40  Run deploys and health checks
 T-016  1  feature  planned   · usage           -  Show the merge queue with the reason each ticket waits
 T-025  1  bug      planned   · same files      -  Run deploys and health checks on the host after every release
 T-023  2  feature  planned   · T-034           -  Keep the dashboard usable on a phone screen at 390 pixels
-T-043  1  feature  testing   · role limit      -  Count MCP server usage per role and show it in the dashboard
+T-043  1  feature  testing   · tool budget     -  Count MCP server usage per role and show it in the dashboard
 ```
 
 ### koi get tickets --queue
@@ -230,7 +230,7 @@ NEXT      1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
 
 WAITS FOR      N  TICKETS
 usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022
-role limit     3  T-043 T-044 T-045
+tool budget    3  T-043 T-044 T-045
 you            3  T-054 T-055 T-056
 T-034          2  T-023 T-024
 same files     2  T-025 T-026
@@ -246,7 +246,7 @@ NEXT    1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
 
 WAITS FOR      N  TICKETS                                             STARTS WHEN
 usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022     session catches up
-role limit     3  T-043 T-044 T-045                                   a reviewer is free
+tool budget    3  T-043 T-044 T-045                                   the budget resets
 you            3  T-054 T-055 T-056                                   you answer
 T-034          2  T-023 T-024                                         T-034 is done
 same files     2  T-025 T-026                                         those tickets merge

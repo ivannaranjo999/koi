@@ -96,7 +96,7 @@ def is_stuck(stats: tuple[int, int] | None) -> bool:
 
 def turn_cap(store, role: str, complexity: str, base: int, now: dt.datetime | None = None,
              tool: str = "claude") -> tuple[int, str]:
-    """(turn cap, why) for a run. `base` (the role's max_turns) is the floor. With >= 5 finished runs of `tool` for this
+    """(turn cap, why) for a run. `base` (the role's built-in turns) is the floor. With >= 5 finished runs of `tool` for this
     role and complexity in the last 60 days: ceil(1.25 * p90 turns). Runs that ran out of turns count with the
     turns they used, so the cap grows. Without history: base times a complexity factor (small 1.0, medium 1.25,
     large 1.5), plus 50% for uiux (screenshots). Never above `fixed_values.TURN_CAP_FACTOR` x base, never below

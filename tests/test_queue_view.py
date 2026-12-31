@@ -20,10 +20,10 @@ MANY = [f"T-{n:03d}" for n in range(100, 130)]
 @pytest.mark.parametrize("columns", [80, 120])
 def test_many_tickets_wrap_whole_and_each_reason_stands_once(monkeypatch, columns):
     monkeypatch.setattr(textfmt, "width", lambda: columns)
-    out = queue.render_text({"waiting": [_group("role_limit", MANY, "a tester is free"),
+    out = queue.render_text({"waiting": [_group("tool_gate", MANY, "a tester is free"),
                                          _group("depends_on", ["T-200"], "T-9 is done", deps=["T-009"])]})
     assert re.findall(r"T-1\d\d", out) == MANY
-    assert out.count("role limit") == 1 and "long sentence" not in out and "T-009" in out
+    assert out.count("tool budget") == 1 and "long sentence" not in out and "T-009" in out
     assert max(len(line) for line in out.splitlines()) <= columns
     assert ("STARTS WHEN" in out) == (columns == 120)
 

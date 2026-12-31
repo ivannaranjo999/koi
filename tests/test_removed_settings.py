@@ -306,10 +306,44 @@ def test_the_retry_turn_and_resolver_keys_leave_old_files(home, capsys):
     assert yaml.safe_load(f.read_text())["limits"] == {"max_same_file": 2}
     err = capsys.readouterr().err
     assert "limits.max_bounces was 7, now always 3" in err and "limits.conflict_resolver was false, now always true" in err
-    assert "limits.max_turns_cap was 90, now always 3x the role's max_turns" in err
+    assert "limits.max_turns_cap was 90, now always 3x the role's built-in turns" in err
 
 
 def test_the_old_defaults_of_those_keys_lose_nothing():
     _, edits = clean({"limits": {"max_attempts": 2, "max_bounces": 3, "max_conflict_retries": 3, "max_replans": 1,
                                  "max_resolver_runs": 3, "conflict_resolver": True, "learn_turns": True, "max_turns_cap": 0}})
     assert len(edits) == 8 and [e.lost for e in edits] == [""] * 8
+
+
+# ------------------------------------------------------------------ the limits of a role (T-623)
+def test_a_role_limit_that_was_not_the_default_is_named():
+    _, edits = clean({"roles": {"builder": {"max_parallel": 4, "max_turns": 80}, "uiux": {"max_parallel": 0},
+                                "resolver": {"max_parallel": 2, "max_turns": 50}, "writer": {"max_turns": 9}}})
+    learned = "turns are the floor of the learned cap (a stage's max_turns still counts)"
+    assert [e.lost for e in edits] == [
+        "roles.builder.max_parallel was 4, now only billing.max_parallel limits it",
+        "roles.uiux.max_parallel was 0, now only billing.max_parallel limits it",
+        "roles.resolver.max_parallel was 2, now always 1",
+        f"roles.builder.max_turns was 80, now koi's own 60 {learned}",
+        "roles.resolver.max_turns was 50, now always 30",
+        f"roles.writer.max_turns was 9, now koi's own 60 {learned}",
+    ]
+
+
+def test_the_old_default_limits_of_a_role_lose_nothing():
+    old = {"builder": (2, 60), "uiux": (1, 30), "reviewer": (2, 25), "resolver": (1, 30), "architect": (1, 60),
+           "writer": (1, 60)}
+    data, edits = clean({"roles": {r: {"max_parallel": p, "max_turns": t} for r, (p, t) in old.items()}})
+    assert data == {} and [e.lost for e in edits] == [""] * 12
+
+
+def test_the_one_line_form_of_the_old_template_is_cleaned(home, capsys):
+    f = paths.project_config("alpha")
+    f.write_text(f"project: {{repo: {home}}}\nroles:\n  builder: {{ model: opus, max_parallel: 1 }}   # mine\n"
+                 "  uiux: {max_turns: 30}\n")
+    assert config_mod.load("alpha").roles["builder"].model == "opus"  # loads before anything is cleaned
+    removed_settings.clean_files()
+    lines = f.read_text().splitlines()
+    assert len(lines) == 3 and lines[:2] == [f"project: {{repo: {home}}}", "roles:"]
+    assert lines[2].startswith("  builder: { model: opus }") and lines[2].endswith("# mine")
+    assert "roles.builder.max_parallel was 1, now only billing.max_parallel limits it" in capsys.readouterr().err
