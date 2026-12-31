@@ -7,7 +7,7 @@ import urllib.error
 import pytest
 
 from conftest import git
-from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, needs, ops, project_kind
+from koi import cli, config as config_mod, detect, doctor, gitmerge, gitremote, needs, ops, project_kind, wizard
 from koi.doctor import Check
 from test_engine import happy_agent, make_engine, run_until_quiet
 from test_project_kind import make
@@ -321,3 +321,14 @@ def test_a_push_that_never_worked_is_tried_again(tmp_path):
 
 def test_the_hint_for_normal_starts_no_releases():
     assert not any(k.startswith("git.") for k in project_kind.settings(project_kind.SMALL))
+
+
+@pytest.mark.parametrize("change, opens", [({}, True), ({"auto_merge": True}, False), ({"push": False}, False), ({"open_pr": False}, False)])
+def test_the_line_and_the_token_step_agree_on_pull_requests(tmp_path, monkeypatch, change, opens):
+    cfg = init(cloned(tmp_path)[0])
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+    for key, value in change.items():
+        setattr(cfg.git, key, value)
+    assert ("opens pull requests" in project_kind.ways(cfg, True)) is opens
+    assert ("Let koi open pull requests" in "\n".join(wizard.next_steps(cfg, [], True))) is opens
+    assert not project_kind.opens_prs(cfg, False)

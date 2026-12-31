@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 from koi import gitcore, run_redact, textfile
+from koi.workflow import BUILD_ROLES
 
-BUILD_ROLES = ("builder", "uiux", "programmer")  # programmer: runs of old tickets
+_WRITERS = (*BUILD_ROLES, "programmer")  # old runs: a role koi had until T-556
 REVIEW_ROLES = ("reviewer", "diffreview")
 _FOLDERS = ("", ".github/", "docs/")  # where GitHub looks for a template
 _TEMPLATE = re.compile(r"pull_request_template(\.md|\.txt)?", re.IGNORECASE)
@@ -90,7 +91,7 @@ def for_ticket(cfg: Any, store: Any, t: Any, base: str) -> str:
     def public(text: str) -> str:
         return _MENTION.sub("@\u200b", clean(text))  # an agent's "@name" must not notify anyone
 
-    what = public(_said(store, t.id, BUILD_ROLES) or t.title)
+    what = public(_said(store, t.id, _WRITERS) or t.title)
     review, tested = _said(store, t.id, REVIEW_ROLES), _said(store, t.id, ("tester",))
     checks = [f"A second AI agent, which did not write the change, reviewed it: {public(review)}"] if review else []
     if tested:

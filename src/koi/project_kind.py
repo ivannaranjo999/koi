@@ -137,13 +137,19 @@ def branches(branch: str, base: str, dev: str | None) -> tuple[str, str]:
     return (branch, base) if branch == dev else (branch, branch)
 
 
+def opens_prs(cfg: Any, github: bool) -> bool:
+    """Whether finished work should end as pull requests (without a token as links that open them)."""
+    g = cfg.git
+    return bool(github and g.push and g.open_pr and not g.auto_merge)
+
+
 def ways(cfg: Any, github: bool) -> str:
     """How finished work reaches the project, in one line. `github`: the remote is on GitHub."""
     g = cfg.git
     if g.auto_merge:
         lands = "merges by itself after review and tests"
     else:
-        lands = "opens pull requests" if github and g.push and g.open_pr else "leaves finished branches for you to merge"
+        lands = "opens pull requests" if opens_prs(cfg, github) else "leaves finished branches for you to merge"
     return f"branches from {g.work_branch}, {lands}, {'koi releases' if g.release == 'auto' else 'you release'}"
 
 

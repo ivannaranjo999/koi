@@ -42,15 +42,19 @@ def _git(repo: Path, *args: str, run=subprocess.run) -> str:
     return (r.stdout or "").strip() if r.returncode == 0 else ""
 
 
+DEFAULT_BRANCHES = ("main", "master")  # usual names of a default branch, best first
+DEV_BRANCHES = ("dev", "develop")  # usual names of a separate work branch, best first
+
+
 def detect_branch(repo: Path, run=subprocess.run) -> str:
-    for b in ("main", "master"):
+    for b in DEFAULT_BRANCHES:
         if _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{b}", run=run):
             return b
     return _git(repo, "symbolic-ref", "--short", "HEAD", run=run) or "main"
 
 
 def detect_work_branch(repo: Path, run=subprocess.run) -> str | None:
-    for b in ("dev", "develop"):
+    for b in DEV_BRANCHES:
         if _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{b}", run=run):
             return b
     return None
@@ -72,10 +76,10 @@ def own_branches(repo: Path, run=subprocess.run) -> tuple[str, str | None]:
         found = names(prefix)
     head = _git(repo, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", run=run).removeprefix("refs/remotes/origin/")
     here = _git(repo, "symbolic-ref", "-q", "--short", "HEAD", run=run)
-    first = here if prefix == "refs/heads/" and here not in ("dev", "develop") else head
-    base = next((b for b in (first, "main", "master", here) if b and b in found),
+    first = here if prefix == "refs/heads/" and here not in DEV_BRANCHES else head
+    base = next((b for b in (first, *DEFAULT_BRANCHES, here) if b and b in found),
                 found[0] if len(found) == 1 else detect_branch(repo, run=run))
-    dev = next((b for b in ("dev", "develop") if b in found and b != base
+    dev = next((b for b in DEV_BRANCHES if b in found and b != base
                 and _in_use(repo, prefix + b, prefix + base, run)), None)
     return base, dev
 
