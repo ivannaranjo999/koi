@@ -16,6 +16,15 @@ def used(gate) -> dict:
     return {w["name"]: w["pct"] for w in reversed(getattr(gate, "windows", None) or [])}  # the all-models week wins
 
 
+def stored_info(store) -> dict:
+    """The record of a usage pause (`pause_info`, made by `pause.info_of_gate`); {} without a readable one."""
+    try:
+        info = json.loads(store.get("pause_info") or "{}")
+    except ValueError:
+        return {}
+    return info if isinstance(info, dict) else {}
+
+
 def recheck(sup) -> None:
     """Before scheduling, for the projects on the shared Claude budget."""
     budget = sup.sub_budget
@@ -33,7 +42,11 @@ def recheck(sup) -> None:
     if not waiting:
         return
     gate = budget.gate()
-    if gate.allowed == 0 or gate.kind == "usage_unknown":
+    if gate.kind == "usage_unknown":
+        return
+    if gate.allowed == 0:  # koi waits on: what it says about the pause follows the new reading
+        for e in waiting:
+            e.renew_pause(gate)
         return
     ended = [e for e in waiting if _over(e, used(gate))]
     for i, e in enumerate(ended):
@@ -44,10 +57,7 @@ def recheck(sup) -> None:
 
 
 def _over(e, now: dict) -> bool:
-    try:
-        info = json.loads(e.store.get("pause_info") or "{}")
-    except ValueError:
-        info = {}
+    info = stored_info(e.store)
     if not info.get("hit"):
         return True
     before = info.get("used") or {}

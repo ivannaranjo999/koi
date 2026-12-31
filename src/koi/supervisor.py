@@ -165,9 +165,11 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.tools.refresh()
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
-        self.tick_engines()
         if self.sub_budget:
-            self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
+            # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current. Read before scheduling, so that
+            # a pause's sentence and the usage table in state.json come from the same reading
+            self.sub_budget.usage()
+        self.tick_engines()
         self.load.refresh(self.container_runs())
         self.write_state()
         if any(e.self_updated for e in self.engines.values()) and not self._restart_waits():
