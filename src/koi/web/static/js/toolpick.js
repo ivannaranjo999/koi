@@ -33,8 +33,9 @@ function renderToolPicks(o){
     p.tool.replaceChildren(...t.choices.map(n=>el("option",{value:n}, n)));
     p.tool.value = p.touched && t.choices.includes(cur) ? cur : t.default;
     p.hint.textContent = t.detected===null ? "" : t.detected.length ? `Found where koi runs: ${t.detected.join(", ")}.` : "No AI tool found where koi runs.";
-    if (!p.model.value) p.model.value = t.local.model;
-    if (!p.url.value) p.url.value = t.local.base_url;
+    // also the default value, so a proposal does not count as typed text (typedText)
+    if (!p.model.value) p.model.value = p.model.defaultValue = t.local.model;
+    if (!p.url.value) p.url.value = p.url.defaultValue = t.local.base_url;
     syncToolPick(p);
   }
 }

@@ -1,6 +1,8 @@
 async function refresh(){
   try{
-    const o = await api("/api/overview"); state.overview = o;
+    const o = await api("/api/overview");
+    if (followVersion(o.version)) return;
+    state.overview = o;
     if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
     projectCreated(o);
     renderBar(o); renderShellSelect(o);
@@ -14,6 +16,7 @@ async function refresh(){
     renderHome(o);
     await loadPond();
     renderSummary(o);
+    await comeBack();
   }catch(e){ barError("Lost the connection to the dashboard, trying again: "+e.message); }
 }
 const seen = new Set(); let booted = false;
