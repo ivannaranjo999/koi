@@ -58,6 +58,8 @@ def test_the_persons_ticket_goes_first_while_usage_is_tight(cfg, window):
     c, m = chore(e), mine(e)  # koi's is a bug of a higher priority: it would win
     e.tick()
     assert running(e) == [m.id] and code_of(e, c.id) == "yours_first"
+    lost = queue.entry(queue.load(e.store), c.id)[1]["lost_to"]
+    assert lost == {"ticket": m.id, "part": "gives_way", "mine": True, "theirs": False}
 
 
 def test_only_own_tickets_wait_for_the_week_but_not_for_the_session(cfg):

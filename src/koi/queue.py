@@ -176,7 +176,7 @@ def lost_to(entry: dict[str, Any], above: dict[str, Any] | None) -> dict[str, An
     mine, theirs = entry.get("key") or {}, above.get("key") or {}
     for part in SORT_PARTS:
         if sort_value(part, mine) > sort_value(part, theirs):
-            return {"ticket": above.get("id"), "part": part, "mine": mine.get(part), "theirs": theirs.get(part)}
+            return {"ticket": above.get("id"), "part": part, "mine": mine.get(part, False), "theirs": theirs.get(part, False)}
     return None
 
 
