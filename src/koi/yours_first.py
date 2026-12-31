@@ -57,8 +57,11 @@ def giving_way(tickets: list[Ticket], started: Callable[[Ticket], bool]) -> set[
 
 
 def look(e, ready: list[Ticket], tickets: list[Ticket]) -> set[str]:
-    """Which of an engine's `ready` tickets give way now; keeps them and the week's state on the engine for `holds`."""
+    """Which of an engine's `ready` tickets give way now; keeps them, the ready
+    ones of a person and the week's state on the engine for `note_ready` and `holds`."""
     e.gives_way, e.week_slowed = set(), False
+    by_id = {t.id: t for t in tickets}
+    e.persons_ready = {t.id for t in ready if not filed_by_koi(t) or _wanted(t, by_id)}
     if not any(filed_by_koi(t) for t in ready):
         return e.gives_way  # nothing to decide: do not ask for the usage
     gate = e.budget.gate()
@@ -79,8 +82,7 @@ def note_ready(sup, cands: list[tuple]) -> None:
     """Remember for this round on which budgets a ticket of a person can start. `cands`: (engine, ticket, role)."""
     sup._yours_ready = []
     for e, t, role in cands:
-        if not waits_last(e, t) and not e.is_command_role(role) and (
-                not filed_by_koi(t) or _wanted(t, {})) and not any(b is e.budget for b in sup._yours_ready):
+        if t.id in e.persons_ready and not e.is_command_role(role) and not any(b is e.budget for b in sup._yours_ready):
             sup._yours_ready.append(e.budget)
 
 

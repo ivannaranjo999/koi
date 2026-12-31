@@ -134,6 +134,14 @@ def test_parts_of_a_split_own_ticket_wait_too(cfg):
     assert yours_first.look(e, [part], e.board.tickets()) == {part.id}
 
 
+def test_a_part_of_a_split_you_raised_counts_as_yours(cfg):
+    e = engine(cfg, "session", allowed=3)  # room for both, and the session alone holds nothing back
+    parent = chore(e, "Big", status="split", branch="koi/T-1-big", person_raised=True)
+    part, other = chore(e, "Part", parent=parent.id), chore(e, "Other")
+    e.tick()
+    assert running(e) == [part.id] and code_of(e, other.id) == "yours_first"
+
+
 def test_a_waiting_own_ticket_takes_no_role_slot_or_file_from_yours(cfg):
     e = engine(cfg, "session")
     cfg.roles["builder"].max_parallel = cfg.limits.max_same_file = 1
@@ -148,7 +156,8 @@ def test_another_projects_ticket_on_the_same_subscription_goes_first(cfg):
     sup = Supervisor.solo(e)
     c, m = chore(e), mine(e)
     yours_first.look(e, [c, m], e.board.tickets())
-    other = type("E", (), {"budget": e.budget, "gives_way": set(), "is_command_role": staticmethod(lambda r: False)})()
+    other = type("E", (), {"budget": e.budget, "gives_way": set(), "persons_ready": {m.id},
+                           "is_command_role": staticmethod(lambda r: False)})()
     yours_first.note_ready(sup, [(e, c, "builder"), (other, m, "builder")])
     assert yours_first.holds(sup, e, c, "builder")
     other.budget = FixedBudget()  # its own budget: it does not wait for the same usage
@@ -164,6 +173,10 @@ def test_a_run_on_another_tool_waits_only_for_a_ready_ticket_of_yours(cfg, monke
     assert yours_first.holds(sup, e, c, "builder")
     monkeypatch.setattr(e, "is_unmetered_by_claude", lambda t, role: True)
     assert not yours_first.holds(sup, e, c, "builder")
+    m = mine(e)
+    yours_first.look(e, [c, m], e.board.tickets())
+    yours_first.note_ready(sup, [(e, c, "builder"), (e, m, "builder")])
+    assert yours_first.holds(sup, e, c, "builder")  # it would take the slot of yours
 
 
 def test_api_billing_changes_nothing(cfg):

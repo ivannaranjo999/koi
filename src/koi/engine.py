@@ -71,6 +71,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.file_capped = 0  # tickets the same-file cap held at the last candidates()
         self.gives_way: set[str] = set()  # koi's own tickets that wait while usage is tight, and is the week slowed
         self.week_slowed = False  # (both set by `yours_first.look`)
+        self.persons_ready: set[str] = set()  # the ready tickets of a person, also koi's own ones they raised (same)
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()

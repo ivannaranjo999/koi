@@ -212,7 +212,7 @@ While the session or the week is ahead of its even pace (koi is slowed or paused
 
 - **One of your tickets can start:** no ticket koi filed itself starts, not even a bug or one of a higher priority.
 - **Only koi's own tickets are ready:** while the week is ahead they wait too, so the week catches up for your work. While only the session is ahead they run. A run on another AI tool does not use the week, so it does not wait here.
-- **Not held back:** priority 1 (failing tests, release blockers), hotfixes, a ticket you raised (a more urgent priority), approved or moved yourself, work already begun (review, fixes, merge), and a ticket that one of these or one of yours depends on or ships with.
+- **Not held back:** priority 1 (failing tests, release blockers), hotfixes, a ticket you raised (a more urgent priority), approved or moved yourself (and the parts of such a ticket; all of these count as yours), work already begun (review, fixes, merge), and a ticket that one of these or one of yours depends on or ships with.
 
 The ticket says `your tickets first while usage is tight`, short `after yours`. To start one anyway, raise it: `koi set T-3 priority=2`. The wait ends by itself when usage is back on pace, at the latest when the window resets, because a new window starts at 0% (session 5 hours, week 7 days); then the normal order counts again. There is no setting for it. With API billing or `billing.pace: burst` nothing changes.
 
