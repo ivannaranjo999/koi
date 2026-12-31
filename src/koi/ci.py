@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from koi import toolchain_spec as spec
+
 _INSTALL = re.compile(r"\b(pip3? install|python3? -m pip install|npm (ci|install|i)|yarn install|pnpm install|"
                       r"poetry install|uv (sync|pip install)|bundle install|go mod download)\b|\byarn\s*$")
 _TEST = re.compile(r"\b(pytest|npm (run )?test|npm t|yarn test|pnpm test|cargo test|go test|make test|tox|"
@@ -20,8 +22,15 @@ _NOT_RUN = ("cd ", "export ", "echo ", "if ", "which ", "command -v ")  # these 
 _SETUP = {"actions/setup-python": ("python", "python-version"), "actions/setup-node": ("node", "node-version"),
           "actions/setup-go": ("go", "go-version")}
 _MATRIX = {"python-version": "python", "node-version": "node", "go-version": "go"}
-_IMAGE = re.compile(r"^(python|node|golang):([0-9][0-9.]*)")
-_IMAGE_NAME = {"python": "python", "node": "node", "golang": "go"}
+# the language of an official Docker image
+_IMAGE_NAME = {"python": "python", "node": "node", "golang": "go", "php": "php", "ruby": "ruby", "openjdk": "java",
+               "eclipse-temurin": "java", "amazoncorretto": "java"}
+# `versions` also reads these; `detect_ci` leaves them out, because `koi run ci-check` cannot install them.
+_ALL_SETUP = {**_SETUP, "actions/setup-java": ("java", "java-version"), "shivammathur/setup-php": ("php", "php-version"),
+              "actions/setup-ruby": ("ruby", "ruby-version"), "ruby/setup-ruby": ("ruby", "ruby-version")}
+_ALL_MATRIX = {**_MATRIX, "java-version": "java", "java": "java", "php-version": "php", "php": "php",
+               "ruby-version": "ruby", "ruby": "ruby"}
+_TRAVIS = {"python": "python", "node_js": "node", "go": "go", "jdk": "java", "php": "php", "rvm": "ruby"}
 
 
 @dataclass
@@ -81,28 +90,56 @@ def _load(path: Path):
         return None
 
 
-def _from_workflow(doc, info: CiInfo) -> None:
+def _workflow_jobs(doc):
+    """(matrix, steps) of each job of a GitHub workflow."""
     jobs = doc.get("jobs") if isinstance(doc, dict) else None
-    if not isinstance(jobs, dict):
-        return
-    for job in jobs.values():
+    for job in jobs.values() if isinstance(jobs, dict) else []:
         if not isinstance(job, dict):
             continue
-        strat = job.get("strategy")
-        matrix = strat.get("matrix") if isinstance(strat, dict) else None
-        if isinstance(matrix, dict):
-            for k, name in _MATRIX.items():
-                if k in matrix:
-                    _add(info.runtimes, name, matrix[k])
+        strategy = job.get("strategy")
+        matrix = strategy.get("matrix") if isinstance(strategy, dict) else None
         steps = job.get("steps")
-        for step in steps if isinstance(steps, list) else []:
-            if not isinstance(step, dict):
-                continue
+        yield (matrix if isinstance(matrix, dict) else {},
+               [s for s in steps if isinstance(s, dict)] if isinstance(steps, list) else [])
+
+
+def _workflow_runtimes(doc, matrix_keys: dict, setup_steps: dict):
+    """(language, YAML value) of each version a GitHub workflow names in a matrix or a `setup-*` step."""
+    for matrix, steps in _workflow_jobs(doc):
+        yield from ((lang, matrix[key]) for key, lang in matrix_keys.items() if key in matrix)
+        for step in steps:
             uses = str(step.get("uses") or "").split("@")[0]
-            if uses in _SETUP and isinstance(step.get("with"), dict):
-                name, key = _SETUP[uses]
+            if uses in setup_steps and isinstance(step.get("with"), dict):
+                lang, key = setup_steps[uses]
                 if step["with"].get(key) is not None:
-                    _add(info.runtimes, name, step["with"][key])
+                    yield lang, step["with"][key]
+
+
+def _gitlab_images(doc):
+    """The Docker images a `.gitlab-ci.yml` names, for all jobs or for one."""
+    for block in [doc, *doc.values()] if isinstance(doc, dict) else []:
+        image = block.get("image") if isinstance(block, dict) else None
+        image = image.get("name") if isinstance(image, dict) else image
+        if isinstance(image, str):
+            yield image
+
+
+def image_runtime(ref: str) -> tuple[str, str] | None:
+    """(language, version) of an official Docker image such as `python:2.7-slim` or `maven:3-jdk-8`."""
+    name, _, tag = ref.split("@")[0].rpartition(":")
+    name = name.removeprefix("docker.io/").removeprefix("library/")
+    if name in ("maven", "gradle"):
+        jdk = spec.jdk(tag)
+        return ("java", jdk) if jdk else None
+    version = re.match(r"\d{1,4}(?:\.\d{1,6}){0,3}", tag)
+    return (_IMAGE_NAME[name], version[0]) if name in _IMAGE_NAME and version else None
+
+
+def _from_workflow(doc, info: CiInfo) -> None:
+    for name, value in _workflow_runtimes(doc, _MATRIX, _SETUP):
+        _add(info.runtimes, name, value)
+    for _, steps in _workflow_jobs(doc):
+        for step in steps:
             if isinstance(step.get("run"), str):
                 _classify(step["run"], info)
 
@@ -110,18 +147,13 @@ def _from_workflow(doc, info: CiInfo) -> None:
 def _from_gitlab(doc, info: CiInfo) -> None:
     if not isinstance(doc, dict):
         return
-
-    def image(v):
-        v = v.get("name") if isinstance(v, dict) else v
-        m = _IMAGE.match(str(v or ""))
-        if m:
-            _add(info.runtimes, _IMAGE_NAME[m.group(1)], m.group(2))
-
-    image(doc.get("image"))
-    for key, job in doc.items():
+    for ref in _gitlab_images(doc):
+        found = image_runtime(ref)
+        if found and found[0] in _MATRIX.values() and "/" not in ref:  # `koi run ci-check` knows only these
+            _add(info.runtimes, *found)
+    for job in doc.values():
         if not isinstance(job, dict):
             continue
-        image(job.get("image"))
         for sk in ("before_script", "script"):
             s = job.get(sk)
             if isinstance(s, list):
@@ -197,3 +229,35 @@ def detect_ci(repo: Path) -> CiInfo:
         return fb
     except Exception:  # noqa: BLE001
         return CiInfo()
+
+
+def _scalars(value) -> list[str]:
+    """The plain values of a YAML node. Nested nodes are left out: aliases can make them huge."""
+    items = value if isinstance(value, list) else [value]
+    return [str(v).strip() for v in items if isinstance(v, (str, int)) and not isinstance(v, bool)]
+
+
+def _travis_runtimes(doc):
+    """(language, YAML value) of each version a `.travis.yml` names."""
+    if not isinstance(doc, dict):
+        return
+    blocks = [doc]
+    for key in ("matrix", "jobs"):
+        include = doc[key].get("include") if isinstance(doc.get(key), dict) else None
+        blocks += [b for b in include if isinstance(b, dict)] if isinstance(include, list) else []
+    for block in blocks:
+        yield from ((lang, block[key]) for key, lang in _TRAVIS.items() if key in block)
+
+
+def version_files(repo: Path) -> list[Path]:
+    """The CI files `versions` reads."""
+    return [*_workflow_files(repo), repo / ".gitlab-ci.yml", repo / ".travis.yml"]
+
+
+def versions(path: Path) -> list[tuple[str, str]]:
+    """The (language, version) pairs one CI file names."""
+    doc = _load(path)
+    if path.name == ".gitlab-ci.yml":
+        return [found for found in map(image_runtime, _gitlab_images(doc)) if found]
+    named = _travis_runtimes(doc) if path.name == ".travis.yml" else _workflow_runtimes(doc, _ALL_MATRIX, _ALL_SETUP)
+    return [(lang, v) for lang, value in named for v in _scalars(value)]
