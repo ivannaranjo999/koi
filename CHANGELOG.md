@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard: one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
+- In an existing project (`code.small_changes`) tests that already fail on the target branch no longer block a merge: koi compares the failures, sends a ticket back only for new ones, names only those as work, and asks you when it cannot tell ([docs](docs/merging.md#tests-that-already-fail)) (T-637).
 
 ## v0.14.27 (2026-12-31)
 - While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).

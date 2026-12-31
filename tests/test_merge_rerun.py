@@ -49,6 +49,7 @@ def test_a_test_that_fails_again_goes_to_the_builder(cfg, tmp_path):
     (CMD, FAIL, True, f"{CMD} tests/test_a.py::test_x && {CMD}"),  # the related tests failed: the suite never ran
     (CMD, "5 passed in 1.00s\n" + FAIL, True, f"{CMD} tests/test_a.py::test_x"),
     (CMD, FAIL + "!!! stopping after 1 failures !!!", False, f"{CMD} tests/test_a.py::test_x && {CMD}"),
+    (CMD, FAIL + "!!! Interrupted: 1 error during collection !!!", False, f"{CMD} tests/test_a.py::test_x && {CMD}"),
     ("ruff check && pytest", FAIL, False, "ruff check && pytest tests/test_a.py::test_x"),
     ("pytest && npm test", FAIL, False, None),
     ("pytest a && pytest b", FAIL, False, None),
