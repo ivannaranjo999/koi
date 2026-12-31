@@ -109,7 +109,7 @@ class ShippingMixin:
                     link = str(t.meta["pr"])  # already open: the push updated it
                 elif slug:
                     link = gitremote.compare_url(slug, base, branch)
-                    if token and g.open_pr:
+                    if token and gitremote.opens_prs(self.cfg.repo, g):
                         link = self._open_pr(t, slug, token, base) or link
             except gitcore.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")

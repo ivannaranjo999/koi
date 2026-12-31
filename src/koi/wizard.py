@@ -33,9 +33,9 @@ def _tool_step(cfg, check) -> str:
 
 def _wants_pr_key(cfg) -> bool:
     """An existing project on GitHub whose work should end as pull requests, without the token they need."""
-    from koi import project_kind
+    from koi import gitremote, project_kind
 
-    return project_kind.small(cfg) and not cfg.secret("GITHUB_TOKEN") and project_kind.opens_prs(cfg)
+    return project_kind.small(cfg) and not cfg.secret("GITHUB_TOKEN") and gitremote.opens_prs(cfg.repo, cfg.git)
 
 
 def next_steps(cfg, checks, running: bool) -> list[str]:

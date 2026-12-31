@@ -453,13 +453,34 @@ def test_the_hint_for_normal_starts_no_releases():
 
 
 @pytest.mark.parametrize("change, opens", [({}, True), ({"auto_merge": True}, False), ({"push": False}, False), ({"open_pr": False}, False)])
-def test_the_line_and_the_token_step_agree_on_pull_requests(tmp_path, monkeypatch, change, opens):
+def test_setup_and_publishing_agree_on_pull_requests(tmp_path, monkeypatch, change, opens):
+    """One setting changed: the setup line, the token step and what happens to a finished ticket say the same."""
     cfg = init(cloned(tmp_path)[0])
+    calls = []
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+    monkeypatch.setattr(gitremote, "open_pr", lambda *a: calls.append(a) or "https://github.com/o/shop/pull/7")
     for key, value in change.items():
         setattr(cfg.git, key, value)
     assert ("opens pull requests" in project_kind.ways(cfg)) is opens
     assert ("Let koi open pull requests" in "\n".join(wizard.next_steps(cfg, [], True))) is opens
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Round the prices")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == ("done" if cfg.git.auto_merge else "ready_to_merge")
+    assert bool(calls) is bool(e.board.get(t.id).meta.get("pr")) is opens
+
+
+def test_publishing_and_setup_ask_the_same_rule(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setattr(gitremote, "github_slug", lambda *a: "o/shop")
+    monkeypatch.setattr(gitremote, "open_pr", lambda *a: pytest.fail("the rule said no"))
+    monkeypatch.setattr(gitremote, "opens_prs", lambda host, git: False)
+    cfg = init(cloned(tmp_path)[0])
+    assert "leaves finished branches" in project_kind.ways(cfg)
+    e, tid, branch = ready(cfg)
+    assert f"/compare/trunk...{branch}" in notices(e)
 
 
 @pytest.mark.parametrize("url, opens", [("git@github.com:o/shop.git", True), ("git@github-work:o/shop.git", True),
