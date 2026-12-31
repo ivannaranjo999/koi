@@ -21,7 +21,7 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 
 | meaning | UTF-8 | ASCII | word |
 |---|---|---|---|
-| koi itself | `●` | `*` | its state in words (below) |
+| koi itself | `●` | `*` | its state in [words](glance-more.md#what-koi-does-now) |
 | needs a person | `!` | `!` | you |
 | failed | `✗` | `x` | failed |
 | fine / done | `✓` | `+` | ok, done |
@@ -108,22 +108,6 @@ Speed causes (`speed.py`); a held limit uses its code's word above.
 | `unknown_usage` | usage unknown | `held` | waiting |
 | `api_cap` | spend cap | `usage_pause` | usage |
 | `paused` | paused | | |
-
-## What koi does now
-
-One headline (`glance.headline`) for the dashboard's button, its Speed box and `koi status`:
-
-| state | words |
-|---|---|
-| full speed | `2 agents working`, `1 agent working` |
-| slowed | `1 of 2 agents · week pace` |
-| paused by a limit | `Paused until 11:48 · week pace` |
-| paused by you | `Paused by you · 1 still running` |
-| nothing to do | `No work` |
-| agents held back | `Waiting` |
-| koi is stopped | `Stopped · koi up -d` (the terminal says `start it: koi up -d` on the next line) |
-
-A day is named only when it is not today. Without symbols the `·` is a comma.
 
 ## Terminal
 

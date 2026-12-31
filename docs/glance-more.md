@@ -50,6 +50,22 @@ selfcheck    ✓ ok      1h ago  in 5h     12s  checks the setup
 tool_update  ✓ ok      3d ago  in 4d      6m  newest agent CLIs
 ```
 
+## What koi does now
+
+One headline (`glance.headline`) for the dashboard's button, its Speed box and `koi status`:
+
+| state | words |
+|---|---|
+| full speed | `2 agents working`, `1 agent working` |
+| slowed | `1 of 2 agents · week pace` |
+| paused by a limit | `Paused until 11:48 · week pace` |
+| paused by you | `Paused by you · 1 still running` |
+| nothing to do | `No work` |
+| agents held back | `Waiting` |
+| koi is stopped | `Stopped · koi up -d` (the terminal says `start it: koi up -d` on the next line) |
+
+A day is named only when it is not today. Without symbols the `·` is a comma.
+
 ## Dashboard
 
 Same words, symbols and bars. Scope: Summary, Speed box, health alerts, Queue tab. A bar is a
