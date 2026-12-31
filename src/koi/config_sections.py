@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from koi import mcp as mcp_mod
+from koi import coauthor, mcp as mcp_mod
 
 
 @dataclass
@@ -56,21 +56,13 @@ class GitConfig:
     work_branch: str | None = None  # where agents branch from and auto-merge lands (default: release_branch)
     release_branch: str | None = None  # where releases live (default: main)
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
-    release_every: int = 5  # merged tickets that are enough for a release on their own; 0 = off
-    release_idle_blocked_hours: float = 24  # no open tickets, only ones waiting for you this old: release; 0 = off
-    release_max_wait_days: float = 3  # finished work waiting this long without a clear release signal (docs-only, unsure): release anyway; 0 = never
-    release_debounce_minutes: float = 10  # wait this long after the last merge before a feature/release_every release; 0 = no debounce
-    release_ask_model: bool = True  # unclear cases: ask the small model once (never release on its failure)
     push: bool = True  # push ready branches to the remote
-    open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
     verify_timeout_min: int = 20
-    verify_related_first: bool = True  # pytest verify: run the tests related to the change first, then the full suite
-    co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
-    commit_identity: str = "human-author"  # human-author | koi-author | off: who authors commits (see coauthor.py)
-    delete_merged_branch: bool = True
+    # "Name <email>": the project's human, who authors the commits of tickets without a requester; "off": koi authors
+    # every commit and nobody is credited (see coauthor.py)
+    co_author: str | None = None
     self_update: bool = False  # this project is koi itself: pull and restart after merging
-    integrate_early: bool = True  # after each merge, merge the work branch into the other in-flight branches
     # merge conflicts in generated files: [{glob: "docs/api/*.md", command: "make api-docs"}]; koi takes the
     # base version and rebuilds it with the command (see conflicts.py)
     conflict_rules: list[dict[str, str]] = field(default_factory=list)
@@ -80,17 +72,8 @@ class GitConfig:
         self.work_branch = self.work_branch or self.release_branch
         if self.release not in ("auto", "manual"):
             raise ValueError("git.release must be 'auto' or 'manual'")
-        if self.release_every < 0:
-            raise ValueError("git.release_every must be 0 or more")
-        if isinstance(self.release_idle_blocked_hours, bool) or not isinstance(
-                self.release_idle_blocked_hours, (int, float)) or self.release_idle_blocked_hours < 0:
-            raise ValueError("git.release_idle_blocked_hours must be 0 or more")
-        if isinstance(self.release_max_wait_days, bool) or not isinstance(
-                self.release_max_wait_days, (int, float)) or self.release_max_wait_days < 0:
-            raise ValueError("git.release_max_wait_days must be 0 or more")
-        if isinstance(self.release_debounce_minutes, bool) or not isinstance(
-                self.release_debounce_minutes, (int, float)) or self.release_debounce_minutes < 0:
-            raise ValueError("git.release_debounce_minutes must be 0 or more")
+        if self.co_author is False:  # YAML 1.1 reads an unquoted `off` as False
+            self.co_author = coauthor.OFF
         if not isinstance(self.conflict_rules, list) or not all(
                 isinstance(r, dict) and isinstance(r.get("glob"), str) and isinstance(r.get("command"), str)
                 and set(r) <= {"glob", "command"} for r in self.conflict_rules):

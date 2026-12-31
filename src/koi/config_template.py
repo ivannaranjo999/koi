@@ -44,16 +44,8 @@ git:
   work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
   release: auto              # auto | manual: koi decides after each merge whether to release (koi create release = by hand)
-  release_every: 5           # merged tickets that justify a release on their own (0 = off)
-  release_idle_blocked_hours: 24  # no open tickets, only ones waiting for you older than this: release (0 = off)
-  release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)
-  release_debounce_minutes: 10  # after a merge wait this long (more merges may follow) before a feature_finished/release_every release (0 = off)
-  release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
-  verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
-  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a link that opens one
-  integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
 

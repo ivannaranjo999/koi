@@ -6,7 +6,7 @@ import json
 import pytest
 
 from conftest import git, settle
-from koi import detect, gitcore, gitmerge, release as rel, releases_log
+from koi import detect, fixed_values, gitcore, gitmerge, release as rel, releases_log
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine as _make_engine, run_until_quiet
 
@@ -110,7 +110,7 @@ def _dev_setup(cfg, tmp_path, entries="- Fix a typo\n"):
 
 
 def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
-    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
+    cfg.git.co_author = "off"
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     cfg.commands.verify = "pytest"
     cfg.limits.verify_cpus = "5"
@@ -323,16 +323,16 @@ def changelog_agent(role, spec):
     happy_agent(role, spec)
 
 
-def _auto_setup(cfg, tmp_path):
+def _auto_setup(cfg, tmp_path, monkeypatch):
     _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n"}, "base")
     remote = _with_remote(cfg, tmp_path)
     cfg.git.work_branch = "dev"
-    cfg.git.release_debounce_minutes = 0  # tests merge and release in one go; the debounce has its own test
+    monkeypatch.setattr(fixed_values, "RELEASE_DEBOUNCE_MINUTES", 0)  # tests merge and release in one go; the debounce has its own test
     return remote
 
 
-def test_auto_release_when_idle(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
+def test_auto_release_when_idle(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
     e.release_model_fn = lambda prompt, model: "YES: a complete fix"  # one ticket: unclear, so the model decides
     t = e.board.create("Ship it")
@@ -345,8 +345,8 @@ def test_auto_release_when_idle(cfg, tmp_path):
     assert e.unreleased_tickets() == []
 
 
-def test_manual_release_mode_never_releases(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
+def test_manual_release_mode_never_releases(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     cfg.git.release = "manual"
     e = make_engine(cfg, changelog_agent)
     t = e.board.create("Ship it")
@@ -356,24 +356,24 @@ def test_manual_release_mode_never_releases(cfg, tmp_path):
     assert git("tag", "--list", cwd=remote) == ""
 
 
-def test_auto_release_every_n_while_not_idle(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
-    cfg.git.release_every = 5
-    cfg.git.release_ask_model = False
+def test_auto_release_every_n_while_not_idle(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
+    e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     parent = e.board.create("Waiting for you", status="needs_human")  # project never becomes idle
     e.board.create("Sibling", status="needs_human", parent=parent.id)
     t = e.board.create("Ship it", parent=parent.id)  # an open sibling: no finished-feature trigger
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
-    assert git("tag", "--list", cwd=remote) == ""  # one ticket: unclear, no model, waits
-    cfg.git.release_every = 1
+    assert git("tag", "--list", cwd=remote) == ""  # one ticket of an idea that is not finished waits
+    monkeypatch.setattr(fixed_values, "RELEASE_EVERY", 1)
+    e.store.set("release_decision_key", None)  # judge again
     e.tick()
     assert git("tag", "--list", cwd=remote) == ""  # open parent still holds it
 
 
-def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
+def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     cfg.commands.verify = "pytest"
     cfg.git.release = "manual"
     e = make_engine(cfg, changelog_agent)
@@ -428,11 +428,25 @@ def test_release_without_self_update_never_flags(cfg, tmp_path):
     assert not e.self_updated
 
 
-def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path):
-    remote = _auto_setup(cfg, tmp_path)
-    cfg.git.release_every = 5
-    cfg.git.release_ask_model = False
+def test_self_update_of_a_koi_checkout_stays_off_until_it_is_set(tmp_path):
+    from koi import config, paths, settings
+    repo = tmp_path / "koi"
+    (repo / "src/koi").mkdir(parents=True)
+    (repo / "pyproject.toml").write_text('[project]\nname = "koi"\nversion = "0.1.0"\n')
+    (repo / "src/koi/cli.py").write_text("")
+    git("init", "-q", cwd=repo)
+    paths.projects_config_dir().mkdir(parents=True)
+    paths.project_config("koi").write_text(f"project: {{repo: {repo}}}\ngit:\n  release_branch: main\n")
+    assert config.load("koi").git.self_update is False
+    assert settings.find("git.self_update").default is False
+    paths.project_config("koi").write_text(f"project: {{repo: {repo}}}\ngit:\n  self_update: true\n")
+    assert config.load("koi").git.self_update is True
+
+
+def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path, monkeypatch):
+    remote = _auto_setup(cfg, tmp_path, monkeypatch)
     e = make_engine(cfg, changelog_agent)
+    e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     t = e.board.create("Ship it")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
@@ -440,7 +454,6 @@ def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path):
 
 
 def test_release_commits_credit_every_requester_once(cfg, tmp_path):
-    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     ids = []
     for who in ("Ada <ada@example.com>", "Bo <bo@example.com>", "Ada <ada@example.com>", None):
@@ -450,7 +463,7 @@ def test_release_commits_credit_every_requester_once(cfg, tmp_path):
     e.store.set("unreleased_tickets", json.dumps(ids))
     assert e.release_text() == "released v0.1.0"
     msg = git("log", "-1", "--format=%B", "main", cwd=remote)
-    assert msg.rstrip().endswith("\n\nCo-authored-by: Ada <ada@example.com>\nCo-authored-by: Bo <bo@example.com>")
+    assert msg.rstrip().endswith("\n\nCo-authored-by: koi <koi@localhost>\nCo-authored-by: Ada <ada@example.com>\nCo-authored-by: Bo <bo@example.com>")
     assert msg.count("Co-authored-by: Ada") == 1
     assert "Co-authored-by" not in git("tag", "-l", "--format=%(contents)", "v0.1.0", cwd=remote)
 

@@ -1,6 +1,6 @@
 import subprocess
 
-from koi import coauthor, ops, settings, settings_registry
+from koi import coauthor, ops, settings
 from koi.board import Board
 
 
@@ -27,22 +27,6 @@ def test_parse():
     assert coauthor.parse("Ada <a@b.c>") == ("Ada", "a@b.c")
     for bad in ("Ada", "Ada <ab>", "Ada <a@b>\nx", "<a@b.c>", "A <a@b.c> <d@e.f>", None, 3):
         assert coauthor.parse(bad) is None
-
-
-def test_trailer():
-    assert coauthor.trailer("Ada <a@b.c>") == "Co-authored-by: Ada <a@b.c>"
-    assert coauthor.trailer("garbage") is None
-    assert coauthor.trailer(None) is None
-    assert coauthor.trailer("Ada <a@b.c>", "off") is None
-    assert coauthor.trailer("Ada <a@b.c>", "Bo <1+bo@users.noreply.github.com>") == \
-        "Co-authored-by: Bo <1+bo@users.noreply.github.com>"
-    assert coauthor.trailer(None, "Bo <b@c.d>") == "Co-authored-by: Bo <b@c.d>"
-    assert coauthor.trailer("koi <koi@localhost>") is None
-
-
-def test_trailers_for_dedupes():
-    got = coauthor.trailers_for(["Ada <a@b.c>", "Bo <b@b.c>", "Ada2 <A@B.C>", "bad", None])
-    assert got == ["Co-authored-by: Ada <a@b.c>", "Co-authored-by: Bo <b@b.c>"]
 
 
 def test_ticket_requested_by(tmp_path):
@@ -88,17 +72,11 @@ BOB = "Bob <bob@example.com>"
 KOI_TRAILER = "Co-authored-by: koi <koi@localhost>"
 
 
-def test_commit_identity_setting(cfg):
+def test_off_is_the_word_or_yamls_false():
     from koi import config
-    assert config.GitConfig().commit_identity == "human-author"
-    s = {x.key: x for x in settings_registry.all_settings()}["git.commit_identity"]
-    assert s.type == "enum" and "koi-author" in s.choices
-    try:
-        settings.validate(s, "bogus")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("invalid value accepted")
+    assert [coauthor.is_off(x) for x in ("off", " OFF ", False)] == [True] * 3
+    assert not any(coauthor.is_off(x) for x in (None, "", ADA, True, 0))
+    assert config.GitConfig(co_author=False).co_author == "off" and config.GitConfig().co_author is None
 
 
 def test_project_human_and_resolve(tmp_path):
@@ -123,30 +101,29 @@ def test_koi_never_the_project_human(tmp_path):
     assert coauthor.resolve_human(None, koi_repo, "koi <koi@localhost>") is None
     dev = _repo(_sub(tmp_path, "d"), "Dev", "dev@example.com")
     assert coauthor.project_human(dev, "koi <KOI@localhost>") == "Dev <dev@example.com>"
-    assert coauthor.commit_identity("human-author", [None], koi_repo, "koi <koi@localhost>") == (None, [])
+    assert coauthor.commit_identity([None], koi_repo, "koi <koi@localhost>") == (None, [])
 
 
 def test_no_human(tmp_path):
     r = _repo(tmp_path)
     assert coauthor.project_human(r, None) is None
-    assert coauthor.commit_identity("human-author", [None], r) == (None, [])
-    assert coauthor.commit_identity("human-author", [ADA], r, "off") == (ADA, [KOI_TRAILER])
+    assert coauthor.commit_identity([None], r) == (None, [])
+    assert coauthor.commit_identity([ADA], r) == (ADA, [KOI_TRAILER])
+    assert coauthor.commit_identity([ADA], r, BOB) == (ADA, [KOI_TRAILER])  # the requester comes first
 
 
-def test_commit_identity_modes(tmp_path):
+def test_commit_identity(tmp_path):
     r = _repo(tmp_path, "Repo Dev", "dev@example.com")
-    assert coauthor.commit_identity("human-author", [ADA, BOB, "ada <ADA@example.com>"], r) == \
+    assert coauthor.commit_identity([ADA, BOB, "ada <ADA@example.com>"], r) == \
         (ADA, [KOI_TRAILER, f"Co-authored-by: {BOB}"])
-    assert coauthor.commit_identity("human-author", ["koi <koi@localhost>"], r) == \
+    assert coauthor.commit_identity(["koi <koi@localhost>"], r) == \
         ("Repo Dev <dev@example.com>", [KOI_TRAILER])
-    assert coauthor.commit_identity("koi-author", [ADA, BOB, ADA], r) == \
-        (None, [f"Co-authored-by: {ADA}", f"Co-authored-by: {BOB}"])
-    assert coauthor.commit_identity("off", [ADA], r) == (None, [])
-    # no human resolvable behaves like koi-author
+    assert coauthor.commit_identity([ADA], r, "off") == (None, [])
+    # no human resolvable: koi authors
     r2 = tmp_path / "r2"
     r2.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=r2, check=True)
-    assert coauthor.commit_identity("human-author", [None], r2) == (None, [])
+    assert coauthor.commit_identity([None], r2) == (None, [])
 
 
 def test_workspace_author(tmp_path, monkeypatch):
