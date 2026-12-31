@@ -30,6 +30,8 @@ With `code.small_changes` on ([setup](getting-started.md#an-existing-project)), 
 
 The system prompts stay the same for every project: `_common.md` only says that this section wins over its general rules on changelog, docs, tests and file size. Your [role files](#agent-roles-override-and-custom) are not changed; a copy of `_common` of your own lacks that sentence, so add it there if your agents still ask for a changelog.
 
+When tests of the branch already failed, the section (not the resolver's) also names them as not to be fixed ([old failures](merging.md#old-failures-in-releases-hotfixes-sweeps-and-prompts)).
+
 ## Commands of limited roles
 
 The reviewer and the architect do not write code, so they do not get the whole shell. Their default tool lists allow:

@@ -9,9 +9,10 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import failed_tests
+from koi import failed_tests, old_failures
 
 SUITE = "<suite>"
+MAX_COMMAND = 100_000  # characters; Linux takes no argument above 128 KiB
 
 
 @dataclass
@@ -23,6 +24,7 @@ class SweepResult:
     duration_s: float = 0.0
     command: str = ""
     timed_out: bool = False
+    first: old_failures.Outcome = old_failures.GREEN  # what the first run, of everything, said
 
 
 def parse_failures(output: str, code: int = 1) -> list[str]:
@@ -34,10 +36,11 @@ def parse_failures(output: str, code: int = 1) -> list[str]:
 
 
 def rerun_command(command: str, ids: list[str]) -> str:
-    """Pytest-style commands get the ids appended; anything else reruns whole (limit: no per-test rerun)."""
+    """Pytest-style commands get the ids appended; anything else, or too many ids, reruns whole."""
     if not ids or SUITE in ids or "pytest" not in command:
         return command
-    return command + " " + " ".join(shlex.quote(i) for i in ids)
+    again = command + " " + " ".join(shlex.quote(i) for i in ids)
+    return again if len(again) <= MAX_COMMAND else command
 
 
 _SUMMARY = re.compile(r"\b\d+ (?:passed|failed|errors?)\b.* in [\d.]+s")
@@ -69,22 +72,25 @@ def fingerprint(branch: str, test_id: str) -> str:
 
 
 def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, full: str | None = None,
-          cpus: str | None = None) -> SweepResult:
+          cpus: str | None = None, keep: int | None = None) -> SweepResult:
     """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky.
-    `full` is the form of the whole run (default `command`; e.g. the parallel one)."""
+    `full` is the form of the whole run (default `command`; e.g. the parallel one).
+    `keep`: characters of output to read (default: the runner's own limit)."""
     t0 = time.monotonic()
-    code, out = runner.run_command(ws, full or command, timeout_s, cpus=cpus)
+    kept = {"keep": keep} if keep else {}
+    code, out = runner.run_command(ws, full or command, timeout_s, cpus=cpus, **kept)
+    first = old_failures.read(code, out, ws)
     tail = out[-3000:]
     if code == 0:
         return SweepResult(True, [], [], tail, time.monotonic() - t0, command)
     failing = parse_failures(out, code)
     if code == 124:  # timeout: nothing to rerun
-        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command, timed_out=True)
+        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command, timed_out=True, first=first)
     flaky: list[str] = []
     for _ in range(max(0, reruns)):
         if not failing:
             break
-        rcode, rout = runner.run_command(ws, rerun_command(command, failing), timeout_s)
+        rcode, rout = runner.run_command(ws, rerun_command(command, failing), timeout_s, **kept)
         tail = rout[-3000:]
         if rcode == 0:
             still: list[str] = []
@@ -94,4 +100,4 @@ def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, f
             still = [i for i in parse_failures(rout, rcode) if i in failing] or failing
         flaky += [i for i in failing if i not in still]
         failing = still
-    return SweepResult(not failing, failing, flaky, tail, time.monotonic() - t0, command)
+    return SweepResult(not failing, failing, flaky, tail, time.monotonic() - t0, command, first=first)

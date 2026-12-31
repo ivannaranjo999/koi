@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, release_recover, textfile
+from koi import gitcore, gitmerge, gitops, gitworkspace, human_actions, old_failures, release_recover, textfile
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -60,13 +60,15 @@ class HotfixMixin:
         if gitops.git("status", "--porcelain", cwd=ws):  # else tag the merge commit itself
             gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
         if self.cfg.commands.verify:
-            self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version)
+            base = gitops.git("rev-parse", rel_ref, cwd=repo)
+            self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version, base=base)
             return False  # tests run in the background; `_complete_hotfix` finishes the release
         return self._complete_hotfix(t, ws, remote, rel, tag, version, 0, "")
 
     def _complete_hotfix(self, t: Ticket, ws: Path, remote: str | None, rel: str, tag: str, version: str,
-                         code: int, output: str) -> bool:
-        """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back."""
+                         code: int, output: str, verdict: old_failures.Verdict | None = None) -> bool:
+        """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back. `verdict`: only
+        when the release branch fails too (baseline.py)."""
         from koi import release as release_mod
 
         changelog = ws / "CHANGELOG.md"
@@ -76,14 +78,16 @@ class HotfixMixin:
         if code == 124:
             self._merge_timed_out(t)
             return False
-        if code != 0:
+        if code != 0 and not (verdict and verdict.only_old):
             self._judge(t.id, "reviewer", 0)
             self._judge(t.id, BUILD_ROLES, 0)
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
-                f"Command: `{self.cfg.commands.verify}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
-                f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
-            self._bounce(self.board.get(t.id), f"`{self.cfg.commands.verify}` failed on the merged hotfix")
+                f"Command: `{self.cfg.commands.verify}` (exit {code})\n"
+                f"{old_failures.work(verdict, rel) if verdict else ''}\n```\n{output[-3000:]}\n```\n\n"
+                f"## Next step\nRebase onto origin/{rel} and fix the {'new ' if verdict else ''}failures.\n"))
+            self._bounce(self.board.get(t.id), old_failures.rejected(verdict, self.cfg.commands.verify) if verdict
+                         else f"`{self.cfg.commands.verify}` failed on the merged hotfix")
             return False
         notes = (release_mod.section_text(textfile.read(changelog), version) if changelog.is_file()
                  else f"- {t.title} ({t.id})")
@@ -92,7 +96,10 @@ class HotfixMixin:
         try:
             with self._release_lock(f"hotfix {t.id}"):
                 self._settle_publishing()
-                self._finish_hotfix(self._publish_release(ws, sha, tag, remote, [rel], hotfix=t.id))
+                rec = self._publish_release(ws, sha, tag, remote, [rel], hotfix=t.id,
+                                            still=old_failures.landed(verdict, rel) if verdict else "")
+                self._save_failures(sha, verdict.after if verdict else old_failures.GREEN, rel)
+                self._finish_hotfix(rec)
         except release_mod.ReleaseBusy as e:
             self.store.event("merge", f"the hotfix waits: {e}", t.id)
             self._unpark_merge(t.id)
@@ -104,20 +111,22 @@ class HotfixMixin:
         t = self._ticket_or_none(rec["hotfix"])
         if t is not None:
             if t.meta.get("released") != rec["tag"]:
-                self._hotfix_published(t, rec["commit"], rec["tag"], rec["branches"][0], rec["remote"])
+                self._hotfix_published(t, rec["commit"], rec["tag"], rec["branches"][0], rec["remote"], rec.get("still", ""))
             self._merge_back(t, rec["tag"], rec["remote"])
         release_recover.clear(self.store, self.cfg.repo, rec)
 
-    def _hotfix_published(self, t: Ticket, sha: str, tag: str, rel: str, remote: str | None) -> None:
+    def _hotfix_published(self, t: Ticket, sha: str, tag: str, rel: str, remote: str | None,
+                          still: str = "") -> None:
         g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
         self._judge_merged(t.id)
         if not int(self.board.get(t.id).meta.get("conflicts") or 0):
             self.store.event("merge", "kind=none", t.id)
         self.board.update(t.id, status="done", merged=sha[:12], released=tag,
-                          log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})")
+                          log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})" + (f"; {still}" if still else ""))
         if (why := self._blocking_why(t.id)):
             self._needs_human(self.board.get(t.id), why, return_to="done")
-        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release")
+        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔" + (f" ({still})" if still else ""), t.id,
+                    kind="release")
         self.apply_brain(self.board.get(t.id))
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
