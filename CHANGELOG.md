@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.28 (2026-12-31)
 - Dashboard: fish labels on the Pond stay close to their own fish (with reduced motion too), one clear set of Pause and Stop buttons, a tinted kAI ground by day, proof frames as high as their pictures, plain stage and model words in the ticket details, the phone toast at the top, space above "Pair a phone" (T-595)
 - Fixed: the board no longer has a fade, like a shadow, down its right edge over the last column (T-649).
 - On Summary each working agent has its own koi from the pond beside its text, followed by a camera; a click opens what the pond opens ([docs](docs/dashboard.md#summary)) (T-594).
