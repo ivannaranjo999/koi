@@ -1,12 +1,12 @@
 import pytest
 
 
-
 def test_cheap_defaults_and_overrides():
     from koi import config as c, role_defaults
-    assert "programmer" not in c.DEFAULT_ROLES and c.DEFAULT_ROLES["uiux"].max_turns == 30
-    assert c.DEFAULT_ROLES["reviewer"].max_turns == 25
-    assert c.DEFAULT_ROLES["builder"].max_turns == 60 and c.DEFAULT_ROLES["resolver"].max_turns == 30
+    assert "programmer" not in c.DEFAULT_ROLES and role_defaults.turns("uiux") == 30
+    assert role_defaults.turns("reviewer") == 25
+    assert role_defaults.turns("builder") == 60 and role_defaults.turns("resolver") == 30
+    assert role_defaults.turns("architect") == 60 and role_defaults.turns("writer") == 60
     r = role_defaults._default_routing()
     assert r["uiux"]["large"] == "medium" and set(r["builder"].values()) == {"medium"}
     m = c._build_models({})
@@ -79,15 +79,15 @@ def test_project_beats_machine_default_beats_builtin(tmp_path):
     from koi import config as c
     assert _load_yaml(tmp_path).limits.max_same_file == c.LimitsConfig().max_same_file  # built-in
     _global("defaults:\n  billing: {max_parallel: 3}\n  limits: {max_same_file: 7}\n  git: {push: true}\n"
-            "  roles:\n    builder: {max_parallel: 4}\n")
+            "  roles:\n    builder: {model: opus}\n")
     cfg = _load_yaml(tmp_path)  # machine default
     assert (cfg.billing.max_parallel, cfg.limits.max_same_file, cfg.git.push) == (3, 7, True)
-    assert cfg.roles["builder"].max_parallel == 4
-    assert cfg.roles["builder"].model == c.DEFAULT_ROLES["builder"].model  # other leaves untouched
+    assert cfg.roles["builder"].model == "opus"
+    assert cfg.roles["builder"].tools == c.DEFAULT_ROLES["builder"].tools  # other leaves untouched
     cfg = _load_yaml(tmp_path, "billing: {max_parallel: 1}\nlimits: {max_same_file: 2}\ngit: {push: false}\n"
-                               "roles:\n  builder: {max_parallel: 2}\n")  # project wins
+                               "roles:\n  builder: {model: sonnet}\n")  # project wins
     assert (cfg.billing.max_parallel, cfg.limits.max_same_file, cfg.git.push) == (1, 2, False)
-    assert cfg.roles["builder"].max_parallel == 2
+    assert cfg.roles["builder"].model == "sonnet"
 
 
 def test_deep_merge_replaces_scalars_and_lists_and_keeps_inputs():

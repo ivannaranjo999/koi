@@ -51,7 +51,7 @@ def test_blocking_tickets_replace_the_word():
 def test_unknown_codes_never_fail():
     assert glance.word("brand_new") == queue.info("brand_new").title
     assert glance.word("status:needs_human") == "you" and glance.word("") == "" == glance.word(None)
-    assert glance.cause_word("role_limit") == "role limit"  # a held limit is a queue code
+    assert glance.cause_word("wip_full") == "merge queue"  # a held limit is a queue code
     assert glance.cause_word(None) == ""
 
 
@@ -115,7 +115,7 @@ def test_rows_of_an_older_koi_have_a_state_too():
 
 
 def test_new_fields_are_only_added(cfg, tmp_path):
-    r = queue.Reason("role_limit", "t", ["T-1"]).to_dict()
+    r = queue.Reason("wip_full", "t", ["T-1"]).to_dict()
     assert set(r) == {"code", "title", "group", "icon", "text", "tickets", "blocks", "clears_when", "stage", "data", "short"}
     assert queue.Reason.from_dict({k: v for k, v in r.items() if k != "short"}).to_dict() == r  # an older snapshot
     u = usage.Usage(session=usage.Window(36, NOW + dt.timedelta(hours=4)), subscription=True)

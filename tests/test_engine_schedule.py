@@ -1,7 +1,7 @@
 """Scheduling: touches, priorities, plan-ahead, resolver-first, turn caps."""
 
 
-from koi import fixed_values, same_files
+from koi import fixed_values, role_defaults, same_files
 
 from conftest import write_result
 from engine_helpers import FixedBudget, _planned, happy_agent, make_engine, run_until_quiet
@@ -15,7 +15,6 @@ def _builders(e):
 
 def _parallel_cfg(cfg, n=4):
     cfg.billing.max_parallel = n
-    cfg.roles["builder"].max_parallel = n
 
 
 def test_overlapping_touches_run_in_parallel(cfg):
@@ -93,7 +92,6 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
     cfg.billing.max_parallel = 3
-    cfg.roles["builder"].max_parallel = 3
     e = make_engine(cfg, happy_agent, FixedBudget(3))
     a = e.board.create("A", status="planned", role="programmer", touches=["src/a.py"])
     b = e.board.create("B", status="planned", role="programmer", touches=["docs/*.md"])
@@ -122,10 +120,10 @@ def test_touches_from_split_and_builder_result(cfg):
 
 
 # ------------------------------------------------------- a planning stage of your own
-def test_an_own_planner_plans_every_idea_in_priority_order(cfg):
-    """No cap on how much is planned ahead: only the role limit holds an idea."""
+def test_an_own_planner_plans_every_idea_in_priority_order(cfg, monkeypatch):
+    """No cap on how much is planned ahead: only the agent limit holds an idea."""
     own_planner(cfg)
-    cfg.roles["builder"].max_parallel = 0  # keep planned tickets planned
+    monkeypatch.setattr(fixed_values, "MAX_MERGING", -1)  # holds builds: planned tickets stay planned
     e = make_engine(cfg, happy_agent)
     ideas = [e.board.create(f"Idea {p}", priority=p) for p in (3, 4, 1)]
     run_until_quiet(e, 8)
@@ -256,7 +254,7 @@ def test_start_run_turn_cap_learned_stage_and_fixed(cfg):
     # no history: floor x complexity factor, shown in the run_started event
     seen = []
     e = _cap_engine(cfg, seen)
-    base = cfg.roles["builder"].max_turns
+    base = role_defaults.turns("builder")
     _planned(e)
     e.tick()
     assert seen[-1] >= base and seen[-1] <= 3 * base
