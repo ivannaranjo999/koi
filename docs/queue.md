@@ -99,8 +99,8 @@ and the reason's own text. All server text goes in as text nodes.
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
 `limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi get tickets --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
-`src/koi/reason.py`): `3 of 5 agents: same-file cap, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
-builder 2/2 (roles.<role>.max_parallel)`, are in `koi describe T-x`, `koi describe usage`, `now.limit.detail` and the dashboard's speed details.
+`src/koi/reason.py`): `3 of 5 agents: same-file cap, 5 tickets wait.` The numbers and the setting, `Agent limit of all projects: 3/3
+(max_agents_total)`, are in `koi describe T-x`, `koi describe usage`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
