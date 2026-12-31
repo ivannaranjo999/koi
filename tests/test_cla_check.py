@@ -1,13 +1,15 @@
 """The `cla` check of pull requests (.github/workflows/cla.yml), run with a fake `gh`."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "cla.yml"
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github" / "workflows" / "cla.yml"
 
 # `contents/<path>` succeeds when the path is in $SIGNED; `pulls/<n>/files` prints $ADDED.
 FAKE_GH = """#!/bin/sh
@@ -51,3 +53,15 @@ def test_no_code_of_a_pull_request_and_no_secrets():
     assert "secrets." not in text
     assert all("uses" not in step for step in workflow()["jobs"]["cla"]["steps"])
     assert set(workflow()["permissions"].values()) == {"read"}
+
+
+@pytest.mark.parametrize("name", ["README.md", "CONTRIBUTING.md", "CLA.md"])
+def test_links_to_files_work(name):
+    links = re.findall(r"\]\((?!https?:|#|\.\./\.\./)([^)#\s]+)", (ROOT / name).read_text(encoding="utf-8"))
+    assert [link for link in links if not (ROOT / link).exists()] == []
+
+
+def test_agreement_allows_other_licences():
+    agreement = (ROOT / "CLA.md").read_text(encoding="utf-8")
+    assert "under other licenses, including commercial licenses" in agreement
+    assert "including commercial ones" in (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")

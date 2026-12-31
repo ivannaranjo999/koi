@@ -6,7 +6,8 @@ koi is licensed under [AGPL-3.0-only](LICENSE). Before your first change can go 
 
 - You keep the copyright in your work.
 - You say that the work is yours to give. If your employer or someone else has rights in it, get their permission first.
-- You give Iván Naranjo Ortega a lasting right to use it, also under other licences, with the matching patent licence.
+- You give Iván Naranjo Ortega, the owner of koi, a lasting right to use it, with the matching patent licence.
+- The owner may also offer your work under other licences, including commercial ones.
 
 Why: koi may later be offered under a second licence as well. That is only possible if everyone whose work is in it has agreed.
 
