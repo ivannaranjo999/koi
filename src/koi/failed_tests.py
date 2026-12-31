@@ -181,7 +181,7 @@ def total(output: str) -> int:
 
 
 # ------------------------------------------------------------------ did it run everything
-_STOPPED = re.compile(r"stopping after \d+ failures|Interrupted: \d+ error"  # pytest
+_STOPPED = re.compile(r"stopping after \d+ failures|Interrupted:"  # pytest
                       r"|^panic: "  # Go: the other tests of the package did not run
                       r"|^\[INFO\] .*\.{3,} SKIPPED"  # Maven: the modules after the one that failed
                       r"|^Bail out!", re.M)  # TAP

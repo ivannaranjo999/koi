@@ -11,6 +11,7 @@ from test_merge_queue import _ticket
 
 from koi import old_failures
 from koi.old_failures import Outcome
+from koi.runners import OUTPUT_TAIL
 
 pytestmark = pytest.mark.usefixtures("manual_release")
 
@@ -33,6 +34,10 @@ class FakeTests:
         e.runner.run_command = self.run
 
     def run(self, ws, command, timeout_s, name=None, cpus=None, **kept):
+        code, text = self.result(ws, command, kept)
+        return code, text[-kept.get("keep", OUTPUT_TAIL):]  # cut like the real runners
+
+    def result(self, ws, command, kept):
         where = "base" if ws.name.endswith("-base") else "merge"
         self.runs.append((where, command))
         self.kept = kept
@@ -118,6 +123,16 @@ def test_a_new_failure_goes_back_and_only_that_one_is_work(cfg, command, output,
     assert b in new and a not in new and a in old and b not in old and "do not fix them" in old
     reruns = [c for _, c in tests.runs if c == f"pytest -q {B}"]
     assert len(reruns) == (command == "pytest -q")  # the old failure does not run again
+
+
+def test_a_new_failure_far_above_the_end_of_the_output_is_seen(cfg):
+    e = engine(cfg)
+    tid = _ticket(e)
+    FakeTests(e, {None: [A], f"{tid}.py": [B]},
+              lambda bad: "".join(f"FAILED {n} - assert 0\n" + "x" * OUTPUT_TAIL + "\n" for n in reversed(bad))
+              + pytest_output([n for n in bad if n == A]))
+    merge(e, tid)
+    assert status(e, tid) == "in_progress"
 
 
 def test_an_unreliable_new_failure_does_not_hold_the_merge(cfg):

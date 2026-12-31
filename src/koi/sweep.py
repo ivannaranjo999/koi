@@ -41,7 +41,6 @@ def rerun_command(command: str, ids: list[str]) -> str:
 
 
 _SUMMARY = re.compile(r"\b\d+ (?:passed|failed|errors?)\b.* in [\d.]+s")
-_STOPPED = re.compile(r"stopping after \d+ failures|Interrupted:")
 
 
 def confirm_command(command: str, output: str, related_first: bool, most: int = 5,
@@ -61,7 +60,7 @@ def confirm_command(command: str, output: str, related_first: bool, most: int = 
     if not plain or SUITE in ids or len(ids) > most:
         return None
     again = rerun_command(command, ids)
-    finished = only is not None or not _STOPPED.search(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
+    finished = only is not None or not failed_tests.stopped_early(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
     return (again if finished else f"{again} && {full or command}"), ids
 
 

@@ -124,6 +124,8 @@ def test_failure_lines_without_what_differs_from_run_to_run():
 @pytest.mark.parametrize("output, want", [
     ("!!!! stopping after 1 failures !!!!", True),
     ("!!!! Interrupted: 1 error during collection !!!!", True),
+    ("!!!! xdist.dsession.Interrupted: stopping after 1 failures !!!!", True),
+    ("!!!! Interrupted: session stopped !!!!", True),
     ("panic: runtime error: index out of range", True),
     ("[INFO] shop-web ........................ SKIPPED", True),
     ("Tests run: 3, Failures: 1, Skipped: 1", False),
