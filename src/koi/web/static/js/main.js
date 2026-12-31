@@ -18,7 +18,6 @@ async function refresh(){
 }
 const seen = new Set(); let booted = false;
 
-$("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });

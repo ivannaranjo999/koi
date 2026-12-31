@@ -44,7 +44,7 @@ h2{font-size:var(--fs-xl);line-height:1.2;color:var(--navy);margin:0 0 12px}
 #needs .howrow{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .gate .what,.deploy .what,.hold .what,.hold .why{overflow-wrap:anywhere}
 .gate .tag,.hold .tag{white-space:normal}
-.gate .shots{margin:8px 0;align-items:flex-start}
+.gate .shots{margin:8px 0}
 .gate .shots img{width:auto;max-height:200px}
 #needs [id$="List"]:not(:empty)~[id$="List"]>.na:first-child{border-top:1px solid var(--line);padding-top:10px}
 .gate .checklist,.hold .checklist{margin:6px 0;padding-left:20px;overflow-wrap:anywhere}
@@ -64,7 +64,7 @@ h2{font-size:var(--fs-xl);line-height:1.2;color:var(--navy);margin:0 0 12px}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}
 .decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);color:var(--text);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
-.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shots{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .shots img{display:block;width:100%;max-width:160px;height:auto}
@@ -86,6 +86,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}
 td,th{padding:6px 6px;border-bottom:1px solid var(--line-soft);text-align:left}
 th{color:var(--muted);font-weight:500}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:14px;z-index:30;box-shadow:var(--shadow-dialog);display:none;max-width:90vw}
+@media (max-width:640px){.toast{bottom:auto;top:calc(var(--hdr, 64px) + var(--sp-2));width:max-content}}
 .empty{color:var(--muted);text-align:center;padding:24px 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 

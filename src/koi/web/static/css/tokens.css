@@ -52,7 +52,7 @@
   --page-bg:var(--bg);
   --shadow:0 8px 28px -12px rgba(8,35,30,.35); --fish-shadow:rgba(8,45,40,.32); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
   --backdrop:rgba(6,24,24,.35); --shadow-dialog:0 40px 100px -20px rgba(3,20,18,.45);
-  --term-bg:#ffffff; --term-black:#11271f; --term-white:#456058;
+  --term-bg:#e6efec; --term-black:#11271f; --term-white:#456058;
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme=dark]){
@@ -73,6 +73,6 @@
     --page-bg:var(--bg);
     --shadow:0 8px 28px -12px rgba(8,35,30,.35); --fish-shadow:rgba(8,45,40,.32); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
     --backdrop:rgba(6,24,24,.35); --shadow-dialog:0 40px 100px -20px rgba(3,20,18,.45);
-    --term-bg:#ffffff; --term-black:#11271f; --term-white:#456058;
+    --term-bg:#e6efec; --term-black:#11271f; --term-white:#456058;
   }
 }

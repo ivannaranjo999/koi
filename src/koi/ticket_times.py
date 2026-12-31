@@ -11,6 +11,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from koi import reason_words
+
 MIN_GAP_S = 60  # a shorter gap is koi's own tick, not a wait
 ALL = 1000  # rows read per ticket
 
@@ -75,7 +77,7 @@ def _run_step(r: Mapping[str, Any], attempt: int, now: dt.datetime) -> tuple[dt.
         end = max(start, end)
     return start, end, Step(
         "run", r["role"], start and start.isoformat(), None if running or not end else end.isoformat(),
-        _seconds(start, end) if start and end else None, "running" if running else r["outcome"] or r["status"],
+        _seconds(start, end) if start and end else None, "running" if running else reason_words.plain_code(r["outcome"] or r["status"]),
         None if running and not r["cost_usd"] else round(r["cost_usd"] or 0, 4), attempt, running, r["id"])
 
 
