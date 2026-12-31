@@ -25,6 +25,11 @@ def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:] + ("" if text.endswith((".", "?", "!")) else ".") if text else ""
 
 
+def _day_time(iso) -> str:
+    """`17:24` today, else `Wed 17:24`, so the table fits 80 columns; "" when unknown."""
+    return times.short(times.token(iso))
+
+
 def window_table(windows) -> str:
     """The usage windows as bars with their pace and state; "" without a reading."""
     rows, unicode = [], symbols()
@@ -32,8 +37,10 @@ def window_table(windows) -> str:
         pct, ahead = w.get("pct"), w.get("ahead")
         rows.append((w.get("name"), glance.bar(pct, w.get("target"), unicode=unicode),
                      "?" if pct is None else f"{pct:.0f}%", "?" if ahead is None else f"{ahead:+.0f}" if ahead else "0",
-                     glance.window_state(w), when(w.get("resets"))))
-    return table(["", "used", "", "pace", "now", "resets"], rows, right=[2, 3]) + f"\n{glance.BAR_LEGEND}" if rows else ""
+                     state := glance.window_state(w),
+                     "-" if state != "stop" else _day_time(w.get("again")) or "unknown",
+                     _day_time(w.get("resets")) or "-"))
+    return table(["", "used", "", "pace", "now", "koi starts again", "resets"], rows, right=[2, 3]) + f"\n{glance.BAR_LEGEND}" if rows else ""
 
 
 def setting_lines(project: str | None, keys: list[str]) -> str:
@@ -105,12 +112,12 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
 
 
 def usage(project: str | None, alive: bool, gate_info, facts) -> str:
-    """The whole koi: agents, windows, the long sentence and every setting that changes it."""
+    """The whole koi: agents, windows, what the table cannot show and every setting that changes it."""
     if not alive:
         return _stopped("Usage now: koi get usage.")
     if not (gate_info or facts):
         return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
     info = speed.all_projects_info(gate_info, facts)
     head = glance.plain_words(info["button"], symbols())
-    return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),
+    return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap("\n".join(info["note"])),
                                    setting_lines(project, info["settings"])) if p)
