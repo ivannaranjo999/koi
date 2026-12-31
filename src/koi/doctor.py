@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import yaml
 
 from koi import old_settings
-from koi import budget, codesize, gitcore, gitops, paths, usage
+from koi import budget, codesize, gitcore, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp

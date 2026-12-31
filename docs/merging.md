@@ -74,6 +74,7 @@ koi looks at the base branch at each sync and closes the ticket when it finds th
 - **Squash or rebase, title kept:** a commit since the branch started has a subject that begins with the ticket's id.
 - **Squash or rebase, another title:** the changes are there: merging the branch into the base, or into one of the last 100 commits on the same files, would change nothing. Needs git 2.38 on this machine.
 - **Not found, and the branch was deleted on the remote** (you changed the work while merging, or closed the pull request): koi does not guess and does not push the branch again. The ticket waits for you and names the commands: `koi set T-3 status=done` when you merged it, `koi set T-3 status=ready_to_merge` to offer the branch again, `koi delete T-3` to drop it.
+- **Only your local branch was deleted:** koi goes on with the copy of the remote, also for auto-merge, tickets that ship together and the next agent.
 - **No branch left, neither in your repository nor on the remote:** nothing tells whether it was merged, so the ticket waits for you too: `koi set T-3 status=done` when you merged it, `koi retry T-3 --to in_progress` to build it again.
 
 ## Hotfix lane
