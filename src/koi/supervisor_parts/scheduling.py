@@ -7,7 +7,7 @@ import traceback
 from typing import TYPE_CHECKING
 
 from koi import pause as pause_mod
-from koi import pause_check, reserve, shared_budget, unstarted
+from koi import pause_check, reserve, shared_budget, unstarted, yours_first
 
 if TYPE_CHECKING:  # type hints only: the mixins never import the hub or the engine
     from koi.engine import Engine
@@ -19,6 +19,8 @@ class SchedulingMixin:
         self._cands: list[tuple[Engine, object]] = []
         self._reserved: dict[str, list[str]] = {}
         self._gates: dict[str, tuple] = {}  # project -> (gate, its max_parallel, shared by projects), for unstarted.py
+        self._yours_ready: list = []  # the budgets on which a ticket of a person can start (`yours_first.py`)
+        self._own_waits = False  # tickets koi filed itself wait for usage this round
         try:
             self._schedule()
             self._gate_while_busy()
@@ -29,16 +31,17 @@ class SchedulingMixin:
                 pass
 
     def _gate_while_busy(self) -> None:
-        """With every slot busy nothing asks the gate, but it still says whether the next agent may start."""
+        """With every slot busy, or only tickets that give way, nothing asks the gate; it still says whether the next
+        agent may start."""
         subs = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
-        if self.last_gate_info is None and reserve.claude_runs(subs):
+        if self.last_gate_info is None and subs and (self._own_waits or reserve.claude_runs(subs)):
             self.last_gate_info = self._gate_info(self.sub_budget.gate(), subs[0].cfg.billing.max_parallel, self.running_total())
 
     def _schedule(self) -> None:
         pause_check.recheck(self)
         reserve.protect(self)
         shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
-        pending: list[tuple[bool, int, int, tuple[int, int], Engine, object, str]] = []
+        pending: list[tuple[tuple[bool, bool], int, int, tuple[int, int], Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}
         index = {name: i for i, name in enumerate(self.engines)}  # registered order: breaks fairness ties only
 
@@ -72,11 +75,17 @@ class SchedulingMixin:
             for k, (t, role) in enumerate(cands):
                 # fair: at equal bug flag, priority and place, the project whose last start is longest ago goes first
                 fair = self.start_order.key(e.cfg.name, index[e.cfg.name])
-                pending.append((t.kind != "bug", t.priority, k, fair, e, t, role))
+                pending.append(((yours_first.waits_last(e, t), t.kind != "bug"), t.priority, k, fair, e, t, role))
         if not pending:
             return
         self._reserved = reserved
-        pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates), then fairness
+        # koi's own tickets last while usage is tight, bugs first, then priority (as Engine.candidates), then fairness
+        pending.sort(key=lambda p: p[:4])
+        yours_first.note_ready(self, [p[4:] for p in pending])
+        go = [p for p in pending if not yours_first.holds(self, *p[4:])]
+        self._own_waits, pending = len(go) < len(pending), go
+        if not pending:
+            return
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
         total = self.gcfg.max_agents_total

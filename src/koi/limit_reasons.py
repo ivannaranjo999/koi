@@ -15,25 +15,28 @@ LABEL = {"role_limit": "Role limit", "wip_full": "Merging limit",
          "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
          "same_files": "Same-file cap"}
 # Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
-_WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
+_WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "yours_first": "billing.pace",
+                 "ticket_budget": "billing.per_ticket_usd",
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
 # Waits that end by themselves when usage or budget is there again: nothing else holds the ticket.
-WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate"})
+WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate", "yours_first"})
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
          "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1}
 
 
-def reason(code: str, used: int, limit: int, role: str = "") -> dict[str, Any]:
-    """`text`, `clears_when` and `data` of a limit hold, for `Engine._hold(code, tid=..., **reason(...))`."""
+def reason(code: str, used: int | None = None, limit: int | None = None, role: str = "") -> dict[str, Any]:
+    """`text`, `clears_when` and `data` of a limit hold, for `Engine._hold(code, tid=..., **reason(...))`.
+    `yours_first` has no number to count."""
     text, clears = {
         "role_limit": (f"{role} limit: {used}/{limit} running", f"when a {role} run ends"),
         "wip_full": (f"{used} tickets wait in Merging, limit {limit}", "when the Merging queue shrinks"),
         "no_slot": (f"all {limit} agent slots are busy", "when an agent finishes"),
         "agents_total": (f"{used} of {limit} agents in use (all projects)", "when an agent finishes"),
+        "yours_first": ("your tickets first while usage is tight", "when usage is back on pace"),
     }[code]
     setting = SETTING.get(code, "").format(role=role)
-    data = {"used": used, "limit": limit, **({"setting": setting} if setting else {})}
+    data = {**({} if limit is None else {"used": used, "limit": limit}), **({"setting": setting} if setting else {})}
     if role:
         data["role"] = role
     return {"text": f"{text} ({setting})" if setting else text, "clears_when": clears, "data": data}

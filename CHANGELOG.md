@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.14.27 (2026-12-31)
+- While your Claude usage is ahead of its pace, your tickets go first and the ones koi filed itself wait (`your tickets first while usage is tight`); urgent ones, ones you raised or approved and work already begun go on ([docs](docs/workflow.md#your-tickets-first-while-usage-is-tight)) (T-646).
+- In an existing project (`code.small_changes`) agents follow the project's own ways and make the smallest change: they no longer demand a changelog, docs or tests the project does not have, create no changelog, and are not asked for follow-up ideas. A `t/` folder at the top of a repository counts as tests ([docs](docs/roles.md#existing-projects)) (T-635).
+
 ## v0.14.26 (2026-12-31)
 - **The default of `models.quality_bias` changed from `quality` to `balanced`**, and `balanced` now builds sensitive medium tickets on the large tier (Opus); normal medium builds and reviews of medium tickets start on the medium tier (Sonnet). Projects that set a value keep it. To get the old default back: `koi set config models.quality_bias quality` ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-648).
 - Fixed: koi works on old code. A ticket that changes a Latin-1 or CRLF file no longer stops at the review, in a merge or in a release, and koi keeps every byte it did not change. In an existing project (`code.small_changes`) a run that rewrites a whole file's line endings or encoding goes back before review, and long old files get no size note ([docs](docs/workflow.md#how-koi-works-on-its-own)) (T-636).

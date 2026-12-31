@@ -39,6 +39,7 @@ class Gate:
     # the one window that causes this gate ("session" | "week" | "") and the stop line in % (None = unknown)
     window: str = ""
     line: int | None = None
+    paced: tuple[str, ...] = ()  # every window that is ahead of its pace now ("session", "week"), whichever one leads
 
 
 CAUSE_OF_KIND = {"week_pace": "week_pace", "session_pace": "session_pace", "slow_band": "usage_line",
@@ -59,6 +60,7 @@ class SubscriptionBudget:
         self.pace_hold = PaceHold(store)  # the windows koi waits for
         self.probe = probe  # one tiny real request, for when `/usage` cannot be trusted; None = never
         self._probed_at = 0.0
+        self._paced: tuple[str, ...] = ()  # the windows the last `_pace_gate` slowed or paused
 
     def watch(self, project: str, streams: Callable[[], list[Path]]) -> None:
         """Read usage from this project's running agents too: `/usage` can lag behind by many minutes."""
@@ -96,7 +98,9 @@ class SubscriptionBudget:
         return self._cache
 
     def gate(self, fresh: bool = False) -> Gate:
+        self._paced = ()
         g = self._gate(fresh)
+        g.paced = self._paced
         g.cause = CAUSE_OF_KIND.get(g.kind, "")
         u = self._cache
         if u is not None:
@@ -202,6 +206,7 @@ class SubscriptionBudget:
                     covered.add(id(w))
                 if g:
                     gates.append(g)
+        self._paced = tuple(dict.fromkeys(g.window for g in gates))
         if not gates:
             return None, covered
         worst = min(gates, key=lambda g: (g.allowed, -(g.resume_at.timestamp() if g.resume_at else 0)))

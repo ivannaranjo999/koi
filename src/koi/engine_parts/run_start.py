@@ -14,6 +14,7 @@ from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
+from koi import project_kind, small_changes
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -235,6 +236,9 @@ class RunStartMixin:
                 self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
             guide = "" if tool == "command" else self._design_guide(t, role)
+            small = "" if tool == "command" or role == arch_review.ROLE else small_changes.for_run(
+                self.cfg, workdir / "repo", role, "refs/remotes/origin/main",
+                lambda kind, msg: self.store.event(kind, msg, t.id))
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     has_staged_brain=has_staged,
@@ -248,7 +252,9 @@ class RunStartMixin:
                                     skills=[(s.name, s.description) for s in run_skills
                                             if not (guide and s.name == ui_work.GUIDE)],  # its text is in the prompt
                                     design_guide=guide, browser=browser,
-                                    followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
+                                    followups=(prompts.is_last_ai_stage(self.cfg.workflow, stage.id)
+                                               and not project_kind.small(self.cfg)),  # koi files no ideas there
+                                    small_changes=small,
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),

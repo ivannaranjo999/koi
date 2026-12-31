@@ -14,6 +14,7 @@ WORDS = {
     "paused": "paused", "docker_gate": "no docker", "usage_gate": "usage", "tool_gate": "tool budget",
     "ai_outage": "AI service",
     "agents_total": "agents busy", "no_slot": "agents busy", "usage_slow": "usage", "mcp_wait": "MCP",
+    "yours_first": "after yours",  # never a word that begins with "you": that means it waits for a person
     "start_retry": "retry", "role_limit": "role limit", "resolver_reserved": "resolver", "wip_full": "merge queue",
     "depends_on": "other ticket", "same_files": "same files", "pingpong": "same files",
     "image_rebuild": "image build", "ticket_budget": "budget", "no_role": "no agent",
