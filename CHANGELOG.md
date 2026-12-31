@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: koi works on old code. A ticket that changes a Latin-1 or CRLF file no longer stops at the review, in a merge or in a release, and koi keeps every byte it did not change. In an existing project (`code.small_changes`) a run that rewrites a whole file's line endings or encoding goes back before review, and long old files get no size note ([docs](docs/workflow.md#how-koi-works-on-its-own)) (T-636).
 
 ## v0.14.25 (2026-12-30)
 - Fixed: a project with koi installed in a virtualenv inside its own repository no longer counts as koi's own project, so koi's health problems show as alerts there instead of being filed as tickets (T-643).

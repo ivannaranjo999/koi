@@ -118,7 +118,7 @@ def merge_into_workspace(ws: Path, ref: str, message: str) -> tuple[bool, str]:
     """Merge `ref` into the checked-out ws (merge commit). Union files are resolved; otherwise abort.
 
     Returns (True, sha) or (False, conflicting files)."""
-    proc = subprocess.run(["git", "merge", "--no-ff", "-m", message, ref], cwd=ws, capture_output=True, text=True)
+    proc = gitcore.run("merge", "--no-ff", "-m", message, ref, cwd=ws)
     if proc.returncode == 0:
         return True, gitcore.git("rev-parse", "HEAD", cwd=ws)
     files = gitcore.git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
@@ -135,8 +135,7 @@ def merge_keep_conflict(ws: Path, ref: str, message: str) -> tuple[bool, str | l
     Returns (True, merged sha) or (False, conflicted files); the ws then stays mid-merge so the conflict
     rules (`conflicts.py`) or the resolver agent can act on it. A failure that is not a content conflict
     (e.g. untracked files in the way) aborts the merge and raises GitError."""
-    proc = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message, ref],
-                          cwd=ws, capture_output=True, text=True)
+    proc = gitcore.run("-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message, ref, cwd=ws)
     if proc.returncode == 0:
         return True, gitcore.git("rev-parse", "HEAD", cwd=ws)
     files = unmerged_files(ws)
@@ -193,8 +192,7 @@ def fast_forward_checkout(host: Path, remote: str, base_branch: str) -> bool:
     """If the host has the base branch checked out with no local changes, fast-forward it. Never forces."""
     if gitcore.current_branch(host) != base_branch or gitcore.git("status", "--porcelain", "--untracked-files=no", cwd=host):
         return False
-    proc = subprocess.run(["git", "merge", "-q", "--ff-only", f"refs/remotes/{remote}/{base_branch}"],
-                          cwd=host, capture_output=True, text=True)
+    proc = gitcore.run("merge", "-q", "--ff-only", f"refs/remotes/{remote}/{base_branch}", cwd=host)
     return proc.returncode == 0
 
 
@@ -239,8 +237,7 @@ def update_branch(host: Path, ws: Path, branch: str, base: str, message: str,
 
 def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
     """True if the branch merges into base without conflicts, False if not, None if unknown (git < 2.38)."""
-    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"refs/heads/{branch}", base],
-                          cwd=host, capture_output=True, text=True)
+    proc = gitcore.run("merge-tree", "--write-tree", "--name-only", "--no-messages", f"refs/heads/{branch}", base, cwd=host)
     if proc.returncode == 1:
         # conflicts only in CHANGELOG.md / union files are resolved by the coordinator itself
         names = [n for n in proc.stdout.splitlines()[1:] if n.strip()]
@@ -255,8 +252,7 @@ def changed_since(host: Path, old: str, branch: str, base: str) -> list[str]:
     cannot tell (commit gone, no common history, git < 2.38)."""
     ref = f"refs/heads/{branch}"
     came_in = gitcore.git("merge-base", ref, base, cwd=host)
-    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", old, came_in],
-                          cwd=host, capture_output=True, text=True)
+    proc = gitcore.run("merge-tree", "--write-tree", "--name-only", "--no-messages", old, came_in, cwd=host)
     if proc.returncode not in (0, 1) or not proc.stdout.strip():
         raise gitcore.GitError(f"git merge-tree: {proc.stderr.strip() or 'no result'}")
     out = gitcore.git("diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none",

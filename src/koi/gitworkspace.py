@@ -4,6 +4,7 @@ copy its branch back. Also makes sure the work branch exists."""
 from __future__ import annotations
 
 import shlex
+import subprocess
 from pathlib import Path
 
 from koi import coauthor, gitcore
@@ -110,7 +111,12 @@ def ahead(ws: Path, base: str = "refs/remotes/origin/main") -> int:
 
 
 def diff(ws: Path, base: str = "refs/remotes/origin/main") -> str:
-    return gitcore.git("diff", f"{base}...HEAD", cwd=ws)
+    """The run's changes to read. Bytes that are not UTF-8 become U+FFFD; carriage returns stay, else a changed line
+    ending would show as two equal lines (`gitcore.git` drops them)."""
+    proc = subprocess.run(["git", "diff", f"{base}...HEAD"], cwd=ws, capture_output=True)
+    if proc.returncode != 0:
+        raise gitcore.GitError(f"git diff {base}...HEAD: {proc.stderr.decode(errors='replace').strip()}")
+    return proc.stdout.decode(errors="replace")
 
 
 def harvest(host: Path, ws: Path, branch: str) -> str:

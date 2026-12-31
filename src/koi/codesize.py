@@ -4,11 +4,10 @@ Advisory only: nothing here blocks a ticket or changes its status."""
 from __future__ import annotations
 
 import fnmatch
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from koi import gitops
+from koi import gitcore, gitops
 
 TEST_GLOBS = ("tests/**", "test/**", "**/test_*", "**/*_test.*", "**/*.test.*", "**/*.spec.*")
 TEST_DIRS = {"tests", "test", "__tests__", "testdata"}
@@ -62,30 +61,17 @@ def count_lines(text: str | bytes | None) -> int:
 def vendored(repo: Path, paths: list[str]) -> set[str]:
     """Paths marked `linguist-vendored` or `linguist-generated` in .gitattributes (GitHub's convention for code
     that is not the project's own: bundled libraries, generated files). They have no size limit. Never raises."""
-    if not paths:
-        return set()
-    try:
-        p = subprocess.run(["git", "check-attr", "-z", "--stdin", "linguist-vendored", "linguist-generated"],
-                           cwd=repo, input="\0".join(paths).encode(), capture_output=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return set()
-    if p.returncode != 0:
-        return set()
-    parts = p.stdout.decode(errors="replace").split("\0")
-    return {parts[i] for i in range(0, len(parts) - 2, 3) if parts[i + 2] in ("set", "true")}
+    found = gitcore.attributes(repo, paths, "linguist-vendored", "linguist-generated")
+    return {path for path, values in found.items() if {"set", "true"}.intersection(values.values())}
 
 
-def _show(repo: Path, rev: str, path: str) -> bytes | None:
-    # Plain subprocess, not gitops.git: a path missing at `rev` (new file) must give None, not raise.
-    p = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo, capture_output=True)
-    return p.stdout if p.returncode == 0 else None
-
-
-def growth(repo: Path, base: str, head: str, cfg_code) -> list[Finding]:
-    """Added or modified files of `base...head` that are now over their limit and grew."""
+def growth(repo: Path, base: str, head: str, cfg_code, added_only: bool = False) -> list[Finding]:
+    """Added or modified files of `base...head` that are now over their limit and grew. `added_only` (a project with
+    small changes only, whose old files are as long as they are): only files the ticket adds; a moved file is an old one."""
     if int(cfg_code.max_file_lines) <= 0:
         return []
-    out = gitops.git("diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...{head}", cwd=repo)
+    which = ("-M", "--diff-filter=A") if added_only else ("--no-renames", "--diff-filter=AM")
+    out = gitops.git("diff", "--name-only", *which, f"{base}...{head}", cwd=repo)
     found: list[Finding] = []
     paths = out.splitlines()
     skip = vendored(repo, paths)
@@ -93,10 +79,10 @@ def growth(repo: Path, base: str, head: str, cfg_code) -> list[Finding]:
         limit = 0 if path in skip else limit_for(path, cfg_code)
         if not limit:
             continue
-        new = count_lines(_show(repo, head, path))
+        new = count_lines(gitcore.file_at(repo, head, path))
         if new <= limit:
             continue
-        old = count_lines(_show(repo, f"{base}", path))
+        old = count_lines(gitcore.file_at(repo, base, path))
         if new > old:
             found.append(Finding(path, old, new, limit, old <= limit))
     return found

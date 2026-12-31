@@ -180,7 +180,7 @@ class RunStartMixin:
                 except Exception as e:  # noqa: BLE001  never stops a run
                     self.store.event("proof_error", f"could not copy proof: {e}", t.id)
             if has_diff:
-                (ctx / "diff.patch").write_text(gitworkspace.diff(workdir / "repo"))
+                (ctx / "diff.patch").write_text(gitworkspace.diff(workdir / "repo"), encoding="utf-8", newline="")
 
             run_skills: list = []
             if tool != "command":  # copy only the assigned skills; agents read them by path from ctx/skills/

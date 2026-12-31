@@ -13,7 +13,7 @@ from typing import Callable
 
 from koi import (
     coauthor, fixed_values, gitops, release_recover, routines, runner_health, releases_log, gitcore, gitremote,
-    gitmerge, gitworkspace,
+    gitmerge, gitworkspace, textfile,
 )
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
@@ -247,9 +247,9 @@ class ReleaseMixin:
                 raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
             changelog = ws / "CHANGELOG.md"
             has_changelog = changelog.is_file()  # optional: without one the text only lives in memory
-            text = changelog.read_text() if has_changelog else ""
-            tag_text = (gitops.git("show", f"refs/tags/{last}:CHANGELOG.md", cwd=repo, check=False)
-                        if last and has_changelog else "")
+            text = textfile.read(changelog) if has_changelog else ""
+            tagged = gitcore.file_at(repo, f"refs/tags/{last}", "CHANGELOG.md") if last and has_changelog else None
+            tag_text = textfile.decode(tagged or b"")
             text, moved = release_mod.repair_changelog(text, tag_text)
             for tid in gitops.merged_ticket_ids(ws, "HEAD", since):  # merged per git, missing from the list
                 t = self._ticket_or_none(tid)
@@ -275,7 +275,7 @@ class ReleaseMixin:
                 raise release_mod.ReleaseError(f"tag {tag} already exists")
             rolled = release_mod.roll_changelog(text, new_version, dt.date.today().isoformat())
             if has_changelog:
-                changelog.write_text(rolled)
+                textfile.write_like(changelog, rolled)
             release_mod.bump_files(ws, new_version)
             gitops.git("add", "-A", cwd=ws)
             split = work != rel
