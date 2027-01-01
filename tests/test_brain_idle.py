@@ -68,10 +68,10 @@ def test_housekeeping_removes_the_old_generated_outlines_only(cfg):
     assert not old.exists()
 
 
-ATTENTION = ["missing path: Map - Engine: src/gone.py", "broken link: Map - Engine - Files: [[Nope]]",
+ATTENTION = ["missing path: Map - Engine: src/gone.py", "lost note: Map - Engine - Files: [[Nope]]",
              "oversize note: Map - Web: 70 lines (limit 60)", "missing path: Map - Engine parts: src/parts.py",
              "unlisted file: src/koi/new.py", "undescribed file: Map - Web: src/koi/web/a.js",
-             "broken link: Map: [[Map - Engine]]"]
+             "lost note: Map: [[Map - Engine]]"]
 
 
 def test_attention_keeps_the_lines_of_the_tickets_areas_and_files():
@@ -134,7 +134,7 @@ def test_housekeeping_splits_oversize_notes(cfg):
     res = e.brain_housekeeping(force=True)
     assert res["split"]
     assert not brainmaint.check(b, cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES).oversize
-    assert not brainmaint.check(b, cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES).broken_links
+    assert not brainmaint.check(b, cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES).lost_notes
     after = {ln for f in b.glob("*.md") for ln in f.read_text().splitlines() if ln.startswith(("row ", "- 2026"))}
     assert before <= after
     assert _events(e, "brain_split")
@@ -161,7 +161,7 @@ def test_note_that_upkeep_fills_past_the_limit_is_split_in_the_same_pass(cfg):
     res = e.brain_housekeeping(force=True)
     assert res["split"] and res["fixed"]
     rep = brainmaint.check(b, cfg.repo, limit)
-    assert not (rep.oversize or rep.broken_links or rep.unlisted)
+    assert not (rep.oversize or rep.lost_notes or rep.unlisted)
     after = [ln for f in b.glob("*.md") for ln in f.read_text().splitlines()]
     assert all(after.count(r) == 1 for r in rows[:45])
 

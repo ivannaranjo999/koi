@@ -48,7 +48,7 @@ While koi is paused with no agent running, a scan runs at most once an hour (whe
 
 | source | finding | priority |
 | --- | --- | --- |
-| brain | broken `[[link]]` (`Log`, `Decisions` and their `YYYY-MM` archives skipped), pending brain notes left unapplied for more than 7 days. A long note is no finding: brain upkeep splits it without AI once it is over 60 lines | 4 |
+| brain | `[[links]]` to lost notes, which koi did not delete itself (one ticket for all of them; `Log`, `Decisions` and their `YYYY-MM` archives skipped), pending brain notes left unapplied for more than 7 days. A long note is no finding: brain upkeep splits it without AI once it is over 60 lines | 4 |
 | stuck | ticket in `needs_human` for more than 7 days ("decide or drop") | 3 |
 | overhead | one run costing at least $1 and over 3x the median of the last 14 days (needs 5 runs; each run is filed once, even after its idea is done), or open tickets sharing a `touches` entry with 3 or more bounces together | 4 |
 | conflicts | one file in 3 or more merge conflicts in the last 30 days (refactor idea; after that idea is done only later conflicts count) | 4 |

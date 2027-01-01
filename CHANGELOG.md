@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brain upkeep takes deleted files out of the map notes (only when git shows the deletion and no unmerged branch brings the file back) and names every part of a split file. Links to sub-notes koi replaced itself go; a link to any other missing note stays and is reported as `lost note`, with one ticket for all of them instead of one per link ([docs](docs/roles.md#project-brain)) (T-683).
 - Agents now get every area note of the project brain: `ctx/brain/` holds all `Brief`, `Map` and `Runtimes` notes (before, the first area note was dropped once the index notes passed 24,000 bytes). A run gets only the "needs attention" lines about its ticket's areas and files. The per-area code outlines in `projects/<n>/skeleton/`, which never reached a run, are gone and koi deletes the generated files.
 
 ## v0.14.38 (2027-01-01)

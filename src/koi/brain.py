@@ -15,7 +15,7 @@ import re
 import shutil
 from pathlib import Path
 
-from koi import fixed_values
+from koi import brainlinks, fixed_values
 from koi.brain_log import _append_lines, _archive_all, _write_atomic, record_merge
 from koi.brain_rules import (
     _WIKILINK, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter,
@@ -177,7 +177,8 @@ def copy_staged(pending: Path, dest: Path) -> list[str]:
 def apply(pending: Path, brain_dir: Path,
           day: str | None = None, max_lines: int | None = None, archived: list | None = None) -> list[str]:
     """Move staged notes into the brain (atomic per note) and delete the pending dir.
-    Append-only notes (Decisions, Log) are appended to, never replaced."""
+    Append-only notes (Decisions, Log) are appended to, never replaced. The sub-notes an update replaced are
+    deleted and recorded (`brainlinks`)."""
     day = day or dt.date.today().isoformat()
     brain_dir.mkdir(parents=True, exist_ok=True)
     applied = []
@@ -194,8 +195,9 @@ def apply(pending: Path, brain_dir: Path,
         fresh = {name: brain_dir / name for name in applied}
         for name in list(applied):  # sub-notes of an earlier split that this update replaced
             if name not in fixed_values.BRAIN_APPEND_ONLY:
-                for old in _replaced(fresh[name].read_text(), _own_subnotes(name[:-3], brain_dir), fresh):
-                    old.unlink(missing_ok=True)
+                brainlinks.delete(brain_dir, _replaced(fresh[name].read_text(),
+                                                       _own_subnotes(name[:-3], brain_dir), fresh))
+        brainlinks.forget(brain_dir)
         shutil.rmtree(pending, ignore_errors=True)
     if max_lines is not None:
         _archive_all(brain_dir, max_lines, day, archived)
@@ -249,6 +251,7 @@ def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, stat
             else:
                 _write_atomic(live, f.read_text())
                 applied.append(f.name)
+        brainlinks.forget(brain_dir)
         log = brain_dir / "Log.md"
         if not (log.is_file() and f"[[{ticket_id}]]" in log.read_text()):
             record_merge(brain_dir, ticket_id, f"{title} (done via its parts)", day)
