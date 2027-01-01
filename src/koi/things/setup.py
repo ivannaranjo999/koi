@@ -1,4 +1,4 @@
-"""The things a person sets up: projects, settings, the workflow, roles, house rules, skills, MCP servers and devices."""
+"""The things a person sets up: projects, settings, the workflow, roles, house rules, skills, MCP servers, project tools and devices."""
 from __future__ import annotations
 
 import argparse
@@ -179,6 +179,13 @@ def _delete_device(s: argparse.ArgumentParser) -> None:
     _dry_run(s)
 
 
+def _set_project_tool(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", metavar="NAME", help="tool name: lower case letters, digits, . _ and -")
+    s.add_argument("pairs", nargs="*", metavar="KEY=VALUE", help=_pairs_help({
+        "install": "a shell line run as root in the image build (repeat for more lines; replaces the old ones)",
+        "check": "a command that succeeds when the tool works", "note": "one line for agents (note= removes it)"}))
+
+
 def _rule_text(s: argparse.ArgumentParser) -> None:
     s.add_argument("name", metavar="NAME", help="rule name: lower case letters, digits and -")
     s.add_argument("text", nargs="+", metavar="TEXT", help="the rule, one line of at most 300 characters")
@@ -198,7 +205,7 @@ THINGS = (
                         examples=('koi create project habit-tracker --idea "A web app to track habits"',
                                   "koi create project --repo ~/src/shop", "koi create project shop --repo . --tool codex -y")),
     }),
-    Thing("config", "config", "Settings: values, defaults and where they come from", verbs={
+    Thing("config", "config", "Settings: values, defaults and their origin", verbs={
         "get": Entry("The settings that differ from their default, or the value of one KEY.",
                      "koi.commands.config_get:get_config", args=_get_config,
                      examples=("koi get config", "koi get config -a", "koi get config --group runner",
@@ -303,6 +310,30 @@ THINGS = (
         "run": Entry("Start a server (or every enabled one) and ask for its tools, without any AI call; koi keeps the result.",
                      "koi.mcp_health_cli:run_mcp", args=_named("only this server", None), in_kai=False,
                      instead="koi get mcp shows the last result", examples=("koi run mcp", "koi run mcp docs -p demo")),
+    }),
+    Thing("project-tool", "project-tools", "Tools the agents' image should have", cannot={
+        "create": "a project tool is declared with: koi set project-tool NAME install=... check=...",
+        "edit": "a project tool is changed with: koi set project-tool NAME KEY=VALUE"}, verbs={
+        "get": Entry("The project tools this project declares.", "koi.commands.project_tool_cmd:get_project_tools",
+                     args=_named("only this one"), examples=("koi get project-tools", "koi get project-tools -o json")),
+        "describe": Entry("One project tool: its install lines, check command and note.",
+                          "koi.commands.project_tool_cmd:describe_project_tool",
+                          args=_named("a name from koi get project-tools", None, required=True),
+                          examples=("koi describe project-tool jq",)),
+        "set": Entry("Declare a tool the project needs, or change it. Any tool can be declared; a new one needs install and "
+                     "check. The install lines run as root when the image is built, so never put a secret in them. System "
+                     "packages and downloads with a checksum are plain lines. Out of scope: tools that need a graphics card, "
+                     "a licence login, macOS or Windows.", "koi.commands.project_tool_cmd:set_project_tool",
+                     args=_set_project_tool,
+                     examples=('koi set project-tool jq "install=apt-get update && apt-get install -y jq" "check=jq --version"',
+                               'koi set project-tool mytool "install=curl -fsSLo /usr/local/bin/mytool https://example.com/mytool" '
+                               "'install=echo \"<sha256>  /usr/local/bin/mytool\" | sha256sum -c' "
+                               '"install=chmod +x /usr/local/bin/mytool" "check=mytool --version"',
+                               'koi set project-tool jq "note=Use jq to read JSON"')),
+        "delete": Entry("Remove a project tool from the project's file.",
+                        "koi.commands.project_tool_cmd:delete_project_tool",
+                        args=_named("a name from koi get project-tools", None, required=True),
+                        examples=("koi delete project-tool jq",)),
     }),
     Thing("device", "devices", "Phones and browsers paired with the dashboard", verbs={
         "get": Entry("The paired devices and when their access ends.", "koi.commands.device_cmd:get_devices",

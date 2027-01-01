@@ -46,6 +46,33 @@ RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get instal
 
 `docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi run image`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
 
+### Project tools
+
+A project can declare any program its agents need: koi has no list of allowed tools. A **project tool** is not the AI tool (`koi set tool`).
+
+```sh
+koi set project-tool jq "install=apt-get update && apt-get install -y jq" "check=jq --version" "note=Use jq to read JSON"
+koi set project-tool mytool \
+  "install=curl -fsSLo /usr/local/bin/mytool https://example.com/mytool" \
+  'install=echo "<sha256>  /usr/local/bin/mytool" | sha256sum -c' \
+  "install=chmod +x /usr/local/bin/mytool" \
+  "check=mytool --version"
+koi get project-tools
+koi describe project-tool jq
+koi delete project-tool jq
+```
+
+- `install`: shell lines, run as root in the image build, in order. Repeat `install=` for more lines; giving any replaces all old ones.
+- `check`: a command that succeeds when the tool works.
+- `note`: one optional line for agents (`note=` removes it).
+- `set` on a declared tool changes only what you give.
+
+**The tool is not in the agents' image until the image is built. This version of koi only keeps the declaration: it does not build it yet.**
+
+They are stored as the key `project_tools` (a list of `{name, install, check, note}`) in `~/.koi/config/projects/<project>.yaml`. Only that file counts: `project_tools` under `defaults:` in `koi.yaml` is ignored. koi shows the lines as they are, so never put a secret in them. Comments inside the `project_tools:` block are lost when koi rewrites it. A name has lower case letters, digits, `.`, `_` and `-`; a project has at most 20 tools of at most 30 install lines each.
+
+Out of scope: tools that need a graphics card, a licence login, macOS or Windows.
+
 ### Models per agent tool
 
 koi picks a tier (small, medium, large) for each run and turns it into a model of the tool that runs it. `models.small`,
