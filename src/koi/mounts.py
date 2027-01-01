@@ -2,8 +2,8 @@
 
 Pure host-side code (stdlib only, no AI). `normalize` -> `plan` -> `prepare` -> `write_listing`.
 A `snapshot` (the default) is a copy made for each run, so an agent can never damage the original;
-`ro` mounts the original read-only; `rw` mounts it writable and counts only in the project's own file (`machine_wide`). Secret paths
-(`SECRET_PARTS`) are never offered, and neither is a path that contains one. See docs/data.md.
+`ro` mounts the original read-only; `rw` mounts it writable and counts only in the project's own file
+(`machine_wide`). Secret paths (`SECRET_PARTS`) are never offered, and neither is a path that contains one. See docs/data.md.
 """
 from __future__ import annotations
 
