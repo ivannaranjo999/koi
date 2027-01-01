@@ -151,22 +151,27 @@ def current(project: str, text: str, run=subprocess.run) -> bool:
     return bool(base_id) and _label(image, BASE, run) == base_id and _label(image, FILE, run) == _hash(text)
 
 
+def _in_image(image: str, command: list[str], run, seconds: int, options: tuple[str, ...] = ()) -> tuple[int, str]:
+    """(exit code, what it said on one line) of one check command in a throwaway container without a network."""
+    p = run(["docker", "run", "--rm", "--network", "none", *options, "--entrypoint", command[0], image, *command[1:]],
+            capture_output=True, text=True, timeout=seconds)
+    return p.returncode, " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
+
+
 def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], tools: dict[str, str], run) -> None:
     """Every version answers under its names, the check of every project tool ({name: command}) succeeds, and the agent
     CLIs are the ones of the shared image."""
     for command, says in toolchain_recipes.checks(recipes):
-        p = run(["docker", "run", "--rm", "--network", "none", "--entrypoint", command[0], image, *command[1:]],
-                capture_output=True, text=True, timeout=60)
-        said = " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
-        if p.returncode != 0 or says not in said:
+        code, said = _in_image(image, command, run, 60)
+        if code != 0 or says not in said:
             raise RuntimeError(f"`{' '.join(command)}` in the new image does not say {says.strip(chr(34))}: {said[:200]}")
-    for name, command in tools.items():  # as agents run it: their user, no root; `timeout` also ends the container
-        p = run(["docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
-                 "--entrypoint", "timeout", image, "-k", "5", str(CHECK_SECONDS), "sh", "-c", command],
-                capture_output=True, text=True, timeout=CHECK_SECONDS + 30)
-        if p.returncode != 0:
-            said = " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())[-200:]
-            why = f"takes longer than {CHECK_SECONDS} seconds" if p.returncode in (124, 137) else f"fails (exit code {p.returncode})"
+    as_agents = ("--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp")  # no root, as in a run
+    for name, command in tools.items():
+        code, said = _in_image(image, ["timeout", "-k", "5", str(CHECK_SECONDS), "sh", "-c", command],  # ends the container too
+                               run, CHECK_SECONDS + 30, as_agents)
+        if code != 0:
+            said = said[-200:]
+            why = f"takes longer than {CHECK_SECONDS} seconds" if code in (124, 137) else f"fails (exit code {code})"
             raise RuntimeError(f"project tool {name}: its check `{project_tools.shown(command)}` {why} in the new image"
                                + (f": {said}" if said else ""))
     from koi import image_tools
