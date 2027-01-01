@@ -22,7 +22,7 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
 
     def agent(role, spec):
         seen[role] = sorted(p.name for p in (spec.workdir / "ctx" / "brain").iterdir())
-        assert "ctx/brain/: read Brief.md and Map.md first" in (spec.workdir / "ctx" / "prompt.md").read_text()
+        assert "ctx/brain/ read Brief.md and Map.md first" in (spec.workdir / "ctx" / "prompt.md").read_text()
         if role == "builder":
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
             (spec.workdir / "out" / "brain" / "Notes.md").write_text(BRIEF)  # not an allowed name

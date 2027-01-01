@@ -195,7 +195,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append("- Handoffs from earlier stages, oldest first:")
         lines += [f"  - {root}/ctx/handoffs/{name}" for name in handoffs]
     if has_brain:
-        lines.append(f"- Project brain in {root}/ctx/brain/: read Brief.md and Map.md first, open only the notes "
+        lines.append(f"- Project brain: in {root}/ctx/brain/ read Brief.md and Map.md first, open only the notes "
                      "for this ticket, find a file with grep over that folder; write new or changed notes to "
                      f"{root}/out/brain/")
     if has_staged_brain:
