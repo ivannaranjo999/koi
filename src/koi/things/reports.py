@@ -115,7 +115,7 @@ THINGS = (
         "run": Entry("Print the digest and start the next one from now.", "koi.commands.reports:run_digest",
                      examples=("koi run digest",)),
     }),
-    Thing("release", "release", "What waits for a release, and the release decisions", short=("releases",), cannot={
+    Thing("release", "release", "What waits for a release, and what was decided", short=("releases",), cannot={
         "delete": "a release cannot be deleted: its tag and its commit are public; fix what is wrong and run koi create release"}, verbs={
         "get": Entry("What waits for a release, the last release and the latest decisions.", "koi.commands.reports:get_release",
                      args=_get_release, examples=("koi get release", "koi get release -n 1 -o yaml")),

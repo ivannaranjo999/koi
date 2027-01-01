@@ -30,6 +30,7 @@ def proj(repo, monkeypatch):
     projects.init_project(repo, "demo")
     monkeypatch.chdir(repo)
     cfg = config_mod.load("demo")
+    cli.main(["set", "project-tool", "jq", "install=apt-get install -y jq", "check=jq --version"])
     board, store = Board.for_config(cfg), Store(cfg.db_path)
     board.create("Ponds", "## Goal\nFish\n", status="split")
     board.create("Bug", "", status="planned", kind="bug", priority=1)
