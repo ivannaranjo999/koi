@@ -56,13 +56,12 @@ The daily job `home_cleanup` (no AI) waits until no agent of the project works, 
 - **Branches**: in the project's repository, removes the branches finished tickets left. A `koi/T-…` branch goes when its ticket is done, dropped or split **and** all its commits are in the work branch or the release branch. The same branch on the remote goes only when koi pushed it and `git.push` is on. Branches with other commits, of open or paused tickets, of tickets koi cannot find, checked-out branches and names that are not `koi/T-…` stay. Worktree entries of git whose folder under `~/.koi` is gone are removed too; for all others there is `git worktree prune`. The event `branch_cleanup` (`koi logs --events`) names each removed branch with its commit, so `git branch NAME COMMIT` brings it back. `koi doctor` lists the finished tickets whose commits were never merged, with the command that shows them; koi never deletes those.
 - **Databases**: gives free space in `koi.db` (the project's and the shared one) back to the disk, when it is at least 1 MB and 5% of the file.
 - **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
-- **Size limit**: `koi set config home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.
 
-The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi describe job home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (check "koi home size"). `koi run job home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
+The result says what was removed, for example `koi.log rotated (12 MB)`, and what failed; see it with `koi describe job home_cleanup`. `koi doctor` shows how big `~/.koi` is (check "koi home size"). There is no size limit: old run folders go by age ([`runs.keep_days`](#how-long-run-folders-stay)). `koi run job home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
 
 ## Backups
 
-The daily job `backup` (no AI, also runs beside agents) writes one archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), and keeps the newest 7 (`backup_keep`, `0` = make none):
+The daily job `backup` (no AI, also runs beside agents) writes one archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), and keeps the newest 7. Turn it off with `backup` in `jobs.disabled`.
 
 - **In it:** `config/koi.yaml`, `config/projects/*.yaml`, `config/skills/`, and of each project `board/`, `brain/`, `roles/`, `house-rules.md` and `agent-image/`.
 - **Not in it:** `.env` files and their editor copies, run folders, databases (run history and costs), and a brain that `brain.path` puts outside `~/.koi`.

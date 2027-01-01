@@ -10,7 +10,7 @@ from typing import Any
 
 from koi import autoideas, idea_skips
 from koi import sweep as sweep_mod
-from koi import brain_rules
+from koi import brain_rules, fixed_values
 from koi import gitcore, gitops, gitworkspace, jobs, routines
 from koi.board import Ticket
 
@@ -37,8 +37,7 @@ class IdleMixin:
         doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
         files a koi-repo ticket. Never raises."""
         try:
-            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
-            fresh = autoideas.outcome_alerts(self.store, limit)
+            fresh = autoideas.outcome_alerts(self.store, fixed_values.OUTCOME_STREAK)
             cached = autoideas.cached_alerts(self.store)
             old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
             if fresh == old:
@@ -61,7 +60,7 @@ class IdleMixin:
                 return
             self.store.set("health_scan_t", now.isoformat())
             alerts = autoideas.health_alerts(self.cfg)
-            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
+            alerts += autoideas.outcome_alerts(self.store, fixed_values.OUTCOME_STREAK)
             self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
             if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
                 self.file_ideas([autoideas.health_finding(a) for a in alerts])
@@ -133,7 +132,7 @@ class IdleMixin:
         return autoideas.hotspot_findings(files)
 
     def _sweeps(self) -> None:
-        g, sc = self.cfg.git, self.cfg.sweep
+        g = self.cfg.git
         command = self.cfg.commands.verify
         if not command:
             from koi import detect
@@ -158,13 +157,13 @@ class IdleMixin:
             sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
             last = (self.store.recent_sweeps(branch, 1) or [None])[0]
             err_key = f"sweep_error_ts:{branch}"
-            # within interval_h: skip the sha swept last, and back off after a failed attempt;
+            # within the interval: skip the sha swept last, and back off after a failed attempt;
             # a new commit on the branch is swept right away
             stamps = [x for x in (last["ts"] if last and last["sha"] == sha else None,
                                   self.store.get(err_key)) if x]
             if stamps:
                 age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
-                if age < dt.timedelta(hours=sc.interval_h):
+                if age < dt.timedelta(hours=fixed_values.SWEEP_INTERVAL_H):
                     continue
             # one sweep at a time across branches: the heavy part runs in the background pool
             key = f"sweep:{branch}"
@@ -183,7 +182,7 @@ class IdleMixin:
             from koi import detect
             cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
             return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns, full=detect.parallel_verify(command, cpus), cpus=cpus,
+                                   full=detect.parallel_verify(command, cpus), cpus=cpus,
                                    **self._output_kept())
         finally:
             shutil.rmtree(ws, ignore_errors=True)

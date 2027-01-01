@@ -108,7 +108,7 @@ def test_conflict_hotspot(cfg):
     assert len(ideas(e)) == 2
 
 
-def test_throttled_disabled_and_capped(cfg):
+def test_throttled_disabled_and_capped(cfg, monkeypatch):
     e = eng(cfg)
     for i in range(3):
         e.store.event("conflict", "resolution=auto files=a.py", f"T-00{i}")
@@ -123,7 +123,7 @@ def test_throttled_disabled_and_capped(cfg):
     e.store.event("conflict", "resolution=auto files=c.py", "T-3")
     e._scan_ideas()  # within the hour: nothing
     assert len(ideas(e)) == 1
-    cfg.auto_ideas.max_open = 1
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 1)
     rescan(e)
     assert len(ideas(e)) == 1
 

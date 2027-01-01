@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from engine_helpers import make_engine
 
-from koi import ci, ci_host, ci_results, ci_results_doctor, needs, routines
+from koi import ci, ci_host, ci_results, ci_results_doctor, fixed_values, needs, routines
 from koi.ci_host import Failure, HostError, Run
 
 CI = ".github/workflows/ci.yml"
@@ -220,12 +220,12 @@ def test_a_person_can_dismiss_it(world):
     assert world.item
 
 
-def test_a_full_idea_list_delays_the_bug_not_the_item(world):
-    world.cfg.auto_ideas.max_open = 0
+def test_a_full_idea_list_delays_the_bug_not_the_item(world, monkeypatch):
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 0)
     world.push("failed")
     world.push("failed")
     assert world.item and not world.bugs
-    world.cfg.auto_ideas.max_open = 5
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 5)
     world.tick(70)
     assert len(world.bugs) == 1 and len(world.notices()) == 1
 

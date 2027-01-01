@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from koi import sweep as sweep_mod
+from koi import fixed_values, sweep as sweep_mod
 from test_engine import make_engine
 from conftest import git
 
@@ -13,8 +13,8 @@ def setup(cfg, monkeypatch, results, enabled=True):
     e = make_engine(cfg, lambda role, spec: None)
     calls = []
 
-    def fake(runner, ws, command, timeout_s, reruns=3, **kw):
-        calls.append((ws, command, reruns))
+    def fake(runner, ws, command, timeout_s, **kw):
+        calls.append((ws, command))
         return results.pop(0) if len(results) > 1 else results[0]
 
     monkeypatch.setattr(sweep_mod, "sweep", fake)
@@ -68,7 +68,7 @@ def test_paused_sweeps_and_cleans_up(cfg, monkeypatch):
     e.store.set("paused", "1")
     e.tick()
     settle(e)
-    assert len(calls) == 1 and calls[0][1] == "pytest -q" and calls[0][2] == 3
+    assert len(calls) == 1 and calls[0][1] == "pytest -q"
     assert not calls[0][0].exists()
     assert e.store.recent_sweeps()[0]["ok"] and titles(e) == []
 
@@ -171,7 +171,8 @@ def test_no_command_skips_with_one_event(cfg, monkeypatch):
 def test_config_default_off_and_loads_without_section():
     from koi.config import Config
     c = Config(name="x", repo=".", dir=".")
-    assert c.sweep.enabled is True and c.sweep.reruns == 3 and c.sweep.interval_h == 12
+    assert c.sweep.enabled is True
+    assert fixed_values.SWEEP_RERUNS == 3 and fixed_values.SWEEP_INTERVAL_H == 12
 
 
 def test_sweep_exception_backs_off_for_interval(cfg, monkeypatch):
@@ -231,7 +232,7 @@ def test_two_branches_swept_one_at_a_time(cfg, monkeypatch):
     e, calls = setup(cfg, monkeypatch, [flaky()])
     gate, started = threading.Event(), threading.Event()
 
-    def slow(runner, ws, command, timeout_s, reruns=3, **kw):
+    def slow(runner, ws, command, timeout_s, **kw):
         calls.append(ws)
         started.set()
         gate.wait(10)

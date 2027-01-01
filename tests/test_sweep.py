@@ -2,7 +2,7 @@ import sqlite3
 import sys
 import textwrap
 
-from koi import sweep as sw
+from koi import fixed_values, sweep as sw
 from koi.runners.local import LocalRunner
 from koi.store import Store
 
@@ -24,9 +24,10 @@ def test_all_pass():
     assert r.ok and not r.failing and not r.flaky and r.command == "pytest -q"
 
 
-def test_always_failing():
+def test_always_failing(monkeypatch):
+    monkeypatch.setattr(fixed_values, "SWEEP_RERUNS", 2)
     s = Stub(FAIL)
-    r = sw.sweep(s, ".", "pytest -q", 10, reruns=2)
+    r = sw.sweep(s, ".", "pytest -q", 10)
     assert not r.ok and r.failing == ["tests/test_a.py::test_x"] and r.flaky == []
     assert len(s.calls) == 3 and s.calls[1].endswith("tests/test_a.py::test_x")
 
@@ -36,11 +37,12 @@ def test_flaky():
     assert r.ok and r.flaky == ["tests/test_a.py::test_x"] and r.failing == []
 
 
-def test_unparsable_failure_is_suite():
+def test_unparsable_failure_is_suite(monkeypatch):
+    monkeypatch.setattr(fixed_values, "SWEEP_RERUNS", 1)
     assert sw.parse_failures("boom", 2) == ["<suite>"]
     assert sw.parse_failures("all fine", 0) == []
     s = Stub((2, "boom"))
-    r = sw.sweep(s, ".", "make test", 10, reruns=1)
+    r = sw.sweep(s, ".", "make test", 10)
     assert r.failing == ["<suite>"] and s.calls == ["make test", "make test"]
 
 

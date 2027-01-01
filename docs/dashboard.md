@@ -95,7 +95,8 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 
 ## Summary
 
-"Today so far": everything to read or answer.
+"Today so far": everything to read or answer. Each list lies on its own white sheet; only Now, where the koi swim, is on
+the open page. A list with nothing in it has no sheet.
 
 - **Needs you** (first): everything that waits for you, answered in its card; hidden when empty. Each card says what it
   blocks, and the cards that block something come first ([what it means](tickets.md#what-waits-for-you-koi-get-todo)).
@@ -134,7 +135,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 
 ## Board
 
-**Board** shows what koi is doing and why, in three tabs. Columns have no boxes around them: a serif title with its count, and space between them. Cards are flat, and finished tickets step back to their titles and facts. Every tag keeps its word, colour and tooltip, shown as a soft tint. A ticket with an agent on it has a red dot before its number. Nothing on Board, Dependencies or Queue moves.
+**Board** shows what koi is doing and why, in three tabs. Columns have no boxes around them: a serif title with its count, and space between them. Cards are flat white sheets, in Done too, where the text is softer. Every tag keeps its word, colour and tooltip, shown as a soft tint. A ticket with an agent on it has a red dot before its number. Nothing on Board, Dependencies or Queue moves.
 
 - **Board**: one column per stage, sorted by priority. *Your OK* (any [approval gate](workflow.md#approval-gates)), *Split*,
   *Needs you* and *Paused* show only with a ticket in them; the other columns always show. A green badge is a running agent, a blue one
@@ -249,7 +250,7 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi create device` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi delete device ID` or `koi delete device --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi create device` prints a new code (the web UI also shows a QR), `koi get devices` lists paired devices, `koi delete device ID` or `koi delete device --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in for 30 days. `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
 Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 
