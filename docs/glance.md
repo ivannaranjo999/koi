@@ -63,7 +63,7 @@ A running agent that may be stuck (T-523) has `!` and a word after it: `▸ runn
 | `blocked` | refused |
 | `no_change` | no change |
 
-A ticket that came back with work (T-658) says `answered`, `resumed`, `sent back` or `back with the builder` where it would say `next N` or nothing, and on 100 columns and more adds `, waits for an agent`. A waiting reason wins.
+A ticket that came back with work (T-658) says `answered`, `resumed`, `sent back`, `tool decided` or `back with the builder` where it would say `next N` or nothing, and on 100 columns and more adds `, waits for an agent`. A waiting reason wins.
 
 Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ticket is the cause.
 

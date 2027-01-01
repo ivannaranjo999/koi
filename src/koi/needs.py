@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
-from koi import dropped, image_need, pr_text, tool_approval, tool_update
+from koi import dropped, image_need, pr_text, tool_approval, tool_requests, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -123,6 +123,8 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     """What a person runs to let the ticket go on. Where a plain retry would end in the same hold at once, the
     command also removes its cause."""
     retry = f"koi retry {t.id}"
+    if cfg is not None and (row := tool_approval.row_for(cfg, store, tool_requests.waits(t))):
+        return f"koi describe todo {tool_approval.TICKET} {row['id']}"
     if t.meta.get("return_to") == "done":  # merged already: working on it again would be wrong
         return done_command(t.id)
     if pr_text.GONE in reason:  # most likely merged; the reason names the other ways
@@ -153,7 +155,8 @@ def hold(t, cfg=None, store=None) -> Need | None:
         return None
     reason = reason or NO_REASON
     command = hold_command(t, reason, cfg, store)
-    return Need("hold", t.id, "", _line(reason), command, t.title, True, since, t, {"reason": reason})
+    return Need("hold", t.id, "", _line(reason), command, t.title, True, since, t,
+                {"reason": reason, "for_tools": bool(tool_requests.waits(t)), "tool_row": tool_approval.TICKET in command})
 
 
 # ---------------------------------------------------------------- the other kinds
@@ -220,6 +223,9 @@ def todo(n: Need) -> str:
         return tool_approval.TODO[n.raw["state"]]
     if n.kind != "hold":
         return _TODO[n.kind]
+    if n.raw.get("for_tools"):
+        return ("decide about the tool" if n.raw["tool_row"] else
+                "nothing, koi goes on after the build; a retry goes on without the tool")
     if finishes(n):
         return "mark it done: the work is merged"
     if n.command.startswith("koi set config "):
@@ -255,14 +261,22 @@ def ticket_items(cfg, store, tickets) -> list[Need]:
     return _with_impact(cfg, store, tickets, out)
 
 
+def tool_items(cfg, store, tickets) -> list[Need]:
+    """The rows about project tools; one that tickets wait for holds them."""
+    found = _with_impact(cfg, store, tickets, [_system(tool_approval.KIND, "Project tools", tool_approval.TICKET, i)
+                                               for i in tool_approval.items(cfg, store)])
+    return [replace(n, waits=bool(n.impact.ticket)) for n in found]
+
+
 def items(cfg, store, tickets) -> list[Need]:
     """Everything that waits for the person in one project, what holds other work first, then what holds only its own ticket."""
-    out = ticket_items(cfg, store, tickets)
+    # tickets that wait for a tool share the row of that tool
+    out = [n for n in ticket_items(cfg, store, tickets) if not n.raw.get("tool_row")]
     if cfg.deploy:
         out += [_system("deploy", "Failed deploy", deploy_jobs.TICKET, f) for f in deploy_jobs.failures(cfg, store)]
     out += [_system("tools", "Agent tools", tool_update.TICKET, f) for f in tool_update.failures(cfg)]
     out += [_system("image", "Language versions", image_need.TICKET, i) for i in image_need.items(cfg)]
-    out += [_system(tool_approval.KIND, "Project tools", tool_approval.TICKET, i) for i in tool_approval.items(cfg, store)]
+    out += tool_items(cfg, store, tickets)
     out += [_system("data", "Data for agents", i["ticket"], i)
             for i in data_requests.items(cfg, data_requests.load(store))]
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)

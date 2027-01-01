@@ -64,7 +64,7 @@ koi delete project-tool jq
 
 - `install`: shell lines, run as root in the image build, in order. Each line is a `RUN` of its own: a `cd` or a variable does not reach the next line, and the build stops at the first line that fails. Repeat `install=` for more lines; giving any replaces all old ones.
 - `check`: a command that succeeds (exit code 0) when the tool works. koi runs it in the new image as the user agents have, without network, for at most 50 seconds.
-- `note`: one optional line for agents (`note=` removes it).
+- `note`: one optional line for agents, in the prompt of every run that has the tool (`note=` removes it).
 - `files`, `secrets`: for tools that are not public, see below.
 - `set` on a declared tool changes only what you give.
 
@@ -75,6 +75,7 @@ koi delete project-tool jq
 3. The running koi builds the image (job `project_tools`, beside agents), runs each check and then sets `runner.image` for this project.
 
 - One yes is for one build. When it fails, or koi stops meanwhile, the image in use stays, koi notifies you, and the row shows the end of the build log: **Try again** (the same `koi approve`) or dismiss it.
+- An agent can [ask for a tool](roles.md#tools-an-agent-misses): one more `PROJECT-TOOLS` row, with its own id. With several rows `koi approve PROJECT-TOOLS` needs the id.
 - `koi delete todo PROJECT-TOOLS ID` or **Dismiss** hides the row until the steps change. Changing only a `note` asks nothing.
 - This yes adds only the declared tools. Language versions that are still missing have their own row (`IMAGE`).
 - When you edited the project's Dockerfile, koi does not change it: the row names `koi run image --for-project`, which prints the lines to add.
