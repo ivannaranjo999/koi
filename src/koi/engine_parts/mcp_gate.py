@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from koi import fixed_values, mcp_health, mcp_probe
 from koi import mcp as mcp_mod
-from koi import mcp_health, mcp_probe
 from koi.board import Ticket
 from koi.mcp_health_cli import HINTS
 
@@ -40,7 +40,7 @@ class McpGateMixin:
             return True
         if not names:
             return True
-        data, cache_s, ready = mcp_health.load(self.store), self.cfg.mcp.health_cache_s, True
+        data, cache_s, ready = mcp_health.load(self.store), fixed_values.MCP_HEALTH_CACHE_S, True
         for name in names:
             e = data.get(name)
             if not mcp_health.fresh(e, cache_s):
@@ -50,11 +50,6 @@ class McpGateMixin:
                            clears_when="when the server answers")
                 ready = False
             elif e.get("status") == "down":
-                if self.cfg.mcp.health_on_down == "fail":
-                    hint = HINTS.get(e.get("error_kind") or "", "see `koi describe mcp`")
-                    self._needs_human(t, f"{name} is down: {e.get('error', '')}. Fix: {hint}. "
-                                         "Then move the ticket back.")
-                    return False
                 self._mcp_once("mcp_down", t, name, f"MCP server {name} is down; the run waits")
                 self._hold("mcp_wait", f"the MCP server {name} is down (koi describe mcp)", t.id,
                            clears_when="when the server answers")
@@ -78,12 +73,10 @@ class McpGateMixin:
             for st in self.cfg.workflow.stages:
                 for n in self._stage_mcp_names(st):
                     used.setdefault(n, []).append(st.id)
-            interval = self.cfg.mcp.health_interval_min
-            if interval > 0:
-                data = mcp_health.load(self.store)
-                for n in used:
-                    if n in servers and not mcp_health.fresh(data.get(n), interval * 60):
-                        self._mcp_probe_submit(n)
+            data = mcp_health.load(self.store)
+            for n in used:
+                if n in servers and not mcp_health.fresh(data.get(n), fixed_values.MCP_HEALTH_INTERVAL_MIN * 60):
+                    self._mcp_probe_submit(n)
             for name, kind, e in mcp_health.take_notices(self.store):
                 if name not in used:
                     continue

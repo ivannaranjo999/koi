@@ -7,7 +7,8 @@ import pytest
 import yaml
 
 from koi import cli, config as config_mod, fixed_values, paths, removed_settings, settings, upkeep_lock, yamledit
-from koi.removed_settings import Removed, clean
+from koi.removed_rows import Removed
+from koi.removed_settings import clean
 from koi.store import Store
 
 MACHINE = """\
@@ -525,3 +526,28 @@ def test_the_old_defaults_of_the_pacing_keys_lose_nothing():
                                   "slow_band": 0.2, "warn_at": 0.8},
                       "runner": {"tool_check_paid": False}, "fallback_max_complexity": "small"})
     assert len(edits) == 7 and not any(e.lost for e in edits)
+
+
+@pytest.mark.parametrize("raw,above,said", [
+    ({"code": {"max_test_file_lines": 800}}, None, ""),  # twice the default 400: nothing changes
+    ({"code": {"max_test_file_lines": 500}}, None, "was 500, test files are now twice code.max_file_lines (400): 800"),
+    ({"code": {"max_file_lines": 300, "max_test_file_lines": 800}}, None, "(300): 600"),
+    ({"code": {"max_test_file_lines": 800}}, {"code": {"max_file_lines": 500}}, "(500): 1000"),
+    ({"code": {"max_file_lines": 0, "max_test_file_lines": 800}}, None, "without a limit"),
+])
+def test_the_old_test_file_limit_is_named_when_it_differs(raw, above, said):
+    out, (edit,) = clean(raw, above={"defaults": above} if above else None)
+    assert "max_test_file_lines" not in out.get("code", {})
+    assert (said in edit.lost) if said else edit.lost == ""
+
+
+def test_keys_of_the_brain_size_mcp_skill_and_local_cleanup_go():
+    raw = {"brain": {"max_note_lines": 40, "max_context_bytes": 1, "append_only": ["Log.md"], "skeleton": False},
+           "code": {"max_unrelated_lines": 0},
+           "mcp": {"health_interval_min": 0, "health_cache_s": 1, "health_timeout_s": 1, "health_slow_ms": 1,
+                   "health_on_down": "fail"},
+           "skills": {"design_guide": False}, "local": {"wire_api": "chat"}}
+    out, edits = clean(raw)
+    assert out == {}
+    assert len(edits) == 13 - 1 and all(e.lost for e in edits)  # the 13th is code.max_test_file_lines, above
+    assert "local.wire_api was \"chat\", now always \"responses\"" in [e.lost for e in edits]

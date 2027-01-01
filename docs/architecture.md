@@ -1,6 +1,6 @@
 # Architecture: the engine modules
 
-`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` or `code.max_test_file_lines`.
+`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` (test files: twice that).
 
 Import each name from the module that defines it, in code and in tests (`gitmerge.publish_merge`, not through `gitops`). No module only passes a name on; `tests/test_no_pass_through.py` fails on an import a module does not use itself. Patch a name in the module that defines it.
 

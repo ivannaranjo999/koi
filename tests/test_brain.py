@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from koi import fixed_values
 from koi import brain, brain_rules, config as config_mod, config_template, ops, ops_brain
 from koi.board import Board
 from koi.store import Store
@@ -114,13 +115,12 @@ def test_validate_rules(tmp_path):
     (d / "Map - Pem.md").write_text(note("-----BEGIN RSA PRIVATE KEY-----"))
     (d / "Map - Env.md").write_text(note("GITHUB_TOKEN=abc"))
     (d / "Map - Plain.md").write_text(note("no link", link=False))
-    ok, problems = brain.validate(sorted(d.iterdir()), 60, append_only=())
-    assert [p.name for p in ok] == ["Brief.md"]
+    ok, problems = brain.validate(sorted(d.iterdir()), 60)
+    assert [p.name for p in ok] == ["Brief.md", "Decisions.md", "Log.md"]  # append-only: no frontmatter
     assert "Map - Plain.md: has no [[wikilink]]" in "\n".join(problems)
     text = "\n".join(problems)
     assert "Notes.md: not an allowed note name" in text
     assert "Map.md:" in text and "split" in text
-    assert "Decisions.md: needs frontmatter" in text and "Log.md: needs frontmatter" in text
     for name in ("Map - Keys.md", "Map - Gh.md", "Map - Pem.md", "Map - Env.md"):
         assert f"{name}: looks like it contains a secret" in text
 
@@ -225,14 +225,15 @@ def _write_cfg(tmp_path, extra=""):
 def test_brain_config_defaults(tmp_path):
     cfg = config_mod.load(_write_cfg(tmp_path))
     assert cfg.brain == config_mod.BrainConfig()
-    assert cfg.brain.enabled and cfg.brain.max_note_lines == 60 and cfg.brain.max_context_bytes == 24000
+    assert cfg.brain.enabled
+    assert fixed_values.BRAIN_MAX_NOTE_LINES == 60 and fixed_values.BRAIN_MAX_CONTEXT_BYTES == 24000
     assert cfg.brain_dir == cfg.dir / "brain"
 
 
 def test_brain_config_path_expands_home(tmp_path):
-    cfg = config_mod.load(_write_cfg(tmp_path, "brain:\n  path: ~/Vault/p\n  max_note_lines: 40\n"))
+    cfg = config_mod.load(_write_cfg(tmp_path, "brain:\n  path: ~/Vault/p\n"))
     assert cfg.brain_dir == Path.home().resolve() / "Vault" / "p"
-    assert cfg.brain_dir.is_absolute() and cfg.brain.max_note_lines == 40
+    assert cfg.brain_dir.is_absolute()
 
 
 def test_brain_config_rejects_unknown_keys(tmp_path):
@@ -310,7 +311,7 @@ def test_check_note_append_only_needs_no_frontmatter_or_link_and_limits_addition
     assert brain_rules.check_note("Decisions.md", "- one\n", 60) is None
     assert brain_rules.check_note("Decisions.md", "- x\n" * 61, 60)
     assert brain_rules.check_note("Decisions.md", "- TOKEN=abc\n", 60)
-    assert brain_rules.check_note("Decisions.md", "- one\n", 60, append_only=())
+    assert brain_rules.check_note("Map.md", "- one\n", 60)
 
 
 def test_stage_merges_append_only_additions_across_runs(tmp_path):
@@ -357,7 +358,7 @@ def test_assemble_writes_decisions_tail_but_it_cannot_be_staged(tmp_path):
 
 
 def test_append_only_default_config():
-    assert config_mod.BrainConfig().append_only == ["Decisions.md", "Log.md"]
+    assert fixed_values.BRAIN_APPEND_ONLY == ("Decisions.md", "Log.md")
 
 
 # ------------------------------------------------------------------ settle

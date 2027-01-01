@@ -9,6 +9,7 @@ from typing import Any
 from koi import agent_output, arch_review, autoideas
 from koi import brain as brain_mod
 from koi import (
+    fixed_values,
     executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders,
     run_recovery, sent_back, skill_runs, gitcore, gitworkspace,
 )
@@ -345,8 +346,8 @@ class RunsMixin:
         splits: list[str] = []
         try:
             staged, problems, unstaged = brain_mod.stage(
-                out_brain, self.cfg.brain_pending_dir / tid, self.cfg.brain.max_note_lines,
-                self.cfg.brain.append_only, brain_dir=self.cfg.brain_dir, splits=splits)
+                out_brain, self.cfg.brain_pending_dir / tid, fixed_values.BRAIN_MAX_NOTE_LINES,
+                brain_dir=self.cfg.brain_dir, splits=splits)
         except Exception as e:
             self.store.event("brain_error", f"could not stage brain notes: {e}", tid)
             return
@@ -354,7 +355,7 @@ class RunsMixin:
             note = sp.split(":", 1)[0]
             self.store.event("brain_split", sp, tid)
             self.store.decision("brain_split", f"split {note}",
-                                f"over the {self.cfg.brain.max_note_lines}-line limit: {sp.split(': ', 1)[1]}", tid)
+                                f"over the {fixed_values.BRAIN_MAX_NOTE_LINES}-line limit: {sp.split(': ', 1)[1]}", tid)
         if staged:
             self.store.event("brain_staged", "brain notes staged: " + ", ".join(staged), tid)
         if unstaged:

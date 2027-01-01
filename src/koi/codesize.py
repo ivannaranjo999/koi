@@ -7,7 +7,7 @@ import fnmatch
 from dataclasses import dataclass
 from pathlib import Path
 
-from koi import gitcore, gitops
+from koi import fixed_values, gitcore, gitops
 
 TEST_GLOBS = ("tests/**", "test/**", "**/test_*", "**/*_test.*", "**/*.test.*", "**/*.spec.*")
 TEST_DIRS = {"tests", "test", "__tests__", "testdata"}
@@ -42,9 +42,8 @@ def limit_for(path: str, cfg_code) -> int:
     """The line limit of `path`: 0 when it is excluded or has no limit."""
     if _match(path, cfg_code.size_exclude):
         return 0
-    if _match(path, TEST_GLOBS):
-        return max(0, int(cfg_code.max_test_file_lines))
-    return max(0, int(cfg_code.max_file_lines))
+    limit = max(0, int(cfg_code.max_file_lines))
+    return fixed_values.test_file_lines(limit) if _match(path, TEST_GLOBS) else limit
 
 
 def count_lines(text: str | bytes | None) -> int:
