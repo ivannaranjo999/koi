@@ -22,7 +22,7 @@
 .sheet .bd>section.sec>.row{margin-top:var(--sp-2)}
 .sheet .bd>section.sec>input{width:100%;box-sizing:border-box}
 .sheet .bd>.details{margin-top:var(--sp-3);border-top:1px solid var(--line)}
-.sheet .blocked{margin:0}
+.sheet .blocked{margin:0;border-radius:var(--r)}
 .sheet .blocked h3{margin-top:0;font-size:var(--fs-xl)}
 .sheet summary:focus-visible,.sheet button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 /* Drop this ticket (drop.js): a quiet second step under the actions. */
