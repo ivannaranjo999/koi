@@ -1,7 +1,7 @@
 """Brain notes through the engine."""
 
+import datetime as dt
 import shutil
-
 
 import pytest
 
@@ -356,7 +356,8 @@ def test_merge_with_oversize_log_records_brain_archived_event(cfg):
     cfg.brain_dir.mkdir()
     for n in ("Map", "Brief"):
         (cfg.brain_dir / f"{n}.md").write_text(f"---\nupdated: 2026-12-08\n---\n# {n}\n[[Brief]]\n")
-    entries = "".join(f"- 2026-12-01 [[T-{i}]] entry {i}\n" for i in range(80))
+    today = dt.date.today().isoformat()  # older months would roll over before the size limit applies
+    entries = "".join(f"- {today} [[T-{i}]] entry {i}\n" for i in range(80))
     (cfg.brain_dir / "Log.md").write_text("---\nupdated: 2026-12-01\n---\n# Log\n\n" + entries)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature")

@@ -215,26 +215,6 @@ def test_ticket_files_check(cfg):
     assert not c.ok and c.required and "T-009-bad.md, line 3" in c.detail
 
 
-def test_redundant_routing_override_is_informational(cfg):
-    cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
-    text = "models:\n  routing:\n    reviewer: {large: medium, small: medium}\n    uiux: {large: medium}\n"
-    cfg.config_path.write_text(text)
-    out = doctor.check_routing(cfg)
-    assert len(out) == 1 and not out[0].required and "uiux.large" in out[0].detail
-    assert "reviewer" not in out[0].detail  # reviewer.large: medium turns the quality bias off for that cell
-    cfg.models.quality_bias = "cost"
-    assert "reviewer.large" in (detail := doctor.check_routing(cfg)[0].detail) and "reviewer.small" not in detail
-
-
-def test_a_medium_builder_tier_is_not_redundant_with_balanced(cfg):
-    """It repeats the default of normal tickets but takes sensitive ones off the large tier."""
-    cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
-    cfg.config_path.write_text("models:\n  routing:\n    builder: {medium: medium}\n")
-    assert cfg.models.quality_bias == "balanced" and doctor.check_routing(cfg) == []
-    cfg.models.quality_bias = "cost"
-    assert "builder.medium" in doctor.check_routing(cfg)[0].detail
-
-
 def _mcp_cfg(cfg, servers, kind="docker"):
     from koi import mcp as mcp_mod
     cfg.runner.kind = kind

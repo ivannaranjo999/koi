@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from koi import modelstats
+from koi import fixed_values, modelstats
 from koi.config_models import TIERS
 
 DAYS = 30
@@ -31,7 +31,7 @@ def estimate(store, cfg, harm: dict[int, float] | None = None, role: str | None 
             "SELECT COALESCE(tool, 'claude') AS tool, role, complexity, risk, model, cost_usd,"
             " COALESCE(escalated, 0) AS escalated FROM runs WHERE model IS NOT NULL AND status != 'running'"
             " AND fallback IS NULL AND started_at >= ?", (since,)):
-        size = r["complexity"] if r["complexity"] in TIERS else m.default_complexity
+        size = r["complexity"] if r["complexity"] in TIERS else fixed_values.DEFAULT_COMPLEXITY
         if not r["escalated"]:  # an escalated retry runs on the stronger model with any bias
             key = (r["tool"], r["role"], size, r["risk"] or "normal")
             counts[key] = counts.get(key, 0) + 1
@@ -39,8 +39,7 @@ def estimate(store, cfg, harm: dict[int, float] | None = None, role: str | None 
             by_size.setdefault((r["tool"], r["role"], size, r["model"]), []).append(r["cost_usd"])
             by_role.setdefault((r["tool"], r["role"], r["model"]), []).append(r["cost_usd"])
 
-    lc = m.learning
-    table = modelstats.scores(store, now, lc.half_life_days, harm, lc.damage_weight)
+    table = modelstats.scores(store, now, harm)
     stuck = modelstats.out_of_turns(store, now)
     for (tool, ro, size, risk), n in sorted(counts.items()):
         if (role and ro != role) or not m.lifted(ro, size, risk) or not modelstats.can_pick(cfg, tool, ro):

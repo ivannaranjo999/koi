@@ -165,7 +165,7 @@ def test_a_command_cleans_the_files_once(home, capsys):
     out, err = capsys.readouterr()
     json.loads(out)  # nothing of it on stdout
     assert paths.global_config().read_text() == MACHINE_AFTER
-    gone = ("warn_quiet_min", "warn_no_change_min", "tick_seconds", "remote_sync_minutes")
+    gone = ("warn_quiet_min", "warn_no_change_min", "tick_seconds", "remote_sync_minutes", "routing:", "builder: {")
     assert project.read_bytes() == b"".join(
         line for line in old["alpha.yaml"].splitlines(True) if not any(k in line.decode() for k in gone))
     assert {p.name.split("-", 1)[1].split("__")[-1]: p.read_bytes() for p in copies()} == old
@@ -174,6 +174,7 @@ def test_a_command_cleans_the_files_once(home, capsys):
     assert "removed defaults.limits.max_background; " in machine
     assert "tick_seconds was 3, now always 5" in machine and "defaults.limits.max_merging was 4, now always 2" in machine
     assert "limits.warn_no_change_min was 45, now always 20" in alpha and "warn_quiet_min was" not in alpha
+    assert 'models.routing.builder.medium was "large", now "medium"' in alpha
     env.chmod(0o600)
     assert env.read_text() == "max_merging=9\n"
     before, count = snapshot(), len(copies())
@@ -440,3 +441,56 @@ def test_the_project_waits_when_koi_yaml_cannot_be_edited(home, capsys, own, cou
     removed_settings.clean_files()
     assert snapshot() == before and capsys.readouterr().err.count("by hand") == 2
     assert config_mod.load("alpha").git.co_author == counts
+
+
+# ------------------------------------------------------------------ the removed `models` sections
+@pytest.mark.parametrize("models", ["models:\n  routing:\n    uiux:\n      large: medium\n",
+                                    "models: {routing: {uiux: {large: medium}}}\n",
+                                    "models:\n  small: haiku\n  routing: {uiux: {large: medium}}\n"])
+def test_a_routing_equal_to_the_built_in_table_loses_nothing(home, capsys, models):
+    path = paths.project_config("alpha")
+    path.write_text(f"project: {{repo: {home}}}\n{models}")
+    paths.global_config().write_text("")
+    assert config_mod.load("alpha").models.start_tier("uiux", "large", "normal") == 1
+    removed_settings.clean_files()
+    assert "routing:" not in path.read_text() and config_mod.load("alpha").models.small == "haiku"
+    err = capsys.readouterr().err
+    assert "removed models.routing" in err and "was" not in err
+
+
+def _lost(models, above=None):
+    return [line for e in removed_settings.clean({"models": models}, above=above)[1] for line in e.lost.split("; ") if line]
+
+
+def test_each_other_cell_is_named_with_both_values():
+    routing = {"uiux": {"large": "medium", "small": "large"}, "builder": {"medium": "medium", "large": "large"},
+               "reviewer": {"large": "medium"}}
+    assert _lost({"routing": routing}) == [
+        'models.routing.uiux.small was "large", now "small"',
+        'models.routing.builder.medium was "medium", now "large" for sensitive tickets',
+        'models.routing.reviewer.large was "medium", now "large"']
+
+
+def test_routing_is_compared_with_the_quality_bias_in_force():
+    routing = {"routing": {"builder": {"large": "medium"}}}
+    cost = {"defaults": {"models": {"quality_bias": "cost"}}}
+    assert _lost(routing, above=cost) == []
+    assert _lost({**routing, "quality_bias": "quality"}, above=cost) == ['models.routing.builder.large was "medium", now "large"']
+
+
+def test_effort_learning_and_escalation():
+    assert _lost({"effort": {"builder": {"small": "low", "bug": "max"}}, "default_complexity": "large",
+                  "learning": {"enabled": False, "min_samples": 5, "half_life_days": 30.0, "max_worse": 0.2},
+                  "escalate": False, "escalate_after": 2}) == [
+        'models.effort.builder.bug was "max", now "high"',
+        "models.learning.enabled was false, now true",
+        "models.learning.max_worse was 0.2, now 0.1",
+        'models.default_complexity was "large", now always "medium"',
+        "models.escalate was false, now always true"]
+
+
+def test_the_quality_bias_of_koi_yaml_counts_for_a_project_file(home, capsys):
+    paths.global_config().write_text("defaults:\n  models: {quality_bias: cost}\n")
+    paths.project_config("alpha").write_text(f"project: {{repo: {home}}}\nmodels:\n  routing: {{builder: {{large: medium}}}}\n")
+    removed_settings.clean_files()
+    assert "was" not in capsys.readouterr().err

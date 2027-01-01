@@ -47,8 +47,7 @@ def _parse(ts: str) -> dt.datetime:
     return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
-def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
-           harm: dict[int, float] | None = None, damage_weight: float = 1.0) -> dict[tuple, Score]:
+def scores(store, now: dt.datetime | None = None, harm: dict[int, float] | None = None) -> dict[tuple, Score]:
     """`harm` (run id -> 0..1, `damage_report.harm`) lowers what a run judged good counts for; a bad run already counts 0."""
     now = now or dt.datetime.now(dt.timezone.utc)
     acc: dict[tuple, list[float]] = {}  # key -> [weight, weighted good, n, cost, tokens, weighted harm]
@@ -61,7 +60,7 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
         f" AND COALESCE(model_reason, '') NOT LIKE '{SMALL_FIX}%'")  # a cheap fix round is easier work than a first build; fallback runs never teach the primary tool's table; escalated retries are no first-try evidence
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
-        w = 0.5 ** (age_days / half_life_days)
+        w = 0.5 ** (age_days / fixed_values.LEARN_HALF_LIFE_DAYS)
         a = acc.setdefault((r["tool"], r["role"], r["complexity"], r["risk"], r["model"]),
                            [0.0, 0.0, 0, 0.0, 0.0, 0.0])
         a[0] += w
@@ -71,7 +70,7 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
         a[3] += r["cost_usd"] or 0
         a[4] += (r["input_tokens"] or 0) + (r["output_tokens"] or 0) + (r["cache_read_tokens"] or 0)
     return {k: Score(a[1] / a[0] if a[0] else 0.0, int(a[2]), a[3] / a[2], a[4] / a[2],
-                     a[5] / a[1] if a[1] else 0.0, (a[1] - damage_weight * a[5]) / a[0] if a[0] else 0.0)
+                     a[5] / a[1] if a[1] else 0.0, (a[1] - fixed_values.LEARN_DAMAGE_WEIGHT * a[5]) / a[0] if a[0] else 0.0)
             for k, a in acc.items()}
 
 
@@ -127,14 +126,14 @@ def _rate(s: Score) -> str:
 
 
 def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, risk: str, models: list[str],
-           default_tier: int, cfg, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None,
+           default_tier: int, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None,
            no_lower: bool = False, explore_lifted: bool = False) -> Choice | None:
     """Pick a tier index for the ticket, or None to keep the default routing.
 
     `models` lists the model of each tier (small, medium, large). Sensitive tickets and `no_lower`
     (work `models.quality_bias` lifts) never go below the default tier and never explore, with one exception:
     `explore_lifted` lets lifted work explore, while what was learned still never lowers it. `explore_roll` in
-    [0, 1): below `cfg.explore_rate` tries the tier under the default, but only once the default is well known and the lower one is not."""
+    [0, 1): below `fixed_values.LEARN_EXPLORE_RATE` tries the tier under the default, but only once the default is well known and the lower one is not."""
     def get(i: int) -> Score | None:
         return table.get((tool, role, complexity, risk, models[i]))
 
@@ -143,11 +142,11 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     # a model that keeps running out of turns for this stage is never routed down to
     skipped = [i for i in range(default_tier) if is_stuck((stuck or {}).get((tool, role, complexity, models[i])))]
     skip_note = "; ".join(f"skipped {models[i]}: ran out of turns" for i in skipped)
-    cands = [i for i in range(len(models)) if (s := get(i)) and s.samples >= cfg.min_samples
+    cands = [i for i in range(len(models)) if (s := get(i)) and s.samples >= fixed_values.LEARN_MIN_SAMPLES
              and not (no_lower and i < default_tier) and i not in skipped]
     if len(cands) >= 2:
         best = max(cands, key=lambda i: get(i).value)
-        ok = [i for i in cands if get(i).value >= get(best).value - cfg.max_worse - 1e-9]
+        ok = [i for i in cands if get(i).value >= get(best).value - fixed_values.LEARN_MAX_WORSE - 1e-9]
         pick = min(ok, key=lambda i: (round(get(i).avg_cost, 6), i))
         sp, sb = get(pick), get(best)
         n = sp.samples
@@ -157,10 +156,10 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
             reason = (f"learned: {models[pick]} {_rate(sp)} vs {models[best]} {_rate(sb)}, "
                       f"${sp.avg_cost:.2f} vs ${sb.avg_cost:.2f}, n={n}")
         return Choice(pick, "learned", reason + (f"; {skip_note}" if skip_note else ""))
-    if may_explore and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
+    if may_explore and failures == 0 and default_tier > 0 and explore_roll < fixed_values.LEARN_EXPLORE_RATE \
             and (default_tier - 1) not in skipped:
         d, low = get(default_tier), get(default_tier - 1)
-        if d and d.samples >= cfg.min_samples and (low is None or low.samples < cfg.min_samples):
+        if d and d.samples >= fixed_values.LEARN_MIN_SAMPLES and (low is None or low.samples < fixed_values.LEARN_MIN_SAMPLES):
             return Choice(default_tier - 1, "explore",
                           f"{EXPLORE} {models[default_tier - 1]} instead of {models[default_tier]} "
                           f"({_pct(d.rate)}, n={d.samples}) to gather data")
@@ -182,23 +181,20 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
     from koi.config_models import TIERS, shown
 
     m = cfg.models
-    lc = m.learning
     own = getattr(cfg, "local", None) if tool == "local-ai" else None  # its default is a named model
     models = [x or (own.model if own else "") or shown(x, tool) for x in m.names(tool)]
-    cx = complexity if complexity in TIERS else m.default_complexity
+    cx = complexity if complexity in TIERS else fixed_values.DEFAULT_COMPLEXITY
     default = m.start_tier(role, cx, risk, bias)
     if cfg.roles[role].model != "auto":
         return shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
     if bias and m.lifted(role, cx, risk):
         return models[default], f"default routing: quality_bias {m.quality_bias} → {models[default]}"
-    if not lc.enabled:
-        return models[default], f"default routing: learning is off → {models[default]}"
     if not m.can_learn(tool):
         return models[default], f"default routing (learning off: {tool} tiers share one model) → {models[default]}"
-    c = choose(table, tool, role, complexity, risk, models, default, lc, stuck=stuck)
+    c = choose(table, tool, role, complexity, risk, models, default, stuck=stuck)
     if c is not None:
         return models[max(c.tier, default) if risk == "sensitive" else c.tier], c.reason
-    return models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
+    return models[default], f"default routing: too few samples (needs {fixed_values.LEARN_MIN_SAMPLES} judged runs) → {models[default]}"
 
 
 def default_model(cfg, tool: str, role: str, complexity: str, risk: str) -> str:
@@ -221,9 +217,7 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
     from koi import effort, effortstats
     from koi.config_models import TIERS
 
-    m = cfg.models
-    lc = m.learning
-    table = scores(store, now, lc.half_life_days, harm, lc.damage_weight)
+    table = scores(store, now, harm)
     totals = {(r["tool"], r["role"], r["complexity"], r["risk"], r["model"]): r["n"] for r in store.db.execute(
         "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
         " COALESCE(risk, '') AS risk, model, COUNT(*) AS n FROM runs WHERE model IS NOT NULL GROUP BY 1, 2, 3, 4, 5")}
@@ -247,10 +241,10 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
         if not can_pick(cfg, tool, role):
             continue
         model, reason = pick_now(table, stuck, cfg, tool, role, complexity, risk)
-        cx = complexity if complexity in TIERS else m.default_complexity
-        level = effort.pick(m.effort, role, cx, sensitive=risk == "sensitive") if tool == "claude" else None
+        cx = complexity if complexity in TIERS else fixed_values.DEFAULT_COMPLEXITY
+        level = effort.pick(role, cx, sensitive=risk == "sensitive") if tool == "claude" else None
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
                       "model": model, "effort": level, "reason": reason,
                       "default": default_model(cfg, tool, role, cx, risk)})
-    return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples,
-            "effort": effortstats.report(store, cfg, bug_ids, now)}
+    return {"rows": rows, "picks": picks, "min_samples": fixed_values.LEARN_MIN_SAMPLES,
+            "effort": effortstats.report(store, bug_ids, now)}

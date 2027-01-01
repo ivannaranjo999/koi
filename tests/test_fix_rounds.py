@@ -181,7 +181,7 @@ def test_fixed_models_and_tools_with_one_model_stay(e):
 
 
 def test_a_normal_tier_of_medium_stays(e):
-    e.cfg.models = _build_models({"quality_bias": "cost", "routing": {"builder": {"medium": "medium"}}})
+    e.cfg.models = _build_models({"quality_bias": "cost"})
     t = e.board.create("X", complexity="medium")
     _run(e, t, "builder")
     _review(e, t, **DOCS)
