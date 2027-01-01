@@ -240,7 +240,7 @@ def blocked_info(t, wf: Workflow) -> dict | None:
         return None
     reason = blocked_reason(t.text()) or ""
     back = t.meta.get("return_to") or "planned"
-    then = ("; the work so far is kept and the builder goes on with it" if sent_back.keeps_work(t, back, wf)
+    then = (f"; {sent_back.KEPT}" if sent_back.keeps_work(t, back, wf)
             else f" and the ticket continues from {back}")
     return {"reason": reason, "questions": needs.asked(reason), "return_to": t.meta.get("return_to"),
             "then": f"Your answer goes to the agents as a note{then}."}

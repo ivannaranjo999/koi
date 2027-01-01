@@ -232,7 +232,7 @@ class VerdictsMixin:
             fwhy.pop(role, None)
         self.board.update(t.id, status="backlog", **ops.NEW_START, continuations=0, stalled=0,
                           replans=replans + 1, min_tiers=floors, min_tier="", floor_why=fwhy,
-                          **sent_back.mark(t, "backlog", sent_back.REPLANNED, self.cfg.workflow),
+                          **sent_back.mark(self.board.get(t.id), "backlog", sent_back.REPLANNED, self.cfg.workflow),  # re-read: saved work
                           log=f"back to the builder: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})

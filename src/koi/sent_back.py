@@ -16,6 +16,7 @@ ANSWERED, RETRIED, RESUMED, REPLANNED = "answered", "retried", "resumed", "repla
 _NOTES = {ANSWERED: "answered, waits for an agent", RETRIED: "sent back, waits for an agent",
           RESUMED: "resumed, waits for an agent", REPLANNED: "back with the builder, waits for an agent"}
 _BACK_TO = ("backlog", "planned", BUILDING)  # from these the builder goes on with the work
+KEPT = "the work so far is kept, the builder goes on with it"
 
 
 def keeps_work(t: Ticket, target: str, wf: Workflow) -> bool:
@@ -54,4 +55,4 @@ def short_note(t: Ticket) -> str:
 def message(tid: str, how: str) -> str:
     """What the person hears who sent the ticket back."""
     lead = {ANSWERED: f"{tid}: answer saved, ", RESUMED: f"{tid} resumed: "}.get(how, f"{tid}: ")
-    return f"{lead}the work so far is kept, the builder goes on with it"
+    return f"{lead}{KEPT}"

@@ -2,6 +2,7 @@
 import pytest
 
 from koi import ops, sent_back
+from koi.commands import get_cmd
 from koi.views import notes, status, ticket, ticket_card
 from koi.web import api_board
 from koi.workflow import parse_workflow
@@ -49,6 +50,20 @@ def test_answered_ticket_with_work_shows_in_building_and_runs_as_before(cfg):
     assert sent_back.MARK not in t.meta and not sent_back.note(t)
 
 
+def test_no_note_while_the_next_run_of_a_building_ticket_works(cfg):
+    e, tid = asked(cfg, start="in_progress")
+    ops.retry(e.board, tid, "no", workflow=cfg.workflow)
+    assert sent_back.note(e.board.get(tid)) == "answered, waits for an agent"
+    e.schedule()
+    assert [r["ticket_id"] for r in e.store.active_runs()] == [tid]
+    t = e.board.get(tid)
+    assert t.status == "in_progress" and not t.meta.get(sent_back.MARK)
+    assert "waits for an agent" not in ticket_card.render(cfg, e.board, e.store, tid)
+    assert "waits for an agent" not in ticket.render(cfg, e.board, e.store, tid)
+    assert api_board.ticket_row(t, e.store, {}, wf=cfg.workflow)["back_note"] == ""
+    assert "waits for an agent" not in get_cmd._ticket_rows([t], None)[0]["note"]
+
+
 def test_ticket_without_commits_goes_back_to_ideas(cfg):
     e, tid = asked(cfg, commits=False)
     assert ops.retry(e.board, tid, "no", workflow=cfg.workflow) == f"{tid} moved to backlog"
@@ -86,6 +101,19 @@ def test_failed_run_stays_in_building(cfg):
 def test_replanned_ticket_shows_in_building(cfg):
     e, tid = asked(cfg, question=False)
     e._replan(e.board.get(tid), "stuck")
+    t = e.board.get(tid)
+    assert (t.status, sent_back.shown_status(t)) == ("backlog", "in_progress")
+
+
+def test_question_koi_answers_itself_right_after_the_run_shows_in_building(cfg):
+    def unsure(role, spec):
+        asking(commits=True)(role, spec)
+        write_result(spec, {"status": "needs_human", "questions": ["which one?"]})  # not only a person can answer
+
+    e = make_engine(default_flow(cfg), unsure)
+    tid = e.board.create("Job", status="backlog").id
+    e.schedule()
+    e.check_runs()
     t = e.board.get(tid)
     assert (t.status, sent_back.shown_status(t)) == ("backlog", "in_progress")
 
@@ -129,4 +157,4 @@ def test_a_waiting_reason_says_more_than_the_note(cfg):
 def test_ticket_view_says_what_an_answer_does(cfg):
     e, tid = asked(cfg)
     info = api_board.blocked_info(e.board.get(tid), cfg.workflow)
-    assert info["then"] == "Your answer goes to the agents as a note; the work so far is kept and the builder goes on with it."
+    assert info["then"] == "Your answer goes to the agents as a note; the work so far is kept, the builder goes on with it."

@@ -114,13 +114,14 @@ def pause(store: Store, board: Board, tid: str | None = None) -> str:
     return "koi paused: no new runs start (running ones finish). `koi resume` to continue."
 
 
-def _resumed_stage(store: Store, t: Ticket, wf) -> dict:
-    """The status changes that take a paused ticket back. Its coding run may still work, when the person resumes before
-    the coordinator stopped it: then the ticket is in Building, as when that run started from Ideas."""
+def _resumed_stage(t: Ticket, wf, roles: list[str]) -> dict:
+    """The status changes that take a paused ticket back. Its coding run may still work (`roles`: those of its active
+    runs), when the person resumes before the coordinator stopped it: then the ticket is in Building, as when that run
+    started from Ideas."""
     target = t.meta.get("return_to") or "planned"
     before = Ticket(t.path, {**t.meta, "status": target}, t.body)
-    for run in store.active_runs():
-        if run["ticket_id"] == t.id and (building := building_status(before, run["role"], wf)):
+    for role in roles:
+        if building := building_status(before, role, wf):
             return {"status": building, "started_from": target}
     return {"status": target}
 
@@ -129,9 +130,9 @@ def resume(store: Store, board: Board, tid: str | None = None, force: bool = Fal
     if tid:
         t = dropped.movable(board.get(tid))
         wf = workflow or workflow_mod.default_workflow()
-        changes = _resumed_stage(store, t, wf)
-        working = any(r["ticket_id"] == t.id for r in store.active_runs())  # its agent still runs: nothing to wait for
-        back = {} if working else sent_back.mark(t, changes["status"], sent_back.RESUMED, wf)
+        roles = [r["role"] for r in store.active_runs() if r["ticket_id"] == t.id]  # an agent still works: no wait
+        changes = _resumed_stage(t, wf, roles)
+        back = {} if roles else sent_back.mark(t, changes["status"], sent_back.RESUMED, wf)
         board.update(t.id, return_to=None, log="human: resumed", **changes, **back)
         return sent_back.message(t.id, sent_back.RESUMED) if back else f"{t.id} resumed"
     store.set("paused", None)

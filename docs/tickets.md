@@ -31,6 +31,8 @@ What a ticket is, how to look at one, and how to steer, close or drop it. How ko
 
 A ticket whose builder already committed on its branch does not look as if it started again. After an answer, `koi retry`, `koi resume T-3` or a re-plan it shows in **Building** with a note such as "answered, waits for an agent", on the board, in the ticket view and in `koi get tickets`, `koi status` and `koi describe`. The answer says so too: "T-3: answer saved, the work so far is kept, the builder goes on with it".
 
+The note goes when the next run starts. A run that failed or was cut off and that koi starts again by itself leaves its ticket in Building as before, without such a note.
+
 Only what is shown changes. The ticket's status stays Ideas or Ready (also in `-o json`), so its place in the queue, the limits and the next run are as for any ticket there. A ticket without commits goes back to Ideas or Ready, `koi retry --to STAGE` goes exactly where you say, and a workflow without a Building stage shows the ticket where it is. Work that koi saved before this version is not noted, so such a ticket shows where its status says.
 
 ## Closing or pausing a ticket
