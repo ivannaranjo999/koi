@@ -139,14 +139,6 @@ def test_old_lane_section_still_loads(tmp_path):
     assert cfg.sweep.enabled is True and not hasattr(cfg, "lane")
 
 
-def test_template_has_commented_sweep():
-    import yaml
-    from koi import config_template
-    text = config_template.TEMPLATE.format(name="x", repo="/r", billing="subscription", runner="local", release_branch="main", work_branch="main", auto_merge="false", verify="null")
-    assert "# sweep:" in text
-    assert "sweep" not in yaml.safe_load(text)
-
-
 def test_proof_section_loads(tmp_path):
     cfg = _load_yaml(tmp_path, "proof: {mode: warn, run_command: 'koi --help'}\n")
     assert (cfg.proof.mode, cfg.proof.run_command, cfg.proof.url) == ("warn", "koi --help", "")

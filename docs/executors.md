@@ -3,8 +3,12 @@
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
 Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `gemini` (Google Gemini CLI), `local-ai` (the
 Codex CLI on your own OpenAI-compatible server), and the stage-only `command` (no AI).
-Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi set config tool codex` for
+Select one with `tool:` per project or per workflow stage ([settings](settings.md)): `koi set config tool codex` for
 the project, `koi set workflow --stage ID tool=NAME` for one stage.
+
+## Choosing the tool
+
+- `tool:` (per project, optional, default `claude`) picks the executor (agent tool) that runs the roles; `claude` is Claude Code; `codex` is the OpenAI Codex CLI (`codex exec --json`, billed as API; it needs no koi-managed secret: log in or set `OPENAI_API_KEY` in your own Codex setup, your own `~/.codex/config.toml` does not reach a run; `local-ai` is the same CLI on your own OpenAI-compatible server, set in `local.*`, see [below](#local-ai); the role prompt is prepended to the ticket prompt, and with no auth the run fails with Codex's message in `out/stderr.log`); `copilot` is the GitHub Copilot CLI with your Copilot plan, logged in with `COPILOT_GITHUB_TOKEN`, see [below](#copilot-specifics); `gemini` is Google's Gemini CLI, logged in with `GEMINI_API_KEY` or your Google login, see [below](#gemini-specifics). A stage's `tool:` in `workflow:` overrides it for the runs that start while a ticket is in that stage, so one pipeline can mix tools. Set it with `koi set workflow --stage ID tool=NAME` (`tool=default` removes it; a preset is written out as its stages first); the project default is `koi set config tool codex`. In a workflow with a `planned` stage (named Ready), the first build run of a planned ticket starts there, so put `tool:` on `planned` for that run; `in_progress` covers the build's continuation runs and bounces. An unknown name fails the config load (and `koi set config tool` / `koi set workflow` checks); a run that cannot start with its tool sends the ticket to `needs_human` with the reason. Old config files without the key keep running `claude`.
 
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
@@ -256,3 +260,23 @@ Good to know:
   name; `base_url` must not contain a login.
 - The agent image needs the codex CLI; `koi run image` adds it when a project uses `local-ai`.
 - Agents need a model that handles tool calls and a large context window; small models often fail to finish a ticket.
+
+## Models per agent tool
+
+koi picks a tier (small, medium, large) for each run and turns it into a model of the tool that runs it. `models.small`,
+`models.medium` and `models.large` are the Claude models. Other tools get theirs under `models.tools`:
+
+```yaml
+models:
+  small: haiku
+  medium: sonnet
+  large: opus
+  tools:
+    codex: {small: NAME, medium: NAME, large: NAME}
+```
+
+- A name that is not set means the tool's own default model: koi passes no model and the run shows as `codex default`
+  (`local-ai` uses `local.model`). See [below](#codex-specifics).
+- Fallback runs use the names of the fallback tool. `model: large` on a stage, ticket or role means the large tier of the tool.
+- Model learning compares runs of one tool only, and is off for a tool (Claude too) whose three tiers are not three different names.
+- `models.tools.claude.<tier>` (file only) overrides `models.<tier>`. An unknown tool or tier is a config error.

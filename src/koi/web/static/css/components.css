@@ -34,6 +34,7 @@ h2{font-size:var(--fs-xl);line-height:1.2;color:var(--navy);margin:0 0 12px}
 #needs .head .what{flex:1;min-width:180px;font-weight:600}
 #needs .why{color:var(--muted);font-size:12.5px;margin:4px 0 0}
 #needs .how{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto}
+#needs .how.steps{max-height:none} /* a yes to these lines: none may hide below an edge */
 #needs .data code,.datarow code{font:12.5px/1.45 var(--mono);overflow-wrap:anywhere}
 .datapick{margin:8px 0 0}
 .datapick summary{cursor:pointer;font-size:12.5px;min-height:28px}

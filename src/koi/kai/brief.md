@@ -55,9 +55,13 @@ Everything that changes something makes Claude Code ask the human first:
   ask, and run this only after their clear yes, with their words. `koi delete todo T-3 A1` takes an item off the list
   without doing it, also only when they say so.
 - `koi set project-tool NAME "install=..." "check=..."`, `koi delete project-tool NAME`: declare a tool the project
-  needs. Install lines run as root when the image is built, so show the human every line first. You have no Docker: the
-  human runs `koi -p NAME run image --for-project` on their computer, which shows the steps and asks. Put no
-  secret in them. Tools that need a graphics card, a licence login, macOS or Windows are out of scope.
+  needs. Install lines run as root when the image is built, so show the human every line first. Then a
+  `PROJECT-TOOLS` row in `koi -p NAME get todo` waits. Only the human says yes to it: show them all steps as
+  `koi -p NAME describe todo PROJECT-TOOLS` prints them, and only after their clear yes to these steps run
+  `koi -p NAME approve PROJECT-TOOLS ID --yes` with the id of that row; koi then builds the image. After their no
+  `koi -p NAME delete todo PROJECT-TOOLS ID`. When the steps changed, ask again. Never decide this yourself. Put no
+  secret in them: `secrets=NAME` names one the human adds to koi's .env file (lines read `/run/secrets/NAME`);
+  `files=PATH` gives the lines the human's own file or folder in `/koi-files`. Tools that need a graphics card, a licence login, macOS or Windows are out of scope.
 - `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow --stage STAGE tool=NAME mcp=A,B`.
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
   or `koi get role ROLE` and keep what is not changed.

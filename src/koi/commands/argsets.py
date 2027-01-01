@@ -62,11 +62,11 @@ def _args_doctor(s) -> None:
 
 
 def _args_approve(s) -> None:
-    s.add_argument("id", metavar="TICKET", help="ticket, DATA or RULES")
+    s.add_argument("id", metavar="TICKET", help="ticket, DATA, RULES or PROJECT-TOOLS")
     s.add_argument("action_id", nargs="?", metavar="ITEM",
                    help="item id such as G1, A1 or a rule name (not needed when only one thing on the ticket waits)")
     s.add_argument("--only", metavar="N,N", help="DATA A1: only these numbers of its list (or none)")
-    s.add_argument("-y", "--yes", action="store_true", help="don't ask before a setting, data or a rule is saved")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask before a setting, data, a rule or project tools are saved")
     s.set_defaults(fn=todo_cmd.cmd_approve)
 
 

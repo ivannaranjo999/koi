@@ -2,8 +2,9 @@
 tools it declares (`koi.project_tools`).
 
 Its Dockerfile is in `~/.koi` (`paths.project_image_file`), made by `toolchain_recipes.dockerfile` and kept when the
-owner edited it. Declared tools get into it only through `koi run image --for-project`, after a person's yes; rebuilds
-read the file, never the declaration.
+owner edited it. Declared tools get into it only after a person's yes, through `koi run image --for-project` or the row in
+Needs you (`koi.tool_approval`); rebuilds read the file, never the declaration, and the copies of a tool's own files beside
+it (`koi.tool_files`).
 
 The image is told apart by its tag and its labels: `koi.project`, `koi.base` (the id of the shared image it was built
 on) and `koi.file` (hash of the Dockerfile); the other koi labels come from the shared image. The shared image is never
@@ -20,7 +21,8 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
-from koi import agent_images, filewrite, paths, project_tools, tool_smoke, tool_update, toolchain_recipes, toolchains
+from koi import agent_images, filewrite, paths, project_tools, tool_files, tool_secrets, tool_smoke, tool_update
+from koi import toolchain_recipes, toolchains
 from koi import config as config_mod
 
 PROJECT, BASE, FILE = "koi.project", "koi.base", "koi.file"  # labels
@@ -92,8 +94,9 @@ def edited(text: str) -> bool:
     return bool(text) and head != _HEAD + _hash(body)
 
 
-def render(base: str, recipes: list[toolchain_recipes.Recipe], tools: list[project_tools.ProjectTool] | None = None) -> str:
-    body = toolchain_recipes.dockerfile(base, recipes, project_tools.steps(tools or []))
+def render(base: str, recipes: list[toolchain_recipes.Recipe], tools: list[project_tools.ProjectTool] | None = None,
+           files: dict[str, str] | None = None) -> str:
+    body = toolchain_recipes.dockerfile(base, recipes, project_tools.steps(tools or [], files))
     return f"{_HEAD}{_hash(body)}\n{body}"
 
 
@@ -107,6 +110,14 @@ class OwnImage(RuntimeError):
     """`runner.image` is an image of the user: koi never builds on it."""
 
 
+class BuildFailed(RuntimeError):
+    """`output`: the last lines Docker printed, when koi read them."""
+
+    def __init__(self, text: str, output: str = ""):
+        super().__init__(text)
+        self.output = output
+
+
 @dataclass(frozen=True)
 class Plan:
     """What koi would build for a project."""
@@ -115,14 +126,20 @@ class Plan:
     edited: bool = False
     lacking: list[toolchains.Need] = field(default_factory=list)  # what the shared image does not have
     without: list[toolchains.Need] = field(default_factory=list)  # of these: no recipe
+    files: dict[str, tool_files.Bundle] = field(default_factory=dict)  # {project tool: its own files as they are now}
 
     @property
     def recipes(self) -> list[toolchain_recipes.Recipe]:
         return recipes_in(self.text)
 
+    @property
+    def hashes(self) -> dict[str, str]:
+        return {name: b.hash for name, b in self.files.items()}
 
-def plan(cfg, run=subprocess.run) -> Plan:
-    """Reads only. RuntimeError with one sentence when koi cannot say."""
+
+def plan(cfg, run=subprocess.run, new_versions: bool = True) -> Plan:
+    """Reads only. RuntimeError with one sentence when koi cannot say. `new_versions` False: only the language versions
+    the project's file already has, for a yes that was about the declared tools alone."""
     base = base_of(cfg.runner.image, run)
     try:
         code = agent_images.image_label(base, run)
@@ -137,11 +154,14 @@ def plan(cfg, run=subprocess.run) -> Plan:
     if lacking is None:
         raise RuntimeError(f"could not ask {base} which versions it has")
     recipes, without = toolchains.recipes_for(lacking)
-    now = read(cfg.name)
+    now, tools = read(cfg.name), cfg.project_tools
+    files = tool_files.read(tools, cfg.repo)
     if edited(now):
-        return Plan(_base_in(now), now, True, lacking, without)
-    tools = cfg.project_tools
-    return Plan(base, render(base, recipes, tools) if recipes or tools else "", False, lacking, without)
+        return Plan(_base_in(now), now, True, lacking, without, files)
+    if not new_versions:
+        recipes = [r for r in recipes if r in recipes_in(now)]
+    text = render(base, recipes, tools, {name: b.hash for name, b in files.items()}) if recipes or tools else ""
+    return Plan(base, text, False, lacking, without, files)
 
 
 # ------------------------------------------------------------------ building
@@ -151,11 +171,28 @@ def current(project: str, text: str, run=subprocess.run) -> bool:
     return bool(base_id) and _label(image, BASE, run) == base_id and _label(image, FILE, run) == _hash(text)
 
 
+def already(cfg, plan: Plan) -> str:
+    """The sentence when the project's image was built from this plan and is in use, so there is nothing to build;
+    "" when a build is needed."""
+    image = tag(cfg.name)
+    if cfg.runner.image != image or not current(cfg.name, plan.text):
+        return ""
+    return f"{image} is already built from {paths.project_image_file(cfg.name)} and in use; nothing to build"
+
+
 def _in_image(image: str, command: list[str], run, seconds: int, options: tuple[str, ...] = ()) -> tuple[int, str]:
     """(exit code, what it said on one line) of one check command in a throwaway container without a network."""
     p = run(["docker", "run", "--rm", "--network", "none", *options, "--entrypoint", command[0], image, *command[1:]],
             capture_output=True, text=True, timeout=seconds)
     return p.returncode, " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
+
+
+def check_reason(code: int | None) -> str:
+    """Why the check of a project tool did not succeed, from its exit code (None: stopped after CHECK_SECONDS); "" when
+    it did. Shared by the image build and `koi doctor` on the local runner."""
+    if code is None:
+        return f"takes longer than {CHECK_SECONDS} seconds"
+    return f"fails (exit code {code})" if code else ""
 
 
 def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], tools: dict[str, str], run) -> None:
@@ -171,7 +208,7 @@ def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], too
                                run, CHECK_SECONDS + 30, as_agents)
         if code != 0:
             said = said[-200:]
-            why = f"takes longer than {CHECK_SECONDS} seconds" if code in (124, 137) else f"fails (exit code {code})"
+            why = check_reason(None if code in (124, 137) else code)  # what `timeout` answers when it stopped it
             raise RuntimeError(f"project tool {name}: its check `{project_tools.shown(command)}` {why} in the new image"
                                + (f": {said}" if said else ""))
     from koi import image_tools
@@ -182,9 +219,22 @@ def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], too
             raise RuntimeError(f"{tool} is {got or 'not working'} in the new image, not {want}")
 
 
-def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False) -> str:
+def _docker_build(text: str, secrets: dict[str, str], command: list[str], run, timeout: float, show: bool):
+    """One `docker build`; with `secrets`, `run` is a `tool_secrets.Hidden`."""
+    command = [*command[:2], *tool_secrets.options(secrets), *command[2:]]
+    mounts = secrets or project_tools.files_in(text)
+    kw = {"text": True, "timeout": timeout, **({"env": tool_secrets.environment(secrets)} if mounts else {})}
+    if show:
+        return (run.live if secrets else run)(command, **kw)
+    return run(command, capture_output=True, **kw)
+
+
+def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False,
+          files: dict[str, tool_files.Bundle] | None = None) -> str:
     """Build `text` under a temporary tag, check it and give it the project's tag. RuntimeError: it was no good, and the
-    old image and file are as before (a first file stays, so its owner can edit it). `show`: Docker's output on the terminal."""
+    old image and file are as before (a first file stays, so its owner can edit it). `show`: Docker's output on the terminal.
+    `files`: what a person just said yes to; a rebuild has none and uses the approved copies. Secrets go to every `text`:
+    the caller knows that a person said yes to it."""
     file, image, base = paths.project_image_file(project), tag(project), _base_in(text)
     before = read(project)
     base_id = tool_update.id_and_tags(base, run)[0]
@@ -192,34 +242,61 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
         raise RuntimeError(f"the agent image {base} is not built here: `koi run image` first; {image} was not changed")
     try:
         checks = project_tools.checks_in(text)
-    except ValueError as e:
+        secrets = tool_secrets.values(project, project_tools.secrets_in(text))
+    except (OSError, RuntimeError, ValueError) as e:
         raise RuntimeError(f"{image}: {e}; the old image was kept") from None
-    new = f"{image}-new"
+    new, copies = f"{image}-new", file.parent / "files"
+    say = tool_secrets.Hidden(run, secrets) if secrets else run
     written = done = False
     try:
         if text != before:
             filewrite.atomic_write(file, text)
             written = True
+        tool_files.provide(copies, project_tools.files_in(text), files or {})
         with agent_images.replacing(image, new, run) as swap_in:
-            p = run(["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}",
-                     "--label", f"{FILE}={_hash(text)}", "-t", new, str(file.parent)],
-                    text=True, timeout=timeout, **({} if show else {"capture_output": True}))
+            command = ["docker", "build", "--label", f"{PROJECT}={project}", "--label", f"{BASE}={base_id}",
+                       "--label", f"{FILE}={_hash(text)}", "-t", new, str(file.parent)]
+            p = _docker_build(text, secrets, command, say, timeout, show)
             if p.returncode != 0:
                 why = " ".join((p.stderr or p.stdout or "").split())[-400:]
-                raise RuntimeError("the build failed" + (f": {why}" if why else ""))
-            _check(new, _shared_in(text, run), recipes_in(text), checks, run)
+                raise BuildFailed("the build failed" + (f": {why}" if why else ""), _tail(p.stderr or p.stdout or ""))
+            _check(new, _shared_in(text, run), recipes_in(text), checks, say)
             old = tool_update.id_and_tags(image, run)[0]
             swap_in("could not give the new image its tag")
             done = True
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{image}: it took too long; the old image was kept") from None
     except (OSError, RuntimeError) as e:
-        raise RuntimeError(f"{image}: {e}; the old image was kept") from None
+        raise BuildFailed(f"{image}: {e}; the old image was kept", getattr(e, "output", "")) from None
     finally:
         if written and not done and before:
             filewrite.atomic_write(file, before)
+        tool_files.tidy(copies, project_tools.files_in(read(project)))
     tool_update.drop_untagged(old, run)
     return f"{image}: built on {base}"
+
+
+def _tail(output: str) -> str:
+    return "\n".join(project_tools.shown(line) for line in output.strip().split("\n")[-30:])[-3000:]
+
+
+def build_and_use(cfg, plan: Plan, decided: bool = False, show: bool = False) -> str:
+    """Build a plan a person said yes to and set `runner.image` of this project to it. RuntimeError: the image in use
+    stays. `decided`: the yes was about the language versions too, so what is still missing is known."""
+    from koi import image_need, settings
+
+    image = tag(cfg.name)
+    try:
+        done = build(cfg.name, plan.text, show=show, files=plan.files)
+    except RuntimeError as e:
+        raise BuildFailed(f"{e}, and runner.image is still {cfg.runner.image}", getattr(e, "output", "")) from None
+    try:
+        settings.set_value("project", cfg.name, "runner.image", image)
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"the image is ready but the setting was not saved: {e}. Set it: koi set config runner.image {image}") from None
+    cfg.runner.image = image
+    image_need.record(cfg, image, toolchains.report(cfg.repo, "docker", image), decided=decided)
+    return done
 
 
 def rebuild(image: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False) -> str:
@@ -234,6 +311,9 @@ def rebuild(image: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60,
                            f"(`koi -p {project} run image --for-project` makes it again)")
     if _label(image, BASE, run) == tool_update.id_and_tags(_base_in(text), run)[0]:
         return ""
+    if project_tools.secrets_in(text) and _label(image, FILE, run) != _hash(text):  # others can write the file, kAI too
+        raise RuntimeError(f"{image}: its Dockerfile asks for secrets and was changed since the image was built; the image "
+                           f"was kept (`koi -p {project} run image --for-project` shows it and asks)")
     return build(project, text, run, timeout, show)
 
 
@@ -263,19 +343,3 @@ def rebuild_all(base: str | None, run=subprocess.run, say=print, show: bool = Fa
         if done:
             say(f"agent image {done}")
     return ok
-
-
-# ------------------------------------------------------------------ what agents are told
-def prompt_line(cfg) -> str:
-    """The names of the versions, for a run in the project's own image; "" otherwise."""
-    if cfg.runner.kind != "docker" or cfg.runner.image != tag(cfg.name):
-        return ""
-    recipes = recipes_in(read(cfg.name))
-    if not recipes:
-        return ""
-    plain = toolchain_recipes.defaults(recipes)
-    names = [f"`{r.language}` and `{r.command}` are {r.name}" if r in plain else f"`{r.command}` is {r.name}" for r in recipes]
-    node = next((r for r in recipes if r.language == "node"), None)
-    own = (f" `node` is the agent tools' own: run the project with `node{node.release}` and `npm{node.release}`, or put "
-           f"`{node.folder}/bin` first in PATH for a command.") if node else ""
-    return f"- Language versions in this image: {', '.join(names)}.{own}"

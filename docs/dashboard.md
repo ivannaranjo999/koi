@@ -126,6 +126,7 @@ the open page. A list with nothing in it has no sheet.
 | Data | **Allow** or **Skip** a path agents ask for ([data](data.md)) |
 | New rule? | **Accept** or **Dismiss** a [house rule](roles.md#house-rules) an agent proposes |
 | Failed deploy or fetch | **Try again** or **Fetch again**, or **Dismiss** ([deploys](deploy.md), [fetches](data.md#seeing-and-repeating-a-fetch)) |
+| Project tools | Read every step, then **Yes, build**: koi builds them into the agents' image of this project. After a failure the card shows the end of the log and **Try again**. **Dismiss** hides it until the steps change ([project tools](project-tools.md)) |
 | Agent tools | An update of the AI tools failed: follow the card, then **Done** |
 | Tests on the git host | The tests on GitHub keep failing: open the failed run. koi files a bug and closes the card when they pass; **Dismiss** hides it ([tests on GitHub](merging.md#tests-on-github)) |
 | koi health | A problem with koi itself, with its fix |

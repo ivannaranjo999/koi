@@ -90,10 +90,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause and the wait after an AI service outage")
     s.set_defaults(fn=tickets.cmd_resume)
 
-    s = add("approve", "say yes to what waits for your OK: a gate, an action, data for agents, a house rule",
+    s = add("approve", "say yes to what waits for your OK: a gate, an action, data for agents, a house rule, project tools",
             epilog="Examples: koi approve T-12 | koi approve T-12 G1 (an approval gate: the work goes on) | koi approve T-12 A1 "
                    "(an action is done; when it asks for a setting, koi shows it, asks and writes it) | koi approve DATA A1 --only 1,3 | "
-                   "koi approve RULES NAME (adds the rule). Look first: koi describe todo T-12 G1. Not a yes: "
+                   "koi approve RULES NAME (adds the rule) | koi approve PROJECT-TOOLS (shows the steps, asks, and koi builds them). Look first: koi describe todo T-12 G1. Not a yes: "
                    "koi answer T-12 \"what to change\" sends the work back, koi delete todo T-12 A1 only takes a row off the list.")
     _args_approve(s)
     parse.project_option(s)

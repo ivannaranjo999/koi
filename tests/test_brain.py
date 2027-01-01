@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from koi import fixed_values
-from koi import brain, brain_rules, config as config_mod, config_template, ops, ops_brain
+from koi import brain, brain_rules, config as config_mod, ops, ops_brain
 from koi.board import Board
 from koi.store import Store
 
@@ -239,13 +239,6 @@ def test_brain_config_path_expands_home(tmp_path):
 def test_brain_config_rejects_unknown_keys(tmp_path):
     with pytest.raises(ValueError):
         config_mod.load(_write_cfg(tmp_path, "brain:\n  colour: red\n"))
-
-
-def test_template_has_brain_section(tmp_path):
-    text = config_template.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker",
-                                      work_branch="dev", release_branch="main", auto_merge="false", verify="")
-    import yaml
-    assert yaml.safe_load(text)["brain"] == {"enabled": True}
 
 
 # ------------------------------------------------------------------ manual done

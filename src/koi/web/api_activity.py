@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from pathlib import Path
-from koi import ci_results, human_actions, image_need, config as config_mod, feed, needs, ops, rule_proposals, run_load, run_signals, run_warnings, streamfile, tool_update
+from koi import ci_results, human_actions, image_need, config as config_mod, feed, needs, ops, rule_proposals, run_load, run_signals, run_warnings, streamfile, tool_approval, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -17,7 +17,7 @@ from koi.web.api_needs import Marks
 
 def actions_view() -> dict:
     """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what
-    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), missing language versions (`kind: image`), proposed house
+    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), missing language versions (`kind: image`), project tools (`kind: project_tools`), proposed house
     rules (`kind: rule`), failing tests on the git host (`kind: tests`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
@@ -37,6 +37,8 @@ def actions_view() -> dict:
                      for f in tool_update.failures(cfg)]
             data += [{**i, "project": name, "ticket": image_need.TICKET, "title": "Language versions", "kind": "image"}
                      for i in image_need.items(cfg)]
+            data += [{**i, "project": name, "ticket": tool_approval.TICKET, "title": "Project tools"}
+                     for i in tool_approval.items(cfg, Store(cfg.db_path))]
             if tests := ci_results.item(Store(cfg.db_path)):
                 data.append({**tests, "project": name, "ticket": ci_results.TICKET, "title": "Tests on the git host"})
             data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}
@@ -63,6 +65,9 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
         if ticket.upper() == image_need.TICKET and not apply:
             image_need.dismiss(cfg)
             return {"ok": True, "message": image_need.DISMISSED}
+        if ticket.upper() == tool_approval.TICKET:  # the id stands for the steps that were on the page
+            decide = tool_approval.approve if apply else tool_approval.dismiss
+            return {"ok": True, "message": decide(cfg, Store(cfg.db_path), action)}
         if ticket.upper() == ci_results.TICKET and not apply:
             if not ci_results.dismiss(Store(cfg.db_path)):
                 raise KeyError("these tests no longer fail")

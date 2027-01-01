@@ -8,7 +8,7 @@ from koi import mcp_health, mcp_probe
 from koi.store import Store
 
 HINTS = {
-    "missing_binary": "install it in the agent image / set `runner.image`, see docs/settings.md",
+    "missing_binary": "install it in the agent image / set `runner.image`, see docs/mcp.md",
     "missing_env": "set the variable in ~/.koi/config/secrets.env or the project .env",
     "unreachable": "the URL is not reachable from the container/host",
     "auth": "check the token",

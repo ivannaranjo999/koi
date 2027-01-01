@@ -69,7 +69,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `koi doctor [-a]` | check the setup and say what to fix |
 | `koi update`, `koi uninstall` | [update](getting-started.md#update) koi, or [remove](getting-started.md#uninstall) it |
 
-More about one thing: [tickets](tickets.md), [settings and MCP servers](settings.md), [workflow, cost and models](workflow.md), [roles, rules and skills](roles.md), [jobs](routines.md), [deploys](deploy.md), [releases and the CI check](merging.md), [the AI tool](getting-started.md#the-ai-tool-of-this-machine), [phones](dashboard.md#use-koi-from-your-phone).
+More about one thing: [tickets](tickets.md), [settings](settings.md), [MCP servers](mcp.md), [workflow, cost and models](workflow.md), [roles, rules and skills](roles.md), [jobs](routines.md), [deploys](deploy.md), [releases and the CI check](merging.md), [the AI tool](getting-started.md#the-ai-tool-of-this-machine), [phones](dashboard.md#use-koi-from-your-phone).
 
 ## Options
 

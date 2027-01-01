@@ -245,10 +245,10 @@ def overview(engine, now=None) -> list[dict]:
         on = row["enabled"]
         interval = job.every_hours if job.when == "every" else None
         nxt = _parse(row["next_run"])
-        reason, setting = _job_reason(job.name, on)
+        reason, setting = ("on: starts after your yes in Needs you", None) if job.asked else _job_reason(job.name, on)
         out.append({**row, "kind": "job", "reason": reason, "setting": setting,
                     "last_error": None if st.get("last_ok", True) else st.get("last_result"),
-                    "duration_s": st.get("duration_s"), "runnable": True,
+                    "duration_s": st.get("duration_s"), "runnable": not job.asked,
                     "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, interval,
                                   since.get(job.name, now), now)})
     for r in ROUTINES:
