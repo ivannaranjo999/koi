@@ -68,7 +68,7 @@ def test_what_is_said(files, capsys):
     removed_settings.clean_files()
     machine, alpha = capsys.readouterr().err.splitlines()
     assert "defaults.jobs.enabled was false, now defaults.jobs.disabled names every job koi has" in machine
-    assert "jobs.enabled was true, now jobs.disabled is ['backup']: the jobs stay on here" in alpha
+    assert "jobs.enabled was true, now jobs.disabled is [\"backup\"]: the jobs stay on here" in alpha
     files({"disabled": ["backup"]}, {"enabled": False})
     removed_settings.clean_files()
     assert "jobs.enabled was false in koi.yaml, now jobs.disabled names every job" in capsys.readouterr().err

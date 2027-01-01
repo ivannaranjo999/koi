@@ -7,6 +7,7 @@ went, says what the project overrode."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from koi import jobs
@@ -41,4 +42,4 @@ def move(own: Any, above: Any, at: str = "jobs.") -> tuple[Any, str] | None:
     if NEW in own or not (_off(above) or set(jobs.REGISTRY) <= set(map(str, _names(above)))):
         return KEEP, ""
     value = _names(above) if _off(above) else []
-    return value, f"{at}{OLD} was true, now {at}{NEW} is {value}: the jobs stay on here"
+    return value, f"{at}{OLD} was true, now {at}{NEW} is {json.dumps(value, default=str)}: the jobs stay on here"
