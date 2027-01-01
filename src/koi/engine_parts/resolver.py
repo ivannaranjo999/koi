@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import fixed_values, outage, role_defaults, small_changes, times, verify_env
+from koi import fixed_values, image_prompt, outage, role_defaults, small_changes, times, verify_env
 from koi import budget as budget_mod
 from koi import (
     conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery,
@@ -128,10 +128,11 @@ class ResolverMixin:
             has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, m.id))
             small = small_changes.for_run(self.cfg, workdir / "repo", "resolver", None,
                                           lambda kind, msg: self.store.event(kind, msg, m.id))
+            image_tools = "" if small else image_prompt.with_tools(self.cfg)
             (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.commands.verify,
                                                                    house_rules=has_rules,
                                                                    project_env=list(spec.project_env),
-                                                                   small_changes=small))
+                                                                   small_changes=small, image_tools=image_tools))
             self.store.set(key, json.dumps({
                 "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))

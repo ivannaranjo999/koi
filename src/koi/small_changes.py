@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from koi import codesize, docmerge, gitcore, project_image, project_kind
+from koi import codesize, docmerge, gitcore, image_prompt, project_kind
 
 TITLE = "## Existing project: small changes only"
 _CHANGELOG = re.compile(r"(changelog|changes|history|news)([-_.].*)?", re.IGNORECASE)
@@ -81,7 +81,7 @@ def _names(names: tuple[str, ...]) -> str:
 def prompt_block(found: Facts | None, role: str, old: str = "", versions: str = "") -> str:
     """The section for the user prompt of `role`. `found` is None when koi could not read the project's files; `old`: the
     line about tests that already fail (`old_failures.prompt_line`); `versions`: the one about the language versions of
-    the project's own image (`project_image.prompt_line`)."""
+    the project's own image (`image_prompt.prompt_line`)."""
     lines = [TITLE, "",
              "This project already has a history and its own ways. Follow them.",
              "- Make the smallest change that solves the ticket. No reformatting, renaming, upgrades or refactoring on "
@@ -122,4 +122,4 @@ def for_run(cfg: Any, repo: Path, role: str, rev: str | None, record: Callable[[
     except (OSError, gitcore.GitError) as e:
         record("stage_context_error", f"could not read the project's files: {e}")
         found = None
-    return prompt_block(found, role, old, project_image.prompt_line(cfg))
+    return prompt_block(found, role, old, image_prompt.prompt_line(cfg))

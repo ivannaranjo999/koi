@@ -18,7 +18,7 @@ from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_
                                 check_routines, check_tickets)
 from koi.runner_doctor import check_ci, check_runner
 from koi.skills_doctor import check_skill_use, check_skills
-from koi.tool_doctor import check_credentials, check_tools
+from koi.tool_doctor import check_credentials, check_project_tools, check_tools
 
 
 @dataclass
@@ -158,6 +158,7 @@ def doctor(cfg: Config, show_all: bool = False) -> tuple[str, int]:
     from koi import ci_results_doctor, finished_branches, local_probe
     checks = run_checks(cfg)
     checks += local_probe.prompt_checks(cfg, checks)  # not in run_checks: the hourly health scan must not load a model
+    checks += check_project_tools(cfg)  # nor run commands of the project's file on this machine
     checks += check_skill_use(cfg)
     bad = [c for c in checks if c.required and not c.ok]
     warn = sum(1 for c in checks if not c.ok and not c.required)
