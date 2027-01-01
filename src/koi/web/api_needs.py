@@ -24,5 +24,5 @@ class Marks:
     def add(self, row: dict, kind: str, tid: str = "", item: str = "") -> dict:
         if self.unknown:
             return {**row, "blocks_line": "", "rank": 1}
-        n = self.found.get((kind, tid, item)) or needs.Need(kind, tid, item, "", "", impact=Impact())
+        n = self.found.get((kind, tid, item)) or needs.Need(kind, tid, item, "", "", impact=Impact(), raw=row)
         return {**row, "blocks_line": needs.impact_line(n), "rank": n.impact.rank}

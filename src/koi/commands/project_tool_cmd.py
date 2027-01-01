@@ -10,8 +10,8 @@ from koi import cli, project_tools, settings, textfmt
 from koi.commands import pairs
 from koi.things import output
 
-BUILD = ("A project tool is not in the agents' image until you build it: koi run image --for-project "
-         "(it shows the steps and asks first).")
+BUILD = ("A project tool is not in the agents' image before your yes: koi describe todo PROJECT-TOOLS shows the steps, "
+         "koi approve PROJECT-TOOLS lets koi build them (or: koi run image --for-project).")
 KEYS = ("install", "check", "note", "files", "secrets")
 LISTS = ("install", "files", "secrets")
 
