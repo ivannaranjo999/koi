@@ -10,7 +10,8 @@ from koi import cli, project_tools, settings, textfmt
 from koi.commands import pairs
 from koi.things import output
 
-NOT_BUILT = "A project tool is not in the agents' image until the image is built; this version of koi does not build it yet."
+BUILD = ("A project tool is not in the agents' image until you build it: koi run image --for-project "
+         "(it shows the steps and asks first).")
 KEYS = ("install", "check", "note")
 
 
@@ -36,7 +37,7 @@ def get_project_tools(args) -> int:
     if not tools:
         return textfmt.empty("no project tools declared (add one: koi set project-tool NAME install=... check=...)")
     print(textfmt.table(["NAME", "CHECK", "NOTE"], [[t.name, t.check, t.note] for t in tools], right=[]))
-    print(NOT_BUILT)
+    print(BUILD)
     return 0
 
 
@@ -49,7 +50,7 @@ def describe_project_tool(args) -> int:
     print("\n".join(f"  {line}" for line in tool.install))
     print(f"Check: {tool.check}")
     print(f"Note for agents: {tool.note or 'none'}")
-    print(NOT_BUILT)
+    print(BUILD)
     return 0
 
 
@@ -85,7 +86,7 @@ def set_project_tool(args) -> int:
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
-    print(f"{'changed' if old else 'declared'} the project tool {tool.name}. {NOT_BUILT}")
+    print(f"{'changed' if old else 'declared'} the project tool {tool.name}. {BUILD}")
     return 0
 
 
@@ -98,5 +99,5 @@ def delete_project_tool(args) -> int:
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
-    print(f"removed the project tool {args.name}")
+    print(f"removed the project tool {args.name}. An image that has it keeps it until: koi run image --for-project")
     return 0

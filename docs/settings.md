@@ -62,12 +62,12 @@ koi describe project-tool jq
 koi delete project-tool jq
 ```
 
-- `install`: shell lines, run as root in the image build, in order. Repeat `install=` for more lines; giving any replaces all old ones.
-- `check`: a command that succeeds when the tool works.
+- `install`: shell lines, run as root in the image build, in order. Each line is a `RUN` of its own: a `cd` or a variable does not reach the next line, and the build stops at the first line that fails. Repeat `install=` for more lines; giving any replaces all old ones.
+- `check`: a command that succeeds (exit code 0) when the tool works. koi runs it in the new image as the user agents have, without network, for at most 50 seconds.
 - `note`: one optional line for agents (`note=` removes it).
 - `set` on a declared tool changes only what you give.
 
-**The tool is not in the agents' image until the image is built. This version of koi only keeps the declaration: it does not build it yet.**
+**The tool is not in the agents' image until you run `koi run image --for-project`.** It shows every line and builds only after your yes; see [an agent image with the project's versions and tools](getting-started.md#an-agent-image-with-the-projects-versions). After you change or delete a tool, run it again.
 
 They are stored as the key `project_tools` (a list of `{name, install, check, note}`) in `~/.koi/config/projects/<project>.yaml`. Only that file counts: `project_tools` under `defaults:` in `koi.yaml` is ignored. koi shows the lines as they are, so never put a secret in them. Comments inside the `project_tools:` block are lost when koi rewrites it. A name has lower case letters, digits, `.`, `_` and `-`; a project has at most 20 tools of at most 30 install lines each.
 

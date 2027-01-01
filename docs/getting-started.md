@@ -104,7 +104,7 @@ The most trusted files that name a language decide; a lower one that says someth
 
 #### An agent image with the project's versions
 
-`koi run image --for-project` (with `-p NAME` outside the repository) shows the image koi would build for this project: the versions, where they are downloaded, and the whole Dockerfile. It builds only after your yes (`--yes` in a script), and then sets `runner.image` to `koi-agent-<project>:latest` for this project. Other projects keep the shared image. When the image in use was already built from this file on the current shared image, there is nothing to build. A build that fails, or an image in which a version does not answer, changes neither the setting nor the image in use. kAI can explain the proposal but has no Docker: you run the command on your computer.
+`koi run image --for-project` (with `-p NAME` outside the repository) shows the image koi would build for this project: the versions, the declared project tools, where the versions are downloaded, and the whole Dockerfile. It builds only after your yes (`--yes` in a script), and then sets `runner.image` to `koi-agent-<project>:latest` for this project. Other projects keep the shared image. When the image in use was already built from this file on the current shared image, there is nothing to build. A build that fails, or an image in which a version does not answer, changes neither the setting nor the image in use. kAI can explain the proposal but has no Docker: you run the command on your computer.
 
 | Language | Versions koi can add |
 |---|---|
@@ -120,7 +120,15 @@ The most trusted files that name a language decide; a lower one that says someth
 - **Reminder:** once a day koi compares (job `image_need`). While versions are missing, Needs you has one row `IMAGE`; `koi delete todo IMAGE versions` takes it off until other versions are missing.
 - These old versions get no security updates any more. They are only in the image agents of this project run in.
 
-With the local runner koi only says what is missing: install it on the machine.
+**Project tools.** The image also gets the [tools the project declares](settings.md#project-tools), after the language versions; a project that needs no old version can have an image with only tools.
+
+- koi shows every install line and check before it asks. The lines run as root while the image is built and can download anything: say yes only when you know what they do. Your yes (or `--yes`) counts for exactly these lines; koi keeps a hash of them in the project's database.
+- After the build koi runs each tool's check in the new image. If one fails, the old image and file stay.
+- The tools are in the image, so runs do not install them again. Automatic rebuilds use the file you said yes to: a tool you declared, changed or deleted since then needs the command again.
+- When nothing is left to add, koi prints the command that goes back to the shared image.
+- koi does not change a file you edited or an image of your own (`runner.image`): it prints the lines to add by hand. In an edited file, keep the `koi.project-tools` line: it holds the checks.
+
+With the local runner koi only says what is missing, and names the declared tools with their checks: install them on the machine.
 
 #### An existing project
 

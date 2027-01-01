@@ -1,26 +1,32 @@
-"""The agent image of one project: the shared agent image plus the language versions only this project needs.
+"""The agent image of one project: the shared agent image plus the language versions only this project needs and the
+tools it declares (`koi.project_tools`).
 
 Its Dockerfile is in `~/.koi` (`paths.project_image_file`), made by `toolchain_recipes.dockerfile` and kept when the
-owner edited it. The image is told apart by its tag and its labels: `koi.project`, `koi.base` (the id of the shared
-image it was built on) and `koi.file` (hash of the Dockerfile); the other koi labels come from the shared image. The
-shared image is never built from this file, and this image never from the shared Dockerfile: every rebuild goes base
-first (`base_of`), then `rebuild`.
+owner edited it. Declared tools get into it only through `koi run image --for-project`, after a person's yes; rebuilds
+read the file, never the declaration.
+
+The image is told apart by its tag and its labels: `koi.project`, `koi.base` (the id of the shared image it was built
+on) and `koi.file` (hash of the Dockerfile); the other koi labels come from the shared image. The shared image is never
+built from this file, and this image never from the shared Dockerfile: every rebuild goes base first (`base_of`), then
+`rebuild`.
 
 Callers in the running koi, where jobs build on several threads, hold `agent_images.BUILD_LOCK` around `build` and
 `rebuild`; a CLI command that builds on its one thread needs no lock."""
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
 
-from koi import agent_images, filewrite, paths, tool_smoke, tool_update, toolchain_recipes, toolchains
+from koi import agent_images, filewrite, paths, project_tools, tool_smoke, tool_update, toolchain_recipes, toolchains
 from koi import config as config_mod
 
 PROJECT, BASE, FILE = "koi.project", "koi.base", "koi.file"  # labels
 SHARED = f"{agent_images.AGENT_IMAGE_REPO}:latest"
 BUILD_MINUTES = 60  # old versions are compiled
+CHECK_SECONDS = 50  # for the check command of one project tool
 _HEAD = "# Made by koi. Edit it as you like: koi then keeps it. sha256="
 _REPOSITORY = re.compile(r"[a-z0-9]+(?:(?:\.|__?|-+)[a-z0-9]+)*")  # what Docker takes as a name
 
@@ -86,8 +92,8 @@ def edited(text: str) -> bool:
     return bool(text) and head != _HEAD + _hash(body)
 
 
-def render(base: str, recipes: list[toolchain_recipes.Recipe]) -> str:
-    body = toolchain_recipes.dockerfile(base, recipes)
+def render(base: str, recipes: list[toolchain_recipes.Recipe], tools: list[project_tools.ProjectTool] | None = None) -> str:
+    body = toolchain_recipes.dockerfile(base, recipes, project_tools.steps(tools or []))
     return f"{_HEAD}{_hash(body)}\n{body}"
 
 
@@ -95,6 +101,10 @@ def recipes_in(text: str) -> list[toolchain_recipes.Recipe]:
     """The versions a file names in its `koi.toolchains` label."""
     m = re.search(r'^LABEL koi\.toolchains="?([^"\n]*)', text, re.MULTILINE)
     return [r for key in (m[1].split() if m else []) if (r := toolchain_recipes.by_key(key))]
+
+
+class OwnImage(RuntimeError):
+    """`runner.image` is an image of the user: koi never builds on it."""
 
 
 @dataclass(frozen=True)
@@ -121,8 +131,8 @@ def plan(cfg, run=subprocess.run) -> Plan:
     if code is None:
         raise RuntimeError(f"the agent image {base} is not built here (or Docker does not run): `koi run image` first")
     if code in ("", "<no value>"):
-        raise RuntimeError(f"`runner.image` is {base}, an image koi did not build: add the versions there, or go back to "
-                           "koi's own first (`koi set config runner.image --default`)")
+        raise OwnImage(f"`runner.image` is {base}, an image koi did not build: add the versions there, or go back to "
+                       "koi's own first (`koi set config runner.image --default`)")
     lacking = toolchains.missing(toolchains.needs(cfg.repo), base, run)
     if lacking is None:
         raise RuntimeError(f"could not ask {base} which versions it has")
@@ -130,7 +140,8 @@ def plan(cfg, run=subprocess.run) -> Plan:
     now = read(cfg.name)
     if edited(now):
         return Plan(_base_in(now), now, True, lacking, without)
-    return Plan(base, render(base, recipes) if recipes else "", False, lacking, without)
+    tools = cfg.project_tools
+    return Plan(base, render(base, recipes, tools) if recipes or tools else "", False, lacking, without)
 
 
 # ------------------------------------------------------------------ building
@@ -140,14 +151,24 @@ def current(project: str, text: str, run=subprocess.run) -> bool:
     return bool(base_id) and _label(image, BASE, run) == base_id and _label(image, FILE, run) == _hash(text)
 
 
-def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], run) -> None:
-    """Every version answers under its names, and the agent CLIs are the ones of the shared image."""
+def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], tools: dict[str, str], run) -> None:
+    """Every version answers under its names, the check of every project tool ({name: command}) succeeds, and the agent
+    CLIs are the ones of the shared image."""
     for command, says in toolchain_recipes.checks(recipes):
         p = run(["docker", "run", "--rm", "--network", "none", "--entrypoint", command[0], image, *command[1:]],
                 capture_output=True, text=True, timeout=60)
         said = " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
         if p.returncode != 0 or says not in said:
             raise RuntimeError(f"`{' '.join(command)}` in the new image does not say {says.strip(chr(34))}: {said[:200]}")
+    for name, command in tools.items():  # as agents run it: their user, no root; `timeout` also ends the container
+        p = run(["docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                 "--entrypoint", "timeout", image, "-k", "5", str(CHECK_SECONDS), "sh", "-c", command],
+                capture_output=True, text=True, timeout=CHECK_SECONDS + 30)
+        if p.returncode != 0:
+            said = " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())[-200:]
+            why = f"takes longer than {CHECK_SECONDS} seconds" if p.returncode in (124, 137) else f"fails (exit code {p.returncode})"
+            raise RuntimeError(f"project tool {name}: its check `{project_tools.shown(command)}` {why} in the new image"
+                               + (f": {said}" if said else ""))
     from koi import image_tools
 
     for tool in image_tools.label_tools(_label(shared, "koi.tools", run)):
@@ -164,6 +185,10 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
     base_id = tool_update.id_and_tags(base, run)[0]
     if not base_id:
         raise RuntimeError(f"the agent image {base} is not built here: `koi run image` first; {image} was not changed")
+    try:
+        checks = project_tools.checks_in(text)
+    except ValueError as e:
+        raise RuntimeError(f"{image}: {e}; the old image was kept") from None
     new = f"{image}-new"
     written = done = False
     try:
@@ -177,7 +202,7 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
             if p.returncode != 0:
                 why = " ".join((p.stderr or p.stdout or "").split())[-400:]
                 raise RuntimeError("the build failed" + (f": {why}" if why else ""))
-            _check(new, _shared_in(text, run), recipes_in(text), run)
+            _check(new, _shared_in(text, run), recipes_in(text), checks, run)
             old = tool_update.id_and_tags(image, run)[0]
             swap_in("could not give the new image its tag")
             done = True
