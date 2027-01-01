@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import MISSING, dataclass, fields
 from typing import Any
 
-from koi import effort as effort_mod, knowledge, local_ai
+from koi import knowledge, local_ai
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -40,11 +40,6 @@ GROUPS = {
 # dataclass fields that deliberately have no Setting (the coverage test reads this)
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi edit config`",
-    ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
-    ("ModelsConfig", "sensitive_routing"): "derived: the routing of sensitive tickets",
-    ("ModelsConfig", "cost_routing"): "derived: the routing without models.quality_bias",
-    ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
-    ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see settings_models.py)",
     ("ModelsConfig", "tools"): "generated keys models.tools.<tool>.<tier>",
     ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi edit config`",
 }
@@ -113,12 +108,8 @@ def label_for(key: str) -> str:
     parts = key.split(".")
     if parts[0] == "roles" and len(parts) == 3:
         return f"{parts[1].capitalize()}: {parts[2].replace('_', ' ')}"
-    if key.startswith("models.routing.") and len(parts) == 4:
-        return f"{parts[2].capitalize()}, {parts[3]} tickets: model tier"
     if key.startswith("models.tools.") and len(parts) == 4:
         return f"{parts[2].capitalize()}: {parts[3]} model"
-    if key.startswith("models.effort.") and len(parts) == 4:
-        return f"{parts[2].capitalize()}, {'bugs' if parts[3] == effort_mod.BUG else parts[3] + ' tickets'}: thinking effort"
     text = " ".join(parts[1:] if len(parts) > 1 else parts).replace("_", " ")
     return text[:1].upper() + text[1:]
 

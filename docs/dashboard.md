@@ -29,7 +29,8 @@ The **status button** says in a few words what koi does now: `2 agents working`,
 `Stopped · koi up -d`. A time names its day only when it is not today. The colour of its dot only repeats the words.
 Its tooltip says to click; the click opens the **Speed box**: the same words, what koi does without agents (`busy: …`),
 both usage bars with both lines, percent, points ahead (+) or behind (-), state and reset time, and under **why** the
-long explanation, the table of windows and the settings with their commands. It opens while koi is stopped too.
+table of windows (with **koi starts again**), a sentence only for [what the table cannot show](glance-more.md#the-usage-table), and the
+settings with their commands. It opens while koi is stopped too.
 The top bar shows no usage bar, on a computer or a phone.
 
 The line at the foot of the page shows the version and **Source and licence**, a link to the source of that version (koi is
@@ -56,11 +57,13 @@ While koi restarts and does not answer, nothing happens.
 
 ## Pond
 
-Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.");
+Only water, one sentence and the idea box. The sentence says what happens ("Two agents are at work. One thing needs you.",
+"koi is running merge tests.", "One agent is at work. koi is also running merge tests."; "The pond is quiet." only when
+nothing runs at all);
 **needs you** opens Summary on *Needs you*. The sentence stands on the water itself, where the light is calm so that it
 reads well.
 
-There is one koi for each running agent. When an agent ends, its koi swims out on the nearer free side. Agents that ended
+There is one koi for each running agent and a small young one for each work without AI. When an agent ends, its koi swims out on the nearer free side. Agents that ended
 while you were not looking at the Pond are simply gone when you come back.
 
 - **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
@@ -75,6 +78,11 @@ while you were not looking at the Pond are simply gone when you come back.
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
   tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
   open; with many agents on a small screen the water grows and the page scrolls.
+- **Young koi**: merge tests, release tests, test sweeps, branch refreshes, command stages and other work without AI of
+  all projects each get a young koi, 40% of an agent's length, a little quicker. Tickets that merge together are one fish.
+  Its smaller label has the title (or name) and, for example, "merge tests, no AI, 3 min"; a click opens the ticket, or
+  Summary when there is none. Work gets its fish only after 10 seconds, so short work does not dart in and out (the sentence
+  counts it at once). It is never golden. The number of agents in the top bar stays a number of agents.
 - **Colours**: 13 everyday looks, from red and white or black and white to pink, green or violet patches, and a rare golden
   koi (about 1 agent in 40) with small sparks that glint as it swims. The look comes from the run, so an agent keeps it after
   a reload and on every device, and agents at work at the same time differ while there are enough looks. (One exception:
@@ -94,12 +102,12 @@ picture. Without WebGL it is plain water colour with the same fish. A slow devic
 - **Usage**: session and week as in the speed panel: how much is used, points ahead (+) or behind (-) of the even pace, the
   state and the reset time.
 - **Now**: every running agent of all projects with its role, ticket, time, model, cost, what it does, turns, files, tests,
-  CPU and memory, plus the project's work without AI (checks, merges). An agent that may be stuck has a badge such as
+  CPU and memory, plus the work without AI of all projects (checks, merges). An agent that may be stuck has a badge such as
   `! looping`; **why** says what koi saw. A click on the title opens the live feed; **Stop** and **Restart** are the same
   as there.
 - **The fish of an agent**: beside each agent in Now swims its own koi from the pond, the same fish with the same movement,
   seen from a camera that follows it: it turns and bends while its middle stays where it is. A click on it opens what a
-  click on its label in the pond opens; screen readers skip it (the row's text is the name). Checks and merges have none.
+  click on its label in the pond opens; screen readers skip it (the row's text is the name). Work without AI has its young koi.
   Back on the Pond the fish goes on as it was. It stands still in a hidden tab (no frames) and, in a natural pose, with
   reduced motion. It is the only thing besides the pond that moves.
 - **Next, Done today**: click a title to open the ticket. Done work shows its first picture.
@@ -144,7 +152,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 - **Dependencies**: what must be done first (dropped tickets are left out). The longest chain of open work is marked *critical*.
 - **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
 
-Bars and short words come first ([what they mean](glance.md)); the full sentence and the setting are behind **why**.
+Bars and short words come first ([what they mean](glance.md)); the table or sentence and the setting are behind **why**.
 
 ## Ticket view
 

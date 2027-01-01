@@ -6,13 +6,13 @@ from __future__ import annotations
 import datetime as dt
 from collections import Counter
 
-from koi import damage_report
+from koi import damage_report, fixed_values
 from koi.config_models import TIERS
 from koi.engine_parts.common import INFRA_OUTCOMES
 
 DAYS = 30  # the period of a tool without an `explore:` run
 HINT_BELOW = 20  # merged tickets in the smaller group: fewer are only a first hint
-COMMAND = "koi set config models.routing.builder.medium medium"
+COMMAND = "koi set config models.quality_bias balanced"  # only `quality` starts medium builds on the strongest tier
 _ROLES = ("builder", "programmer")  # old runs: a role koi had until T-556
 
 
@@ -34,7 +34,7 @@ def _builds(store) -> dict[str, list]:
 def _counts(run, cfg) -> bool:
     """A free choice between the two tiers: medium size as known at the start, normal risk, no fallback, escalated or
     fixed model."""
-    size = run["complexity"] if run["complexity"] in TIERS else cfg.models.default_complexity
+    size = run["complexity"] if run["complexity"] in TIERS else fixed_values.DEFAULT_COMPLEXITY
     return (size == "medium" and run["risk"] == "normal" and not run["fallback"] and not run["escalated"]
             and not run["reason"].startswith("fixed by"))
 
@@ -125,8 +125,8 @@ def report(cfg, store, tickets, now: dt.datetime | None = None) -> list[dict]:
             continue
         groups = [_group(tier, model, [t for t, m in mine if m == model], builds, merged, reverts, bugs, store)
                   for tier, model in ((TIERS[1], low), (TIERS[2], top))]
-        enough, result, command = _result(tool, *groups, cfg.models.learning.min_samples,
-                                          cfg.models.routing.get("builder", {}).get("medium", "medium"))
+        enough, result, command = _result(tool, *groups, fixed_values.LEARN_MIN_SAMPLES,
+                                          TIERS[cfg.models.start_tier("builder", "medium", "normal")])
         out.append({"tool": tool, "since": since, "explored": explored is not None, "groups": groups,
                     "enough": enough, "result": result, "command": command})
     return out

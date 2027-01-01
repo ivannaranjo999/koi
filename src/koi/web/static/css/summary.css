@@ -13,10 +13,13 @@ body[data-place=summary] .placeh{font-family:var(--serif);font-weight:400;font-s
 .lpace{background:var(--text)}
 .lstop{background:var(--koi)}
 /* each agent's fish beside its text (js/fishcam.js): a square without ground or frame, as wide as the fish is long
-   in any direction. Work without AI keeps the same column free. */
+   in any direction. Work without AI has a young koi in the same column; while it has none yet, the column stays free. */
 .homelist li.nowrow,.homelist li.nowwork{--fishbox:112px;--fishgap:12px}
 .homelist li.nowrow{display:grid;grid-template-columns:var(--fishbox) minmax(0,1fr);column-gap:var(--fishgap);align-items:start}
-.homelist li.nowwork{padding-left:calc(var(--fishbox) + var(--fishgap))}
+.homelist li.nowwork .nowtext{grid-column:2}
+.homelist li.nowwork{min-height:56px}
+.homelist li.nowwork .nowfish{height:56px;display:grid;place-items:center;overflow:hidden}
+.homelist li.nowwork .nowfish canvas{width:var(--fishbox);height:var(--fishbox);margin-top:calc((56px - var(--fishbox)) / 2);align-self:start}
 .nowtext{min-width:0}
 .nowfish{width:var(--fishbox);height:var(--fishbox);cursor:pointer}
 /* the shadow under a fish, as in the pond: a pale koi stays visible on the day page */

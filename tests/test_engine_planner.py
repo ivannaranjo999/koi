@@ -1,5 +1,6 @@
 """What a planning result gives a ticket: splits, tiers, risk, kind, roles in a row."""
 
+from koi import role_defaults
 import pytest
 
 
@@ -61,14 +62,15 @@ def test_bounce_log_names_actual_role(cfg):
     assert "back to the uiux" in e.board.get(t.id).body
 
 
-def test_sensitive_risk_floors_every_role_at_medium(cfg):
+def test_sensitive_risk_floors_every_role_at_medium(cfg, monkeypatch):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Runner", complexity="small", risk="sensitive")
     n = e.board.create("Docs", complexity="small")
     for role in ("builder", "reviewer"):
         assert e.model_for(t, role) == cfg.models.medium
     assert e.model_for(n, "uiux") == cfg.models.small
-    cfg.models.routing["reviewer"] = {"small": "small", "medium": "small", "large": "small"}
+    table = {**role_defaults._default_routing(), "reviewer": dict.fromkeys(("small", "medium", "large"), "small")}
+    monkeypatch.setattr(role_defaults, "_default_routing", lambda: table)
     assert e.model_for(t, "reviewer") == cfg.models.medium
     fixed = e.board.create("Pinned", complexity="small", risk="sensitive", model="claude-x")
     assert e.model_for(fixed, "reviewer") == "claude-x"

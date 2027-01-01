@@ -57,8 +57,6 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
         return f"{text} Resuming {until}." if until else text
     what = _what(cause, window, line, stop, tool)
     if stop:
-        if cause == "unknown_usage":
-            return f"Paused: {what}."
         return f"Paused: {what}. Resuming {until}." if until else f"Paused: {what}."
     if cause == "unknown_usage":
         return f"{pre}{what}."

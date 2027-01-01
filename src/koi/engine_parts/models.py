@@ -34,9 +34,8 @@ class ModelsMixin:
         return bool(last and last["outcome"] == "outage")
 
     def _complexity(self, t: Ticket) -> str:
-        m = self.cfg.models
-        complexity = str(t.meta.get("complexity") or m.default_complexity)
-        return complexity if complexity in TIERS else m.default_complexity
+        complexity = str(t.meta.get("complexity") or fixed_values.DEFAULT_COMPLEXITY)
+        return complexity if complexity in TIERS else fixed_values.DEFAULT_COMPLEXITY
 
     def _floor(self, t: Ticket, role: str) -> int | None:
         """The kept tier floor of `role` on this ticket (`min_tiers[role]`; the old single `min_tier` counts for the current role)."""
@@ -48,7 +47,7 @@ class ModelsMixin:
 
     def _tier_index(self, t: Ticket, role: str, extra: int = 0, base: int | None = None,
                     failures: bool = True, floor: bool = True) -> int:
-        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept floor.
+        """Tier for a role: routing by complexity -> risk floor -> one up per `ESCALATE_AFTER` failures -> kept floor.
 
         `extra` counts failures the ticket does not record (the resolver's failed tries). `base` replaces the
         routing tier (a learned choice, see choose_model). `failures=False`/`floor=False` leave that escalation out."""
@@ -58,10 +57,10 @@ class ModelsMixin:
         tier = base
         if t.meta.get("risk") == "sensitive":
             tier = max(tier, TIERS.index("medium"))
-        if m.escalate and failures:
+        if failures:
             nfail = self._failures(t, role)
             docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in BUILD_ROLES else 0
-            step = max(1, m.escalate_after)
+            step = fixed_values.ESCALATE_AFTER
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
             plain_step = (nfail - docs) // step
             # a stage always escalates at least once before it uses up its attempts
@@ -80,7 +79,7 @@ class ModelsMixin:
         """Tiers the ordinary failure count alone would add (without the last-attempt rule)."""
         nfail = self._failures(t, role)
         docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in BUILD_ROLES else 0
-        step = max(1, self.cfg.models.escalate_after)
+        step = fixed_values.ESCALATE_AFTER
         return (nfail - docs) // step
 
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
@@ -121,26 +120,24 @@ class ModelsMixin:
         plain = self._tier_index(t, role, failures=False, floor=False)  # routing + risk floor
         default = self._tier_index(t, role)
         failures = self._failures(t, role)
-        lc = m.learning
         lift = m.lifted(role, complexity, risk)  # models.quality_bias: learning never goes below the routed tier
         try_lower = lift and self._first_normal_build(t, role, complexity, risk)  # the one exception: a small share
         note = f" (quality_bias {m.quality_bias})" if lift else ""
         pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
         choice = held = origin = None
-        if lc.enabled and not m.can_learn(tool):
+        if not m.can_learn(tool):
             pick_reason += f" (learning off: {tool} tiers share one model)"
-        elif lc.enabled and role != "architect":  # one review a week: always the routed tier, nothing to learn from
+        elif role != "architect":  # one review a week: always the routed tier, nothing to learn from
             try:
                 if self._repeats(t, role):
                     origin = escalation.origin(self.store, t, role, tool, complexity, risk,
                                                over_replans=role == "builder")
-                table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
-                                          harm=self._harm(), damage_weight=lc.damage_weight)
+                table = modelstats.scores(self.store, harm=self._harm())
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
-                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck,
+                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, roll, failures, stuck=stuck,
                                            no_lower=lift, explore_lifted=try_lower)
-                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck,
+                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, roll, 0, stuck=stuck,
                                                 no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
@@ -193,9 +190,7 @@ class ModelsMixin:
         if not why:
             again = "an outage of the AI service" if self._after_outage(t, role) else "a rebase or a continued run"
             return f"kept on {model} as in run {run}: {again} does not change the model"
-        m = self.cfg.models
-        return f"kept on {model} as in run {run} after {why}" + (
-            f"; it moves up after {m.escalate_after} failures" if m.escalate else "")
+        return f"kept on {model} as in run {run} after {why}; it moves up after {fixed_values.ESCALATE_AFTER} failures"
 
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
@@ -203,8 +198,6 @@ class ModelsMixin:
 
     def _harm(self) -> dict[int, float]:
         """Damage per run; an error there leaves the plain success rate in charge."""
-        if not self.cfg.models.learning.damage_weight:
-            return {}
         try:
             return damage_report.harm(self.cfg, self.store, self.board.tickets())
         except Exception as e:  # noqa: BLE001
@@ -212,10 +205,10 @@ class ModelsMixin:
             return {}
 
     def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
-        """Thinking effort of a run (`models.effort`, see koi.effort); None when the tool has no such levels."""
+        """Thinking effort of a run (see koi.effort); None when the tool has no such levels."""
         if not getattr(executors.get(tool), "effort", False):
             return None
-        return effort.pick(self.cfg.models.effort, role, self._complexity(t), bug=t.kind == "bug",
+        return effort.pick(role, self._complexity(t), bug=t.kind == "bug",
                            sensitive=t.meta.get("risk") == "sensitive", escalated=escalated)
 
     def _explore_roll(self) -> float:

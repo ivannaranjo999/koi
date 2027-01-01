@@ -15,7 +15,7 @@ from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp
 from koi.project_doctor import (check_brain_pending, check_dashboard_lan, check_layout,
-                                check_routines, check_routing, check_tickets)
+                                check_routines, check_tickets)
 from koi.runner_doctor import check_ci, check_runner
 from koi.skills_doctor import check_skill_use, check_skills
 from koi.tool_doctor import check_credentials, check_tools
@@ -147,7 +147,7 @@ def check_sweep(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_old_settings, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep, check_ci, check_routines, codesize.doctor_check):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_old_settings, check_layout, check_tickets, check_dashboard_lan, check_brain_pending, check_skills, check_sweep, check_ci, check_routines, codesize.doctor_check):
         checks.extend(fn(cfg))
     from koi import deploy_doctor, friction_doctor, gate_doctor, home_backup, home_cleanup, knowledge_doctor, local_probe, mounts_doctor, parity, remote_data_doctor, run_folders
     checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + knowledge_doctor.check_knowledge(cfg) + remote_data_doctor.check_remote_data(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg) + run_folders.doctor_check(cfg) + home_cleanup.doctor_check() + home_backup.doctor_check())

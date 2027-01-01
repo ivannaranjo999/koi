@@ -54,16 +54,16 @@ def test_two_rejections_name_the_reviewer_run(e):
         "opus", f"escalated: sonnet → opus after 2 rejections (last: reviewer sonnet, run {rid})", True)
 
 
-def test_one_rejection_with_escalate_after_1(e):
-    e.cfg.models.escalate_after = 1
+def test_one_rejection_with_escalate_after_1(e, monkeypatch):
+    monkeypatch.setattr(fixed_values, "ESCALATE_AFTER", 1)
     t = e.board.create("X", complexity="medium", role="uiux")
     _run(e, t, "uiux")
     rid = _review(e, t)
     assert _run(e, t, "uiux")[2] == f"escalated: sonnet → opus after 1 rejection (reviewer sonnet, run {rid})"
 
 
-def test_a_rejecting_role_of_ones_own_is_named(e):
-    e.cfg.models.escalate_after = 1
+def test_a_rejecting_role_of_ones_own_is_named(e, monkeypatch):
+    monkeypatch.setattr(fixed_values, "ESCALATE_AFTER", 1)
     e.cfg.workflow = parse_workflow([
         {"id": "in_progress", "roles": ["uiux"]}, {"id": "testing", "roles": ["tester"], "on_fail": "in_progress"},
         {"id": "ready_to_merge", "kind": "human"}, {"id": "done", "kind": "automatic"}])
@@ -126,7 +126,7 @@ def test_replan_starts_afresh_and_size_change_too(e):
 
 def test_kept_model_yields_to_quality_bias_and_floor(e):
     from koi.config import _build_models
-    e.cfg.models = _build_models({"quality_bias": "cost", "routing": {"builder": {"medium": "medium"}}})
+    e.cfg.models = _build_models({"quality_bias": "cost"})
     t, _ = _learned(e, role="builder")
     _review(e, t)
     e.board.update(t.id, min_tiers={"builder": "large"})

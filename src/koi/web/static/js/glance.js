@@ -37,7 +37,7 @@ function waitWord(r, title){
   return el("span",{class:"wword" + (you ? " you" : "")}, mark(you ? "! " : "· "), ...timeNodes(word));
 }
 // Work without AI (`label` and `since` from the server): `merge tests · no AI · 4 min`.
-function workText(w){ return [w.label, forTime(w.since)].filter(Boolean).join(" · "); }
+function workText(w, sep = " · "){ return [w.label, forTime(w.since)].filter(Boolean).join(sep); }
 function workTag(w){ return el("span",{class:"tag work",title:"Runs now, without AI"}, workText(w)); }
 // A page part that is redrawn every few seconds keeps the keyboard focus: call before the redraw, run the result after.
 // Elements that can be focused again carry `data-fk`.

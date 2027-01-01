@@ -280,3 +280,29 @@ def test_agents_that_end_while_the_pond_is_not_seen_leave_no_fish():
         out = loop(f"{away} pondSync(); pondShowAgents([], 'none'); out.push(pondKois.size)")
         assert out == [0], away
     assert loop("pondShowAgents([], 'none'); out.push(pondKois.size, pondKois.get('a/1').leaving)") == [1, True]
+
+
+@node
+def test_a_young_koi_is_forty_percent_of_an_agents_never_golden_and_quicker():
+    young = ROW.replace("key:'a/1'", "key:'work:p/merge:T-1', young:true")
+    out = loop(f"pondShowAgents([{ROW}, {young}]); const [a, y] = [...pondKois.values()];"
+               "const long = f=>f.k / (.9 + fishSeed(f.hash, 2) * .2); out.push(long(y) / long(a), y.age0, a.age0);"
+               "let gold = 0; for (let n = 0; n < 800; n++) if (fishLookFor('work:p/' + n, new Set(), true).gold) gold++;"
+               "out.push(gold);"
+               "const beat = age0=>{ const f = Object.assign(fishMake('s', [0,0,900,900], .5), {age0, v:20}), w = f.wave;"
+               "fishSwim(f, .03); return f.wave - w; }; out.push(beat(FISH_YOUNG) > beat(1))")
+    ratio, young_age, agent_age, gold, quicker = out
+    assert ratio == pytest.approx(.4, abs=.05)
+    assert (young_age, agent_age, gold, quicker) == (.4, 1, 0, True)
+
+
+@node
+def test_the_label_of_work_is_its_title_the_words_of_the_label_and_the_time():
+    glance = (assets.JS_DIR / "glance.js").read_text()
+    work_text = next(line for line in glance.splitlines() if line.startswith("function workText("))
+    code = "const forTime = ()=>'3 min', location = {};\n" + work_text + "\n" + FILES["pond.js"] + """
+      const work = [{project:"p", key:"merge:T-1", tickets:["T-1"], title:"Receipts", label:"merge tests, no AI", since:"x", fish:true},
+                    {project:"p", key:"refresh:T-2", tickets:["T-2"], title:"r", label:"refreshing branch, no AI", fish:false}];
+      console.log(JSON.stringify(pondYoung({work}).map(pondYoungRow).map(r=>[r.key, r.title, r.meta, r.brief, r.young])));
+    """
+    assert run_js(code) == [["work:p/merge:T-1", "Receipts", "merge tests, no AI, 3 min", "merge tests, no AI", True]]

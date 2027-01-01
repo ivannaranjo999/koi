@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from koi import filewrite, fixed_values, paths, removed_identity, role_defaults, upkeep_lock, yamledit
+from koi import filewrite, fixed_values, paths, removed_identity, removed_models, role_defaults, upkeep_lock, yamledit
 
 UNUSED = object()  # nothing read the key, so no value takes its place
 
@@ -31,6 +31,8 @@ class Removed:
     words: str = ""  # says what koi does now where `fixed` alone would not
     # for a `*` key whose old default depended on the name: (that name, old value) -> what koi does now, "" for no change
     told: Callable[[str, Any], str] | None = None
+    # for a whole section: (its key, old value, `quality_bias` in force) -> what each lost cell was and is now
+    cells: Callable[[str, Any, str], list[str]] | None = None
 
 
 def _agents_of_a_role(role: str, value: Any) -> str:
@@ -79,6 +81,12 @@ PROJECT = (
     Removed("git.commit_identity"),  # `_move_identity` takes it first: what it meant depends on both files
     Removed("roles.*.max_parallel", told=_agents_of_a_role),
     Removed("roles.*.max_turns", told=_turns_of_a_role),
+    Removed("models.routing", cells=removed_models.routing),
+    Removed("models.effort", cells=removed_models.efforts),
+    Removed("models.learning", cells=removed_models.learning),
+    Removed("models.default_complexity", fixed_values.DEFAULT_COMPLEXITY),
+    Removed("models.escalate", True),
+    Removed("models.escalate_after", fixed_values.ESCALATE_AFTER),
 )
 # Keys at the top of koi.yaml.
 MACHINE = (
@@ -175,7 +183,9 @@ def clean(raw: Any, *, machine: bool = False, above: Any = None) -> tuple[Any, l
             edit = Edit(path)
             moved = row.carry(value) if row.carry else None
             now = row.told(path[-2], value) if row.told and value is not None else ""
-            if moved:
+            if row.cells:
+                edit.lost = "; ".join(row.cells(edit.key, value, removed_models.bias_of(raw, above, machine)))
+            elif moved:
                 target = (prefix + moved[0]).split(".")
                 if not _has(raw, target):  # a value the person already gave the other key wins
                     edit.carried = (target, moved[1])
@@ -212,10 +222,12 @@ def _edited(text: str, edits: list[Edit]) -> tuple[str, list[Edit], list[Edit]]:
 
 
 def _above() -> Any:
-    """koi.yaml as it is now, for `clean` of the project files; None when it says nothing about who authors commits."""
+    """koi.yaml as it is now, for `clean` of the project files; None when it says nothing they need (who authors
+    commits, `quality_bias`)."""
     try:
         text = paths.global_config().read_bytes().decode()
-        return yaml.safe_load(text) if removed_identity.OLD in text or removed_identity.NEW in text else None
+        needed = (removed_identity.OLD, removed_identity.NEW, "quality_bias")
+        return yaml.safe_load(text) if any(word in text for word in needed) else None
     except (OSError, ValueError, yaml.YAMLError):
         return None
 
