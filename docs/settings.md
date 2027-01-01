@@ -123,7 +123,7 @@ koi get config [KEY] --path                         # where the files are
 - The first hit wins: project file, then `defaults:`, then the built-in default. Secrets: environment, then the project's `.env`, then the shared one. Secret values are never printed.
 - A running koi applies project settings at once. Settings of `koi.yaml` (except `backup_secrets`), secrets, `project.repo` and `runner.kind` need `koi down`, then `koi up`.
 - `project.repo`, `project.enabled`, `runner.kind`, `commands.deploy` and `data.remote` cannot be set under `defaults:`. koi runs the last two on your computer with your keys, so only you write them.
-- A key koi does not know is an error that names it. A file shape koi cannot edit safely is refused; use `koi edit config`.
+- A key that a section does not know is an error that names it. A file shape koi cannot edit safely is refused; use `koi edit config`.
 
 ## The six places
 
