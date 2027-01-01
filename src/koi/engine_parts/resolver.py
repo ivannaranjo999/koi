@@ -14,7 +14,7 @@ from koi import (
 )
 from koi.executors import Usage, credentials
 from koi.board import BrokenTicketError, Ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.engine_parts.common import RESOLVER_TRIES, _now, limit_hit
 from koi.runners import RunSpec

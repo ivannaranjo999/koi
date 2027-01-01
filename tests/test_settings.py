@@ -139,7 +139,7 @@ def test_get_set_reset_project(demo):
     info = settings.get("project", demo, "billing.max_parallel")
     assert info == {"key": "billing.max_parallel", "value": 2, "default": 2, "is_default": True, "set": True,
                     "restart": False}
-    assert settings.get("project", demo, "billing.slow_band")["set"] is False
+    assert settings.get("project", demo, "runner.mount_copy_max_mb")["set"] is False
     path = settings.set_value("project", demo, "billing.max_parallel", "4")
     assert path == paths.project_config(demo)
     assert config_mod.load(demo).billing.max_parallel == 4

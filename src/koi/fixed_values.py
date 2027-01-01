@@ -48,3 +48,14 @@ LEARN_MIN_SAMPLES = 5  # judged runs a model needs before it counts: fewer is ch
 LEARN_EXPLORE_RATE = 0.1  # chance to try one tier below the default: enough to learn, little to lose
 LEARN_HALF_LIFE_DAYS = 30  # older runs weigh less: models and the project change
 LEARN_DAMAGE_WEIGHT = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run: in full
+
+# ---- pacing of the Claude usage windows (`pacing.py`, `budget.py`): `billing.pace` and `billing.reserve_for_me` are the
+# knobs; these shape the way to the stop line
+PACE_WEEK_FULL = 0.05  # full speed while the week is at most this far ahead of its even pace: one busy day fits in
+PACE_WEEK_SLOW = 0.10  # 1 agent up to this far ahead, then koi waits; both shrink towards the reset
+PACE_RESUME_MARGIN = 2  # points under the limit where a paused window goes on: with 0 koi would pause again in a minute
+SLOW_BAND = 0.2  # 1 agent this far below the stop line, for a window that is not paced: running agents still use tokens
+WARN_AT = 0.8  # api billing: warn at this share of a cap, while there is still time to raise it
+
+# ---- the fallback tool (`fallback.py`)
+FALLBACK_MAX_COMPLEXITY = "small"  # larger tickets wait for the main tool: the fallback is usually the weaker model

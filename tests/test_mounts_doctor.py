@@ -21,7 +21,6 @@ def test_risky_paths(cfg, tmp_path):
     rw = tmp_path / "rw.txt"
     rw.write_text("x")
     cfg.runner.mounts = [str(big), str(env), {"path": str(rw), "mode": "rw"}, str(tmp_path / "gone")]
-    cfg.runner.mounts_rw = True
     cfg.runner.mount_copy_max_mb = 1
     checks = mounts_doctor.check_mounts(cfg)
     assert all(c.status == "warn" for c in checks)

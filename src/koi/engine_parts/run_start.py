@@ -17,7 +17,7 @@ from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui
 from koi import project_kind, small_changes
 from koi.executors import credentials
 from koi.board import Ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service

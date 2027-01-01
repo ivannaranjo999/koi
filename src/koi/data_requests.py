@@ -296,8 +296,8 @@ def choose(cfg, store, raw: Any) -> list:
             raise ValueError(f"{path} is refused: {why}")
         if real in seen:
             raise ValueError(f"{path} is listed twice")
-        if mode == "rw" and not cfg.runner.mounts_rw and real not in had_rw:
-            raise ValueError(f"{path}: rw needs runner.mounts_rw: true for this project")
+        if mode == "rw" and real not in had_rw:
+            raise ValueError(f"{path}: only the project's own config file can make a path writable: koi edit config")
         seen.add(real)
         value.append(path if mode == "snapshot" else {"path": path, "mode": mode})
     with _change(store) as state:

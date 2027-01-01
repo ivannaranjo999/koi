@@ -7,7 +7,7 @@ runner:
   mounts:
     - ~/data/shop.db                     # snapshot (default)
     - {path: ~/data/photos, mode: ro}    # the original, read-only
-    - {path: scratch, mode: rw}          # needs runner.mounts_rw: true
+    - {path: scratch, mode: rw}          # the original, writable: agents can change it
   mount_copy_max_mb: 500
 ```
 
@@ -16,7 +16,9 @@ Relative paths are relative to the project repo; `~` is your home.
 ## Modes
 - `snapshot` (default): each run gets its own copy; the original is never touched and changes are lost.
 - `ro`: the original, read-only.
-- `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide, and a hand-written `defaults:` entry is ignored); otherwise it becomes `ro`.
+- `rw`: the original, writable. It counts only in the project's own file (`koi edit config`, or `koi set config runner.mounts` with `-p NAME`): an `rw` entry under `defaults:` in koi.yaml is mounted read-only, and `koi set config` refuses to write one there. Paths you allow in Needs you are always snapshots.
+
+The setting `runner.mounts_rw` is gone. In a file from before, `rw` entries without `mounts_rw: true` were mounted read-only, so koi changes them to `ro` once and says so; write `rw` again if agents may change that original. koi keeps the list of checked files in `config/projects/.checked`; a project koi creates is on it from the start. When that list or an old config file is put back, koi checks the files again.
 
 ## Detection at `koi init`
 When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi describe todo DATA A1`), and kAI goes through it with you.
@@ -180,4 +182,4 @@ runner:
 ## `koi doctor`
 Warnings (never failures). For `data.remote` (koi reads its notes and the copy, and never runs the command): the last fetch failed, a copy older than twice `every_hours`, an `ssh`, `scp` or `sftp` without `BatchMode=yes` in the command, and a copy over `mount_copy_max_mb`, which agents do not get unless the disk supports copy-on-write.
 
-When `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.
+When `runner.mounts` is set: refused or missing paths, `rw` paths, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.

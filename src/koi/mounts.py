@@ -2,8 +2,8 @@
 
 Pure host-side code (stdlib only, no AI). `normalize` -> `plan` -> `prepare` -> `write_listing`.
 A `snapshot` (the default) is a copy made for each run, so an agent can never damage the original;
-`ro` mounts the original read-only; `rw` needs `runner.mounts_rw: true` in the project. Secret paths
-(`SECRET_PARTS`) are never offered, and neither is a path that contains one. See docs/data.md.
+`ro` mounts the original read-only; `rw` mounts it writable and counts only in the project's own file
+(`machine_wide`). Secret paths (`SECRET_PARTS`) are never offered, and neither is a path that contains one. See docs/data.md.
 """
 from __future__ import annotations
 
@@ -176,15 +176,30 @@ def _secret_inside(folder: Path) -> str | None:
     return None
 
 
-def project_rw(own: dict) -> bool:
-    """`runner.mounts_rw` from the project's own yaml only: machine-wide defaults never grant it."""
-    runner = own.get("runner")
-    return isinstance(runner, dict) and runner.get("mounts_rw") is True
+# ------------------------------------------------------------------ rw: only for one project, by its own file
+def is_rw(item: Any) -> bool:
+    """Whether an entry of `runner.mounts` asks for a writable original."""
+    return isinstance(item, dict) and item.get("mode") == "rw"
+
+
+def machine_wide(defaults: dict) -> dict:
+    """`defaults:` of koi.yaml with every `rw` mount as `ro`: one line there must not open an original to every project."""
+    runner = defaults.get("runner")
+    value = runner.get("mounts") if isinstance(runner, dict) else None
+    if not isinstance(value, list) or not any(map(is_rw, value)):
+        return defaults
+    return {**defaults, "runner": {**runner, "mounts": [{**m, "mode": "ro"} if is_rw(m) else m for m in value]}}
+
+
+def refuse_machine_wide_rw(value: Any) -> None:
+    """Raise ValueError for a `runner.mounts` with `rw` that is about to be written machine-wide."""
+    if any(map(is_rw, value or [])):
+        raise ValueError("runner.mounts: rw counts only in a project's own settings (-p NAME); machine-wide use ro")
 
 
 # ------------------------------------------------------------------ plan
-def plan(mounts: list[Mount], cfg_runner: Any) -> tuple[list[Mount], list[tuple[Mount, str]]]:
-    """(kept, dropped with reason). rw becomes ro unless runner.mounts_rw is true."""
+def plan(mounts: list[Mount]) -> tuple[list[Mount], list[tuple[Mount, str]]]:
+    """(kept, dropped with reason)."""
     kept: list[Mount] = []
     dropped: list[tuple[Mount, str]] = []
     for m in mounts:
@@ -193,9 +208,6 @@ def plan(mounts: list[Mount], cfg_runner: Any) -> tuple[list[Mount], list[tuple[
             dropped.append((m, f"refused: {why}"))
         elif not m.host.exists():
             dropped.append((m, "missing on this machine"))
-        elif m.mode == "rw" and not getattr(cfg_runner, "mounts_rw", False):
-            kept.append(Mount(m.host, "ro", m.name, m.rel,
-                              "rw needs runner.mounts_rw: true for this project; mounted read-only"))
         else:
             kept.append(m)
     return kept, dropped
@@ -324,7 +336,7 @@ def for_run(cfg: Any, workdir: Path, agent_root: str, store_event: Callable[[str
     if not own and not remote:
         return [], False
     try:
-        kept, dropped = plan(normalize(own, cfg.repo, [r.name for r in remote]), cfg.runner)
+        kept, dropped = plan(normalize(own, cfg.repo, [r.name for r in remote]))
         for m, why in dropped:
             store_event("mount_error", f"{m.host}: {why}")
         prepared: list[Prepared] = []

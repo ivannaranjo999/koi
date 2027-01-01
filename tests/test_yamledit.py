@@ -45,12 +45,12 @@ def test_every_template_line_survives_a_set():
 
 def test_insert_missing_key_at_end_of_section():
     t = template()
-    new = y.set_value(t, "billing.slow_band", 0.25)
+    new = y.set_value(t, "runner.mount_copy_max_mb", 250)
     removed, added = changed_lines(t, new)
-    assert removed == [] and added == ["  slow_band: 0.25"]
+    assert removed == [] and added == ["  mount_copy_max_mb: 250"]
     lines = new.splitlines()
-    assert lines[lines.index("  slow_band: 0.25") - 1].startswith("  per_month_usd:")
-    assert config_mod.load(_tmp_yaml(new), with_secrets=False).billing.slow_band == 0.25
+    assert lines[lines.index("  mount_copy_max_mb: 250") - 1].startswith("  memory:")
+    assert config_mod.load(_tmp_yaml(new), with_secrets=False).runner.mount_copy_max_mb == 250
 
 
 def test_insert_missing_section_appended():

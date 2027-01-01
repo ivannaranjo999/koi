@@ -161,7 +161,7 @@ def test_waiting_for_an_mcp_server_is_named(cfg, monkeypatch):
 
 def test_usage_slowdown_has_the_same_headline_in_queue_and_status(cfg):
     gate = Gate(1, "week ahead", kind="week_pace", message="Slowed to 1 of 5 agents: week 38% used", window="week",
-                numbers="week 38% used, 14% of the week passed", setting="billing.pace_week_slow")
+                numbers="week 38% used, 14% of the week passed", setting="billing.pace")
     budget = FixedBudget(1)
     budget.gate = lambda *a, **k: gate
     e = _engine(cfg, slots=5, budget=budget)
