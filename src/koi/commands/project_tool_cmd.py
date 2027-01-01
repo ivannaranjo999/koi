@@ -12,7 +12,8 @@ from koi.things import output
 
 BUILD = ("A project tool is not in the agents' image until you build it: koi run image --for-project "
          "(it shows the steps and asks first).")
-KEYS = ("install", "check", "note")
+KEYS = ("install", "check", "note", "files", "secrets")
+LISTS = ("install", "files", "secrets")
 
 
 def _unknown(name: str) -> int:
@@ -49,6 +50,10 @@ def describe_project_tool(args) -> int:
     print("Install lines (run as root when the image is built):")
     print("\n".join(f"  {line}" for line in tool.install))
     print(f"Check: {tool.check}")
+    if tool.files:
+        print(f"Files, in {project_tools.FILES_AT} for the install lines: {', '.join(tool.files)}")
+    if tool.secrets:
+        print(f"Secrets, in {project_tools.SECRETS_AT}/NAME for the install lines: {', '.join(tool.secrets)}")
     print(f"Note for agents: {tool.note or 'none'}")
     print(BUILD)
     return 0
@@ -67,8 +72,8 @@ def _save(project: str, tools: list) -> None:
 
 def set_project_tool(args) -> int:
     cfg = cli._cfg(args)
-    new = pairs.parse(args.pairs, KEYS, cli._SUBS["set project-tool"].error, may_be_empty=("note",),
-                      as_typed=KEYS, repeated=("install",))
+    new = pairs.parse(args.pairs, KEYS, cli._SUBS["set project-tool"].error, may_be_empty=("note", "files", "secrets"),
+                      as_typed=KEYS, repeated=LISTS)
     if not new:
         cli._SUBS["set project-tool"].error(f"say what to set: {', '.join(f'{k}=...' for k in KEYS)}")
     old = _find(cfg.project_tools, args.name)
@@ -76,6 +81,7 @@ def set_project_tool(args) -> int:
         print(f"koi: a new project tool needs install=... and check=... ({args.name!r} is not declared yet)", file=sys.stderr)
         return 1
     try:
+        new |= {k: [v for v in new[k] if v] for k in LISTS if k in new}  # `files=` alone: none any more
         row = {**(old.data() if old else {"name": args.name}), **new}
         [tool] = project_tools.parse([row])
         if tool == old:
