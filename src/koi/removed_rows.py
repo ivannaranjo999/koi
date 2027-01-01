@@ -89,7 +89,7 @@ PROJECT = (
     Removed("fallback_stages"),  # `_move_fallback` takes it first: what changes depends on `fallback_tool`
     Removed("fallback_max_complexity", fixed_values.FALLBACK_MAX_COMPLEXITY),
     Removed("brain.max_note_lines", fixed_values.BRAIN_MAX_NOTE_LINES),
-    Removed("brain.max_context_bytes", fixed_values.BRAIN_MAX_CONTEXT_BYTES),
+    Removed("brain.max_context_bytes", 24000, words="without a limit: every map note goes into a run"),
     Removed("brain.append_only", list(fixed_values.BRAIN_APPEND_ONLY)),
     Removed("brain.skeleton", True),
     Removed("code.max_test_file_lines", beside=removed_code.test_lines),

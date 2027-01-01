@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import subprocess
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from . import brain, brainpaths, brain_rules
@@ -308,6 +309,23 @@ def attention(report: Report, brain_dir: Path | None = None) -> list[str]:
                     if paths:
                         lines.append(f"undescribed file: {note.stem}: {paths[0]}")
     return lines
+
+
+def attention_for(text: str, areas: list[str], touches: list[str]) -> list[str]:
+    """The lines of brain-attention.md a ticket can act on: those about the map note of one of its `areas`
+    (or a sub-note of it) and those naming a file it `touches` (a path, folder or glob)."""
+    notes = {f"map - {a.strip().lower()}" for a in areas}
+    kept = []
+    for line in text.splitlines():
+        if not line.startswith("- "):
+            continue
+        kind, _, rest = line[2:].partition(": ")
+        note, path = ("", rest) if kind == "unlisted file" else rest.partition(": ")[::2]
+        note, path = note.lower(), "" if kind in ("broken link", "oversize note") else path  # those name no file
+        if any(note == n or note.startswith(f"{n} - ") for n in notes) or path and any(
+                path == t or fnmatchcase(path, t) or path.startswith(t.rstrip("/") + "/") for t in touches if t):
+            kept.append(line[2:])
+    return kept
 
 
 def write_attention(path: Path, lines: list[str]) -> None:

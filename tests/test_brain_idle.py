@@ -1,8 +1,10 @@
-"""Brain housekeeping while paused, and skeleton/attention files in run context."""
+"""Brain housekeeping while paused, and the attention file in run context."""
+
+import pytest
 
 from koi import fixed_values
 from koi import brainmaint, config as config_mod
-from koi import prompts, skeleton
+from koi import prompts
 from koi.engine import Engine
 
 from conftest import FakeRunner, git
@@ -27,7 +29,6 @@ def test_paused_tick_runs_housekeeping_once_per_head(cfg):
     e.store.set("paused", "1")
     e.tick()
     assert len(_events(e, "brain_maint")) == 1
-    assert list((cfg.dir / "skeleton").glob("*.md"))
     e.store.set("brain_maint_at", "2000-01-01T00:00:00+00:00")  # throttle over, HEAD unchanged
     e.tick()
     assert len(_events(e, "brain_maint")) == 1
@@ -42,7 +43,7 @@ def test_not_paused_tick_skips(cfg):
 def test_failure_never_breaks_tick(cfg, monkeypatch):
     e = _setup(cfg)
     e.store.set("paused", "1")
-    monkeypatch.setattr(skeleton, "refresh", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(brainmaint, "fix", lambda *a, **k: 1 / 0)
     e.tick()
     assert _events(e, "brain_error")
 
@@ -54,27 +55,66 @@ def test_disabled_skips(cfg):
     assert not _events(e, "brain_maint")
 
 
-def test_skeleton_copied_only_for_ticket_areas(cfg, tmp_path):
+def test_housekeeping_removes_the_old_generated_outlines_only(cfg):
     e = _setup(cfg)
-    sk = cfg.dir / "skeleton"
-    sk.mkdir()
-    (sk / "Engine.md").write_text("engine outline\n")
-    (sk / "Web.md").write_text("web outline\n")
-    (cfg.dir / "brain-attention.md").write_text("- x\n")
+    old = cfg.dir / "skeleton"
+    old.mkdir()
+    (old / "src.md").write_text("---\nupdated: 2026-12-01\ntags: [skeleton]\nsource_hash: 1\n---\n\nx\n")
+    (old / "mine.md").write_text("# mine\ntags: [skeleton]\n")
+    e.brain_housekeeping(force=True)
+    assert [p.name for p in old.iterdir()] == ["mine.md"]
+    (old / "mine.md").unlink()
+    e.brain_housekeeping(force=True)
+    assert not old.exists()
+
+
+ATTENTION = ["missing path: Map - Engine: src/gone.py", "broken link: Map - Engine - Files: [[Nope]]",
+             "oversize note: Map - Web: 70 lines (limit 60)", "missing path: Map - Engine parts: src/parts.py",
+             "unlisted file: src/koi/new.py", "undescribed file: Map - Web: src/koi/web/a.js",
+             "broken link: Map: [[Map - Engine]]"]
+
+
+def test_attention_keeps_the_lines_of_the_tickets_areas_and_files():
+    text = "# Brain needs attention\n\n" + "".join(f"- {ln}\n" for ln in ATTENTION)
+    assert brainmaint.attention_for(text, ["engine"], []) == ATTENTION[:2]
+    assert brainmaint.attention_for(text, [], ["src/koi/new.py", "src/koi/web/"]) == ATTENTION[4:6]
+    assert brainmaint.attention_for(text, ["Web"], ["src/*.py"]) == [ATTENTION[i] for i in (0, 2, 3, 4, 5)]
+    assert brainmaint.attention_for(text, [], ["*"]) == [ATTENTION[i] for i in (0, 3, 4, 5)]
+    assert brainmaint.attention_for(text, [], []) == []
+
+
+@pytest.mark.parametrize("areas, want", [(["Engine"], "- missing path: Map - Engine: src/gone.py\n"), ([], None)])
+def test_a_run_gets_only_the_attention_lines_of_its_ticket(cfg, areas, want):
+    seen = {}
+
+    def agent(role, spec):
+        att = spec.workdir / "ctx" / "brain-attention.md"
+        seen.setdefault("file", att.read_text() if att.exists() else None)
+        seen.setdefault("prompt", (spec.workdir / "ctx" / "prompt.md").read_text())
+
+    e = make_engine(cfg, agent)
+    brainmaint.write_attention(cfg.dir / "brain-attention.md", ATTENTION[:1] + ATTENTION[2:3])
     t = e.board.create("T")
-    e.board.update(t.id, brain_areas=["engine"])
-    ctx = tmp_path / "ctx"
-    ctx.mkdir()
-    assert e._copy_skeleton(e.board.get(t.id), ctx) > 0
-    assert [p.name for p in (ctx / "skeleton").iterdir()] == ["Engine.md"]
+    e.board.update(t.id, brain_areas=areas)
+    e.tick()
+    assert ("brain-attention.md" in seen["prompt"]) is bool(want)
+    assert seen["file"] == (want and "# Brain needs attention\n\n" + want)
 
 
-def test_prompt_mentions_only_when_present():
+def test_a_project_without_a_brain_starts_a_run_without_an_error(cfg):
+    started = []
+    e = make_engine(cfg, lambda role, spec: started.append(role))
+    assert not cfg.brain_dir.exists()
+    e.board.create("T")
+    e.tick()
+    assert started and not _events(e, "brain_error")
+
+
+def test_prompt_mentions_attention_only_when_present():
     base = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False)
-    assert "skeleton" not in base and "attention" not in base
-    full = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False,
-                               has_skeleton=True, has_attention=True)
-    assert "ctx/skeleton/" in full and "brain-attention.md" in full
+    assert "attention" not in base and "ctx/brain/" not in base
+    full = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False, has_brain=True, has_attention=True)
+    assert "brain-attention.md" in full and "open only the notes for this ticket" in full and "grep" in full
 
 
 def _oversize_brain(b):
