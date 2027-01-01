@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- One look for all lists: Done tickets have the same card as the others, with softer text, and Summary's Usage, Next, Done today and Released each lie on a white sheet like Needs you; only Now with its koi stays on the open page (T-618).
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
 - The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
 

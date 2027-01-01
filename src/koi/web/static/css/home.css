@@ -18,8 +18,7 @@
 .homecols{grid-template-columns:minmax(0,1fr);gap:28px 40px}
 @media (min-width:760px){.homecols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1100px){.homecols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)}}
-#needs .na{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
-#needs .na:first-child{border-top:1px solid var(--line);padding-top:14px}
+#needs .na{border-left:4px solid var(--warn);display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
 #needs .howrow{justify-content:flex-start;flex-wrap:wrap}
 #needs .blocks{margin:0;font-size:13px;color:var(--muted)}
 #needs .blocks.others{color:var(--bad)}
@@ -29,8 +28,15 @@
 a.ntitle{text-decoration:none;display:inline-block;min-height:24px}
 a.ntitle:hover{color:var(--text);text-decoration:underline}
 .homelist{list-style:none;margin:0;padding:0}
-.homelist li{padding:10px 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.homelist li{padding:var(--sp-3) 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
 .homelist li:first-child{border-top:0;padding-top:0}
+/* a list on its sheet (components.css): the lines between rows stop short of the edges */
+.homelist.paper{padding:var(--sp-1) var(--sp-4)}
+.homelist.paper>li:first-child{padding-top:var(--sp-3)}
+.paper:empty{display:none}
+/* nothing to list: the sentence stands on the page, no empty sheet around it */
+.homelist.paper:has(>[data-row=none]){padding:0;background:none}
+.homelist>li[data-row=none]:first-child{padding-top:0;font-family:var(--serif);font-size:var(--fs-lg)}  /* a quiet statement, not a lost line */
 .meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
 .steps{display:flex;gap:3px}
 .steps i{width:22px;height:5px;border-radius:9px;background:var(--line)}
