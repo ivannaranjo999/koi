@@ -80,7 +80,8 @@ def copies():
 
 
 def snapshot():
-    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in paths.config_dir().rglob("*") if p.is_file()}
+    return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in paths.config_dir().rglob("*")
+            if p.is_file() and p != paths.checked_projects_file()}
 
 
 # ------------------------------------------------------------------ the data
@@ -494,3 +495,33 @@ def test_the_quality_bias_of_koi_yaml_counts_for_a_project_file(home, capsys):
     paths.project_config("alpha").write_text(f"project: {{repo: {home}}}\nmodels:\n  routing: {{builder: {{large: medium}}}}\n")
     removed_settings.clean_files()
     assert "was" not in capsys.readouterr().err
+
+
+BILLING_KEYS = {"pace_week_full": 0.02, "pace_week_slow": 0.3, "pace_resume_margin": 5, "slow_band": 0.1, "warn_at": 0.5}
+
+
+def test_the_pacing_runner_and_fallback_keys_leave_old_files(home, capsys):
+    """Also under `defaults:`, next to the billing keys that stay."""
+    section = {"billing": {"max_parallel": 3, "reserve_for_me": 0.2, **BILLING_KEYS},
+               "runner": {"cpus": "1", "tool_check_paid": True}, "fallback_max_complexity": "large"}
+    paths.global_config().write_text(yaml.safe_dump({"defaults": section}))
+    paths.project_config("alpha").write_text(yaml.safe_dump({"project": {"repo": str(home)}, **section}))
+    before = config_mod.load("alpha")
+    removed_settings.clean_files()
+    err = capsys.readouterr().err
+    assert config_mod.load("alpha") == before and before.billing.max_parallel == 3 and before.billing.reserve_for_me == 0.2
+    left = {"billing": {"max_parallel": 3, "reserve_for_me": 0.2}, "runner": {"cpus": "1"}}
+    assert yaml.safe_load(paths.global_config().read_text()) == {"defaults": left}
+    assert yaml.safe_load(paths.project_config("alpha").read_text()) == {"project": {"repo": str(home)}, **left}
+    for at in ("defaults.", " "):
+        assert f"{at}billing.pace_resume_margin was 5, now always 2" in err
+        assert f"{at}billing.slow_band was 0.1, now always 0.2" in err
+        assert f"{at}runner.tool_check_paid was true, now always off: koi never pays for a test prompt" in err
+        assert f'{at}fallback_max_complexity was "large", now always "small"' in err
+
+
+def test_the_old_defaults_of_the_pacing_keys_lose_nothing():
+    _, edits = clean({"billing": {"pace_week_full": 0.05, "pace_week_slow": 0.1, "pace_resume_margin": 2,
+                                  "slow_band": 0.2, "warn_at": 0.8},
+                      "runner": {"tool_check_paid": False}, "fallback_max_complexity": "small"})
+    assert len(edits) == 7 and not any(e.lost for e in edits)

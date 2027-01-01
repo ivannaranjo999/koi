@@ -6,6 +6,7 @@ Layout (KOI_HOME, default ~/.koi):
     config/skills/<name>/         user-added skills (SKILL.md + files)
     config/secrets.env            shared secrets (mode 600)
     config/projects/<n>.yaml      per-project settings
+    config/projects/.checked      projects whose file was cleaned of removed settings
     config/projects/<n>.env       per-project secrets, override secrets.env (mode 600)
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
@@ -48,6 +49,11 @@ def secrets_env() -> Path:
 
 def projects_config_dir() -> Path:
     return config_dir() / "projects"
+
+
+def checked_projects_file() -> Path:
+    """The projects whose config file lost its removed settings (`koi.removed_settings`), one name per line."""
+    return projects_config_dir() / ".checked"
 
 
 def project_config(name: str) -> Path:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from koi import arch_review, fix_rounds, fixed_values, needs, ops
 from koi.board import Ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.workflow import END, NEEDS_HUMAN
 from koi.engine_parts.common import BUILD_ROLES, MAX_INFRA_FAILURES, run_role
 

@@ -31,6 +31,8 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `fixed_values.py` | values koi decides itself that were settings once, with the reason; read as `fixed_values.NAME` when used |
 | `removed_settings.py`, `removed_models.py` | the table of settings koi no longer has; `clean` takes them out of the yaml of one file (pure; every load calls it), `clean_files` edits the files once when a command starts. Temporary |
 | `removed_identity.py` | what the removed `git.commit_identity` means for `git.co_author`, read from koi.yaml and the project file together (pure). Temporary |
+| `removed_mounts.py`, `removed_checked.py` | what the removed `runner.mounts_rw` means for `rw` entries (`ro` unless it was true; pure) / the projects whose file was cleaned (`config/projects/.checked`): only there `rw` counts. Temporary; that `rw` from `defaults:` is `ro` is permanent and in `mounts.machine_wide` |
+| `removed_fallback.py` | what koi says when a `fallback_tool` now counts for more stages than `fallback_stages` named (pure). Temporary |
 | `yamlflow.py`, `envedit.py`, `filewrite.py` | behind `yamledit.py`: deletes from mappings on one line (pure text); edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
@@ -66,7 +68,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `home_cleanup.py`, `home_backup.py`, `upkeep_lock.py` | the daily jobs `home_cleanup` (stopped containers, old images, branches of finished tickets, databases, koi.log, `home_max_gb`) and `backup` (archives of settings, boards and brains); the lock that lets one project at a time do machine-wide work (no engine import) |
 | `finished_branches.py`, `gitclean.py` | which branches finished tickets left, what koi pushed, the cleanup and the list in `koi doctor`; the git steps for it and for the branch of a dropped ticket (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
-| `pacing.py` | the even pace of the session and the week up to the stop line (`Pace`, `pace_of`), its limits, the forecast, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |
+| `pacing.py` | the even pace of the session and the week up to the stop line (`Pace`, `pace_of`), its limits, the forecast, where a paused window goes on again (`fixed_values.PACE_RESUME_MARGIN`) and `PaceHold`, the windows koi waits for |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |

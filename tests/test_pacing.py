@@ -1,11 +1,11 @@
-"""Hysteresis of the usage pacing (T-326): koi pauses above the limit and goes on `billing.pace_resume_margin` under it."""
+"""Hysteresis of the usage pacing (T-326): koi pauses above the limit and goes on `fixed_values.PACE_RESUME_MARGIN` under it."""
 
 import datetime as dt
 
 import pytest
 
 from koi import config as config_mod
-from koi import ops, pause_check, usage
+from koi import fixed_values, ops, pause_check, usage
 from koi.budget import SubscriptionBudget
 from koi.pacing import SESSION_SECONDS, WEEK_SECONDS, Pace, PaceHold
 from koi.store import Store
@@ -49,7 +49,7 @@ def test_waits_until_the_margin_under_the_limit(cfg, tmp_path, kind, i, length, 
     g = c.budget.gate()
     assert g.allowed == 0 and g.kind == kind
     assert g.resume_at == c.now + dt.timedelta(seconds=length * 0.03)  # +(limit + 1) now, goes on at limit - 2
-    assert "to catch up, 2 under the limit" in g.message and "billing.pace_resume_margin: 2" in g.message
+    assert f"to catch up, 2 under the limit (billing.pace: {cfg.billing.pace})" in g.message
     assert g.numbers.endswith(f"{limit + 1} ahead (limit +{limit})") and "2 under the limit" in g.reason
     c.pass_points(1.5, length)  # under the limit again, but not by the margin
     assert c.budget.gate().allowed == 0 and c.state(i) == "stop"
@@ -84,9 +84,9 @@ def test_the_hold_survives_a_restart_and_ends_with_the_window(cfg, tmp_path):
     assert c.make().gate().allowed == 1  # another window: +29 was never over its limit
 
 
-def test_margin_zero_is_the_limit_and_a_large_margin_stops_at_on_pace(cfg, tmp_path):
+def test_margin_zero_is_the_limit_and_a_large_margin_stops_at_on_pace(cfg, tmp_path, monkeypatch):
     c = Clock(cfg, tmp_path, session=(41, 10))
-    cfg.billing.pace_resume_margin = 0
+    monkeypatch.setattr(fixed_values, "PACE_RESUME_MARGIN", 0)
     g = c.budget.gate()
     assert g.resume_at == c.now + dt.timedelta(seconds=SESSION_SECONDS * 0.01)
     c.now = g.resume_at
@@ -154,16 +154,3 @@ def test_a_pause_does_not_end_inside_the_margin_unless_forced(paused):
     ops.resume(e.store, e.board, force=True)
     pause_check.recheck(sup)
     assert not e.usage_paused() and c.budget.gate().allowed == 1
-
-
-def test_config(tmp_path):
-    f = tmp_path / "p.yaml"
-    head = "project:\n  name: x\n  repo: /tmp\n"
-    f.write_text(head)
-    assert config_mod.load(f, with_secrets=False).billing.pace_resume_margin == 2
-    f.write_text(head + "billing:\n  pace_resume_margin: 5\n")
-    assert config_mod.load(f, with_secrets=False).billing.pace_resume_margin == 5
-    for bad in ("-1", "true", "many", "101"):
-        f.write_text(head + f"billing:\n  pace_resume_margin: {bad}\n")
-        with pytest.raises(ValueError):
-            config_mod.load(f, with_secrets=False)
