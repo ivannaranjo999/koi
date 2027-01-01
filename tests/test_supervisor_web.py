@@ -348,7 +348,7 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
     assert {t["title"]: t["priority"] for t in tickets} == {"low": 5, "urgent": 1, "normal": 3}
     html = call(web + "/")[1] + call(web + "/app.js")[1]
     # column sort: priority ascending, then ticket number; Done has its own order (test_done_column.py)
-    assert "function byPriority(a,b)" in html and "filter(t=>t.status===st).sort(byPriority)" in html
+    assert "function byPriority(a,b)" in html and "filter(t=>shownStage(t, columns)===st).sort(byPriority)" in html
     assert "function prioOf(t){ return Number(t.priority)||3; }" in html
     # card and ticket view both show the P<n> tag; in the view it is in Details, before the cost
     assert 'prioTag(t),' in html
@@ -401,7 +401,8 @@ def test_blocked_info_for_needs_human_ticket(web):
 def test_blocked_info_without_questions_or_return_to(web):
     tid, _ = _blocked_ticket(web, ["needs human: builder needs a decision"])
     b = _detail(web, tid)["blocked"]
-    assert b == {"reason": "builder needs a decision", "questions": [], "return_to": None}
+    assert b == {"reason": "builder needs a decision", "questions": [], "return_to": None,
+                 "then": "Your answer goes to the agents as a note and the ticket continues from planned."}
 
 
 def test_blocked_is_null_for_other_statuses(web):

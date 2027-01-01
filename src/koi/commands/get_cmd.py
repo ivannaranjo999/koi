@@ -1,7 +1,7 @@
 """Handlers of `koi get` and `koi describe` for tickets and runs (the table is `koi.things.work`)."""
 from __future__ import annotations
 
-from koi import cli, textfmt
+from koi import cli, sent_back, textfmt
 from koi.commands import daemon
 from koi.board import CLOSED
 from koi.store import Store
@@ -34,6 +34,8 @@ def _csv(values) -> list[str]:
 def _ticket_rows(rows: list, snap: dict | None) -> list[dict]:
     """The fields of `-o json|yaml`."""
     notes = notes_view.with_waits(_queue_notes(snap), rows)
+    for t in rows:
+        notes[t.id] = sent_back.with_wait(t, notes.get(t.id, ""))
     return [{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind, "title": t.title,
              "parent": t.meta.get("parent"), "note": notes.get(t.id, "")} for t in rows]
 
@@ -75,7 +77,7 @@ def get_tickets(args) -> int:
             continue
         rows.append(t)
     rank = notes_view.ls_rank(board.statuses)
-    rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
+    rows.sort(key=lambda t: (rank.get(sent_back.shown_status(t), len(rank)), t.priority, t.number))
     snap = queue_mod.load(store)
     if args.output:
         output.show(args.output, _ticket_rows(rows, snap))
@@ -94,7 +96,7 @@ def _ls_table(rows: list, notes: dict, store: Store) -> str:
     for t in rows:
         cost = store.cost_for_ticket(t.id) if wide else 0
         note = notes[t.id].text(uni) if t.id in notes else "-"
-        body.append((t.id, t.priority, *([t.kind] if wide else []), notes_view.stage(t.status), note,
+        body.append((t.id, t.priority, *([t.kind] if wide else []), notes_view.stage(sent_back.shown_status(t)), note,
                      *([textfmt.usd(cost) if cost else "-"] if wide else []), t.title))
     return textfmt.table(heads, body, flex=len(heads) - 1, shrink=[heads.index("NOW")], right=[1, 5] if wide else [1])
 

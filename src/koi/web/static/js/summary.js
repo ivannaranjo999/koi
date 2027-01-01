@@ -75,7 +75,7 @@ function nowAgent(a, key, several){
 // The stage of a ticket of the selected project, as small progress (home.js).
 function stageOf(ticket, project){
   const d = state.project, t = d && (!project || project === d.name) && (d.tickets||[]).find(x=>x.id === ticket);
-  return t ? stageSteps(d, t.status) : null;
+  return t ? stageSteps(d, t.column || t.status) : null;
 }
 function renderReleased(){
   const d = state.project && state.project.name === state.selected ? state.project : null;

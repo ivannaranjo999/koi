@@ -63,6 +63,8 @@ A running agent that may be stuck (T-523) has `!` and a word after it: `▸ runn
 | `blocked` | refused |
 | `no_change` | no change |
 
+A ticket that came back with work (T-658) says `answered`, `resumed`, `sent back` or `back with the builder` where it would say `next N` or nothing, and on 100 columns and more adds `, waits for an agent`. A waiting reason wins.
+
 Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ticket is the cause.
 
 | code | word | code | word |
@@ -395,5 +397,4 @@ sentence under the table says which tickets cost less, with the command when tha
 (in columns), no reason or line of 4 or more words twice (table headings may), no setting name in `status` and
 `get`, every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
 agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status
-command goes into the test's `COMMANDS`. Cut and pad text with `textfmt.clip`, `pad` and `table`, not
-with `len`.
+command goes into the test's `COMMANDS`. Cut and pad text with `textfmt.clip`, `pad` and `table`, not with `len`.

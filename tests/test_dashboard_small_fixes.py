@@ -62,7 +62,7 @@ def test_stored_model_reasons_are_read_in_plain_words():
 
 def test_the_ticket_view_shows_the_stage_name_not_the_stored_key():
     ticket = (JS / "ticket.js").read_text()
-    assert '"Status key"' not in ticket and '["Stage",stageLabel(t.status)]' in ticket
+    assert '"Status key"' not in ticket and '["Stage",stageLabel(t.column || t.status)]' in ticket
     assert "r.outcome||r.status" in ticket
     assert "Now: ${stageLabel(t.status)}." in (JS / "core.js").read_text()
 

@@ -47,7 +47,7 @@ def test_stagebar_is_hidden_on_desktop_and_off_the_board_tab():
 def test_card_keeps_role_tag_and_blocked_marker():
     assert 'const blocked = !!(t.blocked || t.status==="needs_human");' in INDEX
     assert '"tk"+(blocked?" blk":"")' in INDEX
-    assert 'el("span",{class:"stage"}, stageLabel(t.status))' in INDEX
+    assert 'el("span",{class:"stage"}, stageLabel(column || t.status))' in INDEX
     assert 'blocked ? el("span",{class:"tag blk"}, "blocked") : null' in INDEX
     assert "t.role_tag ? el(\"span\"" in INDEX
     assert ".tk.blk{" in CSS and ".tk .stage{" in CSS
