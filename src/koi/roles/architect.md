@@ -21,7 +21,8 @@ kind: chore             # bug only when the duplication hides a real bug; then a
 priority_reason: ...    # only with kind: bug: the wrong result a user gets, in one sentence
 role: programmer        # or uiux for visual work
 complexity: medium      # small | medium
-risk: normal            # normal | sensitive (runners, credentials, auth, git push or merge, billing, data migration)
+risk: normal            # normal | sensitive (see "Risk")
+risk_reason: ...        # only with sensitive: one short sentence naming the harm
 brain_areas: [Engine]   # area notes the work needs, names without `Map - `
 touches: [src/a.py, src/b.py, tests/test_a.py]   # every file the plan changes, exact paths
 ---

@@ -1,4 +1,4 @@
-"""Run start of Engine: stage context, skeleton copy, start_run."""
+"""Run start of Engine: stage context, brain attention lines, start_run."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import json
 import shutil
 from pathlib import Path
 from typing import Any
-from koi import fixed_values, mcp_health
+from koi import mcp_health
 from koi import mcp as mcp_mod, skill_runs, skills as skills_mod
 from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
-from koi import brain as brain_mod
+from koi import brain as brain_mod, brainmaint
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
@@ -51,21 +51,17 @@ class RunStartMixin:
             self.store.event("stage_context_error", f"could not write stage context: {e}", t.id)
         return has_stages, has_code
 
-    def _copy_skeleton(self, t: Ticket, ctx: Path) -> int:
-        """Copy the skeleton files of the ticket's brain areas into ctx/skeleton/; returns bytes copied."""
-        areas = t.meta.get("brain_areas") or []
-        src = self.cfg.dir / "skeleton"
-        if not (isinstance(areas, list) and areas and src.is_dir()):
-            return 0
-        wanted = {str(a).strip().lower() for a in areas}
-        total = 0
-        for f in sorted(src.glob("*.md")):
-            size = f.stat().st_size
-            if f.stem.lower() in wanted and total + size <= fixed_values.BRAIN_MAX_CONTEXT_BYTES:
-                (ctx / "skeleton").mkdir(exist_ok=True)
-                shutil.copy(f, ctx / "skeleton" / f.name)
-                total += size
-        return total
+    def _copy_attention(self, t: Ticket, ctx: Path) -> bool:
+        """Write ctx/brain-attention.md with the lines about this ticket's areas and files; False when none."""
+        src = self.cfg.dir / "brain-attention.md"
+        if not src.is_file():
+            return False
+        areas, touches = (t.meta.get(k) for k in ("brain_areas", "touches"))
+        lines = brainmaint.attention_for(src.read_text(encoding="utf-8"),
+                                         [str(a) for a in areas] if isinstance(areas, list) else [],
+                                         [str(p) for p in touches] if isinstance(touches, list) else [])
+        brainmaint.write_attention(ctx / "brain-attention.md", lines)
+        return bool(lines)
 
     def _design_guide(self, t: Ticket, role: str) -> str:
         """The design guide for a coding run of a ticket that changes a user interface, else ''."""
@@ -146,10 +142,7 @@ class RunStartMixin:
             has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
                 try:
-                    areas = t.meta.get("brain_areas") or []
-                    copied = brain_mod.assemble(self.cfg.brain_dir,
-                                                [str(a) for a in areas] if isinstance(areas, list) else [],
-                                                ctx / "brain", fixed_values.BRAIN_MAX_CONTEXT_BYTES)
+                    copied = brain_mod.assemble(self.cfg.brain_dir, ctx / "brain")
                     has_brain = True
                     brain_in_context = "Brief.md" in copied
                 except Exception as e:  # a brain problem never stops a run
@@ -160,20 +153,12 @@ class RunStartMixin:
                 except Exception as e:  # a brain problem never stops a run
                     shutil.rmtree(ctx / "brain-staged", ignore_errors=True)  # no partial set
                     self.store.event("brain_error", f"could not copy staged brain notes: {e}", t.id)
-            has_skeleton = has_attention = False
+            has_attention = False
             if self.cfg.brain.enabled:
                 try:
-                    size = self._copy_skeleton(t, ctx)
-                    has_skeleton = size > 0
-                    if has_skeleton:
-                        self.store.event("skeleton_context", f"{size} skeleton bytes in {role} run {run_id}", t.id)
-                    att = self.cfg.dir / "brain-attention.md"
-                    if att.is_file():
-                        shutil.copy(att, ctx / "brain-attention.md")
-                        has_attention = True
+                    has_attention = self._copy_attention(t, ctx)
                 except Exception as e:  # never stops a run
-                    shutil.rmtree(ctx / "skeleton", ignore_errors=True)
-                    self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
+                    self.store.event("brain_error", f"could not copy brain attention: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
             has_scan = self._write_architecture(t, role, ctx, workdir / "repo")
             if role == "reviewer":
@@ -244,7 +229,7 @@ class RunStartMixin:
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     has_staged_brain=has_staged,
-                                    has_skeleton=has_skeleton, has_attention=has_attention,
+                                    has_attention=has_attention,
                                     knowledge=notes, house_rules=has_rules, has_data=has_data,
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,

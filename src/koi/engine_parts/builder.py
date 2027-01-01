@@ -7,10 +7,10 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from koi import investigation
+from koi import investigation, risk
 from koi.board import Ticket, normalize_kind
 from koi.config_models import TIERS
-from koi.engine_parts.common import RISKS, _brain_areas, _coding_complexity
+from koi.engine_parts.common import _brain_areas, _coding_complexity
 
 
 class BuilderMixin:
@@ -35,6 +35,9 @@ class BuilderMixin:
         if "plan_touches" not in t.meta:  # the plan from before the first build run, [] = none; a build run lists
             meta["plan_touches"] = list(t.touches)  # what it changed, and that never widens the plan (damage gate)
         self.board.update(t.id, **meta)
+        unreasoned = risk.rated(result)[1]
+        if unreasoned:
+            self._once("risk", lambda: self.board.update(t.id, log=unreasoned) and None)
         self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 
     def _has_plan(self, t: Ticket) -> bool:
@@ -79,8 +82,11 @@ class BuilderMixin:
         """Board fields from a planning result: complexity (always present), risk, touches, brain_areas, kind."""
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
         meta: dict[str, Any] = {"complexity": _coding_complexity(complexity)}
-        if result.get("risk") in RISKS:
-            meta["risk"] = result["risk"]
+        rating = risk.rated(result)[0]
+        if rating:
+            meta.update(rating)
+            if "risk_reason" in t.meta:  # an earlier reason goes with the earlier rating
+                meta.setdefault("risk_reason", "")
         touches = result.get("touches")
         if isinstance(touches, list) and any(str(x).strip() for x in touches):
             meta["touches"] = [str(x).strip() for x in touches if str(x).strip()]

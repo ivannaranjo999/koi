@@ -61,8 +61,7 @@ THINGS = (
     Thing("brain", "brain", "Upkeep of the project's notes, without AI", verbs={
         "run": Entry("Split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of "
                      "moved files, add unlisted files in the map notes and drop those rows once a note describes the file, "
-                     "refresh the code skeleton and list "
-                     "what still needs a human. koi also does this on its own while paused and after merges.",
+                     "and list what still needs a human. koi also does this on its own while paused and after merges.",
                      "koi.commands.reports:run_brain", in_kai=False, examples=("koi run brain", "koi run brain -p demo")),
     }),
     Thing("ci-check", "ci-check", "The repository's CI, replayed on this machine", verbs={

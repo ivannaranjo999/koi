@@ -96,7 +96,7 @@ def cleanup(files: Sequence[Path]) -> tuple[dict, str, int] | None:
         return None
     (meta, main), *others = [parse(text) for text in texts]
     kind, priority = _priority(meta)
-    keep = ("title", "role", "complexity", "risk", "brain_areas", "no_proof")
+    keep = ("title", "role", "complexity", "risk", "risk_reason", "brain_areas", "no_proof")
     out = {k: meta[k] for k in keep if meta.get(k)}
     out = {"title": CLEANUP_TITLE, **out, "kind": kind, "priority": priority}
     touches = [p for m in (meta, *(m for m, _ in others)) for p in _touches(m)]

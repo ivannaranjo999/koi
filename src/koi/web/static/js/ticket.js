@@ -120,6 +120,7 @@ function ticketDetails(t, project){
     sec("Status",
       el("div",{class:"tags"}, el("span",{class:"pill "+(t.column || t.status)}, stageLabel(t.column || t.status)),
         t.back_note ? el("span",{class:"tag"}, t.back_note) : null, el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
+      t.risk_text ? el("p",{class:"muted"}, t.risk_text) : null,
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w))),
     sec("Decisions",

@@ -24,7 +24,8 @@ role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5; inherited from the parent unless you add priority_reason
 priority_reason: ...    # only when the priority differs from the parent's
 complexity: small       # small | medium (never large for a coding ticket)
-risk: normal            # normal | sensitive (optional)
+risk: normal            # normal | sensitive (optional; see "Risk")
+risk_reason: ...        # only with sensitive: one short sentence naming the harm
 depends_on: [01]        # file numbers of new tickets that must merge first (optional)
 ships_with: [02]        # tickets that are only safe merged together (optional; never also depends_on)
 touches: [src/koi/engine.py, tests/test_engine.py]   # exact files it will change; tickets sharing a file may wait for each other
@@ -38,7 +39,7 @@ split_reason: one sentence on why the work was split
 ## How to test
 ```
 
-Each new ticket is a complete plan on its own, one module plus its tests (about 15 agent turns), rated `small` or `medium`. Rate by risk as well as size: sensitive work (runners, containers, deployment, credentials, auth, git push or merge logic, budgets, data migration, concurrency) is at least medium with `risk: sensitive`. Any change to an on-disk format, config key, path or schema must keep working with existing user data.
+Each new ticket is a complete plan on its own, one module plus its tests (about 15 agent turns), rated `small` or `medium`. Rate size and risk separately (see "Risk"). Any change to an on-disk format, config key, path or schema must keep working with existing user data.
 
 ## Step 2: plan, then write it down
 
@@ -72,7 +73,8 @@ At 80% of your turn budget stop new work, commit, and write `handoff.md` and `re
 `{"status": "success", "summary": "one sentence", "kind": "feature", "complexity": "small", "risk": "normal", "touches": ["src/koi/x.py"], "brain_areas": ["Engine"], "human_actions": [], "followups": []}`
 
 - `kind`: `feature`, `bug` (a fix of existing misbehaviour) or `chore`.
-- `complexity`: `small` or `medium`, never `large`. `risk`: `normal` or `sensitive`.
+- `complexity`: `small` or `medium`, never `large`.
+- `risk`: `normal` or `sensitive` (see "Risk"); with `sensitive` also `"risk_reason": "<the harm, one short sentence>"`.
 - `touches`: the files or globs you changed. `brain_areas`: area names without `Map - `.
 - `design`: add `"design": true` when the ticket's aim is to change how a user interface looks (new look, layout, colours, type). A person may then be asked to look before it merges. Leave it out when the look stays the same or changes only as a side effect: a removed or added field, a fixed bug, a screenshot as proof.
 - `caused_by`: for a bug, the id of the merged ticket that introduced it (`"T-123"`), only when you know it.
