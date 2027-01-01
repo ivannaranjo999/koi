@@ -11,6 +11,7 @@ from koi import config as config_mod, paths, prompt
 from koi.board import Board
 from koi.broken_tickets import BrokenTicketError
 from koi.dropped import StillDropped
+from koi.project_tools import BadProjectTools
 from koi.commands import init_cmd
 from koi.commands.cli_help import command_names, commands_hint
 from koi.commands.parser import _build_parser, _hint_for
@@ -245,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     except BrokenTicketError as e:
         print(f"koi: {e}\nfix: {e.hint}", file=sys.stderr)
         return 1
-    except StillDropped as e:
+    except (StillDropped, BadProjectTools) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
     except KeyError as e:

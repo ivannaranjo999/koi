@@ -10,7 +10,7 @@ from koi.things import setup
 
 SECRET = "zq7-hidden-value-93f1"
 KEYS = {"project": "name", "config": "key", "workflow": "id", "role": "name", "rule": "name", "skill": "name", "mcp": "name",
-        "device": "id"}
+        "project-tool": "name", "device": "id"}
 
 
 @pytest.fixture
@@ -28,6 +28,7 @@ def proj(repo, monkeypatch):
     assert cli.main(["create", "rule", "one-pond", "All fish live in one pond."]) == 0
     assert cli.main(["create", "mcp", "docs", "--url", "https://docs.example/mcp", "--secret-header", "Authorization=DOCS_KEY",
                      "--env", "MODE=fast", "-p", "demo"]) in (0, 1)
+    assert cli.main(["set", "project-tool", "jq", "install=true", "check=jq --version"]) == 0
     devices.redeem(devices.new_pairing_code(), "phone")
     return config_mod.load("demo")
 
