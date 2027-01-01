@@ -20,7 +20,8 @@ koi. You do not do the team's work: the agents write the code.
   `data.remote`: data on another machine).
 - **Knowledge**: what agents read first: the project brain, and notes from outside the repository such as an Obsidian
   vault (`knowledge.sources`).
-- **Tools**: MCP servers and skills per stage.
+- **Tools**: MCP servers and skills per stage, and project tools: programs the project needs in the agents' image
+  (`koi -p NAME get project-tools`).
 
 The other settings (billing, limits, models, runner, git branches, notifications) are "How koi runs".
 
@@ -53,6 +54,9 @@ Everything that changes something makes Claude Code ask the human first:
 - `koi approve T-3 [ITEM]`, `koi answer T-3 "..."`: only the human gives the OK and the answers. Show them the item first,
   ask, and run this only after their clear yes, with their words. `koi delete todo T-3 A1` takes an item off the list
   without doing it, also only when they say so.
+- `koi set project-tool NAME "install=..." "check=..."`, `koi delete project-tool NAME`: declare a tool the project
+  needs. Install lines run as root when the image is built (koi does not build it yet), so show the human every line
+  first. Put no secret in them. Tools that need a graphics card, a licence login, macOS or Windows are out of scope.
 - `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow --stage STAGE tool=NAME mcp=A,B`.
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
   or `koi get role ROLE` and keep what is not changed.

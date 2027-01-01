@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 from koi import (
-    deploy_config, executors, local_ai, paths, remote_data_config, removed_checked, removed_settings, skills as skills_mod,
+    deploy_config, executors, local_ai, paths, project_tools, remote_data_config, removed_checked, removed_settings, skills as skills_mod,
 )
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
@@ -61,6 +61,7 @@ class Config:
     local: local_ai.LocalConfig = field(default_factory=local_ai.LocalConfig)  # the server of `tool: local-ai`
     deploy: dict[str, deploy_config.DeployEnv] = field(default_factory=dict)  # `commands.deploy`; empty = no deploys
     remote_data: dict[str, remote_data_config.RemoteData] = field(default_factory=dict)  # `data.remote`; empty = none
+    project_tools: list[project_tools.ProjectTool] = field(default_factory=list)  # empty = none
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -268,6 +269,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         local=local_ai.build(raw.get("local")),
         deploy=deploy_config.for_project(name, own),  # never from the machine-wide defaults
         remote_data=remote_data_config.for_project(name, own),  # the same
+        project_tools=project_tools.for_project(name, own),  # the same
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
