@@ -146,10 +146,8 @@ class OutcomesMixin:
 
     def _stall_escalation(self, t: Ticket, role: str, run: dict) -> tuple[dict, dict, str, str] | None:
         """A stalled run (out of turns, no progress) moves the next run of `role` one tier up.
-        (min_tiers, floor_why, next model, stalled model), or None: escalation off, fixed or unknown model, top tier."""
+        (min_tiers, floor_why, next model, stalled model), or None: fixed or unknown model, top tier."""
         m = self.cfg.models
-        if not m.escalate:
-            return None
         used = str(run["model"] or "")
         names = m.names(dict(run).get("tool") or executors.DEFAULT)
         idx = names.index(used) if used in names else None

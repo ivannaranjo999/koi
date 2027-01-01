@@ -6,9 +6,9 @@ import re
 
 import pytest
 
+from koi import fixed_values
 from koi import cli, config as config_mod, damage, damage_report, modelstats, ops_cost, projects
 from koi.board import Board
-from koi.config_models import LearningConfig
 from koi.store import Store
 from koi.views import damage as view, models as models_view
 
@@ -273,12 +273,14 @@ def test_damage_changes_the_pick(env):
                 harm[rid] = 1.0
 
     def pick(**kw):
-        table = modelstats.scores(store, now, 30, **kw)
-        return modelstats.choose(table, "claude", "programmer", "medium", "normal", ["haiku", "sonnet", "opus"], 1,
-                                 LearningConfig())
-    assert pick().tier == 0 and pick(harm=harm, damage_weight=0).tier == 0
+        table = modelstats.scores(store, now, **kw)
+        return modelstats.choose(table, "claude", "programmer", "medium", "normal", ["haiku", "sonnet", "opus"], 1)
+    assert pick().tier == 0
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fixed_values, "LEARN_DAMAGE_WEIGHT", 0)
+        assert pick(harm=harm).tier == 0
     c = pick(harm=harm)
     assert c.tier == 1 and "sonnet 100% best" in c.reason
-    s = modelstats.scores(store, now, 30, harm=harm)[("claude", "programmer", "medium", "normal", "haiku")]
+    s = modelstats.scores(store, now, harm=harm)[("claude", "programmer", "medium", "normal", "haiku")]
     assert s.rate == 1 and s.damage == pytest.approx(0.3, abs=0.01) and s.value == pytest.approx(0.7, abs=0.01)
     assert modelstats._rate(s) == "100% (70% after damage)"

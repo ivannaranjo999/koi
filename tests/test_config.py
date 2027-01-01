@@ -9,13 +9,6 @@ def test_cheap_defaults_and_overrides():
     assert role_defaults.turns("architect") == 60 and role_defaults.turns("writer") == 60
     r = role_defaults._default_routing()
     assert r["uiux"]["large"] == "medium" and set(r["builder"].values()) == {"medium"}
-    m = c._build_models({})
-    assert m.escalate_after == 2
-    assert c._build_models({"escalate_after": 1}).escalate_after == 1
-    assert c._build_models({"routing": {"builder": {"large": "large"}}}).routing["builder"]["large"] == "large"
-    import pytest
-    with pytest.raises(ValueError):
-        c._build_models({"escalate_after": 0})
 
 
 def _load_yaml(tmp_path, extra=""):

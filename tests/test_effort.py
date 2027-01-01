@@ -38,26 +38,7 @@ def test_claude_gets_the_flag_only_when_set_and_codex_never(tmp_path):
     ("builder", "large", {"sensitive": True, "escalated": True}, "high"),
 ])
 def test_default_levels(role, size, kw, want):
-    assert effort.pick(effort.default_table(), role, size, **kw) == want
-
-
-def test_config_overrides_and_validation():
-    m = config_mod._build_models({"effort": {"reviewer": {"large": "xhigh"}, "builder": {"bug": "default"}}})
-    assert m.effort["reviewer"] == {"small": "low", "medium": "default", "large": "xhigh"}
-    assert m.effort["builder"]["bug"] == "default" and m.effort["builder"]["large"] == "high"
-    assert config_mod._build_models({}).effort == effort.default_table()
-    for bad in ({"nobody": {"small": "low"}}, {"tester": {"small": "ultra"}}, {"tester": {"bug": "low"}},
-                {"tester": "low"}, "low"):
-        with pytest.raises(ValueError, match="models.effort"):
-            config_mod._build_models({"effort": bad})
-
-
-def test_settings_match_the_default_table():
-    keys = {k for k in settings_registry.REGISTRY if k.startswith("models.effort.")}
-    table = effort.default_table()
-    assert keys == {f"models.effort.{r}.{s}" for r in table for s in table[r]}
-    assert settings_registry.REGISTRY["models.effort.builder.bug"].default == "high"
-    assert settings_schema.label_for("models.effort.builder.bug") == "Builder, bugs: thinking effort"
+    assert effort.pick(role, size, **kw) == want
 
 
 def start(e, role, **meta):
@@ -93,10 +74,6 @@ def add(store, level, good, bad, tokens, role="uiux", cx="small", tid="T-1", **k
         store.set_quality(rid, 1 if i < good else 0)
 
 
-def sugg(store, cfg, **kw):
-    return {s["key"] for s in effortstats.report(store, cfg, **kw)["suggestions"]}
-
-
 def test_stats_compare_levels_and_count_old_runs_as_default(tmp_path, cfg):
     s = Store(tmp_path / "k.db")
     add(s, None, 9, 1, 1000)  # before T-393
@@ -106,30 +83,11 @@ def test_stats_compare_levels_and_count_old_runs_as_default(tmp_path, cfg):
     base, low = effortstats.rows(s)
     assert (base["effort"], base["judged"], base["sent_back"], base["success_rate"]) == ("default", 10, 1, 0.9)
     assert (low["effort"], low["sent_back"], low["avg_tokens"], low["avg_cost"]) == ("low", 4, 400, 0.5)
-    assert sugg(s, cfg) == {"models.effort.uiux.small"}
-    cfg.models.effort["uiux"]["small"] = "default"  # no longer in use: nothing to suggest
-    assert sugg(s, cfg) == set()
     later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=effortstats.DAYS + 1)
     assert effortstats.rows(s, now=later) == []
 
 
-@pytest.mark.parametrize("good,tokens,suggested", [(8, 2000, True), (10, 2000, False), (8, 900, False)])
-def test_raised_level_must_pay_for_itself(tmp_path, cfg, good, tokens, suggested):
-    s = Store(tmp_path / "k.db")
-    add(s, "default", 8, 2, 1000, role="builder", cx="medium", tid="T-9")
-    add(s, "high", good, 10 - good, tokens, role="builder", cx="medium", tid="T-9")
-    assert sugg(s, cfg, bug_ids={"T-9"}) == ({"models.effort.builder.bug"} if suggested else set())
-    assert sugg(s, cfg) == set()  # not a bug: builder medium is `default`
-
-
-def test_too_few_samples_suggest_nothing(tmp_path, cfg):
-    s = Store(tmp_path / "k.db")
-    add(s, None, 10, 0, 1000)
-    add(s, "low", 0, 4, 400)
-    assert sugg(s, cfg) == set()
-
-
-def test_models_view_shows_effort_and_suggestion(tmp_path, cfg):
+def test_models_view_shows_effort(tmp_path, cfg):
     s = Store(tmp_path / "k.db")
     add(s, None, 9, 1, 1000)
     add(s, "low", 6, 4, 400)
@@ -137,7 +95,7 @@ def test_models_view_shows_effort_and_suggestion(tmp_path, cfg):
     json.dumps(rep)
     assert next(p for p in rep["picks"])["effort"] == "low"
     out = models_view.render(rep, True)
-    assert "THINKING EFFORT (last 90 days)" in out and "koi set config models.effort.uiux.small default" in out
+    assert "THINKING EFFORT (last 90 days)" in out and "models.effort" not in out
 
 
 def test_old_database_gets_the_column(tmp_path):

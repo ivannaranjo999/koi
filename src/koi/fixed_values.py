@@ -36,3 +36,15 @@ RELEASE_DEBOUNCE_MINUTES = 10  # quiet time after the last merge, so a burst of 
 ROLE_TURNS = {"builder": 60, "uiux": 30, "reviewer": 25, "resolver": 30, "architect": 60}
 OWN_ROLE_TURNS = 60  # a role of the project's own: koi cannot know its work, so it gets as much room as the builder
 TURN_CAP_FACTOR = 3  # highest learned cap, as a multiple of the role's turns: room to grow, no runaway run
+
+# ---- model routing: `models.quality_bias` is the one knob on top. The two built-in tables are
+# `role_defaults._default_routing` (tier per role and ticket size) and `effort.default_table` (thinking effort)
+DEFAULT_COMPLEXITY = "medium"  # of a ticket no agent has rated: the middle guess
+ESCALATE_AFTER = 2  # failures of a stage per tier step: one failure is often bad luck, two point at the model
+
+# ---- learning which model is good enough (`modelstats.py`)
+LEARN_MAX_WORSE = 0.10  # a cheaper model may score this far below the best one: within the noise of a few runs
+LEARN_MIN_SAMPLES = 5  # judged runs a model needs before it counts: fewer is chance
+LEARN_EXPLORE_RATE = 0.1  # chance to try one tier below the default: enough to learn, little to lose
+LEARN_HALF_LIFE_DAYS = 30  # older runs weigh less: models and the project change
+LEARN_DAMAGE_WEIGHT = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run: in full

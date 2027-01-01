@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from koi import fixed_values
 from koi.config import TIERS
 
 
@@ -25,8 +26,7 @@ def choose(cfg: Any, stage: Any, ticket_meta: dict, primary_tool: str, gate_clos
     if meta.get("risk") == "sensitive":
         return None
     cap = getattr(cfg, "fallback_max_complexity", "small")
-    default = getattr(getattr(cfg, "models", None), "default_complexity", "medium")
-    complexity = str(meta.get("complexity") or default)
+    complexity = str(meta.get("complexity") or fixed_values.DEFAULT_COMPLEXITY)
     if complexity not in TIERS or cap not in TIERS or TIERS.index(complexity) > TIERS.index(cap):
         return None
     return tool

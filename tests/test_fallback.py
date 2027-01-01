@@ -7,7 +7,7 @@ from koi import fallback, settings
 
 def cfg(**kw):
     base = dict(fallback_tool="codex", fallback_stages=["code"], fallback_max_complexity="small",
-                models=NS(default_complexity="medium"))
+                models=NS())
     return NS(**{**base, **kw})
 
 

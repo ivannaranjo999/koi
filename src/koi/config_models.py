@@ -1,4 +1,4 @@
-"""The `models:` section: tiers, the model names of each agent tool, routing and learning.
+"""The `models:` section: tiers, the model names of each agent tool and `quality_bias`.
 
 koi picks a tier (small, medium, large) for a run; `ModelsConfig.model(tier, tool)` turns it into a name for the
 tool that runs it. `models.small|medium|large` are Claude's names, `models.tools.<tool>.<tier>` those of other tools.
@@ -9,10 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import effort as effort_mod, executors, quality_bias as bias_mod
+from koi import executors, quality_bias as bias_mod, role_defaults
 from koi.config_build import build
 from koi.executors.codex import is_claude_name
-from koi.role_defaults import _default_routing
 
 TIERS = ("small", "medium", "large")
 
@@ -23,35 +22,11 @@ def shown(model: str, tool: str) -> str:
 
 
 @dataclass
-class LearningConfig:
-    """Pick the cheapest good-enough model from the `runs` history (see modelstats.py)."""
-    enabled: bool = True
-    max_worse: float = 0.10  # a cheaper model may score this far below the best one
-    min_samples: int = 5  # judged runs a model needs before it counts
-    explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets, see modelstats.choose)
-    half_life_days: float = 30  # older runs weigh less
-    damage_weight: float = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)
-
-
-@dataclass
 class ModelsConfig:
     small: str = "haiku"  # small, medium, large: the Claude models
     medium: str = "sonnet"
     large: str = "opus"
-    default_complexity: str = "medium"  # for tickets no agent has rated
-    escalate: bool = True  # failed attempts or rejections move the next run up a tier
-    escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
     quality_bias: str = bias_mod.DEFAULT  # cost | balanced | quality, see koi.quality_bias
-    # role -> size -> tier, with the bias applied; `sensitive_routing` is the table of sensitive tickets, `cost_routing`
-    # the one without the bias (quality_bias: cost). Read them through `start_tier`
-    routing: dict[str, dict[str, str]] = field(
-        default_factory=lambda: bias_mod.apply_routing(_default_routing(), bias_mod.DEFAULT))
-    sensitive_routing: dict[str, dict[str, str]] = field(
-        default_factory=lambda: bias_mod.apply_routing(_default_routing(), bias_mod.DEFAULT, bias_mod.SENSITIVE),
-        init=False, repr=False)
-    cost_routing: dict[str, dict[str, str]] = field(default_factory=_default_routing, init=False, repr=False)
-    learning: LearningConfig = field(default_factory=LearningConfig)
-    effort: dict[str, dict[str, str]] = field(default_factory=effort_mod.default_table)  # thinking effort, see koi.effort
     tools: dict[str, dict[str, str]] = field(default_factory=dict)  # names per agent tool: {codex: {small: ..}}
 
     def model(self, tier: str, tool: str = executors.DEFAULT) -> str:
@@ -67,21 +42,18 @@ class ModelsConfig:
             return name
         return "" if own or is_claude_name(name) else name
 
-    def _cell(self, role: str, complexity: str, risk: str, bias: bool = True) -> str:
-        table = self.cost_routing if not bias else self.sensitive_routing if risk == bias_mod.SENSITIVE else self.routing
-        return table.get(role, {}).get(complexity, "medium")
-
     def start_tier(self, role: str, complexity: str, risk: str, bias: bool = True) -> int:
-        """Index into TIERS a run of this kind of work starts on, before learning and failures; a sensitive ticket never
-        starts below the medium tier. `bias=False`: with `quality_bias: cost`."""
-        tier = TIERS.index(self._cell(role, complexity, risk, bias))
+        """Index into TIERS a run of this kind of work starts on, before learning and failures: the built-in table
+        (`role_defaults`) with `quality_bias` on top; a sensitive ticket never starts below the medium tier.
+        `bias=False`: with `quality_bias: cost`."""
+        if bias and self.lifted(role, complexity, risk):
+            return TIERS.index(bias_mod.STRONGEST)
+        tier = TIERS.index(role_defaults._default_routing().get(role, {}).get(complexity, "medium"))
         return max(tier, TIERS.index("medium")) if risk == bias_mod.SENSITIVE else tier
 
     def lifted(self, role: str, complexity: str, risk: str) -> bool:
-        """The bias keeps this kind of work on the strongest tier, so learning never goes below it. A cell the user
-        routed to another tier is not lifted: `models.routing` wins over the bias."""
-        return (bias_mod.lifted(self.quality_bias, role, complexity, risk)
-                and self._cell(role, complexity, risk) == bias_mod.STRONGEST)
+        """The bias keeps this kind of work on the strongest tier, so learning never goes below it."""
+        return bias_mod.lifted(self.quality_bias, role, complexity, risk)
 
     def names(self, tool: str = executors.DEFAULT) -> list[str]:
         """The tool's model of each tier, in TIERS order."""
@@ -128,39 +100,7 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     bias = data.get("quality_bias", bias_mod.DEFAULT)
     if bias not in bias_mod.BIASES:
         raise ValueError(f"models.quality_bias must be one of {', '.join(bias_mod.BIASES)} (got {bias!r})")
-    cost_routing = _default_routing()
-    routing = bias_mod.apply_routing(cost_routing, bias)
-    sensitive_routing = bias_mod.apply_routing(cost_routing, bias, bias_mod.SENSITIVE)
-    for role, table in (data.pop("routing", None) or {}).items():
-        for t in (cost_routing, routing, sensitive_routing):  # the user's own cells win over the bias
-            t.setdefault(role, {}).update(table or {})
-    learning = build(LearningConfig, dict(data.pop("learning", None) or {}))
     tools = build_tools(data.pop("tools", None))
-    effort = effort_mod.build(data.pop("effort", None))
     m = build(ModelsConfig, data)
-    m.effort = effort
     m.tools = tools
-    m.routing = routing
-    m.sensitive_routing = sensitive_routing
-    m.cost_routing = cost_routing
-    m.learning = learning
-    for name in ("max_worse", "explore_rate", "damage_weight"):
-        v = getattr(learning, name)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
-            raise ValueError(f"models.learning.{name} must be a number between 0 and 1")
-    if isinstance(learning.min_samples, bool) or not isinstance(learning.min_samples, int) or learning.min_samples < 1:
-        raise ValueError("models.learning.min_samples must be an integer >= 1")
-    if isinstance(learning.half_life_days, bool) or not isinstance(learning.half_life_days, (int, float)) \
-            or learning.half_life_days <= 0:
-        raise ValueError("models.learning.half_life_days must be a number > 0")
-    if not isinstance(learning.enabled, bool):
-        raise ValueError("models.learning.enabled must be true or false")
-    for role, table in routing.items():
-        for complexity, tier in table.items():
-            if complexity not in TIERS or tier not in TIERS:
-                raise ValueError(f"models.routing.{role}: use tiers {', '.join(TIERS)}")
-    if not isinstance(m.escalate_after, int) or isinstance(m.escalate_after, bool) or m.escalate_after < 1:
-        raise ValueError("models.escalate_after must be an integer >= 1")
-    if m.default_complexity not in TIERS:
-        raise ValueError(f"models.default_complexity must be one of {', '.join(TIERS)}")
     return m

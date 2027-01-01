@@ -186,17 +186,15 @@ def _tiers(e, t, role, n=5):
     return out
 
 
-def test_escalate_after_defaults_and_overrides(cfg, cost_bias):
-    assert cfg.models.escalate_after == 2
+def test_escalate_after_two_failures(cfg, cost_bias, monkeypatch):
+    assert fixed_values.ESCALATE_AFTER == 2
     e = make_engine(cfg, happy_agent)
     big = e.board.create("Big", complexity="large")
     assert _tiers(e, big, "uiux") == ["sonnet", "opus", "opus", "opus", "opus"]  # T-358: the last allowed attempt is one up
     small = e.board.create("Small", complexity="small")
     assert _tiers(e, small, "uiux") == ["haiku", "sonnet", "sonnet", "sonnet", "opus"]
-    cfg.models.escalate_after = 1
+    monkeypatch.setattr(fixed_values, "ESCALATE_AFTER", 1)
     assert _tiers(e, small, "uiux") == ["haiku", "sonnet", "opus", "opus", "opus"]
-    cfg.models.escalate = False
-    assert _tiers(e, small, "uiux") == ["haiku"] * 5
 
 
 def test_sensitive_floor_and_min_tier_with_slow_escalation(cfg):

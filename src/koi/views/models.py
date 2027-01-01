@@ -23,15 +23,10 @@ def _table(heads: list[str], short: list[str], rows: list[tuple], ids: int, righ
     return table(["FOR", *short], merged, right=[i - ids + 1 for i in right], wrap=[0])
 
 
-def _suggestions(rep: dict) -> str:
-    return section("Suggested effort changes", "\n".join(
-        f"{textwrap.fill(s['reason'], textfmt.width())}\n  koi set config {s['key']} {s['value']}" for s in rep["suggestions"]))
-
-
 def _why(reason: str) -> str:
     """The stored reason of a pick as a short word."""
     for mark, word in (("learned:", "learned"), ("fixed by", "fixed"), ("quality_bias", "quality bias"),
-                       ("learning is off", "learning off"), ("learning off", "learning off"),
+                       ("learning off", "learning off"),
                        ("too few samples", "too few runs"), ("ran out of turns", "out of turns")):
         if mark in reason:
             return word
@@ -67,15 +62,12 @@ def _effort(rep: dict, all_rows: bool) -> list[str]:
     shown = [r for r in rep["rows"] if all_rows or r["judged"]]
     if not shown:
         return []
-    out = [section("Thinking effort (last 90 days)", _table(
+    return [section("Thinking effort (last 90 days)", _table(
         ["ROLE", "SIZE", "RISK", "MODEL", "EFFORT", "JUDGED", "RUNS", "SUCCESS", "SENT BACK", "AVG COST", "AVG TOKENS"],
         ["JUDGED", "RUNS", "OK", "BACK", "COST", "TOKENS"],
         [(r["role"], r["size"] or "-", r["risk"], r["model"], r["effort"], r["judged"], r["total"],
           _pct(r["success_rate"]), r["sent_back"], "-" if r["avg_cost"] is None else f"${r['avg_cost']:.2f}",
           "-" if r["avg_tokens"] is None else human(r["avg_tokens"])) for r in shown], 5, range(5, 11)))]
-    if rep["suggestions"]:
-        out.append(_suggestions(rep))
-    return out
 
 
 def _usd(v, sign: bool = False) -> str:
@@ -158,8 +150,6 @@ def render(rep: dict, all_rows: bool = False, hint: str = "koi get models -a") -
     if not all_rows:
         parts = [_short(rep)] if rep["picks"] else [
             "No data yet: model scores appear once agent runs have been judged."]
-        if rep["effort"]["suggestions"]:
-            parts.append(_suggestions(rep["effort"]))
         parts += [_build_result(b) for b in rep.get("builds") or [] if b["enough"]]
         parts.append(f"Scores, effort, damage and reasons: {hint}")
         return "\n\n".join(parts)

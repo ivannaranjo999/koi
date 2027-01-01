@@ -215,14 +215,11 @@ def test_more_attempts_keep_old_steps_until_last(cfg, monkeypatch):
     assert e.model_for(e.board.update(t.id, attempts=3), "uiux") == "sonnet"
 
 
-def test_top_tier_and_escalate_off_unchanged(cfg):
+def test_top_tier_unchanged(cfg):
     e = _e(cfg)
     t = e.board.create("X", complexity="large")
     t = e.board.update(t.id, attempts=1)
     assert e.model_for(t, "planner") == "opus"
-    cfg.models.escalate = False
-    t = e.board.create("Z", complexity="small")
-    assert e.model_for(e.board.update(t.id, attempts=1), "uiux") == "haiku"
 
 
 def _stall(e, t, role, model):

@@ -101,14 +101,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "small": ("str", "models", "Claude model of the small tier", {}),
         "medium": ("str", "models", "Claude model of the medium tier", {}),
         "large": ("str", "models", "Claude model of the large tier", {}),
-        "default_complexity": ("enum", "models", "complexity of tickets no agent has rated",
-                               {"choices": config_mod.TIERS}),
-        "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
-        "escalate_after": ("int", "models", "failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up", {"min": 1}),
         "quality_bias": ("enum", "models", "where code is written and reviewed (builder, reviewer), cost: the medium "
                          "tier, then the cheapest good-enough model; balanced: the large tier on large tickets and on builds of "
                          "sensitive medium tickets; quality: on every medium and large ticket, where a small share of first "
-                         "medium builds tries the medium tier (`models.learning.explore_rate`). "
+                         "medium builds tries the medium tier. "
                          "`koi get models` shows the expected cost", {"choices": quality_bias.BIASES}),
     }),
     "brain": (config_mod.BrainConfig, {

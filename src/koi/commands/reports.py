@@ -163,8 +163,7 @@ def get_models(args) -> int:
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role],
-               "effort": {"rows": [r for r in rep["effort"]["rows"] if r["role"] == args.role],
-                          "suggestions": [s for s in rep["effort"]["suggestions"] if s["key"].split(".")[2] == args.role]}}
+               "effort": {"rows": [r for r in rep["effort"]["rows"] if r["role"] == args.role]}}
     from koi import escalation, overhead
 
     since = ops_cost.period_start("week").isoformat()
