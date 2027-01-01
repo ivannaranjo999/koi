@@ -14,7 +14,7 @@ from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
-from koi import project_kind, sent_back, small_changes
+from koi import image_prompt, project_kind, sent_back, small_changes
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config_models import TIERS
@@ -240,6 +240,7 @@ class RunStartMixin:
             small = "" if tool == "command" or role == arch_review.ROLE else small_changes.for_run(
                 self.cfg, workdir / "repo", role, "refs/remotes/origin/main",
                 lambda kind, msg: self.store.event(kind, msg, t.id), self._tell_old_failures(t, ctx, root))
+            image_tools = "" if small or tool == "command" else image_prompt.with_tools(self.cfg)
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     has_staged_brain=has_staged,
@@ -255,7 +256,7 @@ class RunStartMixin:
                                     design_guide=guide, browser=browser,
                                     followups=(prompts.is_last_ai_stage(self.cfg.workflow, stage.id)
                                                and not project_kind.small(self.cfg)),  # koi files no ideas there
-                                    small_changes=small,
+                                    small_changes=small, image_tools=image_tools,
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),

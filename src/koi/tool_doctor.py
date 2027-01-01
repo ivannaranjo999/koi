@@ -6,12 +6,16 @@
 from __future__ import annotations
 
 import functools
+import os
 import shutil
+import signal
 import subprocess
+import tempfile
 from typing import TYPE_CHECKING
 
-from koi import budget, image_tools, paths, tool_versions
+from koi import budget, image_tools, paths, project_image, project_tools, tool_versions
 from koi.config import Config
+from koi.config_secrets import SECRET_NAMES
 from koi.executors import credentials
 
 if TYPE_CHECKING:
@@ -192,3 +196,36 @@ def check_tools(cfg: Config) -> list[Check]:
                                     f"optional: set `tool_limits: {{{tool}: {{runs_per_day: 20}}}}` in {cfg.config_path}",
                                     required=False))
     return out
+
+
+def check_project_tools(cfg: Config) -> list[Check]:
+    """Local runner: which declared project tools fail their check on this machine. koi installs nothing here. Only a
+    person's `koi doctor` runs the checks, never the health scan: they are commands from the project's file."""
+    from koi import doctor
+    if cfg.runner.kind != "local":
+        return []
+    out = []
+    for tool in cfg.project_tools:
+        why = _failing(tool.check, tool.secrets)
+        out.append(doctor.Check(f"project tool {tool.name}", not why,
+                                f"`{project_tools.shown(tool.check)}` {why or 'works'}",
+                                f"install {tool.name} on this machine (koi installs nothing here)", required=False))
+    return out
+
+
+def _failing(command: str, secrets: tuple[str, ...]) -> str:
+    """Why `command` does not succeed; "" when it does. Without secrets and with an empty HOME, as agents run."""
+    env = {k: v for k, v in os.environ.items() if k not in SECRET_NAMES and k not in secrets}
+    with tempfile.TemporaryDirectory() as home:
+        try:
+            p = subprocess.Popen(["sh", "-c", command], cwd=home, env={**env, "HOME": home}, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            return f"could not be run ({e.strerror})"
+        try:
+            code = p.wait(timeout=project_image.CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            code = None
+    return project_image.check_reason(code)
