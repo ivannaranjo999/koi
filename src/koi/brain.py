@@ -1,7 +1,7 @@
 """The project brain: a small, Obsidian-readable markdown knowledge base per project.
 
-The coordinator copies the relevant notes into each run's `ctx/brain/` (so agents read a few
-short notes instead of exploring the repository), stages the notes an agent writes to
+The coordinator copies the notes into each run's `ctx/brain/` (so agents open a few short notes
+instead of exploring the repository), stages the notes an agent writes to
 `out/brain/` per ticket, and applies them to the brain only after the ticket merged (parallel
 branches never see each other's unmerged knowledge). Pure functions, stdlib only, no AI.
 The rules of a note are in `brain_rules`, the append-only notes in `brain_log`; callers import them from here.
@@ -19,36 +19,25 @@ from koi import fixed_values
 from koi.brain_log import _append_lines, _archive_all, _write_atomic, record_merge
 from koi.brain_rules import (
     _WIKILINK, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter,
-    area_note, valid_name, validate,
+    valid_name, validate,
 )
 from koi.mdcode import without_code
 
 
-def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: int) -> list[str]:
-    """Copy Brief, Map, Runtimes (when present) and the listed area maps into `dest`. Area maps stop at `max_bytes` in total."""
+def assemble(brain_dir: Path, dest: Path) -> list[str]:
+    """Copy every Brief, Map and Runtimes note into `dest`: a note costs no tokens until an agent opens it.
+    Decisions and Log stay out; only the last lines of Decisions go along."""
     if not brain_dir.is_dir():
         return []
-    wanted: list[tuple[str, bool]] = [("Brief.md", False), ("Map.md", False), ("Runtimes.md", False)]
-    wanted += [(area_note(str(a)), True) for a in (areas or [])]
-    if brain_dir.is_dir():  # sub-notes of Brief and Map always; those of a requested area inside the cap
-        wanted[3:3] = [(f.name, False) for f in sorted(brain_dir.glob("*.md"))
-                       if f.name.startswith(("Brief - ", "Map - Index - "))]
-        for a in (areas or []):
-            prefix = f"Map - {a} - "
-            wanted += [(f.name, True) for f in sorted(brain_dir.glob("*.md")) if f.name.startswith(prefix)]
     copied: list[str] = []
-    total = 0
-    for name, is_area in wanted:
-        src = brain_dir / name
-        if not valid_name(name) or name in copied or not src.is_file() or src.is_symlink():
+    for src in sorted(brain_dir.glob("*.md")):
+        if not (src.name.startswith(("Brief", "Map", "Runtimes")) and valid_name(src.name)):
             continue
-        size = src.stat().st_size
-        if is_area and total + size > max_bytes:
-            break
+        if src.is_symlink() or not src.is_file():
+            continue
         dest.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dest / name)
-        copied.append(name)
-        total += size
+        shutil.copyfile(src, dest / src.name)
+        copied.append(src.name)
     decisions = brain_dir / "Decisions.md"
     if decisions.is_file() and not decisions.is_symlink():
         try:

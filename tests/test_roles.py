@@ -6,7 +6,7 @@ def test_builder_prompt_rates_split_parts_small_or_medium():
     text = prompts.system_prompt("builder")
     assert "rated `small` or `medium`" in text and "never large for a coding ticket" in text
     assert "about 15 agent turns" in text and "one module plus its tests" in text
-    assert "at least medium with `risk: sensitive`" in text
+    assert "Rate size and risk separately" in text and "at least medium" not in text
 
 
 def test_reading_rules_and_turn_budget_in_prompts():

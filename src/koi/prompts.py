@@ -173,7 +173,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 has_staged_brain: bool = False,
                 rules_files: list[str] | None = None, max_turns: int | None = None,
-                has_skeleton: bool = False, has_attention: bool = False,
+                has_attention: bool = False,
                 has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = (),
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
@@ -195,12 +195,12 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append("- Handoffs from earlier stages, oldest first:")
         lines += [f"  - {root}/ctx/handoffs/{name}" for name in handoffs]
     if has_brain:
-        lines.append(f"- Project brain: read {root}/ctx/brain/ first; write new or changed notes to {root}/out/brain/")
+        lines.append(f"- Project brain: in {root}/ctx/brain/ read Brief.md and Map.md first, open only the notes "
+                     "for this ticket, find a file with grep over that folder; write new or changed notes to "
+                     f"{root}/out/brain/")
     if has_staged_brain:
         lines.append("- Brain notes this ticket already changed (staged, applied after merge): "
                      f"{root}/ctx/brain-staged/")
-    if has_skeleton:
-        lines.append(f"- Code outlines of the ticket's areas: read {root}/ctx/skeleton/ before opening source files.")
     if has_stages:
         lines.append(f"- Short summary of the earlier stages: {root}/ctx/stages.md (full text in the handoffs)")
     if has_code_skeleton:

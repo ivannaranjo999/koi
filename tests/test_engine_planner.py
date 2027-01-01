@@ -92,18 +92,19 @@ def test_replan_keeps_escalated_tier(cfg):
 def test_risk_from_a_result_is_validated(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("X")
-    risks = [e._plan_meta(t, {"risk": risk}).get("risk") for risk in ("sensitive", "bogus", "normal")]
+    risks = [e._plan_meta(t, {"risk": risk, "risk_reason": "Loses data."}).get("risk")
+             for risk in ("sensitive", "bogus", "normal")]
     assert risks == ["sensitive", None, "normal"]  # None: the ticket keeps what it has
 
 
-def test_split_children_inherit_or_set_risk(cfg, tmp_path):
+def test_split_children_are_rated_on_their_own(cfg, tmp_path):
     e = make_engine(cfg, lambda r, s: None)
     parent = e.board.create("P", risk="sensitive")
     d = tmp_path / "tk"; d.mkdir()
     (d / "01-a.md").write_text("---\ntitle: A\n---\nbody\n")
     (d / "02-b.md").write_text("---\ntitle: B\nrisk: normal\n---\nbody\n")
     ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
-    assert e.board.get(ids[0]).meta["risk"] == "sensitive"
+    assert "risk" not in e.board.get(ids[0]).meta
     assert e.board.get(ids[1]).meta["risk"] == "normal"
 
 

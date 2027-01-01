@@ -551,6 +551,7 @@ def test_keys_of_the_brain_size_mcp_skill_and_local_cleanup_go():
     assert out == {}
     assert len(edits) == 13 - 1 and all(e.lost for e in edits)  # the 13th is code.max_test_file_lines, above
     assert "local.wire_api was \"chat\", now always \"responses\"" in [e.lost for e in edits]
+    assert "brain.max_context_bytes was 1, now always without a limit: every map note goes into a run" in [e.lost for e in edits]
 
 
 OLD_MACHINE = {"dashboard_image": "mine:1", "dashboard_device_days": 90, "backup_keep": 30, "home_max_gb": 20}

@@ -6,11 +6,11 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, project_kind, run_recovery, run_redact, ticket_ids
+from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, project_kind, risk, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config_models import TIERS
 from koi.workflow import Stage
-from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles, run_role
+from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, _brain_areas, _child_priority, _coding_complexity, _coding_roles, run_role
 
 
 class OutcomesMixin:
@@ -29,9 +29,8 @@ class OutcomesMixin:
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}
-            risk = meta.get("risk") if meta.get("risk") in RISKS else parent.meta.get("risk")
-            if risk in RISKS:
-                extra["risk"] = risk
+            rating, unreasoned = risk.rated(meta)  # a part is rated on its own, never by its parent
+            extra.update(rating)
             then_roles = _coding_roles(meta.get("then"))
             if then_roles:
                 extra["then_roles"] = then_roles
@@ -61,6 +60,8 @@ class OutcomesMixin:
             )
             if note:
                 self._once(f"note {nt.id}", lambda: self.board.update(nt.id, log=note) and None)
+            if unreasoned:
+                self._once(f"risk {nt.id}", lambda: self.board.update(nt.id, log=unreasoned) and None)
             mapping[key] = nt.id
         for key, meta, _ in pending:
             deps = meta.get("depends_on") or []

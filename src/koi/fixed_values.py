@@ -60,9 +60,8 @@ WARN_AT = 0.8  # api billing: warn at this share of a cap, while there is still 
 # ---- the fallback tool (`fallback.py`)
 FALLBACK_MAX_COMPLEXITY = "small"  # larger tickets wait for the main tool: the fallback is usually the weaker model
 
-# ---- the project brain (`brain.py`, `brain_rules.py`): the notes every run reads first, so they stay cheap
+# ---- the project brain (`brain.py`, `brain_rules.py`): the notes a run reads first, so they stay short
 BRAIN_MAX_NOTE_LINES = 60  # a longer note is split into an index and sub-notes
-BRAIN_MAX_CONTEXT_BYTES = 24000  # area notes and outlines stop being added to a run's context past this size
 BRAIN_APPEND_ONLY = ("Decisions.md", "Log.md")  # the project's history: agents only add lines, never replace it
 
 # ---- code size (`codesize.py`, `engine_parts/damage_gate.py`): `code.max_file_lines` is the one knob
