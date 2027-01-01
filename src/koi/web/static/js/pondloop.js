@@ -87,14 +87,16 @@ function pondHome(move){
   if (!rooms.length) rooms.push([0, 0, pondWidth, pondHeight]);
   // the young ones do not make the agents' koi smaller: their size follows the number of agents alone
   const share = pondShare(stay.length, rooms), scale = fishScale(stay.filter(f=>f.age0 === 1).length || 1, pondWidth);
-  const seen = rooms.map(()=>0);
+  const seen = rooms.map(()=>0), mates = rooms.map(()=>[]);
+  stay.forEach((f, i)=>mates[share[i]].push(f));
   stay.forEach((f, i)=>{
     const at = share[i], room = pondSwim(rooms[at]);
     const {zone, size} = pondZone(seen[at]++, share.filter(s=>s === at).length, room);
-    const k = Math.max(.22, Math.min(scale, size / 200));
+    const k = pondSize(scale, size, room);
     const own = k * (.9 + fishSeed(f.hash, 2) * .2) * f.age0;
     f.zone = zone;
-    f.bounds = fishBounds(room, own);
+    f.bounds = fishBounds(room, own, [pondWidth, pondHeight]);
+    f.mates = mates[at];
     f.beside = room[0] > 0;
     // A fish Summary has shown goes on in the same pose: it is carried to its water, never made anew.
     if (f.watched){
@@ -107,7 +109,7 @@ function pondHome(move){
     }
     f.k = own;
     if (!move && !f.fresh && (f.entering ? fishInside(f, fishDoor(f.bounds, f.fromLeft)) : fishInside(f, f.bounds))) return;
-    Object.assign(f, fishMake(f.key, zone, k * f.age0), {age0:f.age0, order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, entering:false, jumped:true});
+    Object.assign(f, fishMake(f.key, zone, k * f.age0), {age0:f.age0, order:f.order, fresh:f.fresh, bounds:f.bounds, beside:f.beside, mates:f.mates, entering:false, jumped:true});
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   });
 }

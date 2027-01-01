@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Pond: koi swim in long, calm lines over all their water and turn away before the edge, instead of curling into an "o"; leaving koi no longer cross the words ([docs](docs/dashboard.md#pond)) (T-653).
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
 - The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
 

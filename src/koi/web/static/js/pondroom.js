@@ -34,7 +34,8 @@ function pondShare(n, rooms){
 }
 // The part of a room the fish themselves use.
 function pondSwim([x0, y0, x1, y1]){ return [x0, y0, x1, Math.max(y0 + 60, y1 - ROOM_LABEL)]; }
-// The home water of fish i of n in one room: one cell of a grid, and the cell's smaller side.
+// Where fish i of n in one room starts: one cell of a grid, and the cell's smaller side. Its goals are anywhere
+// in the room (fishAim).
 function pondZone(i, n, [x0, y0, x1, y1]){
   const w = x1 - x0, h = y1 - y0;
   // a few fish in narrow water swim one under the other: a label is as wide as half a phone
@@ -44,3 +45,5 @@ function pondZone(i, n, [x0, y0, x1, y1]){
   const [top, low] = w < 500 && cols === 1 && n > 1 ? [.22, .34] : [.3, .7];
   return {zone:[x + cw * .3, y + rh * top, x + cw * .7, y + rh * low], size:Math.min(cw, rh) * (w < 500 && cols === 1 && n > 1 ? .8 : 1)};
 }
+// The size of a fish: by its cell, and small enough that it can turn round in the height of its room.
+function pondSize(scale, size, [, y0, , y1]){ return Math.max(.22, Math.min(scale, size / 200, (y1 - y0) / 280)); }

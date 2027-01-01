@@ -78,6 +78,9 @@ while you were not looking at the Pond are simply gone when you come back.
   Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or
   tapping on the water makes ripples. No fish and no label goes under the sentence or the idea box, also with *Options*
   open; with many agents on a small screen the water grows and the page scrolls.
+- **How they swim**: long, calm lines and wide curves over all the free water around the words, now gliding slowly, now a
+  little faster. A fish turns away before an edge and bends into a soft C at most. In low water (above or below the words)
+  the fish are a bit smaller, so that they can turn there.
 - **Young koi**: merge tests, release tests, test sweeps, branch refreshes, command stages and other work without AI of
   all projects each get a young koi, 40% of an agent's length, a little quicker. Tickets that merge together are one fish.
   Its smaller label has the title (or name) and, for example, "merge tests, no AI, 3 min"; a click opens the ticket, or
