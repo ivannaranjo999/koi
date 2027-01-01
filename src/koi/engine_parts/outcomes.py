@@ -8,7 +8,7 @@ from typing import Any
 from koi import transcript
 from koi import codesize, executors, fix_rounds, gitcore, gitops, house_rules, project_kind, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles, run_role
 

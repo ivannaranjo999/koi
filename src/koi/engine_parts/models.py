@@ -6,7 +6,7 @@ import random
 
 from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, modelstats
 from koi.board import Ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES

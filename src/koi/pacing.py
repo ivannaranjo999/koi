@@ -6,7 +6,7 @@ koi stops at its own line (`billing.reserve_for_me`), so the even pace ends ther
 than half of the points between the target and the line. So it shrinks to nothing at the reset, and a koi that always
 works at the edge does not reach the line early and wait.
 
-koi pauses above the allowance and goes on only `billing.pace_resume_margin` points under it. With one line for
+koi pauses above the allowance and goes on only `fixed_values.PACE_RESUME_MARGIN` points under it. With one line for
 both, the first percent of a fresh start paused koi again. `PaceHold` remembers the windows koi waits for."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import json
 import sqlite3
 from dataclasses import dataclass
 
-from koi import usage as usage_mod
+from koi import fixed_values, usage as usage_mod
 
 SESSION_SECONDS = 5 * 3600  # length of the subscription session window
 WEEK_SECONDS = 7 * 86400  # length of the weekly window
@@ -31,10 +31,10 @@ def stop_line(billing) -> float:
     return (1 - billing.reserve_for_me) * 100
 
 
-def bands(name: str, billing) -> tuple[float, float]:
+def bands(name: str) -> tuple[float, float]:
     """The largest allowance of a window ("session" | "week") in points: full speed up to, 1 agent up to."""
     full, slow = (PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND) if name == "session" else (
-        billing.pace_week_full, billing.pace_week_slow)
+        fixed_values.PACE_WEEK_FULL, fixed_values.PACE_WEEK_SLOW)
     return full * 100, slow * 100
 
 
@@ -52,7 +52,7 @@ class Pace:
     line: float  # koi stops here
     full_max: float  # the allowance before it shrinks
     slow_max: float
-    margin: float  # `billing.pace_resume_margin`
+    margin: float  # `fixed_values.PACE_RESUME_MARGIN`
 
     @property
     def target(self) -> float:
@@ -101,7 +101,7 @@ def pace_of(name: str, w: usage_mod.Window, billing, now: dt.datetime) -> Pace |
     share = share_passed(w.resets, length_of(name), now)
     if share is None:
         return None
-    return Pace(w.pct, share, stop_line(billing), *bands(name, billing), billing.pace_resume_margin)
+    return Pace(w.pct, share, stop_line(billing), *bands(name), fixed_values.PACE_RESUME_MARGIN)
 
 
 def length_of(name: str) -> int:

@@ -5,7 +5,7 @@ import datetime as dt
 
 import pytest
 
-from koi import digest, pacing, usage
+from koi import digest, fixed_values, pacing, usage
 from koi.budget import SubscriptionBudget
 from koi.config import BillingConfig
 from koi.pacing import SESSION_SECONDS, WEEK_SECONDS, Pace, pace_of
@@ -95,8 +95,8 @@ def test_a_new_window_starts_at_full_speed(cfg, tmp_path, name, line):
 @pytest.mark.parametrize("name", ["session", "week"])
 @pytest.mark.parametrize("line", LINES)
 @pytest.mark.parametrize("margin", [0, 2, 50])
-def test_the_resume_time_is_the_moment_koi_goes_on(cfg, tmp_path, name, line, margin):
-    cfg.billing.pace_resume_margin = margin
+def test_the_resume_time_is_the_moment_koi_goes_on(cfg, tmp_path, monkeypatch, name, line, margin):
+    monkeypatch.setattr(fixed_values, "PACE_RESUME_MARGIN", margin)
     for share in (0, 0.1, 0.4, 0.7, 0.9, 0.97):
         w = Window(cfg, tmp_path, name, line)
         w.budget.pace_hold.clear()
@@ -140,11 +140,13 @@ def test_a_changed_line_counts_at_once(cfg, tmp_path):
     assert w.budget.gate().kind == "stop_line"
 
 
-def test_nothing_left_for_koi_and_no_allowance_do_not_fail(cfg, tmp_path):
+def test_nothing_left_for_koi_and_no_allowance_do_not_fail(cfg, tmp_path, monkeypatch):
     w = Window(cfg, tmp_path, "week", 0)
     g = w.at(0.5, 0)
     assert g.allowed == 0 and g.resume_at == w.end and w.row()["target"] == 0
-    cfg.billing.reserve_for_me, cfg.billing.pace_week_full, cfg.billing.pace_week_slow = 0.3, 0, 0
+    cfg.billing.reserve_for_me = 0.3
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_FULL", 0)
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_SLOW", 0)
     assert w.at(0.5, 35).allowed == 3
     g = w.at(0.5, 36)
     assert g.allowed == 0

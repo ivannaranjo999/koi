@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, config_secrets, envedit, filewrite, paths, yamledit
+from koi import config as config_mod, config_secrets, envedit, filewrite, mounts, paths, yamledit
 from koi.settings_registry import find
 from koi.settings_schema import RESET, SECRET_SCOPES, Setting
 from koi.settings_text import markdown
@@ -134,7 +134,10 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
         try:
             s = find(key)
             _check_scope(s, scope)
-            plan.append((s, RESET if raw is RESET else validate(s, parse(s, raw))))
+            value = RESET if raw is RESET else validate(s, parse(s, raw))
+            if s.key == "runner.mounts" and scope == "global_default" and value is not RESET:
+                mounts.refuse_machine_wide_rw(value)
+            plan.append((s, value))
         except ValueError as e:
             errors.append(str(e))
     if errors:

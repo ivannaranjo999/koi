@@ -38,18 +38,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            {"min": 0, "max": 1}),
         "pace": ("enum", "billing", "subscription: even spreads the 5-hour session and the week evenly up to your stop line (reserve_for_me) at the reset, session or week paces only that one, burst uses it as fast as possible",
                  {"choices": ("even", "session", "week", "burst")}),
-        "pace_week_full": ("float", "billing", "pocket money for 7 days: full speed while the week's usage is at most this many points ahead of the even pace, which ends at your stop line (0.05 = 5 points); gets smaller towards the reset",
-                           {"min": 0, "max": 1}),
-        "pace_week_slow": ("float", "billing", "pocket money for 7 days: 1 agent while usage is up to this many points ahead of the even pace (at least the full-speed value); never more than half of the points left to your stop line, further ahead koi waits until the week catches up",
-                           {"min": 0, "max": 1}),
-        "pace_resume_margin": ("float", "billing", "points (2 = 2 points): after a pause for the pace of the session or the week koi goes on only when usage is this far under the limit where it paused, so it works longer at a time; 0 = go on right at the limit",
-                               {"min": 0, "max": 100}),
-        "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
-                      {"min": 0, "max": 1}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),
         "per_day_usd": ("float", "billing", "api mode: spending cap per day (USD)", {"min": 0}),
         "per_month_usd": ("float", "billing", "api mode: spending cap per month (USD)", {"min": 0}),
-        "warn_at": ("float", "billing", "api mode: warn at this share of a cap", {"min": 0, "max": 1}),
     }),
     "runner": (config_mod.RunnerConfig, {
         "kind": ("enum", "runner", "docker (isolated, recommended) or local (runs on this machine)",
@@ -59,14 +50,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
         "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex, copilot, gemini) into the image, "
                           "after a check; pinned: the versions koi ships", {"choices": ("latest", "pinned")}),
-        "tool_check_paid": ("bool", "runner", "the check of a tool update may send its tiny prompts also where they cost "
-                            "money (api billing, codex, gemini) or use your plan's premium requests (copilot); off: there it only checks that the tool starts", {}),
         "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
-                   "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
+                   "snapshot (default, a per-run copy), ro or rw (the original, writable; only in the project's own file, from `defaults:` it is ro); secret paths are refused. Unset = not decided; "
                    "`[]` = none. See docs/data.md", {}),
         "mount_copy_max_mb": ("int", "runner", "largest path (MB) copied per run; bigger ones are mounted read-only",
                               {"min": 0}),
-        "mounts_rw": ("bool", "runner", "allow `rw` entries in runner.mounts (per project only; off: rw becomes ro)", {}),
         "package_cache_gb": ("float", "runner", "pip and npm downloads that the agent runs of a project share, so each run "
                              "does not download them again; koi keeps the folder under this size (GB); 0 = no cache", {"min": 0}),
         "app_command": ("str", "runner", "shell command that starts the project's app inside the agent container before "
@@ -206,4 +194,4 @@ LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide s
 # settings whose commands run on the host with the owner's keys: only `koi edit config` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}
-PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", *OWNER_ONLY}  # never written machine-wide
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", *OWNER_ONLY}  # never written machine-wide

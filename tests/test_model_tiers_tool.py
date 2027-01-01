@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 import yaml
 
-from koi import config as config_mod, modelstats, projects, settings, settings_registry
+from koi import config as config_mod, config_models, modelstats, projects, settings, settings_registry
 from koi.config import ModelsConfig, _build_models
 from koi.executors.codex import CodexExecutor
 from koi.runners import RunSpec, write_script
@@ -79,7 +79,7 @@ def test_bad_tools_are_clear_errors(raw, words):
 def test_settings_for_each_tool(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
     projects.init_project(repo, "demo")
-    assert {f"models.tools.codex.{t}" for t in config_mod.TIERS} <= set(settings_registry.REGISTRY)
+    assert {f"models.tools.codex.{t}" for t in config_models.TIERS} <= set(settings_registry.REGISTRY)
     assert not any(k.startswith(("models.tools.claude", "models.tools.command")) for k in settings_registry.REGISTRY)
     assert settings.get("project", "demo", "models.tools.codex.large")["value"] == ""
     settings.set_value("project", "demo", "models.tools.codex.large", "c")
@@ -145,7 +145,7 @@ def test_stage_model_uses_the_stage_tool(cfg, specs):
 
 def test_fallback_uses_the_names_of_the_fallback_tool(cfg, specs):
     cfg.models.tools = {"codex": CODEX}
-    cfg.fallback_tool, cfg.fallback_stages = "codex", ["planned"]
+    cfg.fallback_tool = "codex"
     e = engine(cfg, specs, FixedBudget(0))
     t = ticket(e)
     e.tick()

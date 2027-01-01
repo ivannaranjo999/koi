@@ -57,7 +57,7 @@ def test_other_tools_get_nothing_of_it(cfg, specs, monkeypatch):
 
 
 def fallback_engine(cfg, specs):
-    cfg.fallback_tool, cfg.fallback_stages = "local-ai", ["planned"]
+    cfg.fallback_tool = "local-ai"
     return engine(cfg, specs)
 
 

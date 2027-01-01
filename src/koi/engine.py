@@ -19,7 +19,8 @@ from koi import fixed_values, gitcore, gitremote, gitworkspace, ops, routines, r
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
-from koi.config import TIERS, Config, RoleConfig
+from koi.config import Config, RoleConfig
+from koi.config_models import TIERS
 from koi.notify import Notifier
 from koi.store import Store
 from koi.workflow import BUILD_ROLES, Stage

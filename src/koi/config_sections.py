@@ -17,14 +17,9 @@ class BillingConfig:
     max_parallel: int = 2
     reserve_for_me: float = 0.3  # subscription: share of each limit window left for interactive use
     pace: str = "even"  # subscription: even (session and week) | session | week | burst (use it as fast as possible)
-    pace_week_full: float = 0.05  # subscription: full speed while the week is at most this far ahead of its even pace (`pacing.py`)
-    pace_week_slow: float = 0.10  # ...1 agent up to this far ahead (total; shrinks towards the reset), wait beyond
-    pace_resume_margin: float = 2  # subscription: a paused session or week goes on this many points under its limit
-    slow_band: float = 0.2  # subscription: drop to 1 agent this far below the stop line
     per_ticket_usd: float = 5.0  # api mode caps
     per_day_usd: float = 30.0
     per_month_usd: float = 400.0
-    warn_at: float = 0.8
 
 
 @dataclass
@@ -35,9 +30,7 @@ class RunnerConfig:
     memory: str = "4g"
     mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
-    mounts_rw: bool = False  # allow `rw` mounts (per project only)
     tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
-    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money or uses your quota (api billing, codex, copilot, gemini)
     package_cache_gb: float = 5  # pip and npm downloads the runs of a project share, kept under this size (GB); 0 = off
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000

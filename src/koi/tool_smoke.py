@@ -119,8 +119,8 @@ def check(cfg, image: str, versions: dict[str, str], run=subprocess.run) -> str:
     for tool in versions:
         if tool not in used:
             continue
-        if costs_money(cfg, tool) and not cfg.runner.tool_check_paid:
-            notes.append(f"{tool} prompts skipped (they cost money or quota; runner.tool_check_paid is false)")
+        if costs_money(cfg, tool):
+            notes.append(f"{tool} prompts skipped (they cost money or quota)")
             continue
         for model in dict.fromkeys(cfg.models.names(tool)):  # small, medium, large
             label = model or f"{tool} default model"

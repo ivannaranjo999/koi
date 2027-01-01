@@ -68,7 +68,7 @@ def test_project_tool_codex_in_a_container(cfg, runner):
 
 
 def test_fallback_to_codex_in_a_container(cfg, runner):
-    cfg.fallback_tool, cfg.fallback_stages = "codex", ["planned"]
+    cfg.fallback_tool = "codex"
     e = codex_engine(cfg, runner, FixedBudget(0))
     run = run_stage(e, planned(e).id, timeout=120)
     assert_codex_run(run)

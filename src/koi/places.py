@@ -21,7 +21,7 @@ EMPTY_NOTE = {
 }
 
 _KEYS = {"git.auto_merge": "gates", "git.release": "gates",  # a human OK before merge or release
-         "runner.mounts": "data", "runner.mount_copy_max_mb": "data", "runner.mounts_rw": "data"}  # what agents get
+         "runner.mounts": "data", "runner.mount_copy_max_mb": "data"}  # what agents get
 _GROUPS = {"data": "data", "brain": "knowledge", "knowledge": "knowledge", "mcp": "tools", "skills": "tools"}
 
 

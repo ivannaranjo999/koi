@@ -46,7 +46,7 @@ def test_claude_tier_names_are_not_passed_to_codex(cfg):
 
 
 def test_fallback_runs_on_codex_while_gate_closed(cfg):
-    cfg.fallback_tool, cfg.fallback_stages = "codex", ["planned"]
+    cfg.fallback_tool = "codex"
     e = codex_engine(cfg, LocalRunner(), FixedBudget(0))
     t = planned(e)
     run = run_stage(e, t.id)
@@ -61,7 +61,7 @@ def test_fallback_runs_on_codex_while_gate_closed(cfg):
 
 def test_failed_fallback_retries_on_the_primary_tool(cfg, monkeypatch):
     monkeypatch.setenv("FAKE_CODEX_FAIL", "1")
-    cfg.fallback_tool, cfg.fallback_stages = "codex", ["planned"]
+    cfg.fallback_tool = "codex"
     budget = FixedBudget(0)
     e = codex_engine(cfg, LocalRunner(), budget)
     t = planned(e)
