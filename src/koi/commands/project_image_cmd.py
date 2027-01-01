@@ -73,7 +73,8 @@ def run(args) -> int:
         if not plan.without:
             print(f"{plan.base} has every language version the project needs; nothing to build")
         if cfg.runner.image == image != plan.base:
-            print(f"{image} is still in use, but koi has nothing to add to the shared image any more. {_back(cfg, plan.base)}")
+            print(f"{image} is still in use with everything that was built into it, but koi has nothing to add to the "
+                  f"shared image any more. {_back(cfg, plan.base)}")
         return 1 if plan.without else 0
     by_hand = project_tools.not_in(plan.text, cfg.project_tools) if plan.edited else []
     _by_hand(by_hand, f"{paths.project_image_file(cfg.name)}, because you edited it")

@@ -70,6 +70,16 @@ def test_lines_docker_would_read_itself_reach_the_shell_unchanged(line):
     assert json.loads(step) == ["/bin/sh", "-c", line] and "<<" not in step and text.isascii()
 
 
+def test_a_last_backslash_never_joins_the_next_line():
+    with pytest.raises(ValueError, match="backslash"):
+        parsed({**ZORB, "install": ["make install \\ "]})
+    tool = project_tools.ProjectTool("zorb", ("make install \\",), "zorb")  # past the check of `parse`
+    text = "\n".join(project_tools.steps([tool]))
+    [step] = re.findall(r"^RUN (.*)$", text, re.M)
+    assert json.loads(step)[-1] == "make install \\" and not re.search(r"\\$", text, re.M)
+    assert project_tools.checks_in(text) == {"zorb": "zorb"}
+
+
 def test_the_file_carries_any_check():
     check = """a 'b' "c" \\d $HOME é # x"""
     text = project_image.render(SHARED, [], parsed(JQ, {**ZORB, "check": check}))
@@ -138,7 +148,8 @@ def test_removed_tools_leave_with_the_next_build(tmp_path, docker, capsys):
     declare()
     capsys.readouterr()
     assert build() == 0 and len(docker.builds()) == 2
-    assert f"koi -p old set config runner.image {SHARED}" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"koi -p old set config runner.image {SHARED}" in out and "still in use with everything" in out
     assert koi("set", "config", "runner.image", SHARED) == 0
     capsys.readouterr()
     assert build() == 0 and "Back to" not in capsys.readouterr().out

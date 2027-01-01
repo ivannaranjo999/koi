@@ -2,7 +2,6 @@
 
 ## Unreleased
 - `koi run image --for-project` builds the declared project tools into the project's own agent image, next to the language versions. It shows every line first (they run as root and can download anything), builds only after your yes, runs each tool's check in the new image and keeps the old image when one fails; rebuilds keep the tools. A Dockerfile you edited and an image of your own are not changed: koi prints the lines to add ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-664).
-- A project can declare its own tools: `koi set project-tool NAME install=... check=...`, with `koi get project-tools`, `koi describe project-tool` and `koi delete project-tool` (new key `project_tools` in the project file). koi has no list of allowed tools ([docs](docs/settings.md#project-tools)) (T-663).
 
 ## v0.14.36 (2027-01-01)
 - A project can declare its own tools: `koi set project-tool NAME install=... check=...`, with `koi get project-tools`, `koi describe project-tool` and `koi delete project-tool` (new key `project_tools` in the project file). koi has no list of allowed tools. It only keeps the declaration: it does not put the tools into the agents' image yet ([docs](docs/settings.md#project-tools)) (T-663).

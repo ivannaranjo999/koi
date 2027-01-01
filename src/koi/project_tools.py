@@ -114,8 +114,10 @@ def shown(line: str) -> str:
 
 def _step(line: str) -> str:
     """One RUN for each line: joined with others, `a && b` could fail without stopping the build."""
-    # Docker reads these itself instead of giving them to the shell: options, a JSON list, a here-document
-    if line.isascii() and line.isprintable() and not line.startswith(("-", "[")) and "<<" not in line:
+    # Docker reads these itself instead of giving them to the shell: options, a JSON list, a here-document, a last
+    # backslash (`parse` refuses that one; here it would pull the next line of the file into this RUN)
+    if line.isascii() and line.isprintable() and not line.startswith(("-", "[")) and "<<" not in line \
+            and not line.endswith("\\"):
         return f"RUN {line}"
     return "RUN " + json.dumps(["/bin/sh", "-c", line]).replace("<", "\\u003c")
 

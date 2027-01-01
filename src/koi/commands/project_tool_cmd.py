@@ -99,5 +99,6 @@ def delete_project_tool(args) -> int:
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
-    print(f"removed the project tool {args.name}. An image that has it keeps it until: koi run image --for-project")
+    print(f"removed the project tool {args.name}. If it was built into the project's image, it stays there until you run: "
+          "koi run image --for-project")
     return 0
