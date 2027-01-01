@@ -335,19 +335,3 @@ def rebuild_all(base: str | None, run=subprocess.run, say=print, show: bool = Fa
         if done:
             say(f"agent image {done}")
     return ok
-
-
-# ------------------------------------------------------------------ what agents are told
-def prompt_line(cfg) -> str:
-    """The names of the versions, for a run in the project's own image; "" otherwise."""
-    if cfg.runner.kind != "docker" or cfg.runner.image != tag(cfg.name):
-        return ""
-    recipes = recipes_in(read(cfg.name))
-    if not recipes:
-        return ""
-    plain = toolchain_recipes.defaults(recipes)
-    names = [f"`{r.language}` and `{r.command}` are {r.name}" if r in plain else f"`{r.command}` is {r.name}" for r in recipes]
-    node = next((r for r in recipes if r.language == "node"), None)
-    own = (f" `node` is the agent tools' own: run the project with `node{node.release}` and `npm{node.release}`, or put "
-           f"`{node.folder}/bin` first in PATH for a command.") if node else ""
-    return f"- Language versions in this image: {', '.join(names)}.{own}"

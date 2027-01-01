@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Every agent run in a project's own image is told the project tools it was built with (name, check command, note), in all projects, not only the language versions in small-changes projects. With the local runner, `koi doctor` names each declared tool whose check fails on this machine ([docs](docs/settings.md#project-tools)) (T-666).
 - A project tool that is not public can be built into the project's agent image: `files=PATH` gives its install lines your own file or folder, `secrets=NAME` a secret from koi's `.env` files. koi copies the files only after your yes and asks again when one changed; a secret's value is never in the Dockerfile, the build folder, the command line or the output. What an install line itself writes to disk stays in the image ([docs](docs/settings.md#tools-that-are-not-public)) (T-665).
 - Declared project tools ask in Needs you: one row `PROJECT-TOOLS` shows every step, and after one yes (`koi approve PROJECT-TOOLS` or the dashboard button) the running koi builds the image and uses it for that project, with no further command. Changed steps ask again, a failed build shows the end of its log with "Try again", and dismissing hides the row until the steps change. With the local runner the row only names the tools to install ([docs](docs/settings.md#project-tools)) (T-667).
 

@@ -81,6 +81,8 @@ koi delete project-tool jq
 - With the local runner nothing is built: the row names the tools and checks, and you install what is missing and dismiss it.
 - `koi run image --for-project` still does the same by hand, with the missing language versions; see [an agent image with the project's versions and tools](getting-started.md#an-agent-image-with-the-projects-versions). Run it after you delete a tool: deleting one alone keeps it in the image.
 
+**What agents are told.** Every run in the project's own image gets, in its prompt, each tool that image was built with: name, check command and `note`. A tool that is declared but not built yet is not named. With the local runner nothing is built or installed and agents are told nothing; `koi doctor` runs each check on this machine (without secrets and with an empty home folder) and names the tools that fail.
+
 They are stored as the key `project_tools` (a list of `{name, install, check, note, files, secrets}`; the last three are optional) in `~/.koi/config/projects/<project>.yaml`. Only that file counts: `project_tools` under `defaults:` in `koi.yaml` is ignored. koi shows the lines as they are, so never put a secret in them; name it in `secrets`. Comments inside the `project_tools:` block are lost when koi rewrites it. A name has lower case letters, digits, `.`, `_` and `-`; a project has at most 20 tools of at most 30 install lines each.
 
 #### Tools that are not public
