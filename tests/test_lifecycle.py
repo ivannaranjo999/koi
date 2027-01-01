@@ -247,7 +247,7 @@ def test_plan_purge_and_dry_run_cli(home, monkeypatch, capsys):
     (home / "config" / "projects").mkdir(parents=True)
     (home / "config" / "projects" / "proj.env").write_text("TOKEN=secret-value\n")
     monkeypatch.setattr(lifecycle, "discover", lambda run=None: dict(
-        containers=[], images=[], dashboard_image="koi-dash:latest", unit=home / "none.service",
+        containers=[], images=[], unit=home / "none.service",
         local_bin=home.parent / "lbin" / "koi", project_repos=[]))
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     assert cli.main(["--no-input", "uninstall", "--dry-run"]) == 0
@@ -269,7 +269,7 @@ def test_uninstall_no_input_keeps_home(home, monkeypatch):
     install(home, method="venv")
     (home / "venv" / "bin").mkdir(parents=True)
     monkeypatch.setattr(lifecycle, "discover", lambda run=None: dict(
-        containers=[], images=[], dashboard_image="koi-dash:latest", unit=home / "none.service",
+        containers=[], images=[], unit=home / "none.service",
         local_bin=home.parent / "lbin" / "koi", project_repos=[]))
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     assert cli.main(["--no-input", "uninstall"]) == 0

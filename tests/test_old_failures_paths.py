@@ -10,7 +10,7 @@ from engine_helpers import happy_agent, make_engine
 from test_merge_old_failures import A, B, C, FakeTests, pytest_output
 from test_release import _commit, _dev_setup
 
-from koi import old_failures, prompts, runner_doctor, small_changes, sweep
+from koi import fixed_values, old_failures, prompts, runner_doctor, small_changes, sweep
 from koi.old_failures import GREEN, Outcome
 from koi.runners import OUTPUT_TAIL
 
@@ -191,13 +191,14 @@ def test_a_failure_from_before_the_ideas_were_turned_on_is_old(cfg):
     assert len(sweep_again(e)) == 1
 
 
-def test_a_new_failure_over_the_limit_is_filed_by_a_later_sweep(cfg):
+def test_a_new_failure_over_the_limit_is_filed_by_a_later_sweep(cfg, monkeypatch):
     e = sweeping(cfg, {None: [A]})
     sweep_again(e)
-    limit, cfg.auto_ideas.max_open = cfg.auto_ideas.max_open, 0
+    limit = fixed_values.IDEAS_MAX_OPEN
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 0)
     e.tests.fails = {None: [A, B]}
     assert sweep_again(e) == []
-    cfg.auto_ideas.max_open = limit
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", limit)
     (t,) = sweep_again(e)
     assert B in t.body and f"- `{A}`" not in t.body and not e.store.get(f"old_failures_unfiled:{cfg.git.work_branch}")
 

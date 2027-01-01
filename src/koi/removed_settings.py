@@ -19,10 +19,13 @@ from typing import Any
 import yaml
 
 from koi import (
-    filewrite, paths, removed_checked, removed_fallback, removed_identity, removed_models, removed_mounts,
-    upkeep_lock, yamledit,
+    filewrite, paths, removed_checked, removed_fallback, removed_identity, removed_jobs, removed_models,
+    removed_mounts, upkeep_lock, yamledit,
 )
 from koi.removed_rows import MACHINE, PROJECT, UNUSED
+
+IDENTITY, JOBS = "git.commit_identity", "jobs.enabled"  # what they meant depends on koi.yaml and the project file together
+
 
 # ------------------------------------------------------------------ the data (pure)
 @dataclass
@@ -31,7 +34,8 @@ class Edit:
     path: list[str]  # empty when only `carried` changes the file, or nothing does and `lost` is news
     emptied: list[list[str]] = field(default_factory=list)  # sections it was the only content of, innermost first
     carried: tuple[list[str], Any] | None = None  # (path, value) written instead
-    identity: bool = False  # `git.commit_identity`, which needs koi.yaml and the project files to change together
+    after: str = ""  # the key that must leave koi.yaml first: this edit read its value there
+    anew: list[str] = field(default_factory=list)  # taken out and written again when `carried` cannot be set in place
     to_ro: bool = False  # `rw` mounts that must become `ro` in the file before its `rw` may count
     lost: str = ""  # `limits.max_merging was 4, now always 2`; "" when nothing changes for the person
 
@@ -83,26 +87,45 @@ def _data(raw: Any, machine: bool) -> Any:
     return raw.get("defaults") if machine and isinstance(raw, dict) else raw
 
 
-def _git(raw: Any, machine: bool) -> Any:
+def _section(raw: Any, name: str, machine: bool) -> Any:
     data = _data(raw, machine)
-    return data.get("git") if isinstance(data, dict) else None
+    return data.get(name) if isinstance(data, dict) else None
+
+
+def _moved(raw: Any, old: list[str], new: str, value: Any, edit: Edit) -> tuple[Any, list[Edit]]:
+    """Take `old` out of `raw` and put `value` under `new` beside it (None: the file's own one stays); `edit` says it."""
+    if _has(raw, old):
+        edit.path = old
+    if value is not None:
+        edit.carried = ([*old[:-1], new], value[0])
+        raw = _with(raw, *edit.carried)
+    if edit.path:
+        raw, edit.emptied = _without(raw, edit.path)
+    return raw, [edit]
 
 
 def _move_identity(raw: Any, above: Any, machine: bool) -> tuple[Any, list[Edit]]:
     """`git.commit_identity` of one file becomes `git.co_author`."""
     at = ["defaults", "git"] if machine else ["git"]
-    moved = removed_identity.move(_git(raw, machine), _git(above, True), ".".join(at) + ".")
+    moved = removed_identity.move(_section(raw, "git", machine), _section(above, "git", True), ".".join(at) + ".")
     if moved is None:
         return raw, []
     value, lost = moved
-    old = [*at, removed_identity.OLD]
-    edit = Edit(old if _has(raw, old) else [], lost=lost, identity=True)
-    if value is not removed_identity.KEEP:
-        edit.carried = ([*at, removed_identity.NEW], value)
-        raw = _with(raw, *edit.carried)
-    if edit.path:
-        raw, edit.emptied = _without(raw, edit.path)
-    return raw, [edit]
+    return _moved(raw, [*at, removed_identity.OLD], removed_identity.NEW,
+                  None if value is removed_identity.KEEP else (value,), Edit([], lost=lost, after=IDENTITY))
+
+
+def _move_jobs(raw: Any, above: Any, machine: bool) -> tuple[Any, list[Edit]]:
+    """`jobs.enabled` of one file becomes `jobs.disabled`."""
+    name = removed_jobs.SECTION
+    at = ["defaults", name] if machine else [name]
+    moved = removed_jobs.move(_section(raw, name, machine), _section(above, name, True), ".".join(at) + ".")
+    if moved is None:
+        return raw, []
+    value, lost = moved
+    # the section holds only these two keys, so `jobs: {enabled: false}` can be written anew
+    return _moved(raw, [*at, removed_jobs.OLD], removed_jobs.NEW, None if value is removed_jobs.KEEP else (value,),
+                  Edit([], lost=lost, after=JOBS, anew=at))
 
 
 def _move_mounts(raw: Any, above: Any, checked: bool) -> tuple[Any, list[Edit]]:
@@ -111,14 +134,10 @@ def _move_mounts(raw: Any, above: Any, checked: bool) -> tuple[Any, list[Edit]]:
     if moved is None:
         return raw, []
     value, lost = moved
-    old = ["runner", removed_mounts.KEY]
-    edit = Edit(old if _has(raw, old) else [], lost=lost)
-    if value is not removed_mounts.KEEP:
-        edit.carried, edit.to_ro = (["runner", removed_mounts.MOUNTS], value), True
-        raw = _with(raw, *edit.carried)
-    if edit.path:
-        raw, edit.emptied = _without(raw, edit.path)
-    return raw, [edit]
+    keep = value is removed_mounts.KEEP
+    # a list with entries over several lines is written anew; the copy keeps its comments
+    return _moved(raw, ["runner", removed_mounts.KEY], removed_mounts.MOUNTS, None if keep else (value,),
+                  Edit([], lost=lost, to_ro=not keep, anew=["runner", removed_mounts.MOUNTS]))
 
 
 def _move_fallback(raw: Any, above: Any, machine: bool, checked: bool) -> tuple[Any, list[Edit]]:
@@ -144,6 +163,8 @@ def clean(raw: Any, *, machine: bool = False, above: Any = None, checked: bool =
         checked = checked and not any(True for row in PROJECT for _ in _matches(raw, row.key.split(".")))
         raw, more = _move_mounts(raw, above, checked)
         edits += more
+    raw, more = _move_jobs(raw, above, machine)
+    edits += more
     raw, more = _move_fallback(raw, above, machine, checked)
     edits += more
     for prefix, row in rows:
@@ -182,9 +203,9 @@ def _carry(text: str, edit: Edit) -> str:
     try:
         return yamledit.set_value(text, *edit.carried)
     except ValueError:
-        if not edit.to_ro:
-            raise  # a list with entries over several lines is written anew; the copy keeps its comments
-        return yamledit.set_value(yamledit.delete_key(text, edit.carried[0]), *edit.carried)
+        if not edit.anew:
+            raise
+        return yamledit.set_value(yamledit.delete_key(text, edit.anew), *edit.carried)
 
 
 def _edited(text: str, edits: list[Edit]) -> tuple[str, list[Edit], list[Edit]]:
@@ -205,22 +226,29 @@ def _edited(text: str, edits: list[Edit]) -> tuple[str, list[Edit], list[Edit]]:
 
 def _above() -> Any:
     """koi.yaml as it is now, for `clean` of the project files; None when it says nothing they need (who authors
-    commits, `quality_bias`, `rw` mounts, the fallback tool and the workflow it works in)."""
+    commits, `quality_bias`, the idle jobs, `rw` mounts, the fallback tool and the workflow it works in)."""
     try:
         text = paths.global_config().read_bytes().decode()
         needed = (removed_identity.OLD, removed_identity.NEW, "quality_bias", "rw", removed_fallback.TOOL,
-                  removed_fallback.STAGES, "workflow", "max_file_lines")
+                  removed_fallback.STAGES, "workflow", "max_file_lines", removed_jobs.SECTION)
         return yaml.safe_load(text) if any(word in text for word in needed) else None
     except (OSError, ValueError, yaml.YAMLError):
         return None
+
+
+def _may_hold(text: str, above: bool) -> bool:
+    """Can a file with this text hold a removed key, or (`above`) a key that koi.yaml's removed ones change?"""
+    keys = [row.key.split(".") for row in (*PROJECT, *MACHINE)]
+    if above:
+        keys += [[removed_identity.NEW], [removed_jobs.SECTION]]
+    return any(all(part == "*" or part in text for part in key) for key in keys)
 
 
 def _read(path: Path, machine: bool, above: Any, checked: bool) -> tuple[str, list[Edit]]:
     """The file's text (line ends kept) and its removed keys; none for a file that cannot be read, which loading reports."""
     try:
         text = path.read_bytes().decode()
-        names = {row.key.rsplit(".", 1)[-1] for row in (*PROJECT, *MACHINE)} | ({removed_identity.NEW} if above else set())
-        if (machine or checked) and not any(name in text for name in names):
+        if (machine or checked) and not _may_hold(text, bool(above)):
             return text, []  # the usual case, without parsing every file at every command
         return text, clean(yaml.safe_load(text), machine=machine, above=None if machine else above,
                            checked=checked)[1]
@@ -243,14 +271,14 @@ def _write(path: Path, text: str) -> Path | None:
     return copy
 
 
-def _clean_file(path: Path, machine: bool, above: Any, hold_identity: bool, checked: bool) -> tuple[list[str], bool]:
+def _clean_file(path: Path, machine: bool, above: Any, hold: set[str], checked: bool) -> tuple[list[str], bool]:
     """Take the removed keys out of one file. Returns the lines to say, and whether the file's `rw` mounts may count from
-    now on (`removed_checked`). `hold_identity`: leave `git.commit_identity`, because koi.yaml still has its own and the
-    two only mean the same as before together."""
+    now on (`removed_checked`). `hold`: the keys koi.yaml still has although they should
+    be gone; this file keeps its own, because the two only mean the same as before together."""
     text, edits = _read(path, machine, above, checked)
     if not edits:
         return [], bool(text)  # no text: it could not be read
-    held = [e for e in edits if e.identity and hold_identity]
+    held = [e for e in edits if e.after in hold]
     new, done, by_hand = _edited(text, [e for e in edits if e not in held])
     by_hand += held
     lines, written = [], True
@@ -291,7 +319,8 @@ def clean_files(events: bool = False) -> None:
                 removed_checked.save(checked)
             above = _above()  # before koi.yaml changes: the project files are read against what it said
             for path, machine in files:
-                hold = not machine and removed_identity.OLD in (_git(_above(), True) or {})
+                now = None if machine else _data(_above(), True)
+                hold = {key for key in (IDENTITY, JOBS) if _has(now, key.split("."))}
                 known = path.stem in checked and not machine
                 if known and _read(path, machine, above, True)[1]:  # an old file came back: not trusted until it is clean
                     checked.discard(path.stem)

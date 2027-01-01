@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from koi import config as config_mod, home_cleanup, jobs, paths, run_folders
+from koi import config as config_mod, disksize, home_cleanup, jobs, paths, textfmt
 from koi.runners import containers
 from tests.test_engine import make_engine
 from tests.test_run_folders import NOW, add, ticket
@@ -97,45 +97,6 @@ def test_log_rotates_under_an_open_writer(tmp_path, monkeypatch):
     assert gzip.open(tmp_path / "koi.log.1.gz").read() == b"round 4 is long enough\n"
 
 
-# ------------------------------------------------------------------ size limit
-@pytest.fixture
-def listed(engine, monkeypatch):
-    """The engine's project as the only one of the machine, with its state folder under KOI_HOME."""
-    monkeypatch.setattr(config_mod, "projects", lambda: ["test"])
-    monkeypatch.setattr(config_mod, "load", lambda name, with_secrets=True: engine.cfg)
-    monkeypatch.setattr(paths, "home", lambda: engine.cfg.runs_dir)
-    return engine
-
-
-def test_limit_deletes_the_oldest_closed_runs_first(listed):
-    done, dropped, open_ = ticket(listed), ticket(listed, "dropped"), ticket(listed, "in_progress")
-    new, old, older = add(listed, done, 5)[1], add(listed, done, 20)[1], add(listed, dropped, 30)[1]
-    fresh, kept = add(listed, done, 0.5)[1], add(listed, open_, 50)[1]
-    size = run_folders.disksize.tree_bytes(paths.home())
-    one = run_folders.disksize.tree_bytes(new)
-    assert home_cleanup.limit_size(0, NOW, LATER) == "" == home_cleanup.limit_size(size, NOW, LATER)
-    text = home_cleanup.limit_size(size - one - 1, NOW, LATER)
-    assert text.startswith(f"2 run folders of {dropped}, {done} deleted (") and "over" not in text
-    assert new.exists() and not old.exists() and not older.exists()
-    text = home_cleanup.limit_size(1, NOW, LATER)
-    assert text.startswith(f"1 run folder of {done} deleted") and "nothing more may be deleted" in text
-    assert fresh.exists() and kept.exists() and not new.exists()
-
-
-def test_limit_never_takes_a_running_run_and_survives_a_broken_project(listed, monkeypatch):
-    wd = add(listed, ticket(listed), 5, status="running")[1]
-    old = add(listed, ticket(listed), 5)[1]
-
-    def load(name, with_secrets=True):
-        if name == "broken":
-            raise ValueError("bad yaml")
-        return listed.cfg
-    monkeypatch.setattr(config_mod, "projects", lambda: ["broken", "test"])
-    monkeypatch.setattr(config_mod, "load", load)
-    home_cleanup.limit_size(1, NOW, LATER)
-    assert wd.exists() and not old.exists()
-
-
 # ------------------------------------------------------------------ Docker
 def test_only_stopped_containers_nobody_uses_are_removed(docker, monkeypatch):
     monkeypatch.setattr(containers, "_process_alive", lambda pid: pid == "77")
@@ -177,12 +138,18 @@ def test_job_waits_for_agents_and_runs_while_paused(engine):
     assert jobs.run_due(engine) == "home_cleanup: ok: nothing to clean up"
 
 
-def test_doctor_warns_only_over_the_limit(engine, monkeypatch):
-    gcfg = config_mod.GlobalConfig()
-    monkeypatch.setattr(config_mod, "load_global", lambda: gcfg)
-    (check,) = home_cleanup.doctor_check()
-    assert check.ok and check.detail.endswith("no limit (home_max_gb)")
+def test_doctor_shows_the_size():
     paths.home().mkdir(parents=True, exist_ok=True)
     (paths.home() / "x").write_text("x" * 5000)
-    gcfg.home_max_gb = 0.000001
-    assert not home_cleanup.doctor_check()[0].ok
+    (check,) = home_cleanup.doctor_check()
+    assert check.ok and check.name == "koi home size" and check.detail == textfmt.size_text(disksize.tree_bytes(paths.home()))
+
+
+def test_no_run_folder_goes_for_the_size(engine, monkeypatch):
+    """`home_max_gb` is gone: a koi.yaml that still has it deletes nothing."""
+    monkeypatch.setattr(config_mod, "projects", lambda: ["test"])
+    monkeypatch.setattr(config_mod, "load", lambda name, with_secrets=True: engine.cfg)
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text("home_max_gb: 0.000001\n")
+    old = add(engine, ticket(engine), 50)[1]
+    assert home_cleanup.job(engine.cfg, LATER) == "nothing to clean up" and old.exists()

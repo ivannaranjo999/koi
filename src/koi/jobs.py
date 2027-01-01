@@ -180,8 +180,7 @@ def _iso(t: dt.datetime) -> str:
 
 
 def enabled(engine, job: Job) -> bool:
-    j = engine.cfg.jobs
-    return bool(j.enabled) and job.name not in (j.disabled or [])
+    return job.name not in (engine.cfg.jobs.disabled or [])
 
 
 def _is_running(engine, job: Job, state: dict, now: dt.datetime) -> bool:
@@ -299,7 +298,7 @@ def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = N
     queue lists it (`Engine.showing`); worker jobs are listed through `working`."""
     now = now or utcnow()
     ended = _collect(engine, now)
-    if not engine.cfg.jobs.enabled or _any_running(engine, now):
+    if _any_running(engine, now):
         return ended
     busy = bool(engine.store.active_runs())
     for job in list(REGISTRY.values()):
@@ -320,7 +319,7 @@ def run_now(engine, name: str, now: dt.datetime | None = None) -> str:
     if job is None:
         raise ValueError(f"unknown job {name!r} (known: {', '.join(sorted(REGISTRY)) or 'none'})")
     if not enabled(engine, job):
-        raise ValueError(f"job {name} is disabled (jobs.enabled / jobs.disabled)")
+        raise ValueError(f"job {name} is disabled (it is in jobs.disabled)")
     if engine.store.active_runs() and not job.alongside:
         raise ValueError("an agent run is active in this project; this job never runs alongside agents")
     if _any_running(engine, now):

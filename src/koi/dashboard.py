@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from koi import __version__, config as config_mod, lan, paths, times
+from koi import __version__, config as config_mod, fixed_values, lan, paths, times
 from koi.kai import RUN_DIR, RUN_VOLUME
 
 CONTAINER = "koi-dash"
@@ -105,7 +105,7 @@ def lan_label(gcfg, addrs: list[str] | None) -> str:
     if not addrs:
         return "off"
     hosts = ",".join(sorted(lan.allowed_hosts(gcfg, addrs, gcfg.dashboard_port)))
-    return f"on;{gcfg.dashboard_port};{','.join(addrs)};{hosts};{gcfg.dashboard_device_days}"
+    return f"on;{gcfg.dashboard_port};{','.join(addrs)};{hosts}"
 
 
 def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | None = None, gid: int | None = None,
@@ -124,8 +124,7 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
         args += ["-p", f"{shown}:{gcfg.dashboard_port}:{LAN_INNER_PORT}"]
     if addrs:
         hosts = ",".join(sorted(lan.allowed_hosts(gcfg, addrs, gcfg.dashboard_port)))
-        args += ["-e", f"KOI_LAN_PORT={LAN_INNER_PORT}", "-e", f"KOI_LAN_HOSTS={hosts}",
-                 "-e", f"KOI_DEVICE_DAYS={gcfg.dashboard_device_days}"]
+        args += ["-e", f"KOI_LAN_PORT={LAN_INNER_PORT}", "-e", f"KOI_LAN_HOSTS={hosts}"]
     args += ["-e", f"{lan.PUBLISHED_ENV}={','.join(addrs or [])}"]  # the address phones use, in order of preference
     if tz:
         args += ["-e", f"TZ={tz}"]
@@ -133,7 +132,7 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
         args += ["-e", f"HOME={host_home}"]
     args += ["-v", f"{RUN_VOLUME}:{RUN_DIR}"]  # shared with koi-kai: its terminal socket, no network port
     args += ["-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
-             "--label", f"koi.lan={lan_label(gcfg, addrs)}", gcfg.dashboard_image]
+             "--label", f"koi.lan={lan_label(gcfg, addrs)}", fixed_values.DASHBOARD_IMAGE]
     return args
 
 
@@ -151,8 +150,8 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
     if container_info() == want:
         _drop_restart_policy()
         return url
-    if image_code(gcfg.dashboard_image) != code:
-        build(gcfg.dashboard_image)
+    if image_code(fixed_values.DASHBOARD_IMAGE) != code:
+        build(fixed_values.DASHBOARD_IMAGE)
     home = str(paths.home())
     _docker("rm", "-f", CONTAINER)
     p = _docker(*run_args(gcfg, code, home, addrs, tz=times.host_tz(), host_home=str(Path.home())))
