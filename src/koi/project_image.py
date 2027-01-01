@@ -187,6 +187,14 @@ def _in_image(image: str, command: list[str], run, seconds: int, options: tuple[
     return p.returncode, " ".join(f"{p.stdout or ''} {p.stderr or ''}".split())
 
 
+def check_reason(code: int | None) -> str:
+    """Why the check of a project tool did not succeed, from its exit code (None: stopped after CHECK_SECONDS); "" when
+    it did. Shared by the image build and `koi doctor` on the local runner."""
+    if code is None:
+        return f"takes longer than {CHECK_SECONDS} seconds"
+    return f"fails (exit code {code})" if code else ""
+
+
 def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], tools: dict[str, str], run) -> None:
     """Every version answers under its names, the check of every project tool ({name: command}) succeeds, and the agent
     CLIs are the ones of the shared image."""
@@ -200,7 +208,7 @@ def _check(image: str, shared: str, recipes: list[toolchain_recipes.Recipe], too
                                run, CHECK_SECONDS + 30, as_agents)
         if code != 0:
             said = said[-200:]
-            why = f"takes longer than {CHECK_SECONDS} seconds" if code in (124, 137) else f"fails (exit code {code})"
+            why = check_reason(None if code in (124, 137) else code)  # what `timeout` answers when it stopped it
             raise RuntimeError(f"project tool {name}: its check `{project_tools.shown(command)}` {why} in the new image"
                                + (f": {said}" if said else ""))
     from koi import image_tools

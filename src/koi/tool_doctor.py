@@ -227,5 +227,5 @@ def _failing(command: str, secrets: tuple[str, ...]) -> str:
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
-            return f"takes longer than {project_image.CHECK_SECONDS} seconds"
-    return f"fails (exit code {code})" if code else ""
+            code = None
+    return project_image.check_reason(code)
