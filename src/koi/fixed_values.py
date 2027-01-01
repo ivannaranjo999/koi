@@ -59,3 +59,27 @@ WARN_AT = 0.8  # api billing: warn at this share of a cap, while there is still 
 
 # ---- the fallback tool (`fallback.py`)
 FALLBACK_MAX_COMPLEXITY = "small"  # larger tickets wait for the main tool: the fallback is usually the weaker model
+
+# ---- the project brain (`brain.py`, `brain_rules.py`): the notes every run reads first, so they stay cheap
+BRAIN_MAX_NOTE_LINES = 60  # a longer note is split into an index and sub-notes
+BRAIN_MAX_CONTEXT_BYTES = 24000  # area notes and outlines stop being added to a run's context past this size
+BRAIN_APPEND_ONLY = ("Decisions.md", "Log.md")  # the project's history: agents only add lines, never replace it
+
+# ---- code size (`codesize.py`, `engine_parts/damage_gate.py`): `code.max_file_lines` is the one knob
+TEST_FILE_FACTOR = 2  # a test file may be this many times longer: cases stand side by side and read one at a time
+MAX_UNRELATED_LINES = 40  # removed outside the plan's files: more than a tidy-up on the way
+
+
+def test_file_lines(max_file_lines: int) -> int:
+    """The line limit of a test file; 0 stays "no limit"."""
+    return max_file_lines * TEST_FILE_FACTOR
+
+
+# ---- health checks of MCP servers (`mcp_health.py`, `engine_parts/mcp_gate.py`)
+MCP_HEALTH_INTERVAL_MIN = 30  # between background checks: a server that dies is noticed without asking it all the time
+MCP_HEALTH_CACHE_S = 300  # a result this young lets a run start without another check
+MCP_HEALTH_TIMEOUT_S = 30  # one check: a server started by npx or Docker can take this long the first time
+MCP_HEALTH_SLOW_MS = 3000  # a slower answer is shown as slow; the server still counts as working
+
+# ---- the local AI server (`local_ai.py`)
+LOCAL_WIRE_API = "responses"  # the only API current Codex versions speak

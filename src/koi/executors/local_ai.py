@@ -22,8 +22,7 @@ class LocalAiExecutor(CodexExecutor):
         from koi import local_ai  # it imports executors.codex: a top-level import would be circular
         default = local_ai.LocalConfig()
         local = local_ai.LocalConfig(base_url=spec.env.get(local_ai.BASE_URL_ENV) or default.base_url,
-                                     model=spec.model,
-                                     wire_api=spec.env.get(local_ai.WIRE_API_ENV) or default.wire_api)
+                                     model=spec.model)
         return local_ai.codex_overrides(local, local.base_url, local_ai.KEY_ENV in spec.secret_env)
 
     def parse_usage(self, workdir: Path) -> Usage | None:

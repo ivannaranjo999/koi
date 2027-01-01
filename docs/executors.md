@@ -234,7 +234,6 @@ Setup guide, model choice and the `koi doctor` checks: [Local AI](local-ai.md).
 local:
   base_url: http://localhost:11434/v1   # as seen from this machine
   model: qwen2.5-coder:14b              # required
-  wire_api: responses                   # responses | chat (only old Codex versions)
 ```
 
 Set the model first (`koi set config local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
@@ -248,9 +247,7 @@ Good to know:
   for the tier; other ticket and role models are ignored.
 - Runs cost 0 and never wait for the Claude usage gate. Cap them with `tool_limits: {local-ai: {runs_per_day: 20}}`;
   the cap counts fallback runs too.
-- **`wire_api`:** `responses` (the default) needs a server that offers `/v1/responses`; recent Ollama versions do.
-  Current Codex CLI versions refuse `chat` (checked with 0.180.0). It only works when the agent image is built with an
-  old `CODEX_VERSION`.
+- **API:** the server must offer `/v1/responses` (recent Ollama versions do). It is the only API current Codex CLI versions speak.
 - **Docker runner:** `localhost`, `127.0.0.1` and `::1` in `base_url` become `host.docker.internal` inside the
   container (koi adds that name on Linux too). On Linux the server must listen beyond 127.0.0.1, because containers
   reach the host through the Docker gateway: for Ollama set `OLLAMA_HOST=0.0.0.0`. That also opens it to your network,

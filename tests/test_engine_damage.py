@@ -80,15 +80,6 @@ def test_ticket_without_touches_passes(cfg):
     assert t.status == "ready_to_merge" and choices(e, t.id) == [] and e.store.damage_rows()[0]["planned"] == 0
 
 
-def test_limit_zero_only_measures(cfg):
-    cfg.code.max_unrelated_lines = 0
-    e, t = run(cfg, [({"old.py": None}, {})])
-    assert t.status == "ready_to_merge" and choices(e, t.id) == ["noted"]
-    row = e.store.damage_rows()[0]
-    assert (row["unrelated"], row["sent_back"]) == (1, 0)
-    assert damage_report.harm(cfg, e.store, e.board.tickets()) == {row["run_id"]: 0.5}
-
-
 def test_measuring_error_never_holds_a_ticket(cfg, monkeypatch):
     from koi import damage
     monkeypatch.setattr(damage, "measure", lambda *a: 1 / 0)
