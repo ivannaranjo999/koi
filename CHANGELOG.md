@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Pond: koi swim in long, calm lines over all their water and turn away before the edge, instead of curling into an "o"; leaving koi no longer cross the words ([docs](docs/dashboard.md#pond)) (T-653).
+
+## v0.14.35 (2027-01-01)
+- The settings `models.routing`, `models.effort`, `models.learning`, `models.default_complexity`, `models.escalate` and `models.escalate_after` are gone: koi uses its built-in tables with `models.quality_bias` on top, always learns and always moves up after 2 failures. To change a role use `models.quality_bias` or `roles.<role>.model`. `koi get models` no longer suggests effort changes. Old files keep loading; koi removes the keys, keeps a copy and names each value that differs from the built-in one ([docs](docs/workflow.md)) (T-625).
 - The Speed box and `koi describe usage` show **koi starts again** as a column of the usage table and no longer repeat the table in sentences ([docs](docs/glance-more.md#the-usage-table)) (T-652).
 - The Pond and Summary show a small young koi for each work without AI (merge tests, sweeps, command stages), and the Pond's sentence names it instead of "The pond is quiet."; Summary lists this work for all projects (T-619).
 

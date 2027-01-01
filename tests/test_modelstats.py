@@ -3,10 +3,10 @@
 import datetime as dt
 import sqlite3
 
+import pytest
 from koi import fixed_values
 from koi import modelstats
 from koi.config import ModelsConfig
-from koi.config_models import LearningConfig
 from koi.store import Store
 from test_engine import happy_agent, make_engine, run_until_quiet
 
@@ -27,10 +27,12 @@ def history(store, haiku=(9, 1), sonnet=(10, 0), hcost=0.1, scost=0.4, **kw):
     add(store, "sonnet", True, sonnet[0], scost, **kw); add(store, "sonnet", False, sonnet[1], scost, **kw)
 
 
-def pick(store, risk="normal", default=1, roll=1.0, failures=0, cfg=None, **kw):
-    table = modelstats.scores(store, NOW, 30)
-    return modelstats.choose(table, "claude", "uiux", "medium", risk, MODELS, default,
-                             cfg or LearningConfig(**kw), roll, failures)
+def pick(store, risk="normal", default=1, roll=1.0, failures=0, **learn):
+    table = modelstats.scores(store, NOW)
+    with pytest.MonkeyPatch.context() as mp:
+        for name, value in learn.items():
+            mp.setattr(fixed_values, f"LEARN_{name.upper()}", value)
+        return modelstats.choose(table, "claude", "uiux", "medium", risk, MODELS, default, roll, failures)
 
 
 def test_old_database_is_migrated(tmp_path):
@@ -93,10 +95,12 @@ def test_recency_weighting(tmp_path):
     add(s, "haiku", False, 10, days_ago=300)
     add(s, "haiku", True, 10, days_ago=1)
     add(s, "sonnet", True, 10)
-    t = modelstats.scores(s, NOW, 30)
+    t = modelstats.scores(s, NOW)
     assert t[("claude", "uiux", "medium", "normal", "haiku")].rate > 0.99
     assert pick(s).tier == 0  # old failures hardly count
-    flat = modelstats.scores(s, NOW, 100000)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fixed_values, "LEARN_HALF_LIFE_DAYS", 100000)
+        flat = modelstats.scores(s, NOW)
     assert flat[("claude", "uiux", "medium", "normal", "haiku")].rate < 0.51
 
 
@@ -130,15 +134,11 @@ def test_engine_uses_learned_model_and_records_reason(cfg, cost_bias):
     assert row["complexity"] == "medium" and row["risk"] == "normal" and row["tool"] == "claude"
 
 
-def test_engine_default_disabled_fixed_and_floors(cfg, cost_bias):
+def test_engine_fixed_models_and_floors(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     e._explore_roll = lambda: 1.0
     seed(e)
     t = e.board.create("Y", complexity="medium")
-    cfg.models.learning.enabled = False
-    model, why = e.choose_model(t, "uiux")
-    assert model == "sonnet" and why.startswith("default routing")
-    cfg.models.learning.enabled = True
     fixed = e.board.create("F", complexity="medium", model="opus")
     assert e.choose_model(fixed, "uiux") == ("opus", "fixed by ticket")
     t2 = e.board.update(t.id, attempts=2)  # escalation floor: default is opus, learned never lowers it
@@ -149,11 +149,9 @@ def test_engine_default_disabled_fixed_and_floors(cfg, cost_bias):
     assert e.choose_model(s, "uiux")[0] == "sonnet"  # history has no sensitive rows
 
 
-def test_old_config_without_learning_block():
-    from koi.config import _build_models
-    m = _build_models({"escalate_after": 1})
-    assert m.learning.enabled and m.learning.max_worse == 0.10 and m.learning.min_samples == 5
-    assert _build_models({"learning": {"min_samples": 2}}).learning.min_samples == 2
+def test_learning_values():
+    assert (fixed_values.LEARN_MAX_WORSE, fixed_values.LEARN_MIN_SAMPLES, fixed_values.LEARN_EXPLORE_RATE,
+            fixed_values.LEARN_HALF_LIFE_DAYS, fixed_values.LEARN_DAMAGE_WEIGHT) == (0.10, 5, 0.1, 30, 1.0)
 
 
 def quality(e):
@@ -258,11 +256,11 @@ def test_turn_cap_grows_with_p90_and_is_bounded(tmp_path, monkeypatch):
 def test_out_of_turns_runs_do_not_lower_quality(tmp_path):
     s = Store(tmp_path / "k.db")
     add(s, "sonnet", True, 5)
-    before = modelstats.scores(s, NOW, 30)[("claude", "uiux", "medium", "normal", "sonnet")]
+    before = modelstats.scores(s, NOW)[("claude", "uiux", "medium", "normal", "sonnet")]
     add(s, "sonnet", False, 4)
     for r in s.db.execute("SELECT id FROM runs WHERE quality = 0").fetchall():
         s.update_run(r["id"], outcome="max_turns")
-    after = modelstats.scores(s, NOW, 30)[("claude", "uiux", "medium", "normal", "sonnet")]
+    after = modelstats.scores(s, NOW)[("claude", "uiux", "medium", "normal", "sonnet")]
     assert (after.rate, after.samples) == (before.rate, before.samples)
 
 
@@ -272,8 +270,8 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
     assert pick(s).tier == 0
     add_turns(s, [30] * 12, model="haiku", outcome="max_turns_continue")
     stuck = modelstats.out_of_turns(s, NOW)
-    table = modelstats.scores(s, NOW, 30)
-    c = modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, LearningConfig(), 1.0, 0, stuck)
+    table = modelstats.scores(s, NOW)
+    c = modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, 1.0, 0, stuck)
     assert c.tier == 1 and "skipped haiku: ran out of turns" in c.reason
     rep = modelstats.report(s, type("C", (), {"models": ModelsConfig(),
                                               "roles": {}})(), NOW)
@@ -283,9 +281,9 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
 def test_no_lower_keeps_the_default_tier(tmp_path):
     store = Store(tmp_path / "k.db")
     history(store)
-    table = modelstats.scores(store, NOW, 30)
+    table = modelstats.scores(store, NOW)
 
     def choose(**kw):
-        return modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, LearningConfig(), 0.0, **kw)
+        return modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, 0.0, **kw)
     assert choose().tier == 0
     assert choose(no_lower=True) is None  # neither learned down nor explored down

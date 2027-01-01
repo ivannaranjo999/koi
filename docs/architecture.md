@@ -7,9 +7,9 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | path | purpose |
 | --- | --- |
 | `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown |
-| `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
-| `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing |
-| `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation; building one config dataclass; the generated `models.*` settings |
+| `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did |
+| `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and the built-in model routing |
+| `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, validation; building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `fix_rounds.py` | fix rounds with only small review findings: the kinds that count as small, when the next build run may use the medium tier, the wording of the reason; no AI |
 | `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles, sizes and risks run on the strongest tier (pure); its expected cost per week for `koi get models` |
@@ -29,7 +29,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
 | `ui_work.py` | which tickets are design work (`is_design`, for `when: design` gates) or change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
 | `fixed_values.py` | values koi decides itself that were settings once, with the reason; read as `fixed_values.NAME` when used |
-| `removed_settings.py` | the table of settings koi no longer has; `clean` takes them out of the yaml of one file (pure; every load calls it), `clean_files` edits the files once when a command starts. Temporary |
+| `removed_settings.py`, `removed_models.py` | the table of settings koi no longer has; `clean` takes them out of the yaml of one file (pure; every load calls it), `clean_files` edits the files once when a command starts. Temporary |
 | `removed_identity.py` | what the removed `git.commit_identity` means for `git.co_author`, read from koi.yaml and the project file together (pure). Temporary |
 | `yamlflow.py`, `envedit.py`, `filewrite.py` | behind `yamledit.py`: deletes from mappings on one line (pure text); edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |

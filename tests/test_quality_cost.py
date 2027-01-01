@@ -66,7 +66,7 @@ def test_no_rows_without_a_change(cfg, store):
     add(store, "reviewer", "sonnet", 10, 1.0)
     assert [r["role"] for r in quality_cost.estimate(store, cfg, role="reviewer")["rows"]] == ["reviewer"]
     cfg.roles["reviewer"].model = "sonnet"  # fixed by the user
-    cfg.models = _build_models({"quality_bias": "quality", "routing": {"reviewer": {"medium": "medium"}}})
+    cfg.models = _build_models({"quality_bias": "quality"})
     est = quality_cost.estimate(store, cfg)
     assert est["rows"] == [] and est["total_week_delta"] == 0
     cfg.models = _build_models({"quality_bias": "cost"})

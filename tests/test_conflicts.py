@@ -3,6 +3,7 @@
 import json
 import textwrap
 
+from koi import role_defaults
 from koi import config as config_mod
 from koi import conflicts, gitmerge, paths, prompts
 
@@ -399,7 +400,7 @@ def test_old_config_without_new_keys_gets_resolver_defaults(tmp_path, monkeypatc
     cfg = config_mod.load("old")
     assert cfg.git.conflict_rules == []
     assert cfg.roles["resolver"].model == "auto"
-    assert cfg.models.routing["resolver"] == {"small": "small", "medium": "small", "large": "small"}
+    assert role_defaults._default_routing()["resolver"] == {"small": "small", "medium": "small", "large": "small"}
 
 
 def test_conflict_rules_are_validated():
