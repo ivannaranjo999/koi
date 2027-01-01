@@ -173,7 +173,7 @@ def test_todo(proj, capsys):
     row = json.loads(koi(capsys, "get", "todo", "-o", "json"))[0]
     assert (row["kind"], row["ticket"], row["id"], row["command"]) == ("action", "T-3", "A1", "koi approve T-3 A1")
     assert yaml.safe_load(koi(capsys, "get", "todo", "-o", "yaml"))[0] == row
-    assert koi(capsys, "get", "todo", "-o", "id") == "T-3 A1\n"  # what describe takes
+    assert koi(capsys, "get", "todo", "-o", "id").splitlines()[0] == "T-3 A1"  # what describe takes
     assert "They wait" in koi(capsys, "get", "todo", "-v")
     assert "They wait" in koi(capsys, "describe", "todo", "T-3", "a1")
     assert "usage: koi describe todo" in refused(capsys, "describe", "todo", "T-3")

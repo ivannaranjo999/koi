@@ -1,6 +1,6 @@
 """Idle jobs: work that costs no AI tokens, run when nothing better is going on.
 
-Pure logic, no AI. A job is registered by name with a trigger (`paused`, `idle` or `every`) and a maximum
+Pure logic, no AI. A job is registered by name with a trigger (`paused`, `idle`, `every` or `asked`) and a maximum
 duration. `run_due` starts at most one due job per project and never while an agent run is active there.
 A job with `alongside` runs on a worker thread instead: it may run beside agents and never holds the loop.
 State per job lives in the project store under `job:<name>` (JSON), results are store events of kind `job`.
@@ -16,7 +16,8 @@ from dataclasses import dataclass, replace
 from typing import Callable
 
 
-WHENS = ("paused", "idle", "every")
+WHENS = ("paused", "idle", "every", "asked")
+AFTER_YES = "after your yes"  # the schedule of an `asked` job
 COOLDOWN_HOURS = 1.0  # a `paused`/`idle` job without every_hours does not rerun more often than this
 
 
@@ -24,12 +25,13 @@ COOLDOWN_HOURS = 1.0  # a `paused`/`idle` job without every_hours does not rerun
 class Job:
     name: str
     title: str
-    when: str  # paused: while koi waits for tokens | idle: nothing to run | every: every `every_hours`
+    when: str  # paused: while koi waits for tokens | idle: nothing to run | every: every `every_hours` | asked: once for a yes of the person
     fn: Callable  # fn(engine, deadline: datetime) -> one-line result; long jobs should stop at `deadline`
     every_hours: float = 0.0  # `every`: the interval; `paused`/`idle`: minimum gap between runs (default 1 h)
     max_minutes: float = 10.0
     alongside: bool = False  # on a worker thread, also while agents run; `fn` must not touch the store
     by_hand: Callable | None = None  # used instead of `fn` when a person starts the job
+    asked: Callable | None = None  # only `asked`: asked(engine) -> the person's yes waits; only the running koi starts it
     tokens: bool = False  # uses a few AI tokens: not started while koi is paused or waits for usage
 
     def __post_init__(self) -> None:
@@ -37,6 +39,8 @@ class Job:
             raise ValueError(f"job {self.name}: when must be one of {', '.join(WHENS)}")
         if self.when == "every" and self.every_hours <= 0:
             raise ValueError(f"job {self.name}: 'every' needs every_hours > 0")
+        if (self.when == "asked") != (self.asked is not None):
+            raise ValueError(f"job {self.name}: `asked` needs a function that says whether someone asked")
 
     @property
     def gap_hours(self) -> float:
@@ -45,6 +49,8 @@ class Job:
     def schedule_text(self) -> str:
         if self.when == "every":
             return f"every {self.every_hours:g} h"
+        if self.when == "asked":
+            return AFTER_YES
         return f"when {self.when} (at most every {self.gap_hours:g} h)"
 
 
@@ -74,6 +80,23 @@ def _selfcheck(engine, deadline) -> str:
 
 
 register(Job("selfcheck", "Check that the board loads", "every", _selfcheck, every_hours=24, max_minutes=1))
+
+
+def _project_tools(engine, deadline) -> str:
+    from koi import tool_approval
+
+    return tool_approval.job(engine, deadline)
+
+
+def _project_tools_asked(engine) -> bool:
+    from koi import tool_approval
+
+    return tool_approval.asked(engine)
+
+
+# Before the other image jobs: a person waits for it
+register(Job("project_tools", "Build the project tools you approved", "asked", _project_tools, max_minutes=120,
+             alongside=True, asked=_project_tools_asked))
 
 
 def _image_rebuild(engine, deadline) -> str:
@@ -180,6 +203,8 @@ def _iso(t: dt.datetime) -> str:
 
 
 def enabled(engine, job: Job) -> bool:
+    if job.asked:  # a yes to this one thing counts more than a list of jobs
+        return True
     return job.name not in (engine.cfg.jobs.disabled or [])
 
 
@@ -196,6 +221,8 @@ def next_run(job: Job, state: dict, now: dt.datetime) -> dt.datetime | None:
     last = _parse(state.get("last_run"))
     if last and state.get("retry_hours"):
         return last + dt.timedelta(hours=state["retry_hours"])
+    if job.asked:
+        return None
     return last + dt.timedelta(hours=job.gap_hours) if last else (now if job.when == "every" else None)
 
 
@@ -211,6 +238,8 @@ def due(engine, job: Job, now: dt.datetime) -> bool:
         return False
     if job.tokens and engine.is_paused():
         return False
+    if job.asked:
+        return bool(job.asked(engine))
     if job.when == "paused":
         return engine.usage_paused()
     if job.when == "idle":
@@ -292,12 +321,20 @@ def _collect(engine, now: dt.datetime) -> str | None:
     return text
 
 
+def _forget_lost(engine) -> None:
+    """An `asked` job runs only on a worker of this engine: one still marked running ended with the koi before."""
+    for job in REGISTRY.values():
+        if job.asked and job.name not in _workers(engine) and (state := load_state(engine, job.name)).get("running"):
+            _save(engine, job.name, {**state, "running": False})
+
+
 def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = None) -> str | None:
     """Run the first due job (at most one; beside active agent runs only an `alongside` job). Returns the event text
     of a job that ended, or None. `showing(kind, name=...)`: a context manager around a run that holds the loop, so the
     queue lists it (`Engine.showing`); worker jobs are listed through `working`."""
     now = now or utcnow()
     ended = _collect(engine, now)
+    _forget_lost(engine)
     if _any_running(engine, now):
         return ended
     busy = bool(engine.store.active_runs())
@@ -320,6 +357,8 @@ def run_now(engine, name: str, now: dt.datetime | None = None) -> str:
         raise ValueError(f"unknown job {name!r} (known: {', '.join(sorted(REGISTRY)) or 'none'})")
     if not enabled(engine, job):
         raise ValueError(f"job {name} is disabled (it is in jobs.disabled)")
+    if job.asked:
+        raise ValueError(f"job {name} starts by itself after your yes (koi get todo)")
     if engine.store.active_runs() and not job.alongside:
         raise ValueError("an agent run is active in this project; this job never runs alongside agents")
     if _any_running(engine, now):
