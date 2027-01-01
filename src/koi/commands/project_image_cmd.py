@@ -3,8 +3,9 @@ declares, asks, builds it and uses it for this project only. Before the yes noth
 from __future__ import annotations
 
 import sys
+import textwrap
 
-from koi import cli, image_need, paths, project_image, project_tools, prompt, settings, toolchain_recipes, toolchains
+from koi import cli, image_need, paths, project_image, project_tools, prompt, tool_approval, toolchain_recipes, toolchains
 
 
 def _say(text: str) -> int:
@@ -23,15 +24,11 @@ def _show(cfg, plan: project_image.Plan) -> None:
     for version in sorted({r.openssl for r in plan.recipes if r.openssl}):
         print(f"  OpenSSL {version}, only for the old versions compiled here\n    {toolchain_recipes.OPENSSL[version].url}")
     tools = [] if plan.edited else cfg.project_tools
-    for t in tools:
-        print(f"  project tool {t.name}:")
-        for line in t.install:
-            print(f"    {project_tools.shown(line)}")
-        print(f"    check: {project_tools.shown(t.check)}")
+    if tools:
+        print(textwrap.indent(tool_approval.listing(tools), "  "))
     print(f"\n{file}" + (" (you edited it: koi keeps it as it is)" if plan.edited else "") + f"\n\n{plan.text}")
     if tools:
-        print("The lines of the project tools run as root while the image is built and can download anything from the "
-              "internet: say yes only when you know what each one does.")
+        print(tool_approval.ROOT_WARNING)
 
 
 def _by_hand(blocks: list[str], where: str) -> None:
@@ -44,14 +41,6 @@ def _back(cfg, base: str) -> str:
     return f"Back to the shared one: koi -p {cfg.name} set config runner.image {base}"
 
 
-def _not_checked(tools: list[project_tools.ProjectTool]) -> str:
-    """For the local runner. koi does not run the checks: nobody said yes to running them on this machine."""
-    if not tools:
-        return ""
-    return ". Declared project tools, not checked by koi; each should answer: " + ", ".join(
-        f"{t.name} (`{project_tools.shown(t.check)}`)" for t in tools)
-
-
 def run(args) -> int:
     cfg = cli._cfg(args)
     if args.tag or args.tools or args.no_browser:
@@ -59,7 +48,8 @@ def run(args) -> int:
     if cfg.runner.kind != "docker":
         found = toolchains.report(cfg.repo, cfg.runner.kind, cfg.runner.image)
         return _say("agents of this project run on this machine, not in an image; install what is missing here"
-                    + (f". The project {found.sentence}" if found else "") + _not_checked(cfg.project_tools))
+                    + (f". The project {found.sentence}" if found else "")
+                    + (f". {tool_approval.not_checked(cfg.project_tools)}" if cfg.project_tools else ""))
     try:
         plan = project_image.plan(cfg)
     except RuntimeError as e:
@@ -80,6 +70,8 @@ def run(args) -> int:
     _by_hand(by_hand, f"{paths.project_image_file(cfg.name)}, because you edited it")
     if cfg.runner.image == image and project_image.current(cfg.name, plan.text):
         print(f"{image} is already built from {paths.project_image_file(cfg.name)} and in use; nothing to build")
+        if not by_hand:  # the image has these tools: Needs you need not ask for them
+            tool_approval.settled(cfg, cli._stores(cfg)[0])
         return 0
     _show(cfg, plan)
     if not args.yes:
@@ -90,17 +82,16 @@ def run(args) -> int:
             print("nothing was built or changed." + (f" To stop koi from proposing it: koi delete todo {image_need.TICKET} "
                                                      f"{image_need.ACTION}" if plan.recipes else ""))
             return 0
+    store = cli._stores(cfg)[0]
     if not by_hand:  # else the yes was not about the declared lines
-        project_tools.approve(cli._stores(cfg)[0], cfg.project_tools)
+        project_tools.approve(store, cfg.project_tools)
     try:
-        print(project_image.build(cfg.name, plan.text, show=True))
+        print(project_image.build_and_use(cfg, plan, decided=True, show=True))
     except RuntimeError as e:
-        return _say(f"{e}, and runner.image is still {cfg.runner.image}")
-    try:
-        settings.set_value("project", cfg.name, "runner.image", image)
-    except (OSError, ValueError) as e:
-        return _say(f"the image is ready but the setting was not saved: {e}. Set it: koi set config runner.image {image}")
+        if cfg.project_tools and not plan.edited:  # a failed build of an edited file is its owner's
+            tool_approval.record(cfg, store, "failed", error=e)
+        return _say(str(e))
+    if not by_hand:
+        tool_approval.settled(cfg, store)
     print(f"runner.image is now {image}, for {cfg.name} only. {_back(cfg, plan.base)}")
-    cfg.runner.image = image
-    image_need.record(cfg, image, toolchains.report(cfg.repo, "docker", image), decided=True)
     return 0

@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import sys
 
-from koi import ci_results, cli, data_requests, deploy_jobs, human_actions, image_need, needs, ops, prompt, rule_proposals, tool_update
+from koi import ci_results, cli, data_requests, deploy_jobs, human_actions, image_need, needs, ops, prompt, rule_proposals, tool_approval, tool_update
 from koi.board import Board
-from koi.commands import data_todo, deploy_todo, gate_todo, image_todo, rules_todo, tests_todo, todo_list, tools_todo
+from koi.commands import data_todo, deploy_todo, gate_todo, image_todo, project_tools_todo, rules_todo, tests_todo, todo_list, tools_todo
 
-# A failed deploy, a failed tool update, language versions the agent image lacks, failing tests on the git host, a proposed house rule, data for agents.
+# A failed deploy, a failed tool update, language versions the agent image lacks, failing tests on the git host, a proposed house rule, project
+# tools to build, data for agents.
 _PSEUDO = {deploy_jobs.TICKET: deploy_todo.run, tool_update.TICKET: tools_todo.run, ci_results.TICKET: tests_todo.run,
-           image_need.TICKET: image_todo.run, rule_proposals.TICKET: rules_todo.run, data_requests.TICKET: data_todo.run}
+           image_need.TICKET: image_todo.run, rule_proposals.TICKET: rules_todo.run,
+           tool_approval.TICKET: project_tools_todo.run, data_requests.TICKET: data_todo.run}
 
 
 def get_todo(args) -> int:

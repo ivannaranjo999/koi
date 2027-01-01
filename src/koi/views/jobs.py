@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from koi import deploy_jobs, glance, textfmt
+from koi import deploy_jobs, glance, jobs, textfmt
 from koi.views.notes import WIDE
 
 _STATES = {"ok": ("ok", "ok"), "off": ("waits", "off"), "failing": ("failed", "failed"),
@@ -42,6 +42,8 @@ def _next(r: dict, now: dt.datetime) -> str:
         return "running"
     if r["schedule"] == deploy_jobs._SCHEDULE["manual"]:
         return "by hand"
+    if r["schedule"] == jobs.AFTER_YES:
+        return "after a yes"
     away = _away(r["next_run"], now)
     return "-" if away is None else "due" if away <= 0 else f"in {_span(away)}"
 

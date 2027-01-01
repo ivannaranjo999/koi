@@ -67,7 +67,18 @@ koi delete project-tool jq
 - `note`: one optional line for agents (`note=` removes it).
 - `set` on a declared tool changes only what you give.
 
-**The tool is not in the agents' image until you run `koi run image --for-project`.** It shows every line and builds only after your yes; see [an agent image with the project's versions and tools](getting-started.md#an-agent-image-with-the-projects-versions). After you change or delete a tool, run it again.
+**The tool is not in the agents' image before your yes.** After you declare or change a tool, Needs you has one row `PROJECT-TOOLS` with every step of all declared tools. You need to know nothing about Docker:
+
+1. Read the steps: `koi describe todo PROJECT-TOOLS`, or the card in the dashboard. The lines run as root in the image build and can download anything.
+2. Say yes: `koi approve PROJECT-TOOLS` (shows the steps and asks) or **Yes, build**. In a script, `koi approve PROJECT-TOOLS ID --yes` with the id of the row: it stands for exactly these steps, and koi refuses it when they changed.
+3. The running koi builds the image (job `project_tools`, beside agents), runs each check and then sets `runner.image` for this project.
+
+- One yes is for one build. When it fails, or koi stops meanwhile, the image in use stays, koi notifies you, and the row shows the end of the build log: **Try again** (the same `koi approve`) or dismiss it.
+- `koi delete todo PROJECT-TOOLS ID` or **Dismiss** hides the row until the steps change. Changing only a `note` asks nothing.
+- This yes adds only the declared tools. Language versions that are still missing have their own row (`IMAGE`).
+- When you edited the project's Dockerfile, koi does not change it: the row names `koi run image --for-project`, which prints the lines to add.
+- With the local runner nothing is built: the row names the tools and checks, and you install what is missing and dismiss it.
+- `koi run image --for-project` still does the same by hand, with the missing language versions; see [an agent image with the project's versions and tools](getting-started.md#an-agent-image-with-the-projects-versions). Run it after you delete a tool: deleting one alone keeps it in the image.
 
 They are stored as the key `project_tools` (a list of `{name, install, check, note}`) in `~/.koi/config/projects/<project>.yaml`. Only that file counts: `project_tools` under `defaults:` in `koi.yaml` is ignored. koi shows the lines as they are, so never put a secret in them. Comments inside the `project_tools:` block are lost when koi rewrites it. A name has lower case letters, digits, `.`, `_` and `-`; a project has at most 20 tools of at most 30 install lines each.
 

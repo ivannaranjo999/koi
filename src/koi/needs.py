@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import ci_results, data_requests, deploy_jobs, fixed_values, gates, human_actions, remote_data_jobs, rule_proposals, textfmt, times
-from koi import dropped, image_need, pr_text, tool_update
+from koi import dropped, image_need, pr_text, tool_approval, tool_update
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
@@ -29,8 +29,8 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | dropped | action | deploy | tools | image | data | fetch | tests | rule
-    ticket: str  # ticket id, or DEPLOY, TOOLS, IMAGE, DATA, TESTS, RULES
+    kind: str  # gate | hold | dropped | action | deploy | tools | image | data | fetch | tests | rule | project_tools
+    ticket: str  # ticket id, or DEPLOY, TOOLS, IMAGE, DATA, TESTS, RULES, PROJECT-TOOLS
     id: str  # G1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
@@ -216,6 +216,8 @@ def todo(n: Need) -> str:
     """One line in plain words: what the person does about it."""
     if n.kind == "action" and n.raw.get("setting"):
         return "apply the setting, or change it yourself and mark this done"
+    if n.kind == tool_approval.KIND:
+        return tool_approval.TODO[n.raw["state"]]
     if n.kind != "hold":
         return _TODO[n.kind]
     if finishes(n):
@@ -260,6 +262,7 @@ def items(cfg, store, tickets) -> list[Need]:
         out += [_system("deploy", "Failed deploy", deploy_jobs.TICKET, f) for f in deploy_jobs.failures(cfg, store)]
     out += [_system("tools", "Agent tools", tool_update.TICKET, f) for f in tool_update.failures(cfg)]
     out += [_system("image", "Language versions", image_need.TICKET, i) for i in image_need.items(cfg)]
+    out += [_system(tool_approval.KIND, "Project tools", tool_approval.TICKET, i) for i in tool_approval.items(cfg, store)]
     out += [_system("data", "Data for agents", i["ticket"], i)
             for i in data_requests.items(cfg, data_requests.load(store))]
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)

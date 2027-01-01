@@ -2,8 +2,8 @@
 tools it declares (`koi.project_tools`).
 
 Its Dockerfile is in `~/.koi` (`paths.project_image_file`), made by `toolchain_recipes.dockerfile` and kept when the
-owner edited it. Declared tools get into it only through `koi run image --for-project`, after a person's yes; rebuilds
-read the file, never the declaration.
+owner edited it. Declared tools get into it only after a person's yes, through `koi run image --for-project` or the row in
+Needs you (`koi.tool_approval`); rebuilds read the file, never the declaration.
 
 The image is told apart by its tag and its labels: `koi.project`, `koi.base` (the id of the shared image it was built
 on) and `koi.file` (hash of the Dockerfile); the other koi labels come from the shared image. The shared image is never
@@ -107,6 +107,14 @@ class OwnImage(RuntimeError):
     """`runner.image` is an image of the user: koi never builds on it."""
 
 
+class BuildFailed(RuntimeError):
+    """`output`: the last lines Docker printed, when koi read them."""
+
+    def __init__(self, text: str, output: str = ""):
+        super().__init__(text)
+        self.output = output
+
+
 @dataclass(frozen=True)
 class Plan:
     """What koi would build for a project."""
@@ -121,8 +129,9 @@ class Plan:
         return recipes_in(self.text)
 
 
-def plan(cfg, run=subprocess.run) -> Plan:
-    """Reads only. RuntimeError with one sentence when koi cannot say."""
+def plan(cfg, run=subprocess.run, new_versions: bool = True) -> Plan:
+    """Reads only. RuntimeError with one sentence when koi cannot say. `new_versions` False: only the language versions
+    the project's file already has, for a yes that was about the declared tools alone."""
     base = base_of(cfg.runner.image, run)
     try:
         code = agent_images.image_label(base, run)
@@ -140,6 +149,8 @@ def plan(cfg, run=subprocess.run) -> Plan:
     now = read(cfg.name)
     if edited(now):
         return Plan(_base_in(now), now, True, lacking, without)
+    if not new_versions:
+        recipes = [r for r in recipes if r in recipes_in(now)]
     tools = cfg.project_tools
     return Plan(base, render(base, recipes, tools) if recipes or tools else "", False, lacking, without)
 
@@ -206,7 +217,7 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
                     text=True, timeout=timeout, **({} if show else {"capture_output": True}))
             if p.returncode != 0:
                 why = " ".join((p.stderr or p.stdout or "").split())[-400:]
-                raise RuntimeError("the build failed" + (f": {why}" if why else ""))
+                raise BuildFailed("the build failed" + (f": {why}" if why else ""), _tail(p.stderr or p.stdout or ""))
             _check(new, _shared_in(text, run), recipes_in(text), checks, run)
             old = tool_update.id_and_tags(image, run)[0]
             swap_in("could not give the new image its tag")
@@ -214,12 +225,35 @@ def build(project: str, text: str, run=subprocess.run, timeout: float = BUILD_MI
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{image}: it took too long; the old image was kept") from None
     except (OSError, RuntimeError) as e:
-        raise RuntimeError(f"{image}: {e}; the old image was kept") from None
+        raise BuildFailed(f"{image}: {e}; the old image was kept", getattr(e, "output", "")) from None
     finally:
         if written and not done and before:
             filewrite.atomic_write(file, before)
     tool_update.drop_untagged(old, run)
     return f"{image}: built on {base}"
+
+
+def _tail(output: str) -> str:
+    return "\n".join(project_tools.shown(line) for line in output.strip().split("\n")[-30:])[-3000:]
+
+
+def build_and_use(cfg, plan: Plan, decided: bool = False, show: bool = False) -> str:
+    """Build a plan a person said yes to and set `runner.image` of this project to it. RuntimeError: the image in use
+    stays. `decided`: the yes was about the language versions too, so what is still missing is known."""
+    from koi import image_need, settings
+
+    image = tag(cfg.name)
+    try:
+        done = build(cfg.name, plan.text, show=show)
+    except RuntimeError as e:
+        raise BuildFailed(f"{e}, and runner.image is still {cfg.runner.image}", getattr(e, "output", "")) from None
+    try:
+        settings.set_value("project", cfg.name, "runner.image", image)
+    except (OSError, ValueError) as e:
+        raise RuntimeError(f"the image is ready but the setting was not saved: {e}. Set it: koi set config runner.image {image}") from None
+    cfg.runner.image = image
+    image_need.record(cfg, image, toolchains.report(cfg.repo, "docker", image), decided=decided)
+    return done
 
 
 def rebuild(image: str, run=subprocess.run, timeout: float = BUILD_MINUTES * 60, show: bool = False) -> str:

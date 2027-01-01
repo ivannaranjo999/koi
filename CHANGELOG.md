@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Declared project tools ask in Needs you: one row `PROJECT-TOOLS` shows every step, and after one yes (`koi approve PROJECT-TOOLS` or the dashboard button) the running koi builds the image and uses it for that project, with no further command. Changed steps ask again, a failed build shows the end of its log with "Try again", and dismissing hides the row until the steps change. With the local runner the row only names the tools to install ([docs](docs/settings.md#project-tools)) (T-667).
 
 ## v0.14.37 (2027-01-01)
 - Pond: koi swim in long, calm lines over all their water and turn away before the edge, instead of curling into an "o"; leaving koi no longer cross the words ([docs](docs/dashboard.md#pond)) (T-653).

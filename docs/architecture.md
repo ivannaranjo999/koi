@@ -49,6 +49,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `agent_images.py` | agent image state, stale rebuilds and tags in use; `replacing`, the one way a new image takes over a tag |
 | `toolchains.py` | language versions a project needs and the agent image lacks (`toolchain_files.py`, `toolchain_spec.py`, `toolchain_image.py`) |
 | `project_image.py`, `toolchain_recipes.py`, `image_need.py` | the agent image of one project: whose image it is, build, rebuild on the shared one, prompt line; the table of versions koi can add and the Dockerfile steps (pure; those of declared tools are in `project_tools.py`); the daily look and its IMAGE row in Needs you |
+| `tool_approval.py` | declared project tools that wait for a yes: the PROJECT-TOOLS row, the recorded yes, and the job that builds once for it |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/baseline.py`, `old_failures.py`, `failed_tests.py` | `BaselineMixin`: in small-changes projects tests the target branch once when a merge, hotfix or release fails, keeps the result (a sweep saves it too), and tells the agents; the record, the comparison (new, old, cannot tell) and all its sentences (pure); the names of failing tests in the output of the common test tools, also used by `sweep.py` (pure) |
 | `engine_parts/merge_lane.py` | one merge at a time: the ready tickets that wait for the slot are tried again when it is free |
