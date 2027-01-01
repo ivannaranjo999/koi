@@ -137,7 +137,7 @@ def test_unknown_key_suggests():
 # ------------------------------------------------------------------ get / set / reset
 def test_get_set_reset_project(demo):
     info = settings.get("project", demo, "billing.max_parallel")
-    assert info == {"key": "billing.max_parallel", "value": 2, "default": 2, "is_default": True, "set": True,
+    assert info == {"key": "billing.max_parallel", "value": 2, "default": 2, "is_default": True, "set": False,
                     "restart": False}
     assert settings.get("project", demo, "runner.mount_copy_max_mb")["set"] is False
     path = settings.set_value("project", demo, "billing.max_parallel", "4")
@@ -263,7 +263,7 @@ def test_markdown_cli():
     out = io.StringIO()
     with redirect_stdout(out):
         assert settings.main(["--markdown"]) == 0
-    assert out.getvalue().startswith("| key | type | default | allowed | restart | set in | help |")
+    assert out.getvalue().startswith("| setting | default | what it does |")
     assert settings.main([]) == 2
 
 

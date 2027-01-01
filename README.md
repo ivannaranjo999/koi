@@ -79,7 +79,8 @@ From then on, the only thing koi needs from you is ideas: in the dashboard or wi
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
 - [Commands](docs/cli.md): one pattern, `koi VERB THING [NAME]`, and the few commands beside it
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
-- [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi set config`
+- [Configuration and settings](docs/settings.md): every setting in one table, `koi set config`
+- [MCP servers](docs/mcp.md) and [project tools](docs/project-tools.md): what else agents may use
 - [Where koi keeps things](docs/storage.md)
 - [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
 

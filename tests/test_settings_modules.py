@@ -7,7 +7,8 @@ import pytest
 
 from koi import settings, settings_schema
 
-PARTS = ("settings_schema", "settings_sections", "settings_registry", "settings_values", "settings_text")
+PARTS = ("settings_schema", "settings_sections", "settings_registry", "settings_values", "settings_text",
+         "settings_page")
 
 
 @pytest.mark.parametrize("name", PARTS)

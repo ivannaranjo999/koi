@@ -1,0 +1,105 @@
+"""The long commented template koi wrote until its settings page was shortened: a rich sample file for the yaml editor
+tests, and what older project files look like."""
+
+from __future__ import annotations
+
+TEMPLATE = """\
+# koi project configuration. Secrets never go here: shared ones in ../secrets.env,
+# this project's own ones (they override the shared file) in {name}.env next to this file.
+project:
+  name: {name}
+  repo: {repo}
+
+tool: claude                 # the agent tool that runs the roles (claude = Claude Code); a stage's tool: overrides it
+# local:                     # tool, fallback_tool or a stage's tool: local-ai = your own OpenAI-compatible server
+#   base_url: http://localhost:11434/v1   # as seen from this machine (Ollama, llama.cpp, LM Studio, vLLM)
+#   model: qwen2.5-coder:14b # required for local-ai
+#   # an optional server key goes in secrets.env as KOI_LOCAL_API_KEY
+
+billing:
+  mode: {billing}            # subscription (your own Claude plan) | api (ANTHROPIC_API_KEY)
+  max_parallel: 2            # agents at once; on a subscription more agents only reach the limit sooner
+  reserve_for_me: 0.3        # subscription: keep ~30% of each usage window for your own use
+  pace: even                 # subscription: even (spread the 5-hour session and the week) | session | week | burst (use it up fast)
+  # api mode caps (USD)
+  per_ticket_usd: 5
+  per_day_usd: 30
+  per_month_usd: 400
+
+runner:
+  kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
+  image: koi-agent:latest    # build with: koi run image
+  tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
+  package_cache_gb: 5        # pip and npm downloads shared by the runs of this project (0 = off)
+  cpus: "2"
+  memory: 4g
+
+limits:
+  run_timeout_min: 45
+  verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
+  max_same_file: 1          # tickets that may work on the same file at once; the others wait until it merged (CHANGELOG.md never counts)
+
+git:
+  remote: origin
+  work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
+  release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
+  release: auto              # auto | manual: koi decides after each merge whether to release (koi create release = by hand)
+  push: true                 # push branches that pass review and tests
+  auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
+  # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
+  #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
+
+commands:                    # how to check, run and deploy the project
+  verify: {verify}   # run on the merged code before pushing; empty = skip
+  # deploy:                  # environments; the commands run on this machine with your keys, so only you set them
+  #   dev:                   # what starts a deploy and what happens when it fails: docs/deploy.md
+  #     run: "ssh HOST deploy.sh dev"
+  #     after: merge         # merge | release | manual (default)
+  #     health: "curl -fsS https://dev.example.org >/dev/null"  # optional, exit 0 = healthy
+  #     health_wait_s: 60    # keep trying the health command this long
+  #     timeout_min: 15      # limit of `run`
+
+# data:                      # data on another machine; the commands are for this machine with your keys, so only you set them
+#   remote:                  # koi fetches it and gives each run its own copy: docs/data.md
+#     stats:                 # `run` writes files into the folder $KOI_DATA_DIR
+#       run: scp HOST:/srv/app/stats.csv "$KOI_DATA_DIR/"
+#       every_hours: 24      # how old the copy may get
+#       timeout_min: 15      # limit of `run`
+
+models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
+  small: haiku
+  medium: sonnet
+  large: opus
+  # quality_bias: balanced   # cost | balanced | quality: opus for builder and reviewer on large tickets and for builds of
+  #                          # sensitive medium ones (quality: on all medium and large tickets; cost: medium tier, then
+  #                          # cheapest good-enough model). `koi get models -a` shows the expected cost
+  # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model
+  #   codex: {{ small: NAME, medium: NAME, large: NAME }}
+
+brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
+  enabled: true
+  # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
+
+# knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
+#   sources:
+#     - {{ path: ~/vault/{name}, read_first: [Agent Brief.md] }}
+
+# proof:                    # run the change like a user before review
+#   mode: require            # require | warn | off
+#   run_command: ""          # how a user runs the product, e.g. koi --help
+#   url: ""                  # page to screenshot once run_command serves it
+
+# code:                      # koi init sets this for a repository with code and a history
+#   small_changes: true      # existing project: small changes only (default false)
+
+# workflow: default          # default (builder + diff review) | design (default, with your OK on design work) | a list of stages
+# sweep:                     # test sweeps while paused (on by default)
+#   enabled: false           # false = never sweep
+# runs:                      # folders of agent runs (transcripts, agent output)
+#   keep_days: 90            # deleted this many days after the run; 0 = keep forever
+# auto_ideas:                # tickets koi files itself ("koi-autogenerated: ...")
+#   enabled: false           # false = never file any (on by default)
+
+# roles:                     # override models or tools per role
+#   builder: {{ model: opus }}
+"""

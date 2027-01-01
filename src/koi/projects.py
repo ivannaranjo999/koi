@@ -83,17 +83,11 @@ def _check_tool(tool: str) -> None:
 
 
 def _with_tool(text: str, tool: str, local: dict | None) -> str:
-    """The rendered template with the project's tool, and its commented `local:` example made real for `local`'s keys."""
+    """The rendered template with the project's tool, and a `local:` section with `local`'s keys."""
     if tool != executors.DEFAULT:
         text = yamledit.set_value(text, "tool", tool)
-    if local:
-        start = text.index("\n# local:") + 1
-        end = text.index("\nbilling:", start)
-        lines = [ln.removeprefix("# ") for ln in text[start:end].splitlines()]
-        keep = [ln for ln in lines if ln.split(":")[0].strip() in ("local", *local)]
-        text = text[:start] + "\n".join(keep) + "\n" + text[end:]
-        for key, value in local.items():
-            text = yamledit.set_value(text, ["local", key], value)
+    for key, value in (local or {}).items():
+        text = yamledit.set_value(text, ["local", key], value)
     return text
 
 
