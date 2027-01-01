@@ -241,3 +241,11 @@ def test_engine_records_a_runs_data_paths_without_blocking(pcfg, raw, want):
     drain(e, DAY)
     assert ids(pcfg, e.store) == want
     assert not e.store.events_of_kind("data_request_error")
+
+
+def test_a_picked_list_makes_no_new_path_writable(pcfg, store):
+    rw = [{"path": "../photos", "mode": "rw"}]
+    with pytest.raises(ValueError, match="only the project's own config file can make a path writable"):
+        dr.choose(pcfg, store, rw)
+    pcfg.runner.mounts = rw  # the person wrote it in the file: it may stay
+    assert dr.choose(pcfg, store, rw) == rw

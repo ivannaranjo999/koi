@@ -638,10 +638,10 @@ def test_gate_info_message_uses_max_agents_total_cap(home):
 
     paths.global_config().write_text("max_agents_total: 2\n")
     sup, _ = supervisor(LOW)
-    g = Gate(1, "slow", kind="slow_band", setting="billing.slow_band",
-             message="Slowed to 1 of 3 agents: usage high (billing.slow_band)")
+    g = Gate(1, "slow", kind="slow_band", setting="billing.reserve_for_me",
+             message="Slowed to 1 of 3 agents: usage high (billing.reserve_for_me)")
     gi = sup._gate_info(g, 3)
-    assert gi["max"] == 2 and "1 of 2 agents" in gi["message"] and gi["setting"] == "billing.slow_band"
+    assert gi["max"] == 2 and "1 of 2 agents" in gi["message"] and gi["setting"] == "billing.reserve_for_me"
 
 
 # ---- T-323: finish-before-starting (T-300) must hold on the supervisor path `koi up` uses

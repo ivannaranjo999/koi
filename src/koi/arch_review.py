@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from koi.board import Ticket, normalize_kind, parse
-from koi.workflow import END, Stage, Workflow
+from koi.workflow import Stage, Workflow
 
 NAME = "architecture_review"  # the routine, the config section and the event kind
 ROLE = "architect"
@@ -42,8 +42,7 @@ def is_review(t: Ticket) -> bool:
 
 def first_stage(wf: Workflow) -> Stage:
     """The first stage koi works on by itself: where the review ticket waits for the architect."""
-    return next((s for s in wf.stages if s.id != END and (s.kind == "agent" or (s.kind == "automatic" and not s.roles))),
-                wf.stages[0])
+    return next((s for s in wf.stages if s.picked_up), wf.stages[0])
 
 
 def stage_for(t: Ticket, wf: Workflow) -> Stage | None:

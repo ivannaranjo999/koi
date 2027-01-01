@@ -1,7 +1,7 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from koi import usage
+from koi import fixed_values, usage
 from koi.budget import ApiBudget, SubscriptionBudget
 from koi.store import Store
 
@@ -291,14 +291,12 @@ from screens import status
 _WEND = dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)  # week reset time used below
 
 
-def _weekly(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_WEND, session=5, margin=None):
+def _weekly(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_WEND, session=5):
     now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * (1 - elapsed_pct / 100))
     u = usage.Usage(session=usage.Window(session, now + dt.timedelta(hours=4)),
                     weeks=[usage.Window(pct, resets)], subscription=True)
     cfg.billing.max_parallel = 3
     cfg.billing.pace = pace
-    if margin is not None:
-        cfg.billing.pace_week_full, cfg.billing.pace_week_slow = margin, margin + 0.05
     return SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now)
 
 
@@ -339,8 +337,10 @@ def test_week_pace_slow_text(cfg, tmp_path):
     assert g.allowed == 1 and "week 35% used, even pace 28% (40% of the week passed), 7 ahead (limit +10): pacing to 1 agent" in g.reason
 
 
-def test_week_margin_is_configurable(cfg, tmp_path):
-    assert _weekly(cfg, tmp_path, 20, 2, margin=0.2).gate().allowed == 3  # full 0.2, slow 0.25
+def test_a_wider_week_margin_counts(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_FULL", 0.2)
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_SLOW", 0.25)
+    assert _weekly(cfg, tmp_path, 20, 2).gate().allowed == 3
 
 
 def test_pace_session_ignores_week_and_week_ignores_session(cfg, tmp_path):
@@ -366,11 +366,10 @@ def test_pace_config_values(tmp_path):
     from koi import config as config_mod
     f = tmp_path / "p.yaml"
     for v in ("session", "week", "even", "burst"):
-        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n  pace_week_full: 0.04\n  pace_week_slow: 0.2\n")
+        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n")
         c = config_mod.load(f, with_secrets=False)
-        assert c.billing.pace == v and c.billing.pace_week_full == 0.04 and c.billing.pace_week_slow == 0.2
-    assert (config_mod.BillingConfig().pace_week_full, config_mod.BillingConfig().pace_week_slow) == (0.05, 0.1)
-    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_week_slow: 2\n")
+        assert c.billing.pace == v
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")
     with pytest.raises(ValueError):
         config_mod.load(f, with_secrets=False)
 
@@ -380,8 +379,8 @@ def test_gate_kinds_and_messages(cfg, tmp_path):
     g = _sub(cfg, tmp_path, 10, 20).gate()
     assert g.kind == "full" and "3 agents" in g.message
     g = _sub(cfg, tmp_path, 55, 20).gate()
-    assert g.kind == "slow_band" and "billing.slow_band" in g.message and "1 of 3" in g.message
-    assert g.setting == "billing.slow_band"
+    assert g.kind == "slow_band" and "is within 20% of the 70% line (billing.reserve_for_me)" in g.message and "1 of 3" in g.message
+    assert g.setting == "billing.reserve_for_me"
     g = _sub(cfg, tmp_path, 40, 71).gate()
     assert g.kind == "stop_line" and "billing.reserve_for_me" in g.message and g.resume_at
     assert g.setting == "billing.reserve_for_me"
@@ -409,6 +408,14 @@ def test_api_gate_kinds(cfg, tmp_path):
     assert g.setting == "billing.per_day_usd"
 
 
+def test_api_warns_at_80_percent_of_a_cap(cfg, tmp_path, monkeypatch):
+    b = ApiBudget(cfg, Store(tmp_path / "db.sqlite"))
+    monkeypatch.setattr(b, "spent", lambda: (23.9, 319.0))  # of 30 and 400
+    assert b.warnings() == []
+    monkeypatch.setattr(b, "spent", lambda: (24.0, 320.0))
+    assert b.warnings() == ["daily spend $24.00 of $30.00", "monthly spend $320.00 of $400.00"]
+
+
 def test_api_month_cap_names_its_setting(cfg, tmp_path):
     cfg.billing.per_day_usd = 1.0
     cfg.billing.per_month_usd = 0.0
@@ -417,28 +424,17 @@ def test_api_month_cap_names_its_setting(cfg, tmp_path):
     assert "billing.per_month_usd" in g.message
 
 
-def test_week_bands_default_and_custom(cfg, tmp_path):
+def test_week_bands_default_and_wider(cfg, tmp_path, monkeypatch):
     assert _weekly(cfg, tmp_path, 38, 14).gate().allowed == 0  # 28 ahead
     g = _weekly(cfg, tmp_path, 38, 14).gate()
     assert g.resume_at and g.resume_at <= _WEND and "28 ahead (limit +10)" in g.reason
     assert _weekly(cfg, tmp_path, 21, 20).gate().allowed == 1  # +7
     assert _weekly(cfg, tmp_path, 17, 20).gate().allowed == 3  # +3
-    cfg.billing.pace_week_full, cfg.billing.pace_week_slow = 0.2, 0.3  # at 20% of the week at most 28 (half of 70 - 14)
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_FULL", 0.2)
+    monkeypatch.setattr(fixed_values, "PACE_WEEK_SLOW", 0.3)  # at 20% of the week at most 28 (half of 70 - 14)
     assert _weekly(cfg, tmp_path, 32, 20).gate().allowed == 3
     assert _weekly(cfg, tmp_path, 40, 20).gate().allowed == 1
     assert _weekly(cfg, tmp_path, 55, 20).gate().allowed == 0
-
-
-def test_week_bands_config(tmp_path):
-    from koi import config as config_mod
-    f = tmp_path / "p.yaml"
-    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_week_full: 0.02\n  pace_week_slow: 0.04\n")
-    c = config_mod.load(f, with_secrets=False)
-    assert (c.billing.pace_week_full, c.billing.pace_week_slow) == (0.02, 0.04)
-    for bad in ("pace_week_full: 0.3\n  pace_week_slow: 0.1", "pace_week_full: -1", "pace_week_slow: true"):
-        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  {bad}\n")
-        with pytest.raises(ValueError):
-            config_mod.load(f, with_secrets=False)
 
 
 # --- T-298: Gate.numbers (comma style, for the "Slowed to A of M agents: <numbers>" wording) ------------------
@@ -491,8 +487,8 @@ def test_both_windows_over_the_line_names_the_later_reset(cfg, tmp_path):
     assert gate.allowed == 0 and gate.window == "week" and gate.line == round((1 - cfg.billing.reserve_for_me) * 100)
 
 
-def test_slow_band_covering_the_whole_line_with_no_window_left_does_not_crash(cfg, tmp_path):
-    cfg.billing.slow_band = 1.0
+def test_slow_band_covering_the_whole_line_with_no_window_left_does_not_crash(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(fixed_values, "SLOW_BAND", 1.0)
     b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.Usage(), clock=lambda: NOW)
     gate = b.gate()
     assert gate.allowed == 1 and gate.window == "" and gate.line is None

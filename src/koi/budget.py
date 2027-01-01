@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from koi import glance, live_usage
+from koi import fixed_values, glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
 from koi.pacing import PaceHold, bands, length_of, pace_of, stop_line, week_key
@@ -117,10 +117,10 @@ class SubscriptionBudget:
         rows += [(week_key(i), "week", w) for i, w in enumerate(u.weeks)]
         for key, name, w in rows:
             p, paced = pace_of(name, w, b, now), b.pace in ("even", name)
-            full, slow = (p.full, p.slow) if p else bands(name, b)
+            full, slow = (p.full, p.slow) if p else bands(name)
             exact = {"name": name, "pct": w.pct, "ahead": p and p.ahead, "full": full, "slow": slow,
                      "resets": w.resets.isoformat() if w.resets else None}
-            state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), paced)
+            state = glance.window_state(exact, stop_at, max(stop_at - fixed_values.SLOW_BAND * 100, 0), paced)
             if paced and self.pace_hold.holds(key, w, length_of(name), p):
                 state = "stop"
             again = None  # when koi starts again, for a window that holds it
@@ -142,7 +142,7 @@ class SubscriptionBudget:
                         message="Slowed to 1 agent: koi could not read your Claude usage, so it plays safe",
                         numbers="koi could not read your Claude usage, so it plays safe")
         stop_at = stop_line(b)
-        slow_at = max(stop_at - b.slow_band * 100, 0)
+        slow_at = max(stop_at - fixed_values.SLOW_BAND * 100, 0)
         over = [w for w in u.windows if w.pct >= stop_at]
         if over:
             resets = [w.resets for w in over if w.resets]
@@ -171,9 +171,9 @@ class SubscriptionBudget:
             top = max(rest, key=lambda w: w.pct, default=None)  # None: pacing covers all, slow_at 0
             return Gate(1, f"usage {u.summary(raw=True)}: slowing to 1 agent", kind="slow_band",
                         message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary(raw=True)} is within "
-                                f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)",
-                        setting="billing.slow_band",
-                        numbers=f"usage {u.summary(raw=True)} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line",
+                                f"{fixed_values.SLOW_BAND * 100:.0f}% of the {stop_at:.0f}% line (billing.reserve_for_me)",
+                        setting="billing.reserve_for_me",
+                        numbers=f"usage {u.summary(raw=True)} is within {fixed_values.SLOW_BAND * 100:.0f}% of the {stop_at:.0f}% line",
                         window="" if top is None else "session" if top is u.session else "week",
                         line=None if top is None else round(stop_at))
         if paced:
@@ -231,21 +231,19 @@ class SubscriptionBudget:
         if not wait and p.ahead <= p.full:
             return None, True
         kind = f"{name}_pace"
-        setting = "billing.pace_week_slow" if name == "week" else "billing.pace"
         used, even, ahead = p.shown
         numbers = (f"{name} {used}% used, even pace {even}% ({p.share * 100:.0f}% of the {noun} passed), "
                    f"{ahead} ahead (limit +{round(p.slow)})")
         if not wait:
             return Gate(1, f"{numbers}: pacing to 1 agent", kind=kind,
                         message=f"Slowed to 1 of {b.max_parallel} agents: {numbers} (billing.pace: {b.pace})",
-                        setting=setting, numbers=numbers, window=name), True
-        # wait until the window is `pace_resume_margin` points under the limit again (never past the reset)
+                        setting="billing.pace", numbers=numbers, window=name), True
+        # wait until the window is a few points under the limit again (never past the reset)
         at = p.resume_at(w.resets, length, now)
-        until = f"waiting for the {noun} to catch up, {b.pace_resume_margin:g} under the limit"
+        until = f"waiting for the {noun} to catch up, {fixed_values.PACE_RESUME_MARGIN:g} under the limit"
         return Gate(0, f"{numbers}: pacing, {until}", at, kind,
-                    f"Paused: {numbers}; {until} (billing.pace: {b.pace}, "
-                    f"billing.pace_resume_margin: {b.pace_resume_margin:g})",
-                    setting=setting, numbers=numbers, window=name), True
+                    f"Paused: {numbers}; {until} (billing.pace: {b.pace})",
+                    setting="billing.pace", numbers=numbers, window=name), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:
@@ -304,9 +302,9 @@ class ApiBudget:
         b = self.cfg.billing
         today, month = self.spent()
         out = []
-        if today >= b.warn_at * b.per_day_usd:
+        if today >= fixed_values.WARN_AT * b.per_day_usd:
             out.append(f"daily spend ${today:.2f} of ${b.per_day_usd:.2f}")
-        if month >= b.warn_at * b.per_month_usd:
+        if month >= fixed_values.WARN_AT * b.per_month_usd:
             out.append(f"monthly spend ${month:.2f} of ${b.per_month_usd:.2f}")
         return out
 

@@ -17,8 +17,7 @@ from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, defaul
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
     """Stages koi dispatches work for: agent stages and roleless automatic pick-up stages (not the end stage)."""
-    return tuple(s.id for s in wf.stages
-                 if s.id != END and (s.kind == "agent" or (s.kind == "automatic" and not s.roles)))
+    return tuple(s.id for s in wf.stages if s.picked_up)
 
 
 def holding_statuses(wf: Workflow) -> tuple[str, ...]:

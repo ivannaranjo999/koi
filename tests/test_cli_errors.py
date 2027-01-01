@@ -129,7 +129,7 @@ def _state(paths_mod, gate):
 def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
     """T-221: `koi status` names the limit only while the supervisor lives; `koi get digest` does not crash."""
     from koi import paths
-    gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.slow_band",
+    gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.reserve_for_me",
             "message": "Slowed to 1 of 3 agents: usage is close to your limit"}
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123)

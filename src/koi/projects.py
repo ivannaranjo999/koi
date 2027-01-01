@@ -9,7 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from koi import coauthor, config as config_mod, config_template, executors, paths, project_kind, textfile, yamledit
+from koi import (
+    coauthor, config as config_mod, config_template, executors, paths, project_kind, removed_checked, textfile, yamledit,
+)
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -118,6 +120,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
         text = yamledit.set_value(text, key, value)
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     cfg_path.write_text(text)
+    removed_checked.add_new(name)
     paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
     paths.ensure_secret_file(paths.secrets_env(), SHARED_ENV)
     pdir = paths.project_dir(name)

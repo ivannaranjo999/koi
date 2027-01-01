@@ -1,9 +1,8 @@
 // ---- Speed: the Speed box (#speedPanel), opened by the status button of the top bar (shell.js).
 // At the top the button's words, then what koi does without agents and the usage bars; why, in sentences, stays closed.
 const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
-const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week's even pace koi still runs 1 agent",
-  "billing.pace_week_full":"how far ahead of the week's even pace koi runs at full speed","billing.pace_resume_margin":"how far under the limit koi goes on after a pause","billing.reserve_for_me":"usage koi keeps for you",
-  "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
+const SET_WHY = {"billing.pace":"which windows koi paces","billing.reserve_for_me":"usage koi keeps for you",
+  "billing.max_parallel":"agents at once in this project",
   "limits.max_same_file":"in-flight tickets that may touch the same file","billing.per_day_usd":"API spending per day","billing.per_month_usd":"API spending per month"};
 function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
 function renderSpeed(o){
