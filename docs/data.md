@@ -18,7 +18,7 @@ Relative paths are relative to the project repo; `~` is your home.
 - `ro`: the original, read-only.
 - `rw`: the original, writable. It counts only in the project's own file (`koi edit config`, or `koi set config runner.mounts` with `-p NAME`): an `rw` entry under `defaults:` in koi.yaml is mounted read-only, and `koi set config` refuses to write one there. Paths you allow in Needs you are always snapshots.
 
-The setting `runner.mounts_rw` is gone. In a file from before, `rw` entries without `mounts_rw: true` were mounted read-only, so koi changes them to `ro` once and says so; write `rw` again if agents may change that original. koi keeps the list of checked files in `config/projects/.checked`. When that list or an old config file is put back, koi checks the files again.
+The setting `runner.mounts_rw` is gone. In a file from before, `rw` entries without `mounts_rw: true` were mounted read-only, so koi changes them to `ro` once and says so; write `rw` again if agents may change that original. koi keeps the list of checked files in `config/projects/.checked`; a project koi creates is on it from the start. When that list or an old config file is put back, koi checks the files again.
 
 ## Detection at `koi init`
 When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi describe todo DATA A1`), and kAI goes through it with you.

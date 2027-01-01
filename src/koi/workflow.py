@@ -75,6 +75,11 @@ class Stage:
         return self.kind in PERSON_KINDS
 
     @property
+    def picked_up(self) -> bool:
+        """koi starts a run here by itself: an agent stage, or a roleless automatic one such as `planned`."""
+        return self.id != END and (self.kind == "agent" or (self.kind == "automatic" and not self.roles))
+
+    @property
     def writes_code(self) -> bool:
         return self.kind == "agent" and bool(self.roles) and self.roles[0] in BUILD_ROLES
 

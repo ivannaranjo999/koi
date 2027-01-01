@@ -362,7 +362,7 @@ def clean_files(events: bool = False) -> None:
     if checked == names and not any(_read(path, machine, above, True)[1] for path, machine in files):
         return
     try:
-        with upkeep_lock.hold("removed-settings") as mine:
+        with upkeep_lock.hold(removed_checked.LOCK) as mine:
             if not mine:
                 return  # another koi is doing it right now
             checked = removed_checked.names()

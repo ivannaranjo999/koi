@@ -7,17 +7,17 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from koi import fixed_values, workflow
+from koi import fallback, fixed_values, workflow
 
 STAGES, TOOL = "fallback_stages", "fallback_tool"
 
 
-def _agent_stages(raw: Any) -> set[str] | None:
+def _may_fall_back(raw: Any) -> set[str] | None:
     try:
         stages = workflow.parse_workflow(raw).stages
     except (ValueError, TypeError, AttributeError):  # loading the project reports it
         return None
-    return {s.id for s in stages if s.kind == "agent" and s.tool != "command" and not s.command}
+    return {s.id for s in stages if fallback.stage_may(s)}
 
 
 def lost(own: Any, defaults: Any, *, first: bool, at: str = "") -> str:
@@ -28,7 +28,7 @@ def lost(own: Any, defaults: Any, *, first: bool, at: str = "") -> str:
     if STAGES not in own and not (first and (TOOL in own or STAGES not in defaults)):
         return ""  # nothing new, or the line about koi.yaml says it
     both = {**defaults, **own}
-    tool, stages, now = both.get(TOOL), both.get(STAGES) or [], _agent_stages(both.get("workflow"))
+    tool, stages, now = both.get(TOOL), both.get(STAGES) or [], _may_fall_back(both.get("workflow"))
     if not tool or now is not None and isinstance(stages, list) and now <= {str(s) for s in stages}:
         return ""
     was = json.dumps(stages, default=str) if stages else "empty"

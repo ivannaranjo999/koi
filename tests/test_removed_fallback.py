@@ -4,9 +4,9 @@ import pytest
 
 from removed_helpers import dump
 
-from koi import config as config_mod, paths, removed_settings
+from koi import config as config_mod, fallback, paths, removed_settings
 
-ALL = ["backlog", "in_progress", "review"]
+ALL = ["backlog", "planned", "in_progress", "review"]  # `planned` runs the builder too
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def files(tmp_path):
 
 def test_the_stages_of_the_default_workflow():
     wf = config_mod.default_workflow()
-    assert [s.id for s in wf.stages if s.kind == "agent"] == ALL
+    assert [s.id for s in wf.stages if fallback.stage_may(s)] == ALL
 
 
 @pytest.mark.parametrize("own, defaults, said", [
@@ -29,6 +29,7 @@ def test_the_stages_of_the_default_workflow():
     ({"fallback_tool": "codex", "fallback_stages": []}, None, ["fallback_stages was empty"]),
     ({"fallback_tool": "codex", "fallback_stages": ["in_progress"]}, None, ['fallback_stages was ["in_progress"]']),
     ({"fallback_tool": "codex", "fallback_stages": ALL}, None, ["removed fallback_stages ("]),
+    ({"fallback_tool": "codex", "fallback_stages": ["backlog", "in_progress", "review"]}, None, ["fallback_stages was"]),
     ({"fallback_stages": ["in_progress"]}, None, ["removed fallback_stages ("]),  # no tool: nothing falls back
     ({}, {"fallback_tool": "codex"}, ["demo.yaml: fallback_stages was empty"]),
     ({}, {"fallback_tool": "codex", "fallback_stages": ["in_progress"]},

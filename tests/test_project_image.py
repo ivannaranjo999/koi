@@ -212,6 +212,8 @@ def test_choice_of_recipes():
 def test_nothing_changes_before_a_yes(tmp_path, docker, monkeypatch, capsys):
     make(tmp_path)
     files = lambda: sorted(p for p in paths.home().rglob("*") if p.is_file() and p.name != "README.md")  # any command writes it
+    koi("get", "config", "tool")  # the first command of all notes which config files it checked
+    capsys.readouterr()
     before = files()
     assert koi("run", "image", "--for-project") == 1  # no terminal, no --yes
     said = capsys.readouterr()

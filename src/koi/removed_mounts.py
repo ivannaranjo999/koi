@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from koi import mounts
+
 KEY, MOUNTS = "mounts_rw", "mounts"
 KEEP = object()  # `runner.mounts` stays as the file has it
 
@@ -18,13 +20,9 @@ def _runner(data: Any) -> dict:
     return runner if isinstance(runner, dict) else {}
 
 
-def _is_rw(entry: Any) -> bool:
-    return isinstance(entry, dict) and entry.get("mode") == "rw"
-
-
 def _rw(runner: dict) -> list[str]:
     value = runner.get(MOUNTS)
-    return [str(e.get("path")) for e in value if _is_rw(e)] if isinstance(value, list) else []
+    return [str(e.get("path")) for e in value if mounts.is_rw(e)] if isinstance(value, list) else []
 
 
 def move(own: Any, defaults: Any, checked: bool) -> tuple[Any, str] | None:
@@ -38,7 +36,7 @@ def move(own: Any, defaults: Any, checked: bool) -> tuple[Any, str] | None:
                       f"{', '.join(lost)} (to let agents write there, list it in runner.mounts of this project)"
                       if lost else "")
     if paths and (KEY in runner or not checked):
-        mounts = [{**e, "mode": "ro"} if _is_rw(e) else e for e in runner[MOUNTS]]
-        return mounts, (f"runner.mounts: {', '.join(paths)} was rw without runner.{KEY}: true, which koi mounted "
-                        "read-only, now ro (from now on rw alone lets agents change the original)")
+        new = [{**e, "mode": "ro"} if mounts.is_rw(e) else e for e in runner[MOUNTS]]
+        return new, (f"runner.mounts: {', '.join(paths)} was rw without runner.{KEY}: true, which koi mounted "
+                     "read-only, now ro (from now on rw alone lets agents change the original)")
     return (KEEP, "") if KEY in runner else None

@@ -1,11 +1,13 @@
 """`runner.mounts_rw` is gone (T-626): no mount gets writable by the update, before and after the files were cleaned."""
 
+import subprocess
+
 import pytest
 import yaml
 
 from removed_helpers import dump
 
-from koi import config as config_mod, mounts, paths, removed_checked, removed_settings
+from koi import config as config_mod, mounts, paths, projects, removed_checked, removed_settings, yamledit
 
 RW, RO = {"path": "/data/b", "mode": "rw"}, {"path": "/data/b", "mode": "ro"}
 
@@ -66,6 +68,27 @@ def test_rw_written_after_the_step_counts(files, capsys):
     files({"mounts": [RW]})
     removed_settings.clean_files()
     assert loaded() == in_file()["mounts"] == [RW] and capsys.readouterr().err == ""
+
+
+def test_rw_written_by_hand_in_a_project_koi_just_created_counts(tmp_path, capsys):
+    repo = tmp_path / "demo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    projects.init_project(repo, "demo")
+    f = paths.project_config("demo")
+    f.write_text(yamledit.set_value(f.read_text(), "runner.mounts", [RW]))  # before any other koi command
+    before = f.read_text()
+    assert loaded() == [RW]
+    for _ in range(2):
+        removed_settings.clean_files()
+        assert loaded() == [RW] and f.read_text() == before and capsys.readouterr().err == ""
+
+
+def test_creating_a_project_does_not_vouch_for_the_others(files, tmp_path):
+    files({"mounts": [RW]})
+    (tmp_path / "new").mkdir()
+    subprocess.run(["git", "init", "-q", str(tmp_path / "new")], check=True)
+    projects.init_project(tmp_path / "new", "new")
+    assert removed_checked.names() == {"new"} and loaded() == [RO]
 
 
 @pytest.mark.parametrize("old", [{"runner": {"mounts": [RW], "mounts_rw": False}},

@@ -177,7 +177,8 @@ def _secret_inside(folder: Path) -> str | None:
 
 
 # ------------------------------------------------------------------ rw: only for one project, by its own file
-def _is_rw(item: Any) -> bool:
+def is_rw(item: Any) -> bool:
+    """Whether an entry of `runner.mounts` asks for a writable original."""
     return isinstance(item, dict) and item.get("mode") == "rw"
 
 
@@ -185,14 +186,14 @@ def machine_wide(defaults: dict) -> dict:
     """`defaults:` of koi.yaml with every `rw` mount as `ro`: one line there must not open an original to every project."""
     runner = defaults.get("runner")
     value = runner.get("mounts") if isinstance(runner, dict) else None
-    if not isinstance(value, list) or not any(map(_is_rw, value)):
+    if not isinstance(value, list) or not any(map(is_rw, value)):
         return defaults
-    return {**defaults, "runner": {**runner, "mounts": [{**m, "mode": "ro"} if _is_rw(m) else m for m in value]}}
+    return {**defaults, "runner": {**runner, "mounts": [{**m, "mode": "ro"} if is_rw(m) else m for m in value]}}
 
 
 def refuse_machine_wide_rw(value: Any) -> None:
     """Raise ValueError for a `runner.mounts` with `rw` that is about to be written machine-wide."""
-    if any(map(_is_rw, value or [])):
+    if any(map(is_rw, value or [])):
         raise ValueError("runner.mounts: rw counts only in a project's own settings (-p NAME); machine-wide use ro")
 
 
