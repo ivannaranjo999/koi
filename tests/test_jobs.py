@@ -119,7 +119,7 @@ def test_disabled_and_unknown_never_run(engine):
         jobs.run_now(engine, "j", T0)
     with pytest.raises(ValueError, match="unknown"):
         jobs.run_now(engine, "nope", T0)
-    engine.cfg.jobs = JobsConfig(enabled=False)
+    engine.cfg.jobs = JobsConfig(disabled=list(jobs.REGISTRY))
     assert jobs.run_due(engine, T0) is None
     assert calls == []
 
@@ -151,15 +151,13 @@ def test_settings_machine_default_and_project_override(tmp_path, monkeypatch, re
     from koi import paths, projects
     monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
     projects.init_project(repo, "demo")
-    assert config_mod.load("demo").jobs.enabled is True  # old yaml without the key
+    assert config_mod.load("demo").jobs.disabled == []  # old yaml without the key
     gp = paths.global_config()
     gp.parent.mkdir(parents=True, exist_ok=True)
-    gp.write_text(yaml.safe_dump({"defaults": {"jobs": {"enabled": False, "disabled": ["a"]}}}))
-    c = config_mod.load("demo")
-    assert c.jobs.enabled is False and c.jobs.disabled == ["a"]
+    gp.write_text(yaml.safe_dump({"defaults": {"jobs": {"disabled": ["a"]}}}))
+    assert config_mod.load("demo").jobs.disabled == ["a"]
     pp = paths.project_config("demo")
     raw = yaml.safe_load(pp.read_text())
-    raw["jobs"] = {"enabled": True}
+    raw["jobs"] = {"disabled": ["b"]}
     pp.write_text(yaml.safe_dump(raw))
-    c = config_mod.load("demo")
-    assert c.jobs.enabled is True and c.jobs.disabled == ["a"]
+    assert config_mod.load("demo").jobs.disabled == ["b"]

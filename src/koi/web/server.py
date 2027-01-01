@@ -87,11 +87,11 @@ PROOF_FILE = re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof/([^/]+)")
 
 
 class LanConfig:
-    """Settings of the LAN listener: exact allowed Host values, cookie lifetime, `secure` cookie flag."""
+    """Settings of the LAN listener: exact allowed Host values, `secure` cookie flag."""
 
-    def __init__(self, port: int, hosts, host: str = "0.0.0.0", ttl_days: float = 30, secure: bool = False,
+    def __init__(self, port: int, hosts, host: str = "0.0.0.0", secure: bool = False,
                  limiter: "devices.RateLimiter | None" = None):
-        self.port, self.host, self.ttl_days, self.secure = port, host, ttl_days, secure
+        self.port, self.host, self.secure = port, host, secure
         self.hosts = {h.strip().lower() for h in hosts if h and h.strip()}
         self.limiter = limiter or devices.RateLimiter()  # wrong codes
         self.starts = devices.RateLimiter()  # requests to sign in again
@@ -101,9 +101,7 @@ class LanConfig:
         raw = os.environ.get("KOI_LAN_PORT", "").strip()
         if not raw.isdigit() or int(raw) == 0:
             return None
-        days = os.environ.get("KOI_DEVICE_DAYS", "").strip()
-        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","),
-                   ttl_days=int(days) if days.isdigit() and int(days) > 0 else 30)
+        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","))
 
 
 def make_handler(token: str, lan: "LanConfig | None" = None):

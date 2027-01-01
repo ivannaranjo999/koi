@@ -1,6 +1,6 @@
 """Daily copies of what a person cannot get back: settings, boards and brains (the job `backup`). No AI.
 
-One archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), the newest `backup_keep` stay. Files
+One archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), the newest `fixed_values.BACKUP_KEEP` stay. Files
 with secrets are only in it with `backup_secrets`; such an archive ends in `-secrets.tar.gz`, so that kAI's container
 hides it (`koi.kai.mounts`). No engine import."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ import tarfile
 from collections.abc import Iterator
 from pathlib import Path
 
-from koi import paths
+from koi import fixed_values, paths
 
 JOB = "backup"
 EVERY_HOURS = 24
@@ -111,8 +111,6 @@ def job(by_hand: bool = False, now: dt.datetime | None = None) -> str:
 
     now = now or dt.datetime.now(dt.timezone.utc)
     gcfg = config.load_global()
-    if gcfg.backup_keep == 0:
-        return "off: backup_keep is 0"
     with upkeep_lock.hold(JOB) as mine:
         if not mine:
             return "another project makes the backup right now"
@@ -120,7 +118,7 @@ def job(by_hand: bool = False, now: dt.datetime | None = None) -> str:
         if newest and not by_hand and now - newest[0][0] < dt.timedelta(hours=FRESH_HOURS):
             return f"{newest[0][1].name} is from today and holds every project"
         path, n = create(gcfg.backup_secrets, now)
-        gone = prune(gcfg.backup_keep)
+        gone = prune(fixed_values.BACKUP_KEEP)
     text = f"{path.name}: {n} files, {textfmt.size_text(path.stat().st_size)}"
     text += ", with secrets" if gcfg.backup_secrets else ", without secrets"
     return text + (f"; {gone} old deleted" if gone else "")
@@ -128,14 +126,11 @@ def job(by_hand: bool = False, now: dt.datetime | None = None) -> str:
 
 def doctor_check() -> list:
     """The newest backup and where it is; never a warning (a failing job has its own)."""
-    from koi import config, textfmt
+    from koi import textfmt
     from koi.doctor import Check
 
-    keep = config.load_global().backup_keep
     found = archives()
-    if keep == 0:
-        text = "off (backup_keep is 0)"
-    elif not found:
+    if not found:
         text = "none yet (made once a day while koi runs)"
     else:
         size = textfmt.size_text(sum(p.stat().st_size for _, p in found))
