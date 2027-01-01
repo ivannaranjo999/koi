@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A project tool that is not public can be built into the project's agent image: `files=PATH` gives its install lines your own file or folder, `secrets=NAME` a secret from koi's `.env` files. koi copies the files only after your yes and asks again when one changed; a secret's value is never in the Dockerfile, the build folder, the command line or the output. What an install line itself writes to disk stays in the image ([docs](docs/settings.md#tools-that-are-not-public)) (T-665).
 - `koi run image --for-project` builds the declared project tools into the project's own agent image, next to the language versions. It shows every line first (they run as root and can download anything), builds only after your yes, runs each tool's check in the new image and keeps the old image when one fails; rebuilds keep the tools. A Dockerfile you edited and an image of your own are not changed: koi prints the lines to add ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-664).
 
 - Removed 12 settings and merged 1; koi now uses the default values: `brain.max_note_lines`, `brain.max_context_bytes`, `brain.append_only`, `brain.skeleton`, `code.max_unrelated_lines`, `mcp.health_*` (a down MCP server now always makes the ticket wait), `skills.design_guide` and `local.wire_api` (the chat API is gone). `code.max_test_file_lines` is gone: a test file may have twice `code.max_file_lines`. Old config files keep loading and are cleaned; koi says what changes for you.

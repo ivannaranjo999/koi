@@ -123,6 +123,7 @@ The most trusted files that name a language decide; a lower one that says someth
 **Project tools.** The image also gets the [tools the project declares](settings.md#project-tools), after the language versions; a project that needs no old version can have an image with only tools.
 
 - koi shows every install line and check before it asks. The lines run as root while the image is built and can download anything: say yes only when you know what they do. Your yes (or `--yes`) counts for exactly these lines; koi keeps a hash of them in the project's database.
+- Tools built from [your own files or with a secret](settings.md#tools-that-are-not-public): koi also shows the files (with size and hash) and the names of the secrets, never a value. A changed file needs a new yes.
 - After the build koi runs each tool's check in the new image. If one fails, the old image and file stay.
 - The tools are in the image, so runs do not install them again. Automatic rebuilds use the file you said yes to: a tool you declared, changed or deleted since then needs the command again.
 - When nothing is left to add, koi builds nothing and prints the command that goes back to the shared image. Until you run it, the old image stays in use with the tools in it.

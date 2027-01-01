@@ -53,6 +53,13 @@ def load_dotenv(path: Path, skip: tuple[str, ...] = ()) -> dict[str, str]:
     return values
 
 
+def from_files(project: str, names: list[str]) -> dict[str, str]:
+    """{name: value} of any names, only from the two files: what a person's shell has is not there for a rebuild by the
+    running koi. Changes no environment; a name without a value is left out."""
+    found = {**read_dotenv(paths.secrets_env()), **read_dotenv(paths.project_env(project))}
+    return {name: found[name] for name in names if name in found}
+
+
 def _real_env(key: str) -> str | None:
     value = os.environ.get(key)
     return value if value and _from_files.get(key) != value else None

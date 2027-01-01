@@ -183,7 +183,9 @@ def _set_project_tool(s: argparse.ArgumentParser) -> None:
     s.add_argument("name", metavar="NAME", help="tool name: lower case letters, digits, . _ and -")
     s.add_argument("pairs", nargs="*", metavar="KEY=VALUE", help=_pairs_help({
         "install": "a shell line run as root in the image build (repeat for more lines; replaces the old ones)",
-        "check": "a command that succeeds when the tool works", "note": "one line for agents (note= removes it)"}))
+        "check": "a command that succeeds when the tool works", "note": "one line for agents (note= removes it)",
+        "files": "a file or folder on this machine the install lines find in /koi-files (repeat for more; files= removes them)",
+        "secrets": "the name of a secret in koi's .env files, for the install lines in /run/secrets/NAME (repeat; secrets= removes)"}))
 
 
 def _rule_text(s: argparse.ArgumentParser) -> None:
@@ -322,7 +324,7 @@ THINGS = (
                           examples=("koi describe project-tool jq",)),
         "set": Entry("Declare a tool the project needs, or change it. Any tool can be declared; a new one needs install and "
                      "check. Each install line runs on its own, as root, when `koi run image --for-project` builds the image, "
-                     "so never put a secret in them. System "
+                     "so never put a secret in them: name it with secrets=. Your own files come with files=. System "
                      "packages and downloads with a checksum are plain lines. Out of scope: tools that need a graphics card, "
                      "a licence login, macOS or Windows.", "koi.commands.project_tool_cmd:set_project_tool",
                      args=_set_project_tool,
@@ -330,6 +332,7 @@ THINGS = (
                                'koi set project-tool mytool "install=curl -fsSLo /usr/local/bin/mytool https://example.com/mytool" '
                                "'install=echo \"<sha256>  /usr/local/bin/mytool\" | sha256sum -c' "
                                '"install=chmod +x /usr/local/bin/mytool" "check=mytool --version"',
+                               'koi set project-tool inhouse files=~/tools/inhouse "install=sh /koi-files/inhouse/install.sh" "check=inhouse --version"',
                                'koi set project-tool jq "note=Use jq to read JSON"')),
         "delete": Entry("Remove a project tool from the project's file.",
                         "koi.commands.project_tool_cmd:delete_project_tool",
