@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.36 (2027-01-01)
 - A project can declare its own tools: `koi set project-tool NAME install=... check=...`, with `koi get project-tools`, `koi describe project-tool` and `koi delete project-tool` (new key `project_tools` in the project file). koi has no list of allowed tools. It only keeps the declaration: it does not put the tools into the agents' image yet ([docs](docs/settings.md#project-tools)) (T-663).
 - Nine settings are gone, and some behaviour changes with them. **Fallback:** `fallback_stages` and `fallback_max_complexity` are gone; a set `fallback_tool` now works for every agent stage (before: only the listed ones, none by default), only for small tickets and never for sensitive ones or `command` stages; `fallback_tool: ""` turns it off. **Data:** `runner.mounts_rw` is gone; `mode: rw` in the project's own file is enough, and `rw` from `defaults:` in koi.yaml is always read-only. No mount becomes writable by the update: koi changes old `rw` entries without `mounts_rw: true` to `ro`. **Tool updates:** `runner.tool_check_paid` is gone; koi never pays for a test prompt. **Pacing:** `billing.pace_week_full`, `pace_week_slow`, `pace_resume_margin`, `slow_band` and `warn_at` keep their old defaults as fixed values. Old files keep loading; koi removes the keys, keeps a copy and says what changes for you ([docs](docs/data.md#modes)) (T-626).
 - A ticket with work already done that gets an answer, `koi retry` or `koi resume` now shows in Building with a note such as "answered, waits for an agent", and the answer says the work is kept instead of "moved to backlog". Queue order and the next run are as before ([docs](docs/tickets.md#a-ticket-that-comes-back-with-work)) (T-658).
