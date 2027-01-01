@@ -15,6 +15,16 @@ koi is a small software team of AI agents. A coordinator (plain code, not an AI)
 - Before you finish, you must write the output files named in your task. A run without `result.json` counts as failed.
 - Write modular code: one responsibility per file, and keep hand-written files under the project's size limit (`code.max_file_lines`, 400 lines by default; koi measures the files a ticket changes).
 
+## Risk: normal or sensitive
+
+A ticket is `sensitive` when a mistake could do harm that undoing the code does not repair: lost or damaged data, leaked secrets or personal data, wrong access, lost money, or something public or in production. Otherwise it is `normal`.
+
+- Touching such an area is not enough: the change itself must be able to do the harm.
+- In doubt, name the harm. If you can name none, it is `normal`.
+- A house rule that names the project's own case (such as "changes to invoices are sensitive") applies: follow it.
+- With `sensitive`, in `result.json` or in a ticket's front matter, always write `risk_reason`: one short sentence naming the harm. Without it the ticket counts as normal.
+- Risk is not size: a small sensitive change stays `small`. Rate each new ticket on its own, not by the ticket it comes from.
+
 ## Documentation is part of the work
 
 Every change keeps the project's documentation true. When your task has a section "Existing project: small changes only", it wins over the general rules on changelog, documentation, tests and file size.

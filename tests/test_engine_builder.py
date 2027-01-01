@@ -77,7 +77,8 @@ def test_small_normal_ticket_is_still_reviewed(cfg):
 
 
 def test_builder_metadata_is_stored_and_bug_is_kept(cfg):
-    extra = {"kind": "chore", "complexity": "large", "risk": "sensitive", "touches": ["feature.py"]}
+    extra = {"kind": "chore", "complexity": "large", "risk": "sensitive", "risk_reason": "Loses data.",
+             "touches": ["feature.py"]}
     e = make_engine(default_flow(cfg), builder_agent([], extra=extra))
     t = e.board.create("Broken", status="backlog", kind="bug")
     run_until_quiet(e)
