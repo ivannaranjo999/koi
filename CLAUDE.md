@@ -65,7 +65,7 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/finished_branches.py`: branches finished tickets left (a step of `home_cleanup`) and their list in `koi doctor`; every push of a ticket branch calls `note_pushed`, because koi deletes on the remote only what it pushed. `gitclean.py` = the git steps.
 - `src/koi/home_cleanup.py`, `src/koi/home_backup.py`: the daily jobs `home_cleanup` (Docker leftovers, databases, koi.log) and `backup` (archives in `state/backups`; secrets only with `backup_secrets`, and kAI must never see that folder). Machine-wide steps run under `upkeep_lock.hold`.
 - `src/koi/ops.py`: operator actions shared by CLI, dashboard and engine; texts and brain steps in `ops_status.py`, `ops_cost.py`, `ops_brain.py`.
-- `src/koi/settings.py`: settings for `koi set config`; the rest is in `settings_*.py`; add a setting in `settings_sections.py`.
+- `src/koi/settings.py`: settings for `koi set config`; the rest is in `settings_*.py`; add a setting in `settings_sections.py` and give it its line in `settings_page.py` (the table of `docs/settings.md`).
 - `src/koi/config.py`: project config; the rest is in `config_*.py` (sections and defaults in `config_sections.py`, secrets in `config_secrets.py`).
 - `src/koi/supervisor.py`: the one `koi up` loop; mixins in `supervisor_parts/`.
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents).
