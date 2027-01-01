@@ -1,7 +1,7 @@
 """Ideas koi skips: one line per pass, the count in the digest (T-359)."""
 import datetime as dt
 
-from koi import digest, idea_skips
+from koi import digest, fixed_values, idea_skips
 from koi.autoideas import Finding
 from koi.store import Store
 from test_engine import make_engine
@@ -17,8 +17,8 @@ def ideas(n):
     return [Finding(source="brain", key=f"k{i}", title=f"Idea {i}") for i in range(n)]
 
 
-def test_35_skips_in_one_pass_are_one_line_and_an_unchanged_pass_none(cfg):
-    cfg.auto_ideas.max_open = 0
+def test_35_skips_in_one_pass_are_one_line_and_an_unchanged_pass_none(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 0)
     e = make_engine(cfg, lambda role, spec: None)
     assert e.file_ideas(ideas(35)) == [None] * 35
     e.file_ideas(ideas(35))
@@ -29,11 +29,11 @@ def test_35_skips_in_one_pass_are_one_line_and_an_unchanged_pass_none(cfg):
     assert "\n36 ideas skipped: open cap reached" in out
 
 
-def test_a_filed_idea_leaves_the_count(cfg):
-    cfg.auto_ideas.max_open = 0
+def test_a_filed_idea_leaves_the_count(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 0)
     e = make_engine(cfg, lambda role, spec: None)
     e.file_ideas(ideas(2))
-    cfg.auto_ideas.max_open = 1
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 1)
     made = e.file_ideas(ideas(2))
     assert made[0] and not made[1]
     assert idea_skips.since(e.store, NOW - dt.timedelta(days=999)) == "1 idea skipped: open cap reached"

@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from koi import jobs, routines
+from koi import fixed_values, jobs, routines
 from koi import sweep as sweep_mod
 from test_engine import make_engine
 
@@ -122,35 +122,32 @@ def test_reading_the_overview_writes_nothing(cfg):
     assert e.store.get(routines.SINCE_KEY) is None and not [r for r in rows if r["chip"] == "never ran"]
 
 
-def test_sweep_next_run_from_config(cfg):
+def test_sweep_next_run(cfg, monkeypatch):
     e = eng(cfg)
     cfg.sweep.enabled = True
-    cfg.sweep.interval_h = 6
+    monkeypatch.setattr(fixed_values, "SWEEP_INTERVAL_H", 6)
     assert row(e, "test_sweep")["next_run"] is None  # never ran
     routines.report(e, "test_sweep", True, "swept", now=NOW)
     r = row(e, "test_sweep")
     assert r["next_run"] == (NOW + dt.timedelta(hours=6)).isoformat(timespec="seconds")
     # runs only while paused: a busy koi must not show it overdue or never ran
     assert row(e, "test_sweep", NOW + dt.timedelta(days=10))["chip"] == "ok"
-    cfg.sweep.interval_h = 0
-    assert row(e, "test_sweep")["next_run"] is None
 
 
 def test_off_job_setting_keys(cfg):
     e = eng(cfg)
     cfg.runner.kind = "docker"
-    cfg.jobs.enabled = True
     cfg.jobs.disabled = ["image_rebuild"]
     r = row(e, "image_rebuild")
     assert (r["enabled"], r["setting"], r["reason"]) == (False, "jobs.disabled", "off: image_rebuild is in jobs.disabled")
-    assert row(e, "selfcheck")["setting"] == "jobs.disabled" and row(e, "selfcheck")["enabled"] is True
+    assert row(e, "selfcheck")["reason"] == "on: selfcheck is not in jobs.disabled" and row(e, "selfcheck")["enabled"] is True
     r = row(e, "image_rebuild_after_release")
     assert (r["enabled"], r["setting"], r["reason"]) == (False, "jobs.disabled", "off: image_rebuild is in jobs.disabled")
-    cfg.jobs.enabled = False
+    cfg.jobs.disabled = ["image_rebuild", "selfcheck"]
     for n in ("image_rebuild", "selfcheck", "image_rebuild_after_release"):
         r = row(e, n)
-        assert (r["enabled"], r["setting"], r["reason"]) == (False, "jobs.enabled", "off: jobs.enabled is false")
-    cfg.jobs.enabled = True
+        assert (r["enabled"], r["setting"], r["reason"]) == (
+            False, "jobs.disabled", f"off: {n.removesuffix('_after_release')} is in jobs.disabled")
     cfg.jobs.disabled = []
     r = row(e, "image_rebuild_after_release")
     assert r["enabled"] is True and r["setting"] == "jobs.disabled"

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import yaml
 
 from koi import old_settings
-from koi import budget, codesize, gitcore, paths, usage
+from koi import budget, codesize, fixed_values, gitcore, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp
@@ -177,7 +177,7 @@ def _idea_lines(cfg: Config, checks: list[Check]) -> list[str]:
     out: list[str] = []
     try:
         store = Store(cfg.db_path)
-        alerts = autoideas.health_alerts(cfg, checks) + autoideas.outcome_alerts(store, cfg.auto_ideas.outcome_streak)
+        alerts = autoideas.health_alerts(cfg, checks) + autoideas.outcome_alerts(store, fixed_values.OUTCOME_STREAK)
         store.set(autoideas.HEALTH_KEY, json.dumps(alerts))  # what `koi status` and the dashboard show
         if alerts:
             out.append(f"{len(alerts)} health alert(s) shown in koi status; " + (
