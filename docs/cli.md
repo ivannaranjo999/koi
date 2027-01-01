@@ -29,17 +29,18 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `cost` | yes | yes |  |  |  |  |  | What the team spent |
 | `models`, `model` | yes |  |  |  |  |  |  | Which model koi picks per role, and why |
 | `digest` | yes |  |  |  |  |  | yes | What happened and what comes next |
-| `release`, `releases` | yes | yes | yes |  |  |  |  | What waits for a release, and the release decisions |
+| `release`, `releases` | yes | yes | yes |  |  |  |  | What waits for a release, and what was decided |
 | `jobs`, `job` | yes | yes |  |  |  |  | yes | Routines, deploys and data fetches |
 | `projects`, `project` | yes | yes | yes |  |  |  |  | The projects koi works on |
-| `config` | yes | yes |  | yes | yes |  |  | Settings: values, defaults and where they come from |
+| `config` | yes | yes |  | yes | yes |  |  | Settings: values, defaults and their origin |
 | `workflow` | yes |  |  | yes | yes |  |  | The stages a ticket goes through |
 | `roles`, `role` | yes | yes |  | yes | yes | yes |  | The prompts of the agents |
 | `rules`, `rule` | yes |  | yes | yes | yes | yes |  | House rules every change must follow |
 | `skills`, `skill` | yes | yes | yes |  |  | yes |  | Folders with a SKILL.md that agents get to read |
 | `mcp` | yes | yes | yes | yes | yes | yes | yes | The MCP servers agents may use |
+| `project-tools`, `project-tool` | yes | yes |  | yes |  | yes |  | Tools the agents' image should have |
 | `devices`, `device` | yes |  | yes |  |  | yes |  | Phones and browsers paired with the dashboard |
-| `tool`, `tools` | yes |  |  | yes |  |  |  | The AI tool of new projects, and how to log in to it |
+| `tool`, `tools` | yes |  |  | yes |  |  |  | The AI tool of new projects, and how to log in |
 | `image` |  |  |  |  |  |  | yes | The Docker image agents run in |
 | `brain` |  |  |  |  |  |  | yes | Upkeep of the project's notes, without AI |
 | `ci-check` |  |  |  |  |  |  | yes | The repository's CI, replayed on this machine |

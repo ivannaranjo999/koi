@@ -45,7 +45,7 @@ def _get_service(s: argparse.ArgumentParser) -> None:
 
 
 THINGS = (
-    Thing("tool", "tool", "The AI tool of new projects, and how to log in to it", short=("tools",), verbs={
+    Thing("tool", "tool", "The AI tool of new projects, and how to log in", short=("tools",), verbs={
         "get": Entry("The saved choice and its login step.", "koi.commands.first_tool_cmd:get_tool", args=output.add_option,
                      in_kai=False, instead="koi get config new_project_tool", examples=("koi get tool", "koi get tool -o json")),
         "set": Entry("Choose the AI tool of new projects (setting new_project_tool) and show its login step. Without NAMES a "

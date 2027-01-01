@@ -243,6 +243,11 @@ class _IndentedDumper(yaml.SafeDumper):
         return super().increase_indent(flow, False)
 
 
+def removed_text(scope: str, name: str | None, key: str) -> str:
+    """The file's text without the top-level `key` and its value. Nothing is written."""
+    return yamledit.delete_key(_read(scope, name), [key])
+
+
 def block_text(scope: str, name: str | None, key: str, value: Any, text: str | None = None) -> str:
     """The file's text with the top-level `key` set to `value`. Nothing is written. A string stays one line;
     anything else (a list of stage mappings) is written as a YAML block, so comments inside the old block go."""
@@ -253,7 +258,8 @@ def block_text(scope: str, name: str | None, key: str, value: Any, text: str | N
     else:
         if new and not new.endswith("\n"):
             new += "\n"
-        new += yaml.dump({key: value}, Dumper=_IndentedDumper, default_flow_style=False, sort_keys=False, allow_unicode=True)
+        new += yaml.dump({key: value}, Dumper=_IndentedDumper, default_flow_style=False, sort_keys=False, allow_unicode=True,
+                         width=1_000_000)  # a folded line is one the editor cannot re-read
     if yaml.safe_load(new).get(key) != value:  # the editor's own check, repeated for block values
         raise ValueError(f"could not write {key} to {file_for(scope, name)}")
     return new
