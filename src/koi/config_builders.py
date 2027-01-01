@@ -23,8 +23,6 @@ def _build_mcp(raw: Any) -> McpConfig:
     m = _build(McpConfig, raw)
     if m.servers is None:
         m.servers = {}
-    if m.health_on_down not in ("wait", "fail"):
-        raise ValueError(f"mcp.health_on_down must be wait or fail, not {m.health_on_down!r}")
     m.parsed()  # raises ValueError naming the bad server
     return m
 

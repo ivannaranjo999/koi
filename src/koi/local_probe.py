@@ -109,18 +109,14 @@ def list_models(base_url: str, key: str | None = None, timeout: int = LIST_TIMEO
     return [str(m["id"]) for m in rows if isinstance(m, dict) and m.get("id")]
 
 
-def tiny_prompt(base_url: str, model: str, key: str | None = None, wire_api: str = "responses") -> str:
-    """The reply to a few-token prompt on the API the agents will use; may be empty for a model that thinks first."""
+def tiny_prompt(base_url: str, model: str, key: str | None = None) -> str:
+    """The reply to a few-token prompt on the API the agents use (`/responses`); may be empty for a model that thinks first."""
     base, text = base_url.rstrip("/"), "Reply with OK"
     try:
-        if wire_api == "responses":
-            data = _request(f"{base}/responses", key, PROMPT_TIMEOUT,
-                            {"model": model, "input": text, "max_output_tokens": 16})
-            parts = [c for o in data["output"] for c in (o.get("content") or [])]
-            return "".join(c.get("text") or "" for c in parts).strip()
-        data = _request(f"{base}/chat/completions", key, PROMPT_TIMEOUT,
-                        {"model": model, "messages": [{"role": "user", "content": text}], "max_tokens": 5})
-        return (data["choices"][0]["message"].get("content") or "").strip()
+        data = _request(f"{base}/responses", key, PROMPT_TIMEOUT,
+                        {"model": model, "input": text, "max_output_tokens": 16})
+        parts = [c for o in data["output"] for c in (o.get("content") or [])]
+        return "".join(c.get("text") or "" for c in parts).strip()
     except (KeyError, IndexError, TypeError, AttributeError):
         raise ProbeError("the answer has no reply in it") from None
 
@@ -204,10 +200,10 @@ def prompt_checks(cfg: Config, done: list[Check]) -> list[Check]:
         return []
     local, start = cfg.local, time.monotonic()
     try:
-        reply = tiny_prompt(local.base_url, local.model, cfg.secret(local_ai.KEY_ENV), local.wire_api)
+        reply = tiny_prompt(local.base_url, local.model, cfg.secret(local_ai.KEY_ENV))
     except ProbeError as e:
         return [_check(PROMPT, False, str(e),
                        "the model may be too large for this machine's memory (try a smaller one), or the server does not "
-                       f"offer `local.wire_api: {local.wire_api}` (agents need `responses`: update the server)")]
+                       f"offer `/responses` (agents need it: update the server)")]
     said = f'replied "{reply[:40]}"' if reply else "answered"
     return [_check(PROMPT, True, f"{local.model} {said} in {time.monotonic() - start:.0f} s")]

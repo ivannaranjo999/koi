@@ -96,7 +96,7 @@ LABELS = {
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "OPENAI_API_KEY": "OpenAI API key for codex", "COPILOT_GITHUB_TOKEN": "GitHub token for copilot",
     "GEMINI_API_KEY": "Gemini API key for gemini",
-    "local.base_url": "Server address", "local.wire_api": "Server API", local_ai.KEY_ENV: "Local AI server key",
+    "local.base_url": "Server address", local_ai.KEY_ENV: "Local AI server key",
     "GITHUB_TOKEN": "GitHub token",
     "brain.enabled": "Project brain enabled", knowledge.KEY: "Knowledge sources",
 }

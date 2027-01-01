@@ -98,11 +98,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),
         "path": ("path", "brain", "where the notes live (null: projects/<n>/brain)", {"nullable": True}),
-        "max_note_lines": ("int", "brain", "longer notes are split into an index and sub-notes", {"min": 1}),
-        "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
-                              {"min": 0}),
-        "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
-        "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
     }),
     "knowledge": (config_mod.KnowledgeConfig, {
         "sources": ("list", "knowledge", "notes from outside the repo that agents read first: paths (`~/notes/style.md`) or "
@@ -112,8 +107,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "code": (config_mod.CodeConfig, {
         "small_changes": ("bool", "code", "an existing project: small changes only. `koi init` turns it on for a repository with code and a history", {}),
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
-        "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
-        "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {
@@ -128,19 +121,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
                     "Edit with `koi edit config`", {}),
-        "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
-        "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
-        "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
-        "health_slow_ms": ("int", "mcp", "answers slower than this many ms count as slow", {"min": 0}),
-        "health_on_down": ("enum", "mcp", "a stage whose MCP server is down waits or fails", {"choices": ("wait", "fail")}),
     }),
     "skills": (config_mod.SkillsConfig, {
         "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are folders in "
                   "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
                   "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
-        "design_guide": ("bool", "skills", "put a design guide (Anthropic's `frontend-design`, or your own skill of that "
-                         "name) in the prompt of builder and uiux runs whose ticket changes a user "
-                         "interface; about 2,300 tokens per run", {}),
     }),
     "sweep": (config_mod.SweepConfig, {
         "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "

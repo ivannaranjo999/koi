@@ -37,13 +37,10 @@ def guide(capsys):
     return " ".join(line.split()), out, row
 
 
-def test_built_in_row_then_off(demo, capsys):
+def test_built_in_row(demo, capsys):
     line, out, row = guide(capsys)
     assert line.startswith("frontend-design built in every UI ticket - - ") and ui_work.BUILT_IN in out
     assert row["built_in"] and row["design_guide"] == {"demo": True} and row["roles"] == []
-    assert run("-p", "demo", "set", "config", "skills.design_guide", "false") == 0
-    line, _, row = guide(capsys)
-    assert line.startswith("frontend-design built in off - - ") and row["design_guide"] == {"demo": False}
 
 
 def test_own_skill_replaces_it(demo, capsys):
@@ -105,13 +102,13 @@ def test_koi_doctor_prints_the_hint(demo, monkeypatch):
     assert "skill use pond" in doctor.doctor(cfg)[0]
 
 
-def test_nobody_has_to_open_the_guide(demo):
+def test_nobody_has_to_open_the_guide(demo, monkeypatch):
     add(ui_work.GUIDE)
     cfg = config_mod.load("demo")
     cfg.skills.roles = {"uiux": [ui_work.GUIDE]}
     logged(cfg, ui_work.GUIDE, 12)
     assert skill_users.never_opened(cfg) == {}
-    cfg.skills.design_guide = False
+    monkeypatch.setattr(ui_work, "gives_guide", lambda role: False)  # not in the prompt: it must be opened
     assert skill_users.never_opened(cfg) == {ui_work.GUIDE: 12}
 
 

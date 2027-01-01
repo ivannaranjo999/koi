@@ -47,7 +47,7 @@ def stages_of_roles(wf: Workflow) -> dict[str, dict]:
 def of_project(cfg) -> dict[str, Users]:
     """skill -> who gets it in this project; always with the design guide."""
     runs = stages_of_roles(cfg.workflow)
-    out = {ui_work.GUIDE: Users(guide=any(ui_work.gives_guide(cfg, role) for role in runs))}
+    out = {ui_work.GUIDE: Users(guide=any(ui_work.gives_guide(role) for role in runs))}
     for role, stages in sorted(runs.items()):
         given: dict[str, list[str]] = {}
         for sid, stage in stages.items():
