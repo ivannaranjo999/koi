@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from koi import arch_review, brain as brain_mod
+from koi.brain_rules import area_note
 from koi.board import Ticket
 from koi.executors import Usage
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
@@ -175,7 +176,7 @@ def _brain_areas(raw: Any) -> list[str]:
     if not isinstance(raw, list):
         return []
     names = [str(a).strip() for a in raw if isinstance(a, (str, int))]
-    return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
+    return list(dict.fromkeys(n for n in names if brain_mod.valid_name(area_note(n))))
 
 
 def _now() -> str:
