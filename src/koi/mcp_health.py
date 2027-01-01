@@ -8,7 +8,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from koi import mcp_probe
+from koi import fixed_values, mcp_probe
 
 KEY = "mcp_health"
 
@@ -79,4 +79,5 @@ def probe_server(cfg, name: str, **kw) -> mcp_probe.ProbeResult:
     s = servers[name]
     secrets = {n: v for n in [*s.secret_env, *s.secret_headers.values()] if (v := cfg.secret(n))}
     return mcp_probe.probe(s, secrets=secrets, runner_kind=cfg.runner.kind, image=cfg.runner.image,
-                           timeout_s=cfg.mcp.health_timeout_s, slow_ms=cfg.mcp.health_slow_ms, **kw)
+                           timeout_s=fixed_values.MCP_HEALTH_TIMEOUT_S,
+                           slow_ms=fixed_values.MCP_HEALTH_SLOW_MS, **kw)

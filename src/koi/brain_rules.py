@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from koi import fixed_values
 from koi.mdcode import without_code
 
 FIXED_NAMES = ("Brief.md", "Map.md", "Runtimes.md", "Decisions.md", "Log.md")
@@ -19,7 +20,6 @@ _LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
 _WIKILINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:[|#][^\[\]\n]*)?\]\]")
 _TICKET_ID = re.compile(r"^T-\d+$")
 NO_LINK_NEEDED = ("Decisions.md",)  # plus every Log*.md
-APPEND_ONLY = ("Decisions.md", "Log.md")  # never replaced on apply: agents write only their new lines
 TAIL_LINES = 20  # agents see the last lines of Decisions.md in ctx instead of the whole log
 TAIL_NAME = "Decisions (tail).md"  # not a valid note name, so it can never be staged
 DELETE_SUFFIX = ".delete"  # out/brain/<Note>.md.delete (or an empty <Note>.md) un-stages the note
@@ -49,18 +49,18 @@ def is_archive(stem: str) -> bool:
 
 def is_append_only(stem: str) -> bool:
     """True for the notes agents never rewrite: Log, Decisions and their archives."""
-    return f"{stem}.md" in APPEND_ONLY or is_archive(stem)
+    return f"{stem}.md" in fixed_values.BRAIN_APPEND_ONLY or is_archive(stem)
 
 
 def area_note(area: str) -> str:
     return f"Map - {area}.md"
 
 
-def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
-               check_size: bool = True) -> str | None:
+def check_note(name: str, text: str, max_lines: int, check_size: bool = True) -> str | None:
     """Why the note is not acceptable, or None. Append-only notes are additions: no frontmatter or link needed."""
     if not valid_name(name):
         return f"{name}: not an allowed note name (Brief, Brief - <Part>, Map, Map - <Area>, Decisions, Log, Log/Decisions YYYY-MM)"
+    append_only = fixed_values.BRAIN_APPEND_ONLY
     if name in append_only:
         text = _split_frontmatter(text)[1]
     lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
@@ -101,9 +101,7 @@ def broken_links(brain_dir: Path) -> list[str]:
     return broken
 
 
-def validate(files: list[Path], max_lines: int,
-             append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
-             check_size: bool = True) -> tuple[list[Path], list[str]]:
+def validate(files: list[Path], max_lines: int, check_size: bool = True) -> tuple[list[Path], list[str]]:
     ok: list[Path] = []
     problems: list[str] = []
     for f in files:
@@ -115,7 +113,7 @@ def validate(files: list[Path], max_lines: int,
         except (OSError, UnicodeDecodeError):
             problems.append(f"{f.name}: not readable as text")
             continue
-        why = check_note(f.name, text, max_lines, append_only, check_size)
+        why = check_note(f.name, text, max_lines, check_size)
         if why:
             problems.append(why)
         else:

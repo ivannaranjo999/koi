@@ -13,7 +13,6 @@ from koi.config import Config
 SECRET = "s3cr3t-value"
 MODEL = "qwen2.5-coder:14b"
 REPLY = {"output": [{"content": [{"type": "output_text", "text": "OK"}]}]}
-CHAT = {"choices": [{"message": {"content": "OK"}}]}
 
 
 class Fake:
@@ -138,19 +137,13 @@ def test_ollama_without_models_and_latest_tag(cfg, server):
 def test_prompt_error(cfg, server, answer, detail):
     server.answers["/v1/responses"] = answer
     c = run(cfg)[local_probe.PROMPT]
-    assert not c.ok and detail in c.detail and "memory" in c.fix and "local.wire_api" in c.fix
+    assert not c.ok and detail in c.detail and "memory" in c.fix and "`/responses`" in c.fix
 
 
 def test_prompt_timeout(cfg, monkeypatch):
     monkeypatch.setattr(local_probe, "_request", lambda *a, **k: (_ for _ in ()).throw(local_probe.ProbeError("no answer in 60 s")))
     (c,) = local_probe.prompt_checks(cfg, [doctor.Check(local_probe.MODEL, True)])
     assert not c.ok and "no answer in 60 s" in c.detail
-
-
-def test_chat_api_for_old_codex_versions(cfg, server):
-    cfg.local.wire_api = "chat"
-    server.answers["/v1/chat/completions"] = (200, CHAT)
-    assert 'replied "OK"' in run(cfg)[local_probe.PROMPT].detail and server.seen[1][2]["max_tokens"] == 5
 
 
 def test_responses_api_and_empty_reply(cfg, server):

@@ -84,10 +84,6 @@ class CommandsConfig:
 class BrainConfig:
     enabled: bool = True  # put the project brain into agent context and update it after merges
     path: str | None = None  # where the notes live (e.g. inside an Obsidian vault); default <project dir>/brain
-    max_note_lines: int = 60  # longer notes are split into an index and sub-notes
-    max_context_bytes: int = 24000  # area notes stop being added to a run's context past this size
-    append_only: list[str] = field(default_factory=lambda: ["Decisions.md", "Log.md"])  # notes agents only add lines to
-    skeleton: bool = True  # outline source per area while idle/paused and give agents the matching outlines
 
 
 @dataclass
@@ -99,8 +95,6 @@ class KnowledgeConfig:
 class CodeConfig:
     small_changes: bool = False  # a project that already has a history: small changes only (see koi.project_kind)
     max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
-    max_test_file_lines: int = 800  # same for test files (0 = no limit)
-    max_unrelated_lines: int = 40  # removing this many lines outside the plan's files goes back before review (0 = off)
     size_exclude: list[str] = field(default_factory=lambda: [
         "*.lock", "**/*.lock", "package-lock.json", "**/package-lock.json", "*.min.*", "**/*.min.*",
         "vendor/**", "**/vendor/**", "node_modules/**", "dist/**", "build/**", "**/migrations/**",
@@ -120,11 +114,6 @@ class ProofConfig:
 @dataclass
 class McpConfig:
     servers: dict = field(default_factory=dict)  # name -> server definition (see koi.mcp); none by default
-    health_interval_min: int = 30  # background check every N min (0 = none)
-    health_cache_s: int = 300  # a result younger than this is reused
-    health_timeout_s: int = 30
-    health_slow_ms: int = 3000
-    health_on_down: str = "wait"  # wait | fail
 
     def parsed(self) -> dict:
         """The validated servers (name -> mcp.Server)."""
@@ -134,7 +123,6 @@ class McpConfig:
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
-    design_guide: bool = True  # coding runs of tickets that change a user interface get it in the prompt (koi.ui_work)
 
 
 @dataclass

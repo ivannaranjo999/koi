@@ -40,9 +40,8 @@ or in the project's settings file (`koi edit config`):
 local:
   base_url: http://localhost:11434/v1   # as seen from this machine; this is Ollama's default
   model: qwen2.5-coder:14b              # required
-  wire_api: responses                   # responses | chat (only old Codex versions)
 ```
-The server must offer `/v1/responses` (recent Ollama versions do), because current Codex CLI versions refuse `chat`.
+The server must offer `/v1/responses` (recent Ollama versions do): it is the only API current Codex CLI versions speak.
 
 With the Docker runner the agent image needs the Codex CLI: `koi run image` adds it once a project uses
 `local-ai`.

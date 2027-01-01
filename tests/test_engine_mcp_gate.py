@@ -1,5 +1,6 @@
 """Engine MCP gate (T-369): pre-run health check, background checks, down/recovered notices."""
 
+from koi import fixed_values
 from koi import mcp_health, mcp_probe
 from koi import workflow as w
 
@@ -58,18 +59,9 @@ def test_down_wait_no_attempt_then_recovers(cfg, monkeypatch):
     assert "builder" in e.seen
 
 
-def test_down_fail_needs_human(cfg, monkeypatch):
-    cfg.mcp.health_on_down = "fail"
-    e = _setup(cfg, monkeypatch, [_res(status="down", kind="auth")])
-    t = _planned(e)
-    _ticks(e, 5)
-    assert e.board.get(t.id).status == "needs_human"
-    assert "docs is down" in e.board.get(t.id).body and "check the token" in e.board.get(t.id).body
-
-
 def test_notices_once_also_from_cli(cfg, monkeypatch):
     e = _setup(cfg, monkeypatch, [_res()])
-    cfg.mcp.health_interval_min = 0
+    monkeypatch.setattr(fixed_values, "MCP_HEALTH_INTERVAL_MIN", 10**6)  # no background check of its own
     mcp_health.record(e.store, _res())
     mcp_health.record(e.store, _res(status="down", kind="timeout"))  # as `koi run mcp` would
     _ticks(e, 4)
@@ -79,12 +71,8 @@ def test_notices_once_also_from_cli(cfg, monkeypatch):
     assert sum("is down" in m for m in msgs) == 1 and sum("works again" in m for m in msgs) == 1
 
 
-def test_interval_probes_only_stale_and_zero_disables(cfg, monkeypatch):
+def test_interval_probes_only_stale(cfg, monkeypatch):
     e = _setup(cfg, monkeypatch, [_res()])
-    cfg.mcp.health_interval_min = 0
-    _ticks(e, 2)
-    assert e.calls == []
-    cfg.mcp.health_interval_min = 30
     _ticks(e, 2)
     assert e.calls == ["docs"]
     _ticks(e, 3)

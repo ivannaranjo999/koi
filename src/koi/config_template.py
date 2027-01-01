@@ -13,7 +13,7 @@ tool: claude                 # the agent tool that runs the roles (claude = Clau
 # local:                     # tool, fallback_tool or a stage's tool: local-ai = your own OpenAI-compatible server
 #   base_url: http://localhost:11434/v1   # as seen from this machine (Ollama, llama.cpp, LM Studio, vLLM)
 #   model: qwen2.5-coder:14b # required for local-ai
-#   wire_api: responses      # responses | chat (only old Codex versions; an optional server key goes in secrets.env as KOI_LOCAL_API_KEY)
+#   # an optional server key goes in secrets.env as KOI_LOCAL_API_KEY
 
 billing:
   mode: {billing}            # subscription (your own Claude plan) | api (ANTHROPIC_API_KEY)
@@ -78,8 +78,6 @@ models:                      # koi picks per ticket: small → haiku, medium →
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
-  # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
-  # skeleton: true         # code outlines per area (no AI); kept fresh while koi is paused
 
 # knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
 #   sources:

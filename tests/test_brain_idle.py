@@ -1,5 +1,6 @@
 """Brain housekeeping while paused, and skeleton/attention files in run context."""
 
+from koi import fixed_values
 from koi import brainmaint, config as config_mod
 from koi import prompts, skeleton
 from koi.engine import Engine
@@ -53,13 +54,6 @@ def test_disabled_skips(cfg):
     assert not _events(e, "brain_maint")
 
 
-def test_skeleton_off_skips_outlines(cfg):
-    e = _setup(cfg)
-    cfg.brain.skeleton = False
-    e.brain_housekeeping(force=True)
-    assert not (cfg.dir / "skeleton").exists()
-
-
 def test_skeleton_copied_only_for_ticket_areas(cfg, tmp_path):
     e = _setup(cfg)
     sk = cfg.dir / "skeleton"
@@ -73,10 +67,6 @@ def test_skeleton_copied_only_for_ticket_areas(cfg, tmp_path):
     ctx.mkdir()
     assert e._copy_skeleton(e.board.get(t.id), ctx) > 0
     assert [p.name for p in (ctx / "skeleton").iterdir()] == ["Engine.md"]
-    cfg.brain.skeleton = False
-    ctx2 = tmp_path / "ctx2"
-    ctx2.mkdir()
-    assert e._copy_skeleton(e.board.get(t.id), ctx2) == 0
 
 
 def test_prompt_mentions_only_when_present():
@@ -85,11 +75,6 @@ def test_prompt_mentions_only_when_present():
     full = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False,
                                has_skeleton=True, has_attention=True)
     assert "ctx/skeleton/" in full and "brain-attention.md" in full
-
-
-def test_old_config_loads_with_skeleton_default(tmp_path):
-    assert config_mod.BrainConfig().skeleton is True
-    assert config_mod._build(config_mod.BrainConfig, {"enabled": True}).skeleton is True
 
 
 def _oversize_brain(b):
@@ -108,8 +93,8 @@ def test_housekeeping_splits_oversize_notes(cfg):
     before = {ln for f in b.glob("*.md") for ln in f.read_text().splitlines() if ln.startswith(("row ", "- 2026"))}
     res = e.brain_housekeeping(force=True)
     assert res["split"]
-    assert not brainmaint.check(b, cfg.repo, cfg.brain.max_note_lines).oversize
-    assert not brainmaint.check(b, cfg.repo, cfg.brain.max_note_lines).broken_links
+    assert not brainmaint.check(b, cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES).oversize
+    assert not brainmaint.check(b, cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES).broken_links
     after = {ln for f in b.glob("*.md") for ln in f.read_text().splitlines() if ln.startswith(("row ", "- 2026"))}
     assert before <= after
     assert _events(e, "brain_split")
@@ -120,7 +105,7 @@ def test_housekeeping_splits_oversize_notes(cfg):
 def test_note_that_upkeep_fills_past_the_limit_is_split_in_the_same_pass(cfg):
     """T-537: the rows koi adds for new files push a note over the limit; upkeep splits it itself."""
     e = _setup(cfg)
-    b, limit = cfg.dir / "brain", cfg.brain.max_note_lines
+    b, limit = cfg.dir / "brain", fixed_values.BRAIN_MAX_NOTE_LINES
     name = "Map - Architecture review - Unlisted files"
     fm = "---\nupdated: 2026-12-01\ntags: [x]\n---\n"
     rows = [f"| `src/mod/f{i:02d}.py` | {'does ' + str(i) if i % 9 == 0 else brainmaint.PLACEHOLDER} |" for i in range(60)]
