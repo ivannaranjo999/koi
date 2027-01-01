@@ -31,7 +31,7 @@ function camKeep(keys){
 // A fish the pond has not placed yet gets open water of its own, and a while of swimming for a natural pose.
 function camWatch(f){
   if (f.fresh){
-    Object.assign(f, {fresh:false, homeless:true, bounds:null, zone:[f.x - 200, f.y - 130, f.x + 200, f.y + 130]});
+    Object.assign(f, {fresh:false, homeless:true, bounds:null, zone:[f.x - 500, f.y - 320, f.x + 500, f.y + 320]});
     f.tx = f.zone[0]; f.ty = f.zone[1];
     for (let n = 0; n < 90; n++) fishSwim(f, .03);
   }
