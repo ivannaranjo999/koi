@@ -54,7 +54,7 @@ def test_all_three_uses_load_and_need_a_model(tmp_path, use):
 @pytest.mark.parametrize("raw,msg", [
     ("x", "mapping"), ({"nope": 1}, "unknown local keys: nope"), ({"model": 3}, "local.model"),
     ({"base_url": "localhost:11434"}, "http"), ({"base_url": "http://"}, "http"),
-    ({"base_url": "http://h:port/v1"}, "http"), ({"wire_api": "grpc"}, "responses, chat"),
+    ({"base_url": "http://h:port/v1"}, "http"), ({"wire_api": "responses"}, "unknown local keys"),
 ])
 def test_build_rejects(raw, msg):
     with pytest.raises(ValueError, match=msg):
@@ -162,5 +162,5 @@ def test_image_tools_maps_to_codex():
 
 def test_settings_group():
     assert {s.key for s in settings_registry.all_settings("local")} == \
-        {"local.base_url", "local.model", "local.wire_api", "KOI_LOCAL_API_KEY"}
+        {"local.base_url", "local.model", "KOI_LOCAL_API_KEY"}
     assert settings.find("KOI_LOCAL_API_KEY").secret

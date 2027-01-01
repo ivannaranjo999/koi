@@ -43,13 +43,12 @@ def test_lan_status():
 
 def test_settings_defaults_and_set():
     g = config_mod.load_global()
-    assert (g.dashboard_lan, g.dashboard_lan_bind, g.dashboard_lan_hostname, g.dashboard_device_days) == (False, "", "", 30)
+    assert (g.dashboard_lan, g.dashboard_lan_bind, g.dashboard_lan_hostname) == (False, "", "")
     settings.set_value("global", None, "dashboard_lan", "on")
     assert config_mod.load_global().dashboard_lan is True
     settings.set_value("global", None, "dashboard_lan_bind", "192.168.0.9")
-    for key, val in (("dashboard_lan_bind", "0.0.0.0"), ("dashboard_device_days", "400")):
-        with pytest.raises(Exception):
-            settings.set_value("global", None, key, val)
+    with pytest.raises(Exception):
+        settings.set_value("global", None, "dashboard_lan_bind", "0.0.0.0")
     assert config_mod.load_global().dashboard_lan_bind == "192.168.0.9"
 
 

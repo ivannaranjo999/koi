@@ -4,6 +4,7 @@ import datetime as dt
 import os
 import time
 
+from koi import fixed_values
 from koi import autoideas, brain_rules, brainsplit, ops_brain
 from test_engine import make_engine
 
@@ -46,7 +47,7 @@ def test_long_note_files_no_idea_because_upkeep_splits_it(cfg):
     e = eng(cfg)
     bd = cfg.brain_dir
     bd.mkdir(parents=True, exist_ok=True)
-    limit = cfg.brain.max_note_lines
+    limit = fixed_values.BRAIN_MAX_NOTE_LINES
     head = "---\nupdated: 2026-01-01\ntags: [x]\n---\n# Note\n[[Map]]\n"
     (bd / "Map.md").write_text("---\nupdated: 2026-01-01\n---\n# Map\n[[Map - CLI]] [[Map - Web]]\n")
     near = head + "row\n" * (limit - 8)
@@ -107,7 +108,7 @@ def test_conflict_hotspot(cfg):
     assert len(ideas(e)) == 2
 
 
-def test_throttled_disabled_and_capped(cfg):
+def test_throttled_disabled_and_capped(cfg, monkeypatch):
     e = eng(cfg)
     for i in range(3):
         e.store.event("conflict", "resolution=auto files=a.py", f"T-00{i}")
@@ -122,7 +123,7 @@ def test_throttled_disabled_and_capped(cfg):
     e.store.event("conflict", "resolution=auto files=c.py", "T-3")
     e._scan_ideas()  # within the hour: nothing
     assert len(ideas(e)) == 1
-    cfg.auto_ideas.max_open = 1
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 1)
     rescan(e)
     assert len(ideas(e)) == 1
 
@@ -236,7 +237,7 @@ def test_full_archive_pages_file_no_idea(cfg):
     bd.mkdir(parents=True, exist_ok=True)
     entries = "\n".join(f"- 2026-12-{i % 28 + 1:02d} T-{i}: decision [[Gone {i}]]" for i in range(200))
     (bd / "Decisions.md").write_text(f"---\nupdated: 2026-12-26\n---\n# Decisions\n\n{entries}\n")
-    made = brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    made = brainsplit.archive(bd, "Decisions.md", fixed_values.BRAIN_MAX_NOTE_LINES, "2026-12-26")
     assert "Decisions 2026-12 part 3.md" in made
     e = eng(cfg)
     e._scan_ideas()
@@ -255,9 +256,9 @@ def test_full_decisions_archives_are_no_idea_and_no_warning(cfg):
     bd = cfg.brain_dir
     bd.mkdir(parents=True, exist_ok=True)
     (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-01 T-{i}: d\n" for i in range(150)))
-    brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    brainsplit.archive(bd, "Decisions.md", fixed_values.BRAIN_MAX_NOTE_LINES, "2026-12-26")
     full = [f.stem for f in bd.glob("Decisions 2026-12*.md")
-            if brain_rules.size_warning(f.read_text(), cfg.brain.max_note_lines)]
+            if brain_rules.size_warning(f.read_text(), fixed_values.BRAIN_MAX_NOTE_LINES)]
     assert "Decisions 2026-12" in full
     e._scan_ideas()
     assert ideas(e) == []

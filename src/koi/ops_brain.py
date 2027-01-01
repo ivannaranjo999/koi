@@ -4,7 +4,7 @@ The note rules are in `brain.py`. Nothing here raises: a brain problem must neve
 
 from __future__ import annotations
 
-from koi import brain as brain_mod, brain_rules
+from koi import brain as brain_mod, brain_rules, fixed_values
 from koi.board import CLOSED, Board
 from koi.store import Store
 
@@ -15,8 +15,8 @@ def _brain_warnings(cfg, store: Store, tid: str) -> None:
     try:
         parts = [f"broken link {b}" for b in brain_rules.broken_links(cfg.brain_dir)]
         for f in sorted(cfg.brain_dir.glob("*.md")):
-            if not brain_rules.is_archive(f.stem) and brain_rules.size_warning(f.read_text(), cfg.brain.max_note_lines):
-                parts.append(f"{f.stem} is near the {cfg.brain.max_note_lines}-line limit; koi splits it when it goes over")
+            if not brain_rules.is_archive(f.stem) and brain_rules.size_warning(f.read_text(), fixed_values.BRAIN_MAX_NOTE_LINES):
+                parts.append(f"{f.stem} is near the {fixed_values.BRAIN_MAX_NOTE_LINES}-line limit; koi splits it when it goes over")
         if parts:
             store.event("brain_warning", "; ".join(parts)[:1000], tid)
     except Exception as e:
@@ -30,8 +30,7 @@ def apply_brain(cfg, store: Store, t) -> None:
     try:
         archived: list[str] = []
         applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title,
-                                       append_only=cfg.brain.append_only,
-                                       max_lines=cfg.brain.max_note_lines, archived=archived)
+                                       max_lines=fixed_values.BRAIN_MAX_NOTE_LINES, archived=archived)
         if archived:
             store.event("brain_archived", "; ".join(archived)[:1000], t.id)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
@@ -48,8 +47,7 @@ def settle_brain(cfg, store: Store, t) -> None:
     try:
         archived: list[str] = []
         applied, skipped = brain_mod.settle(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title, t.status,
-                                            append_only=cfg.brain.append_only,
-                                            max_lines=cfg.brain.max_note_lines, archived=archived)
+                                            max_lines=fixed_values.BRAIN_MAX_NOTE_LINES, archived=archived)
         if archived:
             store.event("brain_archived", "; ".join(archived)[:1000], t.id)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)

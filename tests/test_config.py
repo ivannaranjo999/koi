@@ -101,10 +101,10 @@ def test_fallback_defaults_and_validation(tmp_path):
 def test_code_section_defaults_and_override(tmp_path):
     from koi.config import CodeConfig
     c = _load_yaml(tmp_path)  # no `code:` section still loads
-    assert (c.code.max_file_lines, c.code.max_test_file_lines) == (400, 800)
+    assert c.code.max_file_lines == 400
     assert c.code.size_exclude == CodeConfig().size_exclude and "*.lock" in c.code.size_exclude
     c = _load_yaml(tmp_path, "code:\n  max_file_lines: 300\n")
-    assert (c.code.max_file_lines, c.code.max_test_file_lines) == (300, 800)
+    assert c.code.max_file_lines == 300
 
 
 def test_sweep_on_by_default(tmp_path):

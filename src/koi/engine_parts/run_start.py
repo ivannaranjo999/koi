@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 from typing import Any
-from koi import mcp_health
+from koi import fixed_values, mcp_health
 from koi import mcp as mcp_mod, skill_runs, skills as skills_mod
 from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
 from koi import brain as brain_mod
@@ -55,13 +55,13 @@ class RunStartMixin:
         """Copy the skeleton files of the ticket's brain areas into ctx/skeleton/; returns bytes copied."""
         areas = t.meta.get("brain_areas") or []
         src = self.cfg.dir / "skeleton"
-        if not (self.cfg.brain.skeleton and isinstance(areas, list) and areas and src.is_dir()):
+        if not (isinstance(areas, list) and areas and src.is_dir()):
             return 0
         wanted = {str(a).strip().lower() for a in areas}
         total = 0
         for f in sorted(src.glob("*.md")):
             size = f.stat().st_size
-            if f.stem.lower() in wanted and total + size <= self.cfg.brain.max_context_bytes:
+            if f.stem.lower() in wanted and total + size <= fixed_values.BRAIN_MAX_CONTEXT_BYTES:
                 (ctx / "skeleton").mkdir(exist_ok=True)
                 shutil.copy(f, ctx / "skeleton" / f.name)
                 total += size
@@ -69,7 +69,7 @@ class RunStartMixin:
 
     def _design_guide(self, t: Ticket, role: str) -> str:
         """The design guide for a coding run of a ticket that changes a user interface, else ''."""
-        if not ui_work.gives_guide(self.cfg, role):
+        if not ui_work.gives_guide(role):
             return ""
         try:
             return ui_work.design_guide() if ui_work.is_ui(t) else ""
@@ -149,7 +149,7 @@ class RunStartMixin:
                     areas = t.meta.get("brain_areas") or []
                     copied = brain_mod.assemble(self.cfg.brain_dir,
                                                 [str(a) for a in areas] if isinstance(areas, list) else [],
-                                                ctx / "brain", self.cfg.brain.max_context_bytes)
+                                                ctx / "brain", fixed_values.BRAIN_MAX_CONTEXT_BYTES)
                     has_brain = True
                     brain_in_context = "Brief.md" in copied
                 except Exception as e:  # a brain problem never stops a run

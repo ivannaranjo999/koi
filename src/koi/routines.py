@@ -15,7 +15,7 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 
-from koi import arch_review, ci_results, deploy_jobs, jobs, remote_data_jobs
+from koi import arch_review, ci_results, deploy_jobs, fixed_values, jobs, remote_data_jobs
 
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
 SINCE_KEY = "watched_since"  # store key: {name: when koi first saw this routine switched on}, JSON
@@ -65,10 +65,7 @@ def _fallback(cfg):
 def _image(cfg):
     if cfg.runner.kind != "docker":
         return False, "off: runner.kind is not docker", "runner.kind"
-    j = cfg.jobs
-    if not j.enabled:
-        return False, "off: jobs.enabled is false", "jobs.enabled"
-    if "image_rebuild" in (j.disabled or []):
+    if "image_rebuild" in (cfg.jobs.disabled or []):
         return False, "off: image_rebuild is in jobs.disabled", "jobs.disabled"
     return True, "on: docker runner and the image_rebuild job", "jobs.disabled"
 
@@ -96,8 +93,8 @@ ROUTINES: list[Routine] = [
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
             _on("always on", None), kinds=("integrate_error",)),
     Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "
-            "each branch at most every sweep.interval_h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error"),
-            interval_fn=lambda cfg: cfg.sweep.interval_h),
+            f"the same commit at most every {fixed_values.SWEEP_INTERVAL_H:g} h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error"),
+            interval_fn=lambda cfg: fixed_values.SWEEP_INTERVAL_H),
     Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
             "gate is closed", _fallback),
     Routine("image_rebuild_after_release", "Hold browser roles while a stale agent image is rebuilt",
@@ -138,7 +135,7 @@ OUTCOME_PREFIX = "outcome:"  # store key per routine: {"kind", "n" (bad in a row
 def outcome(engine, name: str, kind: str, why: str = "") -> None:
     """Streak of bad outcomes (`unverified`/`skipped`/`failed`) per routine, no AI. A bad outcome adds one;
     `ok` resets the streak and drops the routine's health alert. Kind `code` (a failure caused by the
-    project's code, not by koi) leaves the streak alone. At `auto_ideas.outcome_streak` in a row the engine's per-tick
+    project's code, not by koi) leaves the streak alone. At `fixed_values.OUTCOME_STREAK` in a row the engine's per-tick
     outcome scan (`Engine._scan_outcomes`) raises the alert (`autoideas.outcome_alerts`). Never raises."""
     try:
         key = OUTCOME_PREFIX + name
@@ -222,11 +219,9 @@ def _chip(enabled: bool, last_ok, last_run, nxt, interval_h, since, now) -> str:
     return "ok"
 
 
-def _job_reason(cfg, name: str, on: bool) -> tuple[str, str]:
+def _job_reason(name: str, on: bool) -> tuple[str, str]:
     if on:
-        return "on: jobs.enabled", "jobs.disabled"
-    if not cfg.jobs.enabled:
-        return "off: jobs.enabled is false", "jobs.enabled"
+        return f"on: {name} is not in jobs.disabled", "jobs.disabled"
     return f"off: {name} is in jobs.disabled", "jobs.disabled"
 
 
@@ -250,7 +245,7 @@ def overview(engine, now=None) -> list[dict]:
         on = row["enabled"]
         interval = job.every_hours if job.when == "every" else None
         nxt = _parse(row["next_run"])
-        reason, setting = _job_reason(engine.cfg, job.name, on)
+        reason, setting = _job_reason(job.name, on)
         out.append({**row, "kind": "job", "reason": reason, "setting": setting,
                     "last_error": None if st.get("last_ok", True) else st.get("last_result"),
                     "duration_s": st.get("duration_s"), "runnable": True,

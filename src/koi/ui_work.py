@@ -18,8 +18,8 @@ from koi.workflow import BUILD_ROLES
 
 GUIDE = "frontend-design"
 BUNDLED = Path(__file__).resolve().parent / "skills" / GUIDE
-BUILT_IN = (f"{GUIDE} is koi's built-in design guide for UI tickets: `koi set config skills.design_guide false` "
-            "(--global: all projects) switches it off, your own skill of that name (`koi create skill PATH`) replaces it")
+BUILT_IN = (f"{GUIDE} is koi's built-in design guide for UI tickets and cannot be removed or assigned: your own "
+            "skill of that name (`koi create skill PATH`) replaces it")
 
 UI_SUFFIXES = frozenset(".css .scss .sass .less .styl .pcss .html .htm .tsx .jsx .vue .svelte .astro .qml .xaml "
                         ".storyboard .xib".split())
@@ -71,9 +71,9 @@ def _section(body: str, name: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-def gives_guide(cfg, role: str) -> bool:
+def gives_guide(role: str) -> bool:
     """Whether the runs of this role get the guide when their ticket changes a user interface."""
-    return role in BUILD_ROLES and cfg.skills.design_guide
+    return role in BUILD_ROLES
 
 
 def _text(folder: Path) -> str:

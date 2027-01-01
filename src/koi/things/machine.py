@@ -18,8 +18,8 @@ def _set_tool(s: argparse.ArgumentParser) -> None:
 
 def _run_image(s: argparse.ArgumentParser) -> None:
     s.add_argument("--for-project", action="store_true",
-                   help="show the image with the language versions this project needs and the shared one lacks, ask, "
-                        "build it and use it for this project only")
+                   help="show the image with the language versions this project needs and the shared one lacks, and its "
+                        "declared project tools, ask, build it and use it for this project only")
     s.add_argument("-y", "--yes", action="store_true", help="with --for-project: build without asking")
     s.add_argument("--tag", help="name of the image (default: the setting runner.image)")
     s.add_argument("--no-browser", action="store_true",
@@ -61,7 +61,7 @@ THINGS = (
     Thing("brain", "brain", "Upkeep of the project's notes, without AI", verbs={
         "run": Entry("Split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of "
                      "moved files, add unlisted files in the map notes and drop those rows once a note describes the file, "
-                     "refresh the code skeleton (brain.skeleton) and list "
+                     "refresh the code skeleton and list "
                      "what still needs a human. koi also does this on its own while paused and after merges.",
                      "koi.commands.reports:run_brain", in_kai=False, examples=("koi run brain", "koi run brain -p demo")),
     }),

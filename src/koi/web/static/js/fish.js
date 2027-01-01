@@ -13,10 +13,13 @@ function fishHash(text){
 function fishSeed(hash, n){ return (Math.imul(hash ^ (n * 2654435761), 2246822519) >>> 0) / 4294967296; }
 // Smaller fish on phones and when there are many.
 function fishScale(count, width){ return (width <= 640 ? .62 : 1) * Math.max(.5, Math.min(1.1, 1.15 - count * .055)); }
-// Where the nose and the spine may be in a room, so that fins and tail stay inside it too.
-function fishBounds([x0, y0, x1, y1], k){
-  const m = Math.min(64 * k, (x1 - x0) / 2, (y1 - y0) / 2);
-  return [x0 + m, y0 + m, x1 - m, y1 - m];
+// Where the nose and the spine may be in a room, so that fins and tail stay inside it too. In the pond (stage: its
+// width and height) a fin may reach past its rim, and under any room into the water kept for the labels
+// (ROOM_LABEL): that gives the fish more water to turn in.
+function fishBounds([x0, y0, x1, y1], k, stage){
+  const m = near=>(near ? 24 : 56) * k, mx = (x1 - x0) / 2, my = (y1 - y0) / 2, [w] = stage || [];
+  return [x0 + Math.min(m(stage && x0 === 0), mx), y0 + Math.min(m(stage && y0 === 0), my),
+          x1 - Math.min(m(x1 === w), mx), y1 - Math.min(m(stage), my)];
 }
 function fishHold([x, y], [x0, y0, x1, y1]){ return [Math.max(x0, Math.min(x1, x)), Math.max(y0, Math.min(y1, y))]; }
 function fishInside(f, b){ return f.sp.every(p=>p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]); }
@@ -42,36 +45,93 @@ function fishEnter(f, width){
 function fishLeave(f, width){ f.leaving = true; f.out = fishLeft(f, width) ? -1 : 1; f.ty = f.y; f.age = 0; }
 // Gone once all of it is outside. The age is only a safety net: the widest pond takes well under it.
 function fishGone(f, width){ return f.leaving && (f.age > 120 || f.x < -250 * f.k - 40 || f.x > width + 250 * f.k + 40); }
+// ---- How a koi steers. Every turn follows from the length of the body, so the body makes a soft C at most.
+const FISH_TIGHT = .45;  // the tightest radius, as a part of the spine's length: only to keep off an edge
+const FISH_WIDE = .95;   // the radius of an ordinary curve, where the water has room for it
+const FISH_EDGE = 14;    // a fish starts to turn this long (at size 1) before it would be too late
+// The centre of the circle a fish swims when it turns to side d (1 or -1) with radius r.
+function fishCircle(f, d, r){ return [f.x - Math.sin(f.h) * d * r, f.y + Math.cos(f.h) * d * r]; }
+// How far that circle would carry the nose past the edges; negative: it fits. Where the water is wide enough the
+// whole circle must fit, so there is always a way to turn on; in narrow water only the edges ahead count.
+function fishOver(f, d, r, [x0, y0, x1, y1]){
+  const [cx, cy] = fishCircle(f, d, r), dx = Math.cos(f.h), dy = Math.sin(f.h);
+  const wide = x1 - x0 > 2.6 * r, high = y1 - y0 > 2.6 * r;
+  return Math.max(wide || dx > .02 ? cx + r - x1 : -Infinity, wide || dx < -.02 ? x0 - cx + r : -Infinity,
+                  high || dy > .02 ? cy + r - y1 : -Infinity, high || dy < -.02 ? y0 - cy + r : -Infinity);
+}
+// The side to turn to so that the fish stays off the edges; 0 while there is still water ahead.
+function fishAvoid(f, r, box){
+  const slack = -FISH_EDGE * f.k, right = fishOver(f, 1, r, box), left = fishOver(f, -1, r, box);
+  if (Math.min(right, left) <= slack) return 0;
+  // the side once chosen is kept, unless the other one is clearly better: no dithering in front of an edge
+  const keep = f.avoid || (right <= left ? 1 : -1);
+  return (keep > 0 ? right - left : left - right) > 4 * f.k ? -keep : keep;
+}
+// A goal inside one of the two turning circles would only make the fish circle around it.
+function fishReachable(f, [x, y], r){
+  return [1, -1].every(d=>{ const [cx, cy] = fishCircle(f, d, r); return Math.hypot(x - cx, y - cy) >= r * .95; });
+}
+// A new goal anywhere in the water: far enough for a long calm stretch, and away from where the others
+// of the room are and want to be. Only when a goal is due, never in every frame.
+function fishAim(f, [x0, y0, x1, y1], r){
+  const long = Math.max(x1 - x0, y1 - y0);
+  let best = null, top = -Infinity;
+  for (let i = 0; i < 8; i++){
+    const p = [x0 + Math.random() * (x1 - x0), y0 + Math.random() * (y1 - y0)];
+    let near = long * .6;
+    for (const o of f.mates || []) if (o !== f && !o.leaving)
+      near = Math.min(near, Math.hypot(p[0] - o.tx, p[1] - o.ty), Math.hypot(p[0] - o.x, p[1] - o.y));
+    const score = Math.min(Math.hypot(p[0] - f.x, p[1] - f.y), long * .75) + near * 1.2 + (fishReachable(f, p, r) ? long : 0);
+    if (score > top){ top = score; best = p; }
+  }
+  [f.tx, f.ty] = best; f.aimed = f.age;
+}
+// The water a fish must stay in now; null when nothing holds it. An entering fish has its door open, and a
+// leaving one is held off the words only: its way out is open.
+function fishWater(f){
+  const b = f.bounds;
+  if (!b) return null;
+  if (f.leaving) return [f.beside ? b[0] : -Infinity, b[1], Infinity, b[3]];
+  // It has arrived when all of it is in; before that, holding its tail would press the body onto the edge.
+  if (f.entering && fishInside(f, b)) f.entering = false;
+  return f.entering ? fishDoor(b, f.fromLeft) : b;
+}
 // width, the pond's of now, is needed for a leaving fish only.
 function fishSwim(f, dt, width){
-  const z = f.zone, hurry = f.leaving;
+  const hurry = f.leaving, box = fishWater(f), long = (FISH_SHAPE.length - 1) * 13 * f.k;
+  const area = f.bounds || f.zone, tight = long * FISH_TIGHT;
+  // in narrow water the curves get tighter, down to the tightest the body takes
+  const wide = Math.max(tight, Math.min(long * FISH_WIDE, Math.min(area[2] - area[0], area[3] - area[1]) / 2));
   f.age += dt;
-  if (hurry) f.tx = f.out < 0 ? -400 : width + 400;
-  if (!hurry && (Math.hypot(f.tx - f.x, f.ty - f.y) < 70 * f.k || Math.random() < dt * .04)){
-    f.tx = z[0] + Math.random() * (z[2] - z[0]); f.ty = z[1] + Math.random() * (z[3] - z[1]);
+  if (hurry){ f.tx = f.out < 0 ? -400 : width + 400; }
+  else {
+    const since = f.age - (f.aimed || 0);
+    if (Math.hypot(f.tx - f.x, f.ty - f.y) < 60 * f.k || since > 30 || since > 1.5 && !fishReachable(f, [f.tx, f.ty], wide))
+      fishAim(f, area, wide);
   }
   let turn = Math.atan2(f.ty - f.y, f.tx - f.x) - f.h;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
   const lively = f.age0 < 1 ? FISH_LIVELY : 1;
-  f.h += Math.max(-1, Math.min(1, turn)) * dt * (hurry ? 1.9 : .75) * lively;
-  f.v += ((hurry ? 130 : 34) * Math.min(1, f.k + .2) * lively - f.v) * dt * 1.5;
+  // now a slow glide, now a little faster
+  const glide = hurry ? 1 : 1 + .18 * Math.sin(f.age * .23 + f.hash % 7);
+  f.v += ((hurry ? 130 : 34) * Math.min(1, f.k + .2) * lively * glide - f.v) * dt * 1.5;
+  f.avoid = box ? fishAvoid(f, tight, box) : 0;
+  const most = f.v / (f.avoid || hurry ? tight : wide);
+  const want = f.avoid ? f.avoid * most : Math.max(-1, Math.min(1, turn)) * most;
+  // a turn builds up and dies away softly, but not in front of an edge
+  f.w = f.avoid ? want : (f.w || 0) + (want - (f.w || 0)) * Math.min(1, dt * 2);  // at an edge at once
+  f.h += Math.max(-f.v / tight, Math.min(f.v / tight, f.w)) * dt;
   f.wave += dt * (2 + f.v * .045) * lively;
   const heading = f.h + Math.sin(f.wave) * .13, step = 13 * f.k;
   f.x += Math.cos(heading) * f.v * dt; f.y += Math.sin(heading) * f.v * dt;
   // Once it has arrived, a fish never leaves its room: nose and every point of the spine are held inside.
-  // It has arrived when all of it is in; before that, holding its tail would press the body onto the edge.
-  let b = hurry ? null : f.bounds;
-  if (b && f.entering){
-    if (fishInside(f, b)) f.entering = false;
-    else b = fishDoor(b, f.fromLeft);
-  }
-  if (b) [f.x, f.y] = fishHold([f.x, f.y], b);
+  if (box) [f.x, f.y] = fishHold([f.x, f.y], box);
   f.sp[0] = [f.x, f.y];
   for (let j = 1; j < f.sp.length; j++){
     const p = f.sp[j - 1], q = f.sp[j];
     const a = Math.atan2(q[1] - p[1], q[0] - p[0]) + Math.sin(f.wave - j * .42) * .004 * j;
     f.sp[j] = [p[0] + Math.cos(a) * step, p[1] + Math.sin(a) * step];
-    if (b) f.sp[j] = fishHold(f.sp[j], b);
+    if (box) f.sp[j] = fishHold(f.sp[j], box);
   }
 }
 // The middle of a fish: the mean of its spine.

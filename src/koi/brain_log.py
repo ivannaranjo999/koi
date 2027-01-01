@@ -8,8 +8,9 @@ import os
 import tempfile
 from pathlib import Path
 
+from koi import fixed_values
 from koi.brain_rules import (
-    _LOG_ENTRY, APPEND_ONLY, _additions, _merge_lines, _split_frontmatter, _with_updated,
+    _LOG_ENTRY, _additions, _merge_lines, _split_frontmatter, _with_updated,
 )
 
 
@@ -48,7 +49,7 @@ def _append_lines(existing: str | None, additions: str, name: str, day: str) -> 
 def _archive_all(brain_dir: Path, max_lines: int, day: str, archived: list | None) -> None:
     """Move older Log/Decisions entries into archives and repair `[[X#Heading]]` links after a split."""
     from . import brainsplit  # brainsplit imports this module
-    for name in APPEND_ONLY:
+    for name in fixed_values.BRAIN_APPEND_ONLY:
         made = brainsplit.archive(brain_dir, name, max_lines, day)
         if archived is not None:
             archived += [f"{name[:-3]}: moved older entries to {m[:-3]}" for m in made]

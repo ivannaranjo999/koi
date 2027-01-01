@@ -9,7 +9,7 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import failed_tests, old_failures
+from koi import failed_tests, fixed_values, old_failures
 
 SUITE = "<suite>"
 MAX_COMMAND = 100_000  # characters; Linux takes no argument above 128 KiB
@@ -71,9 +71,9 @@ def fingerprint(branch: str, test_id: str) -> str:
     return f"sweep:{branch}:{test_id}"
 
 
-def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, full: str | None = None,
+def sweep(runner: Any, ws: Any, command: str, timeout_s: int, full: str | None = None,
           cpus: str | None = None, keep: int | None = None) -> SweepResult:
-    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky.
+    """Run `command`; rerun failing ids up to `fixed_values.SWEEP_RERUNS` times. All failed = failing, any pass = flaky.
     `full` is the form of the whole run (default `command`; e.g. the parallel one).
     `keep`: characters of output to read (default: the runner's own limit)."""
     t0 = time.monotonic()
@@ -87,7 +87,7 @@ def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, f
     if code == 124:  # timeout: nothing to rerun
         return SweepResult(False, failing, [], tail, time.monotonic() - t0, command, timed_out=True, first=first)
     flaky: list[str] = []
-    for _ in range(max(0, reruns)):
+    for _ in range(fixed_values.SWEEP_RERUNS):
         if not failing:
             break
         rcode, rout = runner.run_command(ws, rerun_command(command, failing), timeout_s, **kept)

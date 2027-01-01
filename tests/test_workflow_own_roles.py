@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, paths, projects
+from koi import cli, config as config_mod, jobs, paths, projects
 from koi.workflow import parse_workflow, validate
 
 from conftest import write_result
@@ -46,7 +46,8 @@ def own(repo, monkeypatch, named):
         _pipe(monkeypatch, "set", "role", named(name), "--from", "-", text=text)
     _pipe(monkeypatch, "set", "workflow", "--from", "-", text=named(STAGES))
     cfg = config_mod.load("demo", with_secrets=False)
-    cfg.git.push = cfg.sweep.enabled = cfg.jobs.enabled = False
+    cfg.git.push = cfg.sweep.enabled = False
+    cfg.jobs.disabled = list(jobs.REGISTRY)
     return cfg
 
 

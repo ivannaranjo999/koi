@@ -134,14 +134,10 @@ class GlobalConfig:
     new_project_tool: str = ""  # AI tool `koi init` and `koi create project` propose; "" = what this machine has
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
-    dashboard_image: str = "koi-dash:latest"
     dashboard_lan: bool = False  # also serve the dashboard on this machine's private (LAN) addresses
     dashboard_lan_bind: str = ""  # "" = auto-detect private addresses; an explicit private IP overrides
     dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
-    dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
-    backup_keep: int = 7  # daily archives of settings, boards and brains that stay; 0 = make none
-    backup_secrets: bool = False  # also put the .env files into them
-    home_max_gb: float = 0  # delete the oldest run folders of closed tickets when ~/.koi is bigger; 0 = no limit
+    backup_secrets: bool = False  # also put the .env files into the daily backups
     kai: KaiConfig = field(default_factory=KaiConfig)
 
     @property
@@ -168,15 +164,8 @@ def load_global(path: Path | None = None) -> GlobalConfig:
         raise ValueError("defaults must be a mapping")
     if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):
         raise ValueError("max_agents_total must be an integer >= 1")
-    if isinstance(g.dashboard_device_days, bool) or not isinstance(g.dashboard_device_days, int) \
-            or not 1 <= g.dashboard_device_days <= 365:
-        raise ValueError("dashboard_device_days must be a whole number from 1 to 365")
-    if type(g.backup_keep) is not int or g.backup_keep < 0:  # these three delete files or copy secrets: never guess
-        raise ValueError("backup_keep must be a whole number of backups, 0 = make none")
-    if not isinstance(g.backup_secrets, bool):
+    if not isinstance(g.backup_secrets, bool):  # it copies secrets: never guess
         raise ValueError("backup_secrets must be true or false")
-    if type(g.home_max_gb) not in (int, float) or not 0 <= g.home_max_gb < float("inf"):
-        raise ValueError("home_max_gb must be a number of GB, 0 = no limit")
     if not isinstance(g.dashboard_lan_bind, str) or not isinstance(g.dashboard_lan_hostname, str):
         raise ValueError("dashboard_lan_bind and dashboard_lan_hostname must be text")
     if g.dashboard_lan_bind.strip():

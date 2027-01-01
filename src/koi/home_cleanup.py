@@ -1,8 +1,7 @@
 """Housekeeping of `~/.koi`, Docker and finished ticket branches, the job `home_cleanup`. No AI.
 
 Removes stopped containers of the project and old untagged koi images, the merged branches finished tickets left
-(`koi.finished_branches`), gives free space in the databases back, rotates koi.log and keeps `~/.koi` under
-`home_max_gb`. It waits until no agent of the project works. Every step stands alone:
+(`koi.finished_branches`), gives free space in the databases back and rotates koi.log. It waits until no agent of the project works. Every step stands alone:
 one that fails is named in the result and the others still run. How long run folders stay by age is `koi.run_folders`."""
 from __future__ import annotations
 
@@ -19,8 +18,6 @@ LOG_MAX = 10 * 1024 * 1024
 LOG_KEEP = 3  # koi.log.1.gz (newest) to koi.log.3.gz
 VACUUM_MIN = 1024 * 1024  # rewriting a database for less is not worth it
 VACUUM_SHARE = 0.05
-GB = 1024 ** 3
-LIMIT_MIN_DAYS = 1  # the size limit never takes a run that just ended
 
 
 def vacuum(db: Path) -> int:
@@ -57,49 +54,6 @@ def rotate_log(log: Path) -> int:
     return size
 
 
-def _removable(now: dt.datetime) -> list[tuple[float, Path, str]]:
-    """(age in days, folder, ticket) of ended runs of closed tickets in every project, oldest first."""
-    from koi import config
-
-    found = []
-    for name in config.projects():
-        try:
-            cfg = config.load(name, with_secrets=False)
-            if not cfg.runs_dir.is_dir():
-                continue
-            runs, closed = run_folders.known(cfg)
-        except Exception:  # noqa: BLE001 - a broken project keeps its folders and must not stop the others
-            continue
-        found += [(age, folder, run["ticket_id"]) for folder, run in run_folders.ended(cfg.runs_dir, runs.get)
-                  if run["ticket_id"] in closed and (age := run_folders.age_days(run, now)) > LIMIT_MIN_DAYS]
-    return sorted(found, key=lambda f: -f[0])
-
-
-def limit_size(max_bytes: int, now: dt.datetime, deadline: dt.datetime) -> str:
-    """Delete the oldest run folders of closed tickets until `~/.koi` fits; what was removed, or ''."""
-    size = disksize.tree_bytes(paths.home())
-    if max_bytes <= 0 or size <= max_bytes:
-        return ""
-    freed, tickets, count = 0, [], 0
-    for _, folder, ticket in _removable(now):
-        if size - freed <= max_bytes or dt.datetime.now(dt.timezone.utc) >= deadline:
-            break
-        try:
-            freed += run_folders.delete(folder)
-        except OSError:
-            continue
-        count += 1
-        if ticket not in tickets:
-            tickets.append(ticket)
-    names = ", ".join(tickets[:5]) + (f" and {len(tickets) - 5} more" if len(tickets) > 5 else "")
-    text = f"{run_folders.count(count, 'run folder')} of {names} deleted ({textfmt.size_text(freed)})" if count else ""
-    if size - freed > max_bytes:
-        over = (f"~/.koi is {textfmt.size_text(size - freed)}, over home_max_gb ({textfmt.size_text(max_bytes)}), "
-                "and nothing more may be deleted")
-        text = f"{text}; {over}" if text else over
-    return text
-
-
 def _docker(cfg) -> list[str]:
     if cfg.runner.kind != "docker":
         return []
@@ -113,10 +67,7 @@ def _docker(cfg) -> list[str]:
     return out
 
 
-def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
-    from koi import config
-
-    now = now or dt.datetime.now(dt.timezone.utc)
+def job(cfg, deadline: dt.datetime) -> str:
     done: list[str] = []
     failed: list[str] = []
 
@@ -127,10 +78,6 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
     def log() -> list[str]:
         size = rotate_log(paths.log_file())
         return [f"koi.log rotated ({textfmt.size_text(size)})"] if size else []
-
-    def limit() -> list[str]:
-        text = limit_size(int(config.load_global().home_max_gb * GB), now, deadline)
-        return [text] if text else []
 
     def step(what: str, fn) -> None:
         try:
@@ -145,15 +92,11 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
         if mine:  # else another project does the shared part right now
             step("compacting the shared koi.db", lambda: databases(paths.global_db()))
             step("rotating koi.log", log)
-            step("the size limit", limit)
     return "; ".join(done + failed) or "nothing to clean up"
 
 
 def doctor_check() -> list:
-    """How big `~/.koi` is and its limit; a warning when it is over it."""
-    from koi import config
+    """How big `~/.koi` is; never a warning."""
     from koi.doctor import Check
 
-    size, limit = disksize.tree_bytes(paths.home()), int(config.load_global().home_max_gb * GB)
-    text = f"{textfmt.size_text(size)}, " + (f"limit {textfmt.size_text(limit)}" if limit else "no limit") + " (home_max_gb)"
-    return [Check("koi home size", not limit or size <= limit, text, required=False)]
+    return [Check("koi home size", True, textfmt.size_text(disksize.tree_bytes(paths.home())), required=False)]

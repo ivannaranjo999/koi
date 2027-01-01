@@ -9,12 +9,12 @@ from dataclasses import dataclass, fields
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from koi import fixed_values
 from koi.executors.codex import _toml
 
 TOOL = "local-ai"
 KEY_ENV = "KOI_LOCAL_API_KEY"  # optional secret: only servers that ask for a key need it (Ollama does not)
-BASE_URL_ENV, MODEL_ENV, WIRE_API_ENV = "KOI_LOCAL_BASE_URL", "KOI_LOCAL_MODEL", "KOI_LOCAL_WIRE_API"
-WIRE_APIS = ("responses", "chat")
+BASE_URL_ENV, MODEL_ENV = "KOI_LOCAL_BASE_URL", "KOI_LOCAL_MODEL"
 HOST_ALIAS = "host.docker.internal"  # the host as seen from a container (`--add-host` in runners/docker.py)
 _LOOPBACK = ("localhost", "127.0.0.1", "::1")
 _PROVIDER = "koi_local"
@@ -24,7 +24,6 @@ _PROVIDER = "koi_local"
 class LocalConfig:
     base_url: str = "http://localhost:11434/v1"  # as seen from the host
     model: str = ""
-    wire_api: str = "responses"
 
 
 SETTINGS: tuple[type, dict[str, tuple]] = (LocalConfig, {
@@ -32,8 +31,6 @@ SETTINGS: tuple[type, dict[str, tuple]] = (LocalConfig, {
                  "rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner", {}),
     "model": ("str", "local", "model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be "
               "the `tool`, the `fallback_tool` or a stage's tool", {}),
-    "wire_api": ("enum", "local", "API the server speaks: responses (/responses) or chat (/chat/completions); "
-                 "current Codex CLI versions refuse chat, so use it only with an old CODEX_VERSION", {"choices": WIRE_APIS}),
 })
 
 
@@ -42,7 +39,7 @@ def build(raw: Any) -> LocalConfig:
     if raw is None:
         return LocalConfig()
     if not isinstance(raw, dict):
-        raise ValueError("local must be a mapping with base_url, model and wire_api")
+        raise ValueError("local must be a mapping with base_url and model")
     unknown = set(raw) - {f.name for f in fields(LocalConfig)}
     if unknown:
         raise ValueError(f"unknown local keys: {', '.join(sorted(map(str, unknown)))}")
@@ -51,8 +48,6 @@ def build(raw: Any) -> LocalConfig:
         if not isinstance(getattr(cfg, f.name), str):
             raise ValueError(f"local.{f.name} must be text")
     _check_url(cfg.base_url)
-    if cfg.wire_api not in WIRE_APIS:
-        raise ValueError(f"local.wire_api must be one of {', '.join(WIRE_APIS)} (got {cfg.wire_api!r})")
     return cfg
 
 
@@ -90,7 +85,7 @@ def container_url(url: str) -> str:
 
 def codex_overrides(cfg_local: LocalConfig, url: str, key_set: bool) -> list[str]:
     """Codex `-c` arguments that select the server; the key is only ever named, never written."""
-    provider = {"name": "koi local", "base_url": url, "wire_api": cfg_local.wire_api}
+    provider = {"name": "koi local", "base_url": url, "wire_api": fixed_values.LOCAL_WIRE_API}
     if key_set:
         provider["env_key"] = KEY_ENV
     out = ["-c", f"model_provider={_toml(_PROVIDER)}"]
@@ -105,5 +100,5 @@ def run_settings(cfg: Any, tool: str) -> tuple[str, dict[str, str], list[str]]:
         return "", {}, []
     local = cfg.local
     url = container_url(local.base_url) if cfg.runner.kind == "docker" else local.base_url
-    return (local.model, {BASE_URL_ENV: url, MODEL_ENV: local.model, WIRE_API_ENV: local.wire_api},
+    return (local.model, {BASE_URL_ENV: url, MODEL_ENV: local.model},
             [KEY_ENV] if cfg.secret(KEY_ENV) else [])

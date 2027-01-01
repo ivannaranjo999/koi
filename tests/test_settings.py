@@ -102,7 +102,7 @@ def test_registry_is_well_formed():
 @pytest.mark.parametrize("key,text,value", [
     ("billing.max_parallel", "3", 3), ("billing.reserve_for_me", "0.5", 0.5), ("billing.per_day_usd", "7", 7.0),
     ("git.push", "yes", True), ("git.push", "OFF", False), ("git.push", "true", True), ("git.push", "no", False),
-    ("brain.append_only", "A.md,B.md", ["A.md", "B.md"]), ("commands.verify", "null", None),
+    ("code.size_exclude", "A.md,B.md", ["A.md", "B.md"]), ("commands.verify", "null", None),
     ("commands.verify", "make test", "make test"), ("runner.kind", "local", "local"),
 ])
 def test_parse_strings(key, text, value):
@@ -340,5 +340,3 @@ def test_auto_ideas_setting_loads_and_overrides(demo):
     assert config_mod.load(demo).auto_ideas.enabled is True  # no auto_ideas key in the file
     settings.set_value("project", demo, "auto_ideas.enabled", "false")
     assert config_mod.load(demo).auto_ideas.enabled is False
-    settings.set_value("project", demo, "auto_ideas.max_open", "3")
-    assert config_mod.load(demo).auto_ideas.max_open == 3

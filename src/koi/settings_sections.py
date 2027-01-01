@@ -17,15 +17,10 @@ _GLOBAL = {
                          {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
-    "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),
     "dashboard_lan": ("bool", "general", "also serve the dashboard on this machine's private LAN addresses (pairing needed)", {}),
     "dashboard_lan_bind": ("str", "general", "private IP to serve on; empty = detect automatically (never 0.0.0.0 or public)", {}),
     "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
-    "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
-    "backup_keep": ("int", "general", "how many daily backups of settings, boards and brains stay in state/backups; 0 = make none", {"min": 0}),
     "backup_secrets": ("bool", "general", "also put the .env files with your tokens into the backups (readable by you only)", {}),
-    "home_max_gb": ("float", "general", "when ~/.koi is bigger than this many GB, delete the oldest run folders of done and dropped tickets; "
-                    "0 = no limit", {"min": 0}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -98,11 +93,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),
         "path": ("path", "brain", "where the notes live (null: projects/<n>/brain)", {"nullable": True}),
-        "max_note_lines": ("int", "brain", "longer notes are split into an index and sub-notes", {"min": 1}),
-        "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
-                              {"min": 0}),
-        "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
-        "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
     }),
     "knowledge": (config_mod.KnowledgeConfig, {
         "sources": ("list", "knowledge", "notes from outside the repo that agents read first: paths (`~/notes/style.md`) or "
@@ -112,8 +102,6 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "code": (config_mod.CodeConfig, {
         "small_changes": ("bool", "code", "an existing project: small changes only. `koi init` turns it on for a repository with code and a history", {}),
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
-        "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
-        "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {
@@ -128,37 +116,22 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
                     "Edit with `koi edit config`", {}),
-        "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
-        "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
-        "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
-        "health_slow_ms": ("int", "mcp", "answers slower than this many ms count as slow", {"min": 0}),
-        "health_on_down": ("enum", "mcp", "a stage whose MCP server is down waits or fails", {"choices": ("wait", "fail")}),
     }),
     "skills": (config_mod.SkillsConfig, {
         "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are folders in "
                   "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
                   "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
-        "design_guide": ("bool", "skills", "put a design guide (Anthropic's `frontend-design`, or your own skill of that "
-                         "name) in the prompt of builder and uiux runs whose ticket changes a user "
-                         "interface; about 2,300 tokens per run", {}),
     }),
     "sweep": (config_mod.SweepConfig, {
         "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "
                     "bug / flaky tickets (no AI tokens)", {}),
-        "reruns": ("int", "sweep", "reruns of failing tests (all fail: failing, any pass: flaky)", {"min": 0}),
-        "interval_h": ("float", "sweep", "least hours before the same commit of a branch is swept again (a new commit is swept right away)", {"min": 0}),
     }),
     "auto_ideas": (config_mod.AutoIdeasConfig, {
         "enabled": ("bool", "auto_ideas", "koi files `koi-autogenerated: ` tickets (requested_by koi) for what it finds, e.g. "
                     "failing sweeps (no AI tokens); false files none", {}),
-        "max_open": ("int", "auto_ideas", "no new autogenerated ticket while this many are open", {"min": 0}),
-        "max_per_day": ("int", "auto_ideas", "most autogenerated tickets filed per day", {"min": 0}),
-        "outcome_streak": ("int", "auto_ideas", "this many unverified/skipped/failed outcomes of one routine in a row "
-                           "(e.g. a test sweep that fails) raise a health alert; a success clears it", {"min": 1}),
     }),
     "jobs": (config_mod.JobsConfig, {
-        "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
-        "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
+        "disabled": ("list_str", "jobs", "names of idle jobs (no AI tokens) that never run; `koi get jobs` lists them", {}),
     }),
     "runs": (config_mod.RunsConfig, {
         "keep_days": ("int", "runs", "delete the folder of a run (transcript, agent output) this many days after it ended; "
@@ -190,7 +163,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
-LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide settings a job reads each time it runs
+LIVE_GLOBAL = {"backup_secrets"}  # machine-wide settings a job reads each time it runs
 # settings whose commands run on the host with the owner's keys: only `koi edit config` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}

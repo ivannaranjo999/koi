@@ -34,7 +34,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .cards[data-st=done]{overflow-anchor:none}  /* donecol.js keeps the place itself */
 
 /* cards: title first, then why it waits, then small facts */
-.tk{background:var(--card2);border:1px solid transparent;border-radius:12px;padding:13px 15px;margin-bottom:10px;cursor:pointer;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.tk{border:1px solid transparent;margin-bottom:10px;cursor:pointer;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .tk:hover{border-color:var(--muted)}
 .tk .t{font-size:var(--fs-lg);line-height:1.3}
 .tk .why{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:12px}
@@ -45,11 +45,8 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .tk .needs{font-size:var(--fs-sm);color:var(--muted);margin-top:8px}
 .tk.blk{box-shadow:inset 3px 0 0 var(--bad)}
 .tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
-.tk.done{color:var(--done-text)}  /* a token colour, not opacity, so done text stays AA */
-/* finished work steps back: titles on the water, a ground only under the pointer */
-.col[data-st=done] .tk{background-color:transparent;padding:8px 10px;margin-bottom:2px;color:var(--done-text)}
-.col[data-st=done] .tk:hover{background-color:var(--card2)}
-
+.col[data-st=done] .tk{color:var(--done-text)}
+.tk.done{color:var(--done-text)}  /* finished work: the same card, softer text. A token colour, not opacity, so it stays AA */
 /* tags: soft tints of their own colour, no outlines. --tint = what the tag means; tests/test_dashboard_design.py
    checks every tint on the card in both themes. */
 #projPanel .tag{--tint:var(--muted);display:inline-block;padding:2px 8px;border:0;border-radius:6px;font-size:var(--fs-sm);line-height:1.5;color:var(--text);background-color:color-mix(in srgb,var(--tint) 8%,var(--card2))}
@@ -107,7 +104,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .qsec h3{margin:8px 0 12px;font-size:22px;line-height:1.25;color:var(--text)}
 .qgrp h4{margin:12px 0 8px;font-size:var(--fs-lg);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .qgrp>p{margin:0 0 6px}
-.qrow{border:0;border-radius:12px;background:var(--card2);margin:0 0 8px;padding:0 14px}
+.qrow{border:0;margin:0 0 8px;padding-block:0}
 .qrow>summary{cursor:pointer;padding:10px 0;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text)}
 /* drawn, not a character: some fonts lack the triangle */
 .qrow>summary::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--muted);border-right:0}

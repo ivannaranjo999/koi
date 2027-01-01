@@ -4,9 +4,8 @@ that rewrites the format of a whole file goes back too."""
 
 from __future__ import annotations
 
-from koi import damage, file_format, project_kind
+from koi import damage, file_format, fixed_values, project_kind
 from koi.board import Ticket
-from koi.config import CodeConfig
 
 
 class DamageGate:
@@ -43,11 +42,10 @@ class DamageGate:
             plan = meta["plan_touches"] or [] if "plan_touches" in meta else t.touches
             own = t.touches if "plan_touches" in meta and not plan else None  # only the builder's own list exists
             accepted = {str(x) for x in meta.get("removal_ok") or []}
-            limit = int(self.cfg.code.max_unrelated_lines)
             d = damage.measure(self.cfg.repo, base, f"refs/heads/{branch}", list(plan), own)
-            found = d.unrelated(limit or CodeConfig.max_unrelated_lines, accepted)
+            found = d.unrelated(fixed_values.MAX_UNRELATED_LINES, accepted)
             why = damage.reason(result)
-            back = bool(found and not why and limit > 0)
+            back = bool(found and not why)
             self.store.add_damage(run_id, t.id, d, bool(found and not why), back, why)
         except Exception as e:  # noqa: BLE001
             self.store.event("damage_error", f"could not measure the damage of {role} run {run_id}: {e}", t.id)
