@@ -143,6 +143,8 @@ def test_every_view_shows_building_and_the_note(cfg, monkeypatch, wide):
     assert "in_progress (answered, waits for an agent)" in ticket.render(cfg, e.board, e.store, tid)
     row = api_board.ticket_row(t, e.store, {}, wf=cfg.workflow)
     assert (row["status"], row["column"], row["back_note"]) == ("backlog", "in_progress", "answered, waits for an agent")
+    assert [r["note"] for r in get_cmd._ticket_rows([t], None)] == ["answered, waits for an agent"]
+    assert sent_back.with_wait(t, "same file as T-9") == "answered, waits for an agent; same file as T-9"
 
 
 def test_a_waiting_reason_says_more_than_the_note(cfg):

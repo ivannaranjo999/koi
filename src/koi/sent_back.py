@@ -52,6 +52,11 @@ def short_note(t: Ticket) -> str:
     return note(t).split(",")[0]
 
 
+def with_wait(t: Ticket, wait: str) -> str:
+    """The note and the sentence on what the ticket waits for, as one text; either may be empty."""
+    return "; ".join(filter(None, (note(t), wait)))
+
+
 def message(tid: str, how: str) -> str:
     """What the person hears who sent the ticket back."""
     lead = {ANSWERED: f"{tid}: answer saved, ", RESUMED: f"{tid} resumed: "}.get(how, f"{tid}: ")

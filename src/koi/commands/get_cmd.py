@@ -35,8 +35,7 @@ def _ticket_rows(rows: list, snap: dict | None) -> list[dict]:
     """The fields of `-o json|yaml`."""
     notes = notes_view.with_waits(_queue_notes(snap), rows)
     for t in rows:
-        if back := sent_back.note(t):
-            notes[t.id] = f"{back}; {notes[t.id]}" if notes.get(t.id) else back
+        notes[t.id] = sent_back.with_wait(t, notes.get(t.id, ""))
     return [{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind, "title": t.title,
              "parent": t.meta.get("parent"), "note": notes.get(t.id, "")} for t in rows]
 
