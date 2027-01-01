@@ -10,6 +10,7 @@ from typing import Any
 from koi import effort, fixed_values, quality_bias
 from koi.config_models import TIERS, ModelsConfig
 
+
 def _models(raw: Any, machine: bool) -> dict:
     data = raw.get("defaults") if machine and isinstance(raw, dict) else raw
     models = data.get("models") if isinstance(data, dict) else None

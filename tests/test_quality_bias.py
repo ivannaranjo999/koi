@@ -4,7 +4,7 @@ from koi import fixed_values
 from koi.config_models import TIERS
 import pytest
 
-from koi import config as config_mod, modelstats, projects, quality_bias, settings
+from koi import modelstats, quality_bias
 from koi.config import ModelsConfig, _build_models
 from koi.role_defaults import _default_routing
 from engine_helpers import happy_agent, make_engine

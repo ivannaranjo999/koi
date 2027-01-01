@@ -4,9 +4,9 @@ import datetime as dt
 import json
 import re
 
-from koi import fixed_values
 import pytest
 
+from koi import fixed_values
 from koi import cli, config as config_mod, damage, damage_report, modelstats, ops_cost, projects
 from koi.board import Board
 from koi.store import Store

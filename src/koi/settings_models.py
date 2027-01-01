@@ -7,6 +7,7 @@ from __future__ import annotations
 from koi import executors
 from koi.config_models import TIERS
 
+
 def build(setting) -> list:
     """The settings, made with `setting` (the Setting dataclass), in the order `koi get config -a` shows them."""
     out = []
