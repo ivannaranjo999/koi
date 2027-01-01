@@ -141,7 +141,7 @@ def _editor(tmp_path, monkeypatch, script: str):
 
 
 def test_edit_valid(proj, capsys, tmp_path, monkeypatch):
-    _editor(tmp_path, monkeypatch, 'sed -i "s/max_parallel: 2 /max_parallel: 6 /" "$1"\n')
+    _editor(tmp_path, monkeypatch, 'sed -i "s/^billing:/billing:\\n  max_parallel: 6/" "$1"\n')
     code, out, _ = run(capsys, "-p", "demo", "edit", "config")
     assert code == 0 and "saved" in out
     assert config_mod.load("demo").billing.max_parallel == 6

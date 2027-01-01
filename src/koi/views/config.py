@@ -10,6 +10,11 @@ from koi.kai import inside
 
 WIDE = 100  # from this width the short view also says where a value is set and what it is
 WHAT_WORDS = 8
+# written into project files by the longer template of earlier versions
+_EARLIER_INIT_KEYS = frozenset("""billing.max_parallel billing.reserve_for_me billing.pace billing.per_ticket_usd
+billing.per_day_usd billing.per_month_usd runner.image runner.tool_versions runner.package_cache_gb runner.cpus
+runner.memory limits.run_timeout_min limits.verify_cpus git.remote git.release git.push models.small models.medium
+models.large brain.enabled""".split())
 
 
 class Row(NamedTuple):
@@ -25,7 +30,7 @@ class Row(NamedTuple):
 
 
 def _init_keys() -> set[str]:
-    """Keys `koi init` writes into every project file: there, a value equal to its default is nobody's choice."""
+    """Keys `koi init` writes, or wrote, into a project file: there, a value equal to its default is nobody's choice."""
     import yaml
 
     class Blank(dict):
@@ -38,7 +43,7 @@ def _init_keys() -> set[str]:
             if isinstance(v, dict):
                 yield from walk(v, f"{prefix}{k}.")
 
-    return set(walk(yaml.safe_load(config_template.TEMPLATE.format_map(Blank()))))
+    return set(walk(yaml.safe_load(config_template.TEMPLATE.format_map(Blank())))) | _EARLIER_INIT_KEYS
 
 
 def entry(s, info: dict) -> dict:

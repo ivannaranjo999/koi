@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from koi import (
-    budget, config as config_mod, executors, image_tools, local_ai, settings, config_template,
+    budget, config as config_mod, executors, image_tools, local_ai, settings,
     settings_registry,
 )
 from koi.config import RunnerConfig
@@ -65,14 +65,6 @@ def test_login_in_the_url_is_refused_without_repeating_it():
     with pytest.raises(ValueError, match="KOI_LOCAL_API_KEY") as e:
         local_ai.build({"base_url": f"http://me:{SECRET}@host/v1"})
     assert SECRET not in str(e.value)
-
-
-def test_template_is_valid_yaml_with_the_local_block():
-    import yaml
-    text = config_template.TEMPLATE
-    assert "#   model: qwen2.5-coder:14b" in text
-    block = text[text.index("# local:"):text.index("billing:")]
-    assert local_ai.build(yaml.safe_load(block.replace("# ", "", 1).replace("\n# ", "\n"))["local"]).model
 
 
 @pytest.mark.parametrize("url,want", [

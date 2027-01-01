@@ -609,7 +609,7 @@ def test_gate_info_reports_api_cap_when_subscription_is_full(home, tmp_path):
         pdir = projects.init_project(make_repo(tmp_path, name), name, billing=billing)
         Board(pdir / "board").create(f"{name} idea")
     yml = paths.project_config("paid")
-    yml.write_text(yml.read_text().replace("per_day_usd: 30", "per_day_usd: 0", 1))
+    yml.write_text(yml.read_text().replace("billing:\n", "billing:\n  per_day_usd: 0\n", 1))
     sup, _ = supervisor(LOW)
     sup.tick()
     gi = sup.last_gate_info
@@ -624,9 +624,7 @@ def test_gate_info_month_cap_names_per_month_setting(home, tmp_path):
         pdir = projects.init_project(make_repo(tmp_path, name), name, billing=billing)
         Board(pdir / "board").create(f"{name} idea")
     yml = paths.project_config("paid")
-    text = yml.read_text()
-    assert "per_month_usd:" in text
-    yml.write_text(re.sub(r"per_month_usd: [0-9.]+", "per_month_usd: 0", text, count=1))
+    yml.write_text(yml.read_text().replace("billing:\n", "billing:\n  per_month_usd: 0\n", 1))
     sup, _ = supervisor(LOW)
     sup.tick()
     gi = sup.last_gate_info

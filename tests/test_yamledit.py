@@ -4,15 +4,16 @@ import stat
 import pytest
 import yaml
 
-from koi import config as config_mod, config_secrets, config_template, envedit, filewrite, paths, yamledit as y
+from koi import config as config_mod, config_secrets, envedit, filewrite, paths, yamledit as y
 from koi.yamledit import UnsupportedYaml
+from tests import old_template
 
 
 def template(**kw) -> str:
     args = dict(name="demo", repo="/r", billing="subscription", runner="docker", release_branch="main",
                 work_branch="dev", auto_merge="false", verify="null")
     args.update(kw)
-    return config_template.TEMPLATE.format(**args)
+    return old_template.TEMPLATE.format(**args)
 
 
 def changed_lines(a: str, b: str) -> tuple[list[str], list[str]]:

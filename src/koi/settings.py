@@ -5,7 +5,8 @@
     settings_sections.py  the tables of settings, the single source of truth (add a setting here)
     settings_registry.py  REGISTRY, built from the tables; all_settings, find
     settings_values.py    parse and validate values, which scope a key may live in
-    settings_text.py      values, the docs table and the help as text
+    settings_text.py      values and the help as text
+    settings_page.py      the table of docs/settings.md
 
 Scopes and files (all under KOI_HOME, see paths.py):
     global          config/koi.yaml                 machine-wide keys, e.g. `max_agents_total`, `kai.model`
@@ -37,7 +38,7 @@ import yaml
 from koi import config as config_mod, config_secrets, envedit, filewrite, mounts, paths, yamledit
 from koi.settings_registry import find
 from koi.settings_schema import RESET, SECRET_SCOPES, Setting
-from koi.settings_text import markdown
+from koi.settings_page import markdown
 from koi.settings_values import _check_scope, machine_wide_ok, parse, validate
 
 
