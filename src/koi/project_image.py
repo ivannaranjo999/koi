@@ -162,6 +162,15 @@ def current(project: str, text: str, run=subprocess.run) -> bool:
     return bool(base_id) and _label(image, BASE, run) == base_id and _label(image, FILE, run) == _hash(text)
 
 
+def already(cfg, plan: Plan) -> str:
+    """The sentence when the project's image was built from this plan and is in use, so there is nothing to build;
+    "" when a build is needed."""
+    image = tag(cfg.name)
+    if cfg.runner.image != image or not current(cfg.name, plan.text):
+        return ""
+    return f"{image} is already built from {paths.project_image_file(cfg.name)} and in use; nothing to build"
+
+
 def _in_image(image: str, command: list[str], run, seconds: int, options: tuple[str, ...] = ()) -> tuple[int, str]:
     """(exit code, what it said on one line) of one check command in a throwaway container without a network."""
     p = run(["docker", "run", "--rm", "--network", "none", *options, "--entrypoint", command[0], image, *command[1:]],

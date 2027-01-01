@@ -68,8 +68,8 @@ def run(args) -> int:
         return 1 if plan.without else 0
     by_hand = project_tools.not_in(plan.text, cfg.project_tools) if plan.edited else []
     _by_hand(by_hand, f"{paths.project_image_file(cfg.name)}, because you edited it")
-    if cfg.runner.image == image and project_image.current(cfg.name, plan.text):
-        print(f"{image} is already built from {paths.project_image_file(cfg.name)} and in use; nothing to build")
+    if built := project_image.already(cfg, plan):
+        print(built)
         if not by_hand:  # the image has these tools: Needs you need not ask for them
             tool_approval.settled(cfg, cli._stores(cfg)[0])
         return 0

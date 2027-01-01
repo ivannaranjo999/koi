@@ -219,6 +219,20 @@ def test_a_build_by_hand_settles_the_row(old, capsys):
     assert koi("run", "image", "--for-project", "--yes") == 0 and rows() == []
 
 
+def test_an_image_built_from_these_steps_is_not_built_again(old, capsys):
+    """The command and the job ask the same question (`project_image.already`)."""
+    assert koi("run", "image", "--for-project", "--yes") == 0 and len(old.builds()) == 1
+    e = engine()
+    for key in (project_tools.APPROVED, tool_approval.BUILD):  # koi forgot the yes; the image is still right
+        e.store.set(key, None)
+    press(row().id)
+    state = work(e)
+    assert state["last_ok"] and "already built" in state["last_result"] and len(old.builds()) == 1
+    capsys.readouterr()
+    assert koi("run", "image", "--for-project", "--yes") == 0 and len(old.builds()) == 1
+    assert capsys.readouterr().out.strip() == state["last_result"] and rows() == []
+
+
 def test_the_job_is_listed_but_cannot_be_started_by_hand(old, capsys):
     e = engine()
     e.cfg.jobs.disabled = ["project_tools"]

@@ -193,10 +193,7 @@ def _build(cfg, store) -> str:
         if plan.edited:
             raise RuntimeError("you edited the project's Dockerfile, so koi does not change it: "
                                f"`koi -p {cfg.name} run image --for-project` shows the lines to add")
-        if project_image.current(cfg.name, plan.text) and cfg.runner.image == project_image.tag(cfg.name):
-            done = f"{cfg.runner.image} has these project tools already"
-        else:
-            done = project_image.build_and_use(cfg, plan)
+        done = project_image.already(cfg, plan) or project_image.build_and_use(cfg, plan)
     except Exception as e:
         record(cfg, store, "failed", request["at"], e)
         raise RuntimeError(f"{jobs.saved_dict(store, BUILD)['why']}. Details: koi -p {cfg.name} describe todo {TICKET}") from None
