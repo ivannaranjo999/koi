@@ -93,7 +93,8 @@ def test_why_usage(proj, say, monkeypatch):  # noqa: F811
     assert len(say("usage").splitlines()) == 1  # koi runs but has saved nothing yet
     supervisor()
     out = say("usage")
-    assert out.startswith("1 of 2 agents, session pace") and "session 36% used, even pace 13% (19% of the window passed), 23 ahead" in out
+    assert out.startswith("1 of 2 agents, session pace")
+    assert "KOI STARTS AGAIN" in out and "session 36% used" not in out  # the table says it
     assert "billing.pace (even)" in out and "billing.max_parallel (" in out and "[###|####" in out
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     out = say("usage")

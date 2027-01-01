@@ -34,7 +34,7 @@ def test_bar_has_a_text_alternative_and_a_visible_number():
 def test_speed_panel_why_is_closed_static_markup():
     assert '<details id="speedWhy" class="why"><summary>why</summary>' in HTML  # static: stays open on refresh
     assert HTML.index('id="speedWhy"') < HTML.index('id="speedSet"')
-    assert "sp.detail" in _fn("fillSpeed") and "$(\"#speedSaid\")" in _fn("fillSpeed")
+    assert "sp.note" in _fn("fillSpeed") and "$(\"#speedSaid\")" in _fn("fillSpeed")
 
 
 def test_the_top_bar_has_one_short_button_and_no_usage_bar():
@@ -45,7 +45,7 @@ def test_the_top_bar_has_one_short_button_and_no_usage_bar():
     assert "usage" not in body and "sp.detail" not in body and "sp.text" not in body
     assert "b.title = o.tip;" in body and "Click for" not in JS  # the server words the tooltip
     assert "statusWords(o)" in body and "statusWords(o)" in _fn("fillSpeed")  # the same words at the top of the box
-    assert "sp ? sp.text : o.start" in _fn("fillSpeed")
+    assert "sp ? sp.note || [] : [o.start]" in _fn("fillSpeed")
     assert "koi up" not in JS.replace("needs koi down, then koi up.", "")  # the server words how to start koi
 
 

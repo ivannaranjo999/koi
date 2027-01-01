@@ -12,6 +12,7 @@ from __future__ import annotations
 from koi import glance, limit_reasons
 from koi import pause as pause_mod
 from koi import reason
+from koi import speed_note
 from koi import times
 
 
@@ -95,7 +96,8 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
                ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
     """Why koi runs fewer agents than it may, as data: `cause`, `label`, `text` (the short headline, never empty),
-    `detail` (the long sentence with numbers, way back and setting), `button` (`glance.headline`), `word`,
+    `detail` (the long sentence with numbers, way back and setting), `note` (`speed_note`: what to say beside the
+    usage table), `button` (`glance.headline`), `word`,
     the agent numbers, the windows and the settings that change it.
 
     `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
@@ -138,6 +140,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
         cause = main["code"] if main else "same_file_cap" if same_file else "held" if _int(ready) else "no_work"
     agents = (f"{running} of {mx} agents" if running is not None and mx is not None
               else f"up to {mx} agents" if mx is not None else "")
+    second = main  # also set when a gate or a pause is the cause
     main = main if main and cause == main["code"] else None
     label = main["label"] if main else CAUSE_LABEL.get(cause, cause.replace("_", " ").capitalize())
     when = times.token(gi.get("resume_at")) if limited else ""
@@ -202,12 +205,15 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     elif main:
         settings = list(dict.fromkeys(main["settings"] + ["billing.max_parallel"]))
     also = gi.get("also") or ""
+    shown = list(gi.get("windows") or windows or [])
+    note = speed_note.note(cause, text, shown, pause, second, int(same_file or 0))
     if not raw:
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
+        note = [times.localize(n) for n in note]
         button = times.short(button)
     return {"cause": cause, "label": label, "text": text, "detail": detail, "button": button,
             "running": running, "max": mx,
-            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
+            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": shown, "note": note,
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 
 

@@ -19,7 +19,8 @@ function winRow(w, lead){
   const n = w.name === "week" ? "Week (7 days)" : w.name === "session" ? "Session (5 hours)" : w.name;
   const ahead = w.ahead == null ? "timing unknown" : `${w.ahead > 0 ? w.ahead + " points ahead" : w.ahead < 0 ? (-w.ahead) + " points behind" : "on pace"}`;
   return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, w.pct == null ? "?" : `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`), el("td",{}, w.target == null ? "?" : `${w.target}%`),
-    el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
+    el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.state !== "stop" ? "-" : w.again ? fmtTime(w.again) : "unknown"),
+    el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
 }
 // Bars and short words first; the sentences, bands and settings sit in the closed "why" (#speedWhy, static markup,
 // so it stays open and keeps the focus while the panel refreshes).
@@ -32,11 +33,10 @@ function fillSpeed(o){
   const image = o.image && o.image.warning;
   $("#speedImage").hidden = !image; $("#speedImage").textContent = image ? "⚠ " + image : "";
   const why = $("#speedSaid");
-  fill(why, ...[sp ? sp.text : o.start, sp && sp.detail, sp && sp.also ? "Also limiting: " + sp.also + "." : "",
-    sp && !ws.length ? "No usage window details yet (API billing, or koi has not read /usage)." : ""]
-    .filter(Boolean).map(t=>el("p",{class:"small"}, ...timeNodes(t))));
+  // the server leaves out what the table below already says (speed_note.py)
+  fill(why, ...(sp ? sp.note || [] : [o.start]).filter(Boolean).map(t=>el("p",{class:"small"}, ...timeNodes(t))));
   if (ws.length){
-    const heads = ["window","used","time passed","even pace","pace","bands","resets"];
+    const heads = ["window","used","time passed","even pace","pace","bands","koi starts again","resets"];
     why.append(el("h3",{}, "Usage windows"), el("div",{class:"rowswrap"}, el("table",{class:"rows speedwins","aria-label":"Usage windows"},
       el("thead",{}, el("tr",{}, ...heads.map(h=>el("th",{scope:"col"}, h)))),
       el("tbody",{}, ...ws.map(w=>winRow(w, lead && w.name === lead.name))))));
