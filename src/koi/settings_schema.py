@@ -75,10 +75,10 @@ class Setting:
 # LABELS override the generated label (key -> text)
 LABELS = {
     "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "new_project_tool": "AI tool for new projects", "dashboard": "Start dashboard",
-    "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
+    "dashboard_port": "Dashboard port",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
-    "dashboard_device_days": "Paired device days", "kai.model": "kAI model",
-    "backup_keep": "Backups to keep", "backup_secrets": "Secrets in backups", "home_max_gb": "Size limit of ~/.koi (GB)",
+    "kai.model": "kAI model",
+    "backup_secrets": "Secrets in backups",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace",

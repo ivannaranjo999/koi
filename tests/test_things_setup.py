@@ -97,7 +97,7 @@ def test_what_get_prints_is_input_for_set(proj, capsys, tmp_path):
 
 
 def test_describe_says_where_it_comes_from(proj, capsys):
-    out = koi(capsys, "describe", "config", "backup_keep")
+    out = koi(capsys, "describe", "config", "backup_secrets")
     assert "built-in default" in out and "What it does:" in out and "Default:" in out
     out = koi(capsys, "describe", "role", "reviewer")
     assert "the built-in prompt" in out and "DIFFERENCE FROM THE BUILT-IN" in out.upper()

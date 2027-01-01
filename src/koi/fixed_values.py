@@ -83,3 +83,19 @@ MCP_HEALTH_SLOW_MS = 3000  # a slower answer is shown as slow; the server still 
 
 # ---- the local AI server (`local_ai.py`)
 LOCAL_WIRE_API = "responses"  # the only API current Codex versions speak
+
+# ---- the dashboard (`dashboard.py`, `devices.py`)
+DASHBOARD_IMAGE = "koi-dash:latest"  # koi builds it itself and rebuilds it with every new version
+DEVICE_DAYS = 30  # a paired device stays signed in: a phone used once a month pairs again, a lost one runs out
+
+# ---- daily backups (`home_backup.py`)
+BACKUP_KEEP = 7  # archives that stay: a week to notice a mistake, and they are small
+
+# ---- test sweeps while paused (`sweep.py`, `engine_parts/idle.py`)
+SWEEP_RERUNS = 3  # of failing tests: all fail = failing, any pass = flaky
+SWEEP_INTERVAL_H = 12  # before the same commit is swept again; a new commit is swept right away
+
+# ---- tickets koi files itself (`autoideas.py`)
+IDEAS_MAX_OPEN = 10  # no new one while this many are open: they must not bury the person's own tickets
+IDEAS_MAX_PER_DAY = 5  # filed per day, so one bad day does not fill the list
+OUTCOME_STREAK = 3  # unverified, skipped or failed outcomes of one routine in a row that raise a health alert

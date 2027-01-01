@@ -101,8 +101,19 @@ PROJECT = (
     Removed("mcp.health_on_down", "wait"),
     Removed("skills.design_guide", True),
     Removed("local.wire_api", fixed_values.LOCAL_WIRE_API),
+    Removed("sweep.reruns", fixed_values.SWEEP_RERUNS),
+    Removed("sweep.interval_h", fixed_values.SWEEP_INTERVAL_H),
+    Removed("auto_ideas.max_open", fixed_values.IDEAS_MAX_OPEN),
+    Removed("auto_ideas.max_per_day", fixed_values.IDEAS_MAX_PER_DAY),
+    Removed("auto_ideas.outcome_streak", fixed_values.OUTCOME_STREAK),
+    Removed("jobs.enabled"),  # `_move_jobs` takes it first: what it meant depends on both files
 )
 # Keys at the top of koi.yaml.
 MACHINE = (
     Removed("tick_seconds", fixed_values.TICK_SECONDS),
+    Removed("dashboard_image", fixed_values.DASHBOARD_IMAGE),
+    Removed("dashboard_device_days", fixed_values.DEVICE_DAYS),
+    Removed("backup_keep", fixed_values.BACKUP_KEEP,
+            words=f"{fixed_values.BACKUP_KEEP}: koi makes a backup every day and deletes older ones"),
+    Removed("home_max_gb", 0, words="without a size limit: only runs.keep_days deletes old run folders"),
 )

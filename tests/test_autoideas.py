@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import autoideas
+from koi import autoideas, fixed_values
 from koi.autoideas import Finding
 from koi.config import Config
 from test_engine import make_engine
@@ -20,7 +20,8 @@ def eng(cfg):
 def test_defaults_and_old_config():
     c = Config(name="x", repo=".", dir=".")
     a = c.auto_ideas
-    assert a.enabled and a.max_open == 10 and a.max_per_day == 5 and a.koi_project is None
+    assert a.enabled and a.koi_project is None
+    assert (fixed_values.IDEAS_MAX_OPEN, fixed_values.IDEAS_MAX_PER_DAY, fixed_values.OUTCOME_STREAK) == (10, 5, 3)
 
 
 def test_file_prefix_priority_reason(cfg):
@@ -59,16 +60,16 @@ def test_done_then_returns_names_old_id(cfg):
     assert t2 and t.id in t2.body
 
 
-def test_per_day_cap(cfg):
-    cfg.auto_ideas.max_per_day = 2
+def test_per_day_cap(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_PER_DAY", 2)
     e = eng(cfg)
     made = [e.file_idea(fnd(key=f"k{i}")) for i in range(4)]
     assert [bool(m) for m in made] == [True, True, False, False]
     assert any(r["kind"] == "idea_skipped" for r in e.store.events(10))
 
 
-def test_open_cap(cfg):
-    cfg.auto_ideas.max_open = 1
+def test_open_cap(cfg, monkeypatch):
+    monkeypatch.setattr(fixed_values, "IDEAS_MAX_OPEN", 1)
     e = eng(cfg)
     t = e.file_idea(fnd(key="a"))
     assert e.file_idea(fnd(key="b")) is None
@@ -149,13 +150,8 @@ def test_outcome_streak_alert_and_clear(tmp_path):
     from koi import autoideas, routines
     from koi.store import Store
 
-    class Cfg:
-        class auto_ideas:
-            outcome_streak = 3
-
     class E:
         store = Store(tmp_path / "s.db")
-        cfg = Cfg
 
     e = E()
     for _ in range(2):

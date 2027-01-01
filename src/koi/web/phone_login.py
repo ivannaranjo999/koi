@@ -9,7 +9,7 @@ import json
 import time
 from http.cookies import SimpleCookie
 
-from koi import devices, relogin
+from koi import devices, fixed_values, relogin
 
 COOKIE = "koi_device"
 PATHS = ("/api/pair", "/api/relogin", "/api/relogin/code")
@@ -58,8 +58,8 @@ def post(path: str, raw: bytes, ip: str, lan) -> tuple[int, dict, str | None]:
     if lan.limiter.locked(ip):
         return _LATER
     if path == "/api/pair":
-        res = devices.redeem(field("code"), field("label"), ttl_days=lan.ttl_days)
-        found = res and (res[0], res[1], lan.ttl_days * 86400)
+        res = devices.redeem(field("code"), field("label"))
+        found = res and (res[0], res[1], fixed_values.DEVICE_DAYS * 86400)
     else:
         again = relogin.finish(field("request"), field("code"))
         found = again and (again[0]["id"], again[1], again[0]["expires"] - time.time())

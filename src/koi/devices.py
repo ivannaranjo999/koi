@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import paths
+from . import fixed_values, paths
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L
 CODE_LEN = 8
@@ -88,7 +88,7 @@ def new_pairing_code(ttl: int = 300, now: float | None = None) -> str:
     return f"{raw[:4]}-{raw[4:]}"
 
 
-def redeem(code: str, label: str, now: float | None = None, ttl_days: float = 30) -> tuple[str, str] | None:
+def redeem(code: str, label: str, now: float | None = None, ttl_days: float | None = None) -> tuple[str, str] | None:
     """Consume a valid code and return (device_id, token); None for a wrong or expired code."""
     now = time.time() if now is None else now
     h = _hash(_norm(code))
@@ -108,7 +108,7 @@ def redeem(code: str, label: str, now: float | None = None, ttl_days: float = 30
             dev_id = secrets.token_hex(4)
         data["devices"].append({
             "id": dev_id, "token_hash": _hash(token), "label": str(label or "")[:LABEL_MAX],
-            "created": now, "last_seen": now, "expires": now + ttl_days * 86400,
+            "created": now, "last_seen": now, "expires": now + (fixed_values.DEVICE_DAYS if ttl_days is None else ttl_days) * 86400,
         })
         _save(path, data, now)
     return dev_id, token

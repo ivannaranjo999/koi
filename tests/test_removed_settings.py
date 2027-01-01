@@ -6,7 +6,7 @@ import json
 import pytest
 import yaml
 
-from koi import cli, config as config_mod, fixed_values, paths, removed_settings, settings, upkeep_lock, yamledit
+from koi import cli, config as config_mod, fixed_values, jobs, paths, removed_settings, settings, upkeep_lock, yamledit
 from koi.removed_rows import Removed
 from koi.removed_settings import clean
 from koi.store import Store
@@ -551,3 +551,30 @@ def test_keys_of_the_brain_size_mcp_skill_and_local_cleanup_go():
     assert out == {}
     assert len(edits) == 13 - 1 and all(e.lost for e in edits)  # the 13th is code.max_test_file_lines, above
     assert "local.wire_api was \"chat\", now always \"responses\"" in [e.lost for e in edits]
+
+
+OLD_MACHINE = {"dashboard_image": "mine:1", "dashboard_device_days": 90, "backup_keep": 30, "home_max_gb": 20}
+OLD_SECTIONS = {"sweep": {"reruns": 1, "interval_h": 2}, "auto_ideas": {"max_open": 3, "max_per_day": 1, "outcome_streak": 9},
+                "jobs": {"enabled": False}}
+
+
+def test_the_dashboard_backup_sweep_and_idea_keys_leave_old_files(home, capsys):
+    paths.global_config().write_text(yaml.safe_dump({"dashboard": False, **OLD_MACHINE, "defaults": OLD_SECTIONS}))
+    paths.project_config("alpha").write_text(yaml.safe_dump({"project": {"repo": str(home)}, **OLD_SECTIONS}))
+    before = config_mod.load("alpha"), config_mod.load_global()
+    removed_settings.clean_files()
+    err = capsys.readouterr().err
+    assert (config_mod.load("alpha"), config_mod.load_global()) == before
+    off = {"jobs": {"disabled": list(jobs.REGISTRY)}}
+    assert yaml.safe_load(paths.global_config().read_text()) == {"dashboard": False, "defaults": off}
+    assert yaml.safe_load(paths.project_config("alpha").read_text()) == {"project": {"repo": str(home)}, **off}
+    assert "backup_keep was 30, now always 7: koi makes a backup every day and deletes older ones" in err
+    assert "home_max_gb was 20, now always without a size limit" in err and "dashboard_device_days was 90, now always 30" in err
+    assert "defaults.sweep.reruns was 1, now always 3" in err and " auto_ideas.max_open was 3, now always 10" in err
+
+
+def test_the_old_defaults_of_those_keys_lose_nothing_either():
+    _, edits = clean({"dashboard_image": "koi-dash:latest", "dashboard_device_days": 30, "backup_keep": 7, "home_max_gb": 0.0,
+                      "defaults": {"sweep": {"reruns": 3, "interval_h": 12.0}, "jobs": {"enabled": True},
+                                   "auto_ideas": {"max_open": 10, "max_per_day": 5, "outcome_streak": 3}}}, machine=True)
+    assert len(edits) == 10 and not any(e.lost for e in edits)
