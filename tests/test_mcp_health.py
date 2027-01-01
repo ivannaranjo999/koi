@@ -1,6 +1,7 @@
 """Store of MCP probe results (T-367): transitions, notices, requests, settings."""
 import pytest
 
+from koi import fixed_values
 from koi import config as config_mod, mcp_health as h, mcp_probe, settings
 from koi.store import Store
 
@@ -31,16 +32,9 @@ def test_fresh():
     assert not h.fresh(None, 300)
 
 
-def test_settings_defaults_and_validation():
-    m = config_mod._build_mcp({"servers": {}})
-    assert (m.health_interval_min, m.health_cache_s, m.health_timeout_s, m.health_slow_ms, m.health_on_down) == \
-        (30, 300, 30, 3000, "wait")
-    with pytest.raises(ValueError):
-        config_mod._build_mcp({"health_on_down": "nope"})
-    st = settings.find("mcp.health_on_down")
-    assert settings.validate(st, settings.parse(st, "fail")) == "fail"
-    with pytest.raises(Exception):
-        settings.validate(st, settings.parse(st, "maybe"))
+def test_fixed_timing_of_health_checks():
+    assert (fixed_values.MCP_HEALTH_INTERVAL_MIN, fixed_values.MCP_HEALTH_CACHE_S,
+            fixed_values.MCP_HEALTH_TIMEOUT_S, fixed_values.MCP_HEALTH_SLOW_MS) == (30, 300, 30, 3000)
 
 
 def test_first_down_gives_no_recovery_notice(tmp_path):

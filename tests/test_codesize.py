@@ -30,7 +30,12 @@ def test_limit_for():
     assert codesize.limit_for("README.md", c) == 0
     assert codesize.limit_for("a/vendor/x.py", c) == 0
     assert codesize.limit_for("package-lock.json", c) == 0
-    c.max_test_file_lines = 0
+    c.max_file_lines = 300
+    assert codesize.limit_for("src/a.py", c) == 300
+    assert codesize.limit_for("tests/test_a.py", c) == 600
+    assert codesize.limit_for("tests/vendor/x.py", c) == 0  # size_exclude still wins
+    c.max_file_lines = 0
+    assert codesize.limit_for("src/a.py", c) == 0
     assert codesize.limit_for("tests/test_a.py", c) == 0
 
 
@@ -167,7 +172,7 @@ def test_vendored_and_generated_files_have_no_limit(tmp_path):
     (r / "own.py").write_text("x = 1\n" * 50)
     (r / ".gitattributes").write_text("lib/** linguist-vendored\ngen.py linguist-generated=true\n")
     subprocess.run(["git", "add", "."], cwd=r, check=True)
-    code = SimpleNamespace(max_file_lines=10, max_test_file_lines=10, size_exclude=[])
+    code = SimpleNamespace(max_file_lines=10, size_exclude=[])
     assert [p for p, _, _ in codesize.over_limit(r, code)] == ["own.py"]
     assert codesize.vendored(r, ["lib/big.py", "gen.py", "own.py"]) == {"lib/big.py", "gen.py"}
 

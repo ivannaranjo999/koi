@@ -147,11 +147,9 @@ def test_builder_ticket_with_css(cfg):
     assert MARK in prompts_of(cfg, touches=["site/main.css"])["builder"]
 
 
-def test_not_for_other_tickets_or_switched_off(cfg):
+def test_not_for_other_tickets(cfg):
     cfg.workflow = workflow.preset("default")
     assert MARK not in prompts_of(cfg)["builder"]
-    cfg.skills.design_guide = False
-    assert MARK not in prompts_of(cfg, "New look for the dashboard")["builder"]
 
 
 def test_assigned_own_skill_is_not_listed_twice(cfg):
@@ -171,8 +169,3 @@ def test_broken_guide_never_stops_a_run(cfg, monkeypatch):
     monkeypatch.setattr(ui_work, "design_guide", broken)
     cfg.workflow = workflow.preset("default")
     assert MARK not in prompts_of(cfg, "New look for the dashboard")["builder"]
-
-
-def test_setting():
-    s = settings.find("skills.design_guide")
-    assert s.type == "bool" and s.default is True

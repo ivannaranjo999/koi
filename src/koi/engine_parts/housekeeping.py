@@ -6,7 +6,7 @@ import datetime as dt
 import time
 from typing import Any
 
-from koi import overhead
+from koi import fixed_values, overhead
 from koi import brain_log
 from koi import brainmaint, data_requests, datadetect, skeleton
 from koi import gitops, routines
@@ -148,16 +148,14 @@ class HousekeepingMixin:
             if bdir.is_dir():
                 fixed = brainmaint.fix(bdir, self.cfg.repo, day)
                 # After the fix: the rows it adds can push a note over the limit.
-                split = brainmaint.split_oversize(bdir, self.cfg.brain.max_note_lines, day)
+                split = brainmaint.split_oversize(bdir, fixed_values.BRAIN_MAX_NOTE_LINES, day)
                 if split:
                     text = "; ".join(split)
                     self.store.event("brain_split", f"brain maintenance: {text}")
                     self.store.decision("brain_split", f"{len(split)} oversize notes", text, None)
                 lines = brainmaint.attention(
-                    brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
-            written: list[str] = []
-            if self.cfg.brain.skeleton:
-                written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
+                    brainmaint.check(bdir, self.cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES), bdir)
+            written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
             brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
             self.store.set("brain_maint_sha", head)
             self.store.event("brain_maint", f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}, "
