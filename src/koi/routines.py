@@ -75,7 +75,7 @@ def _architecture(cfg):
 
 
 ROUTINES: list[Routine] = [
-    Routine("brain_upkeep", "Brain upkeep and code skeleton", "every tick while paused, and after each merge "
+    Routine("brain_upkeep", "Brain upkeep", "every tick while paused, and after each merge "
             "(at most every 10 min, only when HEAD changed)", _brain, runnable=True, kinds=("brain_maint", "brain_error")),
     Routine("daily_digest", "Daily digest", "once a day after 08:00 local, at most every 20 h, only if something "
             "happened (so no fixed interval)", _on("always on", None), kinds=("digest", "digest_failed")),

@@ -8,7 +8,7 @@ from typing import Any
 
 from koi import fixed_values, overhead
 from koi import brain_log
-from koi import brainmaint, data_requests, datadetect, skeleton
+from koi import brainmaint, data_requests, datadetect, old_outlines
 from koi import gitops, routines
 from koi.background import BackgroundPool
 from koi.engine_parts.common import DIGEST_EVERY_H, DIGEST_HOUR
@@ -123,7 +123,7 @@ class HousekeepingMixin:
         return bool(line)
 
     def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
-        """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
+        """AI-free brain upkeep: fix and check the map notes, write the attention
         file. Throttled (10 min, same HEAD skipped unless `force`). Never raises, never touches tickets."""
         if not self.cfg.brain.enabled:
             return None
@@ -155,14 +155,13 @@ class HousekeepingMixin:
                     self.store.decision("brain_split", f"{len(split)} oversize notes", text, None)
                 lines = brainmaint.attention(
                     brainmaint.check(bdir, self.cfg.repo, fixed_values.BRAIN_MAX_NOTE_LINES), bdir)
-            written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
+            old_outlines.remove(self.cfg.dir / "skeleton")
             brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
             self.store.set("brain_maint_sha", head)
-            self.store.event("brain_maint", f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}, "
-                                            f"skeleton rewritten {len(written)}")
-            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}, "
-                                                         f"skeleton rewritten {len(written)}", time.monotonic() - t0)
-            return {"fixed": fixed, "split": split, "attention": lines, "skeleton": written}
+            summary = f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}"
+            self.store.event("brain_maint", summary)
+            routines.report(self, "brain_upkeep", True, summary, time.monotonic() - t0)
+            return {"fixed": fixed, "split": split, "attention": lines}
         except Exception as e:  # housekeeping is a bonus, never a failure
             try:
                 self.store.event("brain_error", f"brain housekeeping failed: {e}")

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Agents now get every area note of the project brain: `ctx/brain/` holds all `Brief`, `Map` and `Runtimes` notes (before, the first area note was dropped once the index notes passed 24,000 bytes). A run gets only the "needs attention" lines about its ticket's areas and files. The per-area code outlines in `projects/<n>/skeleton/`, which never reached a run, are gone and koi deletes the generated files.
 
 ## v0.14.38 (2027-01-01)
 - A project tool that is not public can be built into the project's agent image: `files=PATH` gives its install lines your own file or folder, `secrets=NAME` a secret from koi's `.env` files. koi copies the files only after your yes and asks again when one changed; a secret's value is never in the Dockerfile, the build folder, the command line or the output. What an install line itself writes to disk stays in the image ([docs](docs/project-tools.md#tools-that-are-not-public)) (T-665).

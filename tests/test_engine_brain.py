@@ -22,7 +22,7 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
 
     def agent(role, spec):
         seen[role] = sorted(p.name for p in (spec.workdir / "ctx" / "brain").iterdir())
-        assert "ctx/brain/ first" in (spec.workdir / "ctx" / "prompt.md").read_text()
+        assert "ctx/brain/ read Brief.md and Map.md first" in (spec.workdir / "ctx" / "prompt.md").read_text()
         if role == "builder":
             (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
             (spec.workdir / "out" / "brain" / "Notes.md").write_text(BRIEF)  # not an allowed name
@@ -137,16 +137,17 @@ def test_brain_disabled_adds_nothing(cfg):
     assert not (cfg.brain_dir / "Log.md").exists()
 
 
-def test_builder_brain_areas_land_in_meta_and_drive_assemble(cfg):
+def test_every_area_note_reaches_a_run_and_builder_brain_areas_land_in_meta(cfg):
     (cfg.brain_dir).mkdir()
     (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
-    for a in ("Engine", "Board"):
+    for a in ("Engine", "Board"):  # larger than the old limit of 24000 bytes, with the index notes alone
         (cfg.brain_dir / f"Map - {a}.md").write_text(f"---\nupdated: 2026-01-01\n---\n{a}\n")
+    (cfg.brain_dir / "Map.md").write_text("---\nupdated: 2026-01-01\n---\n" + "x" * 30_000)
     seen = {}
 
     def agent(role, spec):
         brain = spec.workdir / "ctx" / "brain"
-        seen[role] = sorted(p.name for p in brain.iterdir()) if brain.exists() else []
+        seen.setdefault(role, sorted(p.name for p in brain.iterdir()) if brain.exists() else [])
         happy_agent(role, spec)
         if role == "builder":
             write_result(spec, {"status": "success", "summary": "built",
@@ -156,7 +157,7 @@ def test_builder_brain_areas_land_in_meta_and_drive_assemble(cfg):
     t = e.board.create("Add feature")
     run_until_quiet(e)
     assert e.board.get(t.id).meta["brain_areas"] == ["Board", "5"]
-    assert seen["reviewer"] == ["Brief.md", "Map - Board.md"]
+    assert seen["builder"] == ["Brief.md", "Map - Board.md", "Map - Engine.md", "Map.md"]  # no brain_areas yet
 
 
 def test_split_ticket_keeps_brain_areas(cfg):

@@ -34,7 +34,7 @@ Update the README, the `docs/` folder and usage or help text wherever behaviour 
 
 ## Project brain
 
-The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Map.md` there first, then open only the files the map points to. Don't explore the repository beyond that unless the notes are missing something.
+The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Map.md` there first, then open only the notes for this ticket and the files they point to; find a file with grep over `ctx/brain/`. Don't explore the repository beyond that unless the notes are missing something.
 
 If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). When your change moves, renames or deletes files, update every note that names them, with full paths from the repository root. Note rules:
 
