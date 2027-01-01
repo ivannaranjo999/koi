@@ -12,7 +12,7 @@ from __future__ import annotations
 from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
-from koi import yours_first
+from koi import sent_back, yours_first
 from koi.ops_brain import apply_brain
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
@@ -49,10 +49,13 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     target = to or t.meta.get("return_to") or "planned"
     if target not in active:
         target = "in_progress" if t.meta.get("branch") else "planned"
+    how = sent_back.ANSWERED if note and t.status == "needs_human" else sent_back.RETRIED
+    # a stage the person named (`--to`) is where the ticket goes and shows
+    back = {} if to else sent_back.mark(t, target, how, workflow or workflow_mod.default_workflow())
     if note:
         board.update(t.id, log=f"human note: {note}")
-    board.update(t.id, status=target, **PERSON_RESTART, log=f"human: retry from {target}")
-    return f"{t.id} moved to {target}"
+    board.update(t.id, status=target, **PERSON_RESTART, **back, log=f"human: retry from {target}")
+    return sent_back.message(t.id, how) if back else f"{t.id} moved to {target}"
 
 
 def set_status(board: Board, tid: str, status: str, note: str, undrop: bool = False, **extra) -> str:  # extra: more fields
@@ -126,8 +129,11 @@ def resume(store: Store, board: Board, tid: str | None = None, force: bool = Fal
     if tid:
         t = dropped.movable(board.get(tid))
         wf = workflow or workflow_mod.default_workflow()
-        board.update(t.id, return_to=None, log="human: resumed", **_resumed_stage(store, t, wf))
-        return f"{t.id} resumed"
+        changes = _resumed_stage(store, t, wf)
+        working = any(r["ticket_id"] == t.id for r in store.active_runs())  # its agent still runs: nothing to wait for
+        back = {} if working else sent_back.mark(t, changes["status"], sent_back.RESUMED, wf)
+        board.update(t.id, return_to=None, log="human: resumed", **changes, **back)
+        return sent_back.message(t.id, sent_back.RESUMED) if back else f"{t.id} resumed"
     store.set("paused", None)
     if force:
         store.set("paused_until", None)

@@ -10,7 +10,7 @@ from koi import agent_output, arch_review, autoideas
 from koi import brain as brain_mod
 from koi import (
     executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders,
-    run_recovery, skill_runs, gitcore, gitworkspace,
+    run_recovery, sent_back, skill_runs, gitcore, gitworkspace,
 )
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
@@ -248,6 +248,9 @@ class RunsMixin:
         try:
             gitworkspace.commit_leftovers(repo, f"{tid}: work in progress ({run['role']}, run {run['id']})")
             gitworkspace.harvest(self.cfg.repo, repo, branch)
+            t = self.board.get(tid)
+            if not t.meta.get(sent_back.WORK) and self._has_commits(repo, t):
+                self.board.update(tid, **{sent_back.WORK: True})
         except gitcore.GitError as e:
             self.notify(f"{tid}: could not save branch {branch}: {e}", tid, kind="error")
 

@@ -6,7 +6,7 @@ import datetime as dt
 import textwrap
 
 from koi import (
-    glance, needs, pause as pause_mod, queue, queue_places, relogin, run_warnings, split_groups, textfmt, times,
+    glance, needs, pause as pause_mod, queue, queue_places, relogin, run_warnings, sent_back, split_groups, textfmt, times,
     speed as speed_mod,
 )
 from koi.board import CLOSED
@@ -203,7 +203,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
     tickets = board.tickets()
     notes = notes_view.of(snap, tickets, alive, run_warnings.saved(store))
     rank = notes_view.ls_rank(board.statuses)
-    tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
+    tickets.sort(key=lambda t: (rank.get(sent_back.shown_status(t), len(rank)), t.priority, t.number))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
     asked = {n.ticket for n in mine}
     split = split_groups.open_groups(tickets)
@@ -212,14 +212,14 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
     def waits(t) -> bool:
         if t in now or t.status in CLOSED or t.id in grouped or t.id in asked and t.status == "needs_human":
             return False
-        return all_open or t.status not in QUIET or bool(t.id in notes and notes[t.id].rank)
+        return all_open or sent_back.shown_status(t) not in QUIET or bool(t.id in notes and notes[t.id].rank)
 
     coming, more = _next([t for t in tickets if waits(t)], notes, all_open, held)
 
     def row(t) -> tuple:
         n = notes.get(t.id)
         text = f"{glance.symbol('waits', uni)} {held}" if n and n.rank and held else n.text(uni, wide) if n else "-"
-        return t.id, t.title, notes_view.stage(t.status), text
+        return t.id, t.title, notes_view.stage(sent_back.shown_status(t)), text
 
     running = [row(t) for t in now]
     if alive:
@@ -240,7 +240,8 @@ def counts(board) -> str:
     n: dict[str, int] = {}
     for t in board.tickets():
         if t.status not in CLOSED:
-            n[t.status] = n.get(t.status, 0) + 1
+            at = sent_back.shown_status(t)
+            n[at] = n.get(at, 0) + 1
     last = ("needs_human", "paused", "split")
     order = [s for s in board.statuses if s in n and s not in last] + sorted(
         s for s in n if s not in board.statuses and s not in last) + [s for s in last if s in n]

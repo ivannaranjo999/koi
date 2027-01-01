@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import arch_review, fix_rounds, fixed_values, needs, ops
+from koi import arch_review, fix_rounds, fixed_values, needs, ops, sent_back
 from koi.board import Ticket
 from koi.config_models import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -232,6 +232,7 @@ class VerdictsMixin:
             fwhy.pop(role, None)
         self.board.update(t.id, status="backlog", **ops.NEW_START, continuations=0, stalled=0,
                           replans=replans + 1, min_tiers=floors, min_tier="", floor_why=fwhy,
+                          **sent_back.mark(t, "backlog", sent_back.REPLANNED, self.cfg.workflow),
                           log=f"back to the builder: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
