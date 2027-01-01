@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from koi import activities, gates, glance, needs, queue_places, run_warnings, times
+from koi import activities, gates, glance, needs, queue_places, run_warnings, sent_back, times
 from koi.textfmt import clip
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
@@ -23,13 +23,15 @@ class Note:
     rank: int = 0  # place in the queue; 0 = none
     work: Any = None  # the snapshot row of work without AI
     warn: str = ""  # the short word of what may be wrong with the running agent
+    long: str = ""  # the word of a wide terminal, when there is more to say
 
     def text(self, unicode: bool, wide: bool = False) -> str:
         if wide and self.work:
             return f"{glance.symbol(self.symbol, unicode)} {activities.label_for(self.work, unicode)}"
         who = f" {self.who}" if wide and self.who else ""
         warn = f" {glance.symbol('you', unicode)} {self.warn}" if self.warn else ""
-        return f"{glance.symbol(self.symbol, unicode)} {self.word}{who}{warn}"
+        word = self.long if wide and self.long else self.word
+        return f"{glance.symbol(self.symbol, unicode)} {word}{who}{warn}"
 
 
 def stage(status: str) -> str:
@@ -82,6 +84,10 @@ def of(snap: dict | None, tickets, alive: bool = True, warned: dict[str, dict] |
             notes[t.id] = _wait("approval")
         elif t.status == "needs_human":
             notes[t.id] = Note("you", "you")
+        elif sent_back.note(t) and (t.id not in notes or notes[t.id].rank):
+            # a limit that holds it says more than this; a place in the queue stays as `rank`, for the order
+            rank = notes[t.id].rank if t.id in notes else 0
+            notes[t.id] = Note("waits", sent_back.short_note(t), rank=rank, long=sent_back.note(t))
     return notes
 
 

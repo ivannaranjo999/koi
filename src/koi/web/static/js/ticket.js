@@ -44,17 +44,18 @@ function whereSentence(t, snap){
   if (t.status==="dropped") return [t.dropped];
   if (t.status==="done" || t.status==="paused" || t.status==="failed") return nextStepText(t);
   if (t.run) return [`The ${t.run.role} is working on it now.`];
-  if (t.work) return [`${stageLabel(t.status)}: ${workText(t.work)}.`];
+  const at = t.column || t.status;
+  if (t.work) return [`${stageLabel(at)}: ${workText(t.work)}.`];
   const q = queueEntry(snap, t.id);
   if (q){
-    const stage = stageLabel(t.status);
+    const stage = stageLabel(at);
     if (q.list==="running") return [`${stage}: koi is working on it now.`];
     const r = (q.entry.reasons||[])[0], held = q.list==="next" && t.wait && t.wait.why;  // a limit slows what is next
-    if (q.list==="next" && !held) return [`${stage}: it starts when an agent is free.`];
+    if (q.list==="next" && !held) return [`${stage}: ${t.back_note || "it starts when an agent is free"}.`];
     const why = held || (q.list==="merge" ? q.entry.text || "it is in line to be merged" : r && qText(r));
     if (why) return timeNodes(`${stage}, waiting: ${clip(String(why).replace(/\.$/,""), 200)}.`);
   }
-  return nextStepText(t);
+  return t.back_note ? `${stageLabel(at)}: ${t.back_note}.` : nextStepText(t);
 }
 
 // Stage steps under the title: the workflow's stages, then Done. None for a ticket outside them (backlog, paused, waiting for you).
@@ -80,7 +81,7 @@ function ticketNeed(t, base){
   return [el("div",{class:"blocked"}, el("h3",{},"Needs your decision"),
     b.reason && b.reason.length>200 ? el("p",{}, ...mdInline(b.reason)) : null,
     b.questions.length ? el("ul",{}, ...b.questions.map(q=>el("li",{}, ...mdInline(q)))) : null,
-    el("p",{class:"muted small"}, `Your answer goes to the agents as a note and the ticket continues from ${b.return_to||"planned"}.`),
+    el("p",{class:"muted small"}, b.then),
     el("label",{for:"blockedAnswer"},"Your answer"), ans,
     el("div",{class:"row"}, el("button",{type:"button",class:"fit primary",onclick:send},"Send answer & continue")))];
 }
@@ -112,12 +113,13 @@ function ticketActions(t, project, base){
 function ticketDetails(t, project){
   const [front, body] = splitFront(t.text);
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
-  const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Stage",stageLabel(t.status)],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
+  const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Stage",stageLabel(t.column || t.status)],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   return [
     sec("Full text", body ? mdView(body) : el("p",{class:"muted"},"No description yet."), t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null),
     sec("Status",
-      el("div",{class:"tags"}, el("span",{class:"pill "+t.status}, stageLabel(t.status)), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
+      el("div",{class:"tags"}, el("span",{class:"pill "+(t.column || t.status)}, stageLabel(t.column || t.status)),
+        t.back_note ? el("span",{class:"tag"}, t.back_note) : null, el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w))),
     sec("Decisions",
@@ -153,7 +155,7 @@ async function openTicket(project, id, {details=false}={}){
   const fold = el("details",{class:"sec details",ontoggle:()=>{ if (fold.open && !more.childNodes.length) fill(more, ...ticketDetails(t, project)); }},
     el("summary",{},"Details"), more);
   fill($("#dBody"),
-    stageTrail(board && board.columns, t.status),
+    stageTrail(board && board.columns, t.column || t.status),
     el("p",{class:"why"}, ...whereSentence(t, snap)),
     el("p",{class:"about"}, ...mdInline(shortAbout(body) || "No description yet.")),
     requestedBy(t.requested_by),

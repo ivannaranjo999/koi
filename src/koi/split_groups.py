@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from koi import gates
+from koi import gates, sent_back
 from koi.board import CLOSED, Ticket
 
 
@@ -71,7 +71,7 @@ class Group:
         """The group for the dashboard."""
         return {"id": self.parent.id, "done": self.done, "total": len(self.parts), "text": self.text,
                 "asking": self.asking, "asking_text": self.asking_text,
-                "parts": [{"id": p.id, "title": p.title, "status": p.status} for p in self.parts]}
+                "parts": [{"id": p.id, "title": p.title, "status": sent_back.shown_status(p)} for p in self.parts]}
 
 
 def _order(g: Group) -> tuple:

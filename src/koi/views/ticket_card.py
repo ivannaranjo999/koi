@@ -5,7 +5,7 @@ from __future__ import annotations
 import textwrap
 from dataclasses import dataclass, field
 
-from koi import activities, dropped, glance, needs, paths, pause, proof, queue, split_groups, times, workflow
+from koi import activities, dropped, glance, needs, paths, pause, proof, queue, sent_back, split_groups, times, workflow
 from koi.textfmt import clip, columns, plain, symbols, usd, width
 from koi.workflow import NEEDS_HUMAN
 
@@ -76,7 +76,7 @@ def stage_word(stage: workflow.Stage) -> str:
 
 def _position(t, wf: workflow.Workflow) -> str | None:
     """The stage a ticket is in, also while a person or a pause holds it; "done" behind the last one."""
-    at = t.status
+    at = sent_back.shown_status(t)
     if at in (NEEDS_HUMAN, "paused"):
         at = t.meta.get("return_to") or "planned"
     if at == "split":  # planned; its parts are being built
@@ -208,7 +208,8 @@ def render(cfg, board, store, tid: str, alive: bool = True) -> str:
     bad = proof_word(cfg, store, t)
     runs = len(store.runs(t.id, 1000))
     rows = [("now" if st.kind in ("running", "done", "dropped") else "waits", word),
-            ("why", dropped.reason(t) if st.kind == "dropped" else ""),
+            ("why", dropped.reason(t) if st.kind == "dropped"
+             else sent_back.note(t) if st.kind in ("next", "new", "waits", "stopped") else ""),
             ("cost", f"{usd(store.cost_for_ticket(t.id))}{GAP}{runs} run{'' if runs == 1 else 's'}"),
             ("proof", f"{glance.symbol('failed', unicode)} {bad}" if bad else ""),
             ("next", todo + (more if len(todo) + len(more) <= room else ""))]

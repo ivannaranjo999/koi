@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from koi import gates, gitops, needs, paths, proof, ticket_times, times
+from koi import gates, gitops, needs, paths, proof, sent_back, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
 from koi.textfmt import _wrap, duration, human, kv, plain, section, table, usd, when, width
@@ -114,7 +114,8 @@ def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | Non
     head = kv([
         ("ID", t.id),
         ("Title", _wrap(t.title, width() - 14) or None),  # wrapped beside the longest key, never cut
-        ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
+        ("Status", sent_back.shown_status(t)
+         + (f" ({plain(s)})" if (s := board.split_summary(t) or sent_back.note(t)) else "")),
         ("Needs you", f"{gates.wait_note(t)} (koi describe todo {t.id} {gates.open_gate(t)['id']})"
          if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
