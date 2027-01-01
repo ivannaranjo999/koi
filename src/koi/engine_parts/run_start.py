@@ -14,10 +14,10 @@ from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
-from koi import project_kind, small_changes
+from koi import project_kind, sent_back, small_changes
 from koi.executors import credentials
 from koi.board import Ticket
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
@@ -285,6 +285,8 @@ class RunStartMixin:
             changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
+        if sent_back.MARK in t.meta and "status" not in changes:  # a new status forgets it by itself
+            changes[sent_back.MARK] = None  # its agent is here: nothing waits
         try:
             with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
                 self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)

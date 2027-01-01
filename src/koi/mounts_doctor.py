@@ -36,7 +36,7 @@ def _check_path(cfg: Config, m: mounts.Mount) -> Check | None:
         return _warn(f"{m.host} is refused: {why}", "remove it from runner.mounts")
     if not m.host.exists():
         return _warn(f"{m.host} is missing on this machine", "fix the path or remove it from runner.mounts")
-    if m.mode == "rw" and cfg.runner.mounts_rw:
+    if m.mode == "rw":
         return _warn(f"{m.host} is rw: agents can change the original", "use snapshot mode unless that is intended")
     cap = cfg.runner.mount_copy_max_mb * 1024 * 1024
     if m.mode == "snapshot" and _copy_bytes(cfg, m, cap) > cap:

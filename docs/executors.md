@@ -35,8 +35,7 @@ No network, no Docker or a reached usage limit is not a failure: koi tries again
 itself while koi is paused. Projects that share an image share the result.
 
 - Prompts that cost money or quota are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex, copilot and gemini always
-  (a Copilot prompt takes a premium request of your plan). Allow them with
-  `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
+  (a Copilot prompt takes a premium request of your plan). `local-ai` is covered by the codex version check; no prompt goes to your server.
 - `runner.tool_versions: pinned` stops the updates. Run `koi run image` to go back to the versions in the Dockerfile (codex, copilot and gemini have
   no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
 - Rebuilds (`koi update`, `image_rebuild`, `koi run image`) keep an updated version, recorded in the image label
@@ -240,8 +239,8 @@ local:
 
 Set the model first (`koi set config local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
 - **Main tool:** `koi set config tool local-ai`.
-- **Fallback while Claude is paused:** `fallback_tool: local-ai`, limited by `fallback_stages` and
-  `fallback_max_complexity`; `risk: sensitive` tickets never fall back.
+- **Fallback while Claude is paused:** `fallback_tool: local-ai`. Every agent stage may fall back, but only for
+  small tickets; `risk: sensitive` tickets and `command` stages never do.
 - **Chosen stages:** `koi set workflow --stage ID tool=local-ai`.
 
 Good to know:

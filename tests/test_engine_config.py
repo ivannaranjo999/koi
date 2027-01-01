@@ -141,7 +141,7 @@ def test_two_failures_then_success_never_warns(cfg):
 
 # ---- fallback tool while the usage gate is closed (T-177) ----
 def _fallback_engine(cfg, fake_tool, **meta):
-    cfg.fallback_tool, cfg.fallback_stages = "fake", ["planned"]
+    cfg.fallback_tool = "fake"
     e = make_engine(cfg, lambda role, spec: None, FixedBudget(0))
     t = e.board.create("Small", status="planned", role="programmer")
     e.board.update(t.id, **{"complexity": "small", **meta})

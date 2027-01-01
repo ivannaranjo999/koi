@@ -12,7 +12,7 @@ from koi.web import api_board, common
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 from screens import status
 
-LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.slow_band",
+LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.reserve_for_me",
            "message": "Slowed to 1 of 3 agents: usage is close to your limit", "resume_at": None}
 
 
@@ -164,7 +164,7 @@ def test_overview_speed_old_and_new_state(web):
     assert sp["text"] and sp["cause"] in ("full", "no_work")
     write_state({**LIMITED, "running": 1})
     sp = overview(web)["speed"]
-    assert sp["cause"] == "usage_line" and sp["windows"] == [] and "billing.slow_band" in sp["settings"]
+    assert sp["cause"] == "usage_line" and sp["windows"] == [] and "billing.reserve_for_me" in sp["settings"]
     write_state(LIMITED, running=False)
     assert overview(web)["speed"] is None
 

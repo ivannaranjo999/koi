@@ -117,7 +117,7 @@ def test_config_ls_shows_one_row_per_source_and_the_mounts(proj, capsys):  # noq
     rows = capsys.readouterr().out.splitlines()
     remote = [r for r in rows if r.startswith("data.remote ")]
     assert len(remote) == 2 and "stats: every 6 h: ssh" in remote[0] and "photos: every 24 h: scp" in remote[1]
-    assert {"runner.mounts", "runner.mount_copy_max_mb", "runner.mounts_rw"} <= {r.split()[0] for r in rows}
+    assert {"runner.mounts", "runner.mount_copy_max_mb"} <= {r.split()[0] for r in rows}
 
 
 # ------------------------------------------------------------------ only the person sets it

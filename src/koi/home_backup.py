@@ -45,7 +45,7 @@ def files(secrets: bool) -> list[Path]:
     trees = [paths.skills_dir()]
     if paths.projects_dir().is_dir():
         trees += [d / part for d in sorted(paths.projects_dir().iterdir()) for part in PROJECT_PARTS]
-    found = [p for p in config if p.is_file()]
+    found = [p for p in [*config, paths.checked_projects_file()] if p.is_file()]
     found += [p for top in trees for p in _tree(top) if not paths.is_env_copy(p.name)]
     return found + (_secret_files() if secrets else [])
 

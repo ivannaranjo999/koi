@@ -51,9 +51,8 @@ With the Docker runner the agent image needs the Codex CLI: `koi run image` adds
 - **While Claude is paused** (the safest start):
   ```yaml
   fallback_tool: local-ai
-  fallback_stages: [in_progress]      # required: ids of the stages that may fall back (in_progress = Building); empty = none
-  fallback_max_complexity: small      # only small tickets (the default)
   ```
+  Every agent stage of a small ticket may then run on it, reviews too; larger and `risk: sensitive` tickets wait for Claude.
 - **Chosen stages:** `koi set workflow --stage ID tool=local-ai`.
 - **Everything:** `koi set config tool local-ai`.
 

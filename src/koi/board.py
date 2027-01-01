@@ -332,9 +332,10 @@ class Board:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
         if changes.get("status", "done") != "done" and self.keep_status is not None and self.keep_status(t):
-            changes = {k: v for k, v in changes.items() if k not in ("status", "return_to", "started_from")}
-        if "status" in changes:  # both are only true until the ticket is moved again
+            changes = {k: v for k, v in changes.items() if k not in ("status", "return_to", "started_from", "waits_again")}
+        if "status" in changes:  # all are only true until the ticket is moved again
             t.meta.pop("started_from", None)
+            t.meta.pop("waits_again", None)  # `sent_back.MARK`
             t.meta.pop(HUMAN_STATUS, None)
         was_closed = t.status in CLOSED
         for key, value in changes.items():

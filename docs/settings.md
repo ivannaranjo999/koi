@@ -46,6 +46,33 @@ RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get instal
 
 `docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi run image`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
 
+### Project tools
+
+A project can declare any program its agents need: koi has no list of allowed tools. A **project tool** is not the AI tool (`koi set tool`).
+
+```sh
+koi set project-tool jq "install=apt-get update && apt-get install -y jq" "check=jq --version" "note=Use jq to read JSON"
+koi set project-tool mytool \
+  "install=curl -fsSLo /usr/local/bin/mytool https://example.com/mytool" \
+  'install=echo "<sha256>  /usr/local/bin/mytool" | sha256sum -c' \
+  "install=chmod +x /usr/local/bin/mytool" \
+  "check=mytool --version"
+koi get project-tools
+koi describe project-tool jq
+koi delete project-tool jq
+```
+
+- `install`: shell lines, run as root in the image build, in order. Repeat `install=` for more lines; giving any replaces all old ones.
+- `check`: a command that succeeds when the tool works.
+- `note`: one optional line for agents (`note=` removes it).
+- `set` on a declared tool changes only what you give.
+
+**The tool is not in the agents' image until the image is built. This version of koi only keeps the declaration: it does not build it yet.**
+
+They are stored as the key `project_tools` (a list of `{name, install, check, note}`) in `~/.koi/config/projects/<project>.yaml`. Only that file counts: `project_tools` under `defaults:` in `koi.yaml` is ignored. koi shows the lines as they are, so never put a secret in them. Comments inside the `project_tools:` block are lost when koi rewrites it. A name has lower case letters, digits, `.`, `_` and `-`; a project has at most 20 tools of at most 30 install lines each.
+
+Out of scope: tools that need a graphics card, a licence login, macOS or Windows.
+
 ### Models per agent tool
 
 koi picks a tier (small, medium, large) for each run and turns it into a model of the tool that runs it. `models.small`,
@@ -88,7 +115,7 @@ koi get config [KEY] --path                   # where the files are
 - Every change is validated first (type, range, allowed values, and the whole file must still load, e.g. `project.repo` cannot be removed); on any error nothing is written. Several changes at once (`settings.apply_changes`) are all checked, then written once.
 - Edits keep your comments, key order and every other line byte-identical; a changed line keeps its `# comment`. A missing key is added at the end of its section, a missing section at the end of the file; unknown keys are kept. A file shape the editor cannot change safely (setting a value in a mapping on one line like `billing: {mode: api}`, multi-line values, anchors) is refused with a hint to use `koi edit config`, which validates your edit (re-edit or abort on error).
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi set config KEY --default` of a secret leaves an empty `KEY=` placeholder.
-- A running koi applies project settings live (see Configuration). Machine-wide settings (except `backup_keep`, `backup_secrets` and `home_max_gb`), secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi set config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw`, `commands.deploy` and `data.remote` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
+- A running koi applies project settings live (see Configuration). Machine-wide settings (except `backup_keep`, `backup_secrets` and `home_max_gb`), secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi set config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled`, `runner.kind`, `commands.deploy` and `data.remote` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
 #### Settings koi no longer has
 
@@ -97,6 +124,7 @@ When koi stops having a setting, your files keep working. koi ignores the old ke
 - Only those keys go, and a section that held nothing else. Your comments and every other line stay as they are. `.env` files are never opened.
 - The old file is copied to `state/config-backups/` first.
 - koi says it in one line per file on stderr, and `koi up` also in the event log (`koi logs --events`, kind `settings_removed`). A value that was not the one koi uses now is named: `limits.max_merging was 4, now always 2`.
+- Nothing gets writable for agents and no AI tool starts to cost money silently: `rw` data without the old `runner.mounts_rw: true` becomes `ro` ([data](data.md#modes)), and koi says once when a `fallback_tool` now counts for every agent stage.
 - A file koi cannot edit (anchors, no write permission) stays as it is, and koi names the keys to delete by hand.
 
 `koi down`, `koi doctor`, `koi smoke` and `koi run ci-check` never change the files. A key koi never had is still an error.
@@ -110,7 +138,7 @@ koi adapts to each project through six places. `koi get config` prints the setti
 | Commands (`commands`) | how to test, run and deploy the project | `commands.verify`, `commands.deploy` |
 | Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release`; a stage of kind `approve` in `workflow:` ([approval gates](workflow.md#approval-gates)) |
 | Rules (`rules`) | what every change must follow | no settings: the [house rules](roles.md#house-rules), changed with `koi create rule`, `koi set rule` and `koi delete rule` |
-| Data (`data`) | real data and secrets agents get or never get | `runner.mounts`, `runner.mount_copy_max_mb`, `runner.mounts_rw`, `data.remote`, the secrets (UPPER_CASE keys) |
+| Data (`data`) | real data and secrets agents get or never get | `runner.mounts`, `runner.mount_copy_max_mb`, `data.remote`, the secrets (UPPER_CASE keys) |
 | Knowledge (`knowledge`) | what agents read first | groups `brain`, `knowledge` ([knowledge sources](knowledge.md)) |
 | Tools (`tools`) | MCP servers and skills per stage | groups `mcp`, `skills` |
 | How koi runs (`koi`) | billing, limits, models, runner, git branches, notifications | every other key |
@@ -141,7 +169,7 @@ koi set config billing.max_parallel --default               # drops the project 
 koi set config billing.max_parallel --default --global      # falls back to the built-in default (2)
 ```
 
-`--show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi get config -a` has an ORIGIN column. For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw`, `commands.deploy` and `data.remote` cannot be set machine-wide.
+`--show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi get config -a` has an ORIGIN column. For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled`, `runner.kind`, `commands.deploy` and `data.remote` cannot be set machine-wide.
 
 The settings table below is generated from the tables in `src/koi/settings_sections.py` and `src/koi/settings_models.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` exists for each role (builder, uiux, reviewer; `builder` is the `default` workflow's session). Which model tier and thinking effort a role and size get is built in ([workflow](workflow.md#the-model-a-build-starts-on)). `models.tools.<tool>.<tier>` exists for each agent tool except claude. Role tool lists (`roles.<role>.tools`) are only changed with `koi edit config`. The reviewer has no whole shell: its default list is read-only commands, and koi adds the project's `commands.verify` so it can run a test; a list you write is used exactly as written. Its prompt names the allowed commands, and `koi doctor` warns when a role keeps running out of turns or getting commands refused (at least half of its last 10 runs). It only checks roles the current workflow can still start: those of the stages a ticket can reach (stages that write code start `builder` and `uiux`, a stage that only finishes old tickets counts while a ticket is in it), plus the merge-conflict `resolver`. So after you switch preset or remove a role, its warning goes away; if the role comes back, the warning can too.
 
@@ -165,31 +193,22 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
 | `tool` | enum | `claude` | claude \| codex \| copilot \| gemini \| local-ai | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
-| `fallback_tool` | enum | `""` |  \| claude \| codex \| copilot \| gemini \| local-ai | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: <primary tool> paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens |
-| `fallback_stages` | list_str | `[]` |  | no | project and machine-wide | workflow stage ids allowed to fall back (empty = none; command stages never do) |
-| `fallback_max_complexity` | enum | `small` | small \| medium \| large | no | project and machine-wide | largest ticket complexity that may fall back (sensitive tickets never do) |
+| `fallback_tool` | enum | `""` |  \| claude \| codex \| copilot \| gemini \| local-ai | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Every agent stage of a small ticket (never `risk: sensitive`, never command stages) runs on it instead of pausing; the event log says `stage X on <tool> (fallback: <primary tool> paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens |
 | `tool_limits` | map | `{}` |  | no | project and machine-wide | optional per-day run cap for every tool except claude, `<tool>: {runs_per_day: N}` (codex, copilot, gemini, local-ai; fallback runs count too); such tools never wait for the Claude `/usage` gate; those billed by API (codex) also stop at `billing.per_day_usd`/`per_month_usd` of their own reported cost; `command` stages are never gated; absent = no run cap |
 | `billing.mode` | enum | `subscription` | subscription \| api | no | project and machine-wide | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
 | `billing.max_parallel` | int | `2` | ≥ 1 | no | project and machine-wide | agents at once for this project |
 | `billing.reserve_for_me` | float | `0.3` | 0–1 | no | project and machine-wide | subscription: share of each usage window kept for you. At this line no agent starts and koi stops the running ones; their work is saved and goes on after the reset |
 | `billing.pace` | enum | `even` | even \| session \| week \| burst | no | project and machine-wide | subscription: even spreads the 5-hour session and the week evenly up to your stop line (reserve_for_me) at the reset, session or week paces only that one, burst uses it as fast as possible |
-| `billing.pace_week_full` | float | `0.05` | 0–1 | no | project and machine-wide | pocket money for 7 days: full speed while the week's usage is at most this many points ahead of the even pace, which ends at your stop line (0.05 = 5 points); gets smaller towards the reset |
-| `billing.pace_week_slow` | float | `0.1` | 0–1 | no | project and machine-wide | pocket money for 7 days: 1 agent while usage is up to this many points ahead of the even pace (at least the full-speed value); never more than half of the points left to your stop line, further ahead koi waits until the week catches up |
-| `billing.pace_resume_margin` | float | `2` | 0–100 | no | project and machine-wide | points (2 = 2 points): after a pause for the pace of the session or the week koi goes on only when usage is this far under the limit where it paused, so it works longer at a time; 0 = go on right at the limit |
-| `billing.slow_band` | float | `0.2` | 0–1 | no | project and machine-wide | subscription: drop to 1 agent this far below the stop line |
 | `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per ticket (USD) |
 | `billing.per_day_usd` | float | `30.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per day (USD) |
 | `billing.per_month_usd` | float | `400.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per month (USD) |
-| `billing.warn_at` | float | `0.8` | 0–1 | no | project and machine-wide | api mode: warn at this share of a cap |
 | `runner.kind` | enum | `docker` | docker \| local | yes | project | docker (isolated, recommended) or local (runs on this machine) |
 | `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi run image`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
 | `runner.tool_versions` | enum | `latest` | latest \| pinned | no | project and machine-wide | latest: once a week koi puts the newest agent CLIs (Claude Code, codex, copilot, gemini) into the image, after a check; pinned: the versions koi ships |
-| `runner.tool_check_paid` | bool | `false` |  | no | project and machine-wide | the check of a tool update may send its tiny prompts also where they cost money (api billing, codex, gemini) or use your plan's premium requests (copilot); off: there it only checks that the tool starts |
-| `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
+| `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw (the original, writable; only in the project's own file, from `defaults:` it is ro); secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
 | `runner.mount_copy_max_mb` | int | `500` | ≥ 0 | no | project and machine-wide | largest path (MB) copied per run; bigger ones are mounted read-only |
-| `runner.mounts_rw` | bool | `false` |  | no | project | allow `rw` entries in runner.mounts (per project only; off: rw becomes ro) |
 | `runner.package_cache_gb` | float | `5` | ≥ 0 | no | project and machine-wide | pip and npm downloads that the agent runs of a project share, so each run does not download them again; koi keeps the folder under this size (GB); 0 = no cache |
 | `runner.app_command` | str | `""` |  | no | project and machine-wide | shell command that starts the project's app inside the agent container before each agent run (docker only; empty = none). See docs/data.md |
 | `runner.app_url` | str | `""` |  | no | project and machine-wide | where that app answers inside the container, e.g. `http://localhost:3000` |

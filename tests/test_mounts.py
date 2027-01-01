@@ -32,7 +32,6 @@ def _clone(tmp_path, repo):
 def test_defaults_none():
     assert config_mod.RunnerConfig().mounts is None
     assert config_mod.RunnerConfig().mount_copy_max_mb == 500
-    assert config_mod.RunnerConfig().mounts_rw is False
 
 
 @pytest.mark.parametrize("sub", [".ssh", ".gnupg", ".claude", ".aws", ".config/gcloud", ".azure", ".kube", ".docker",
@@ -78,11 +77,9 @@ def test_plan(tmp_path):
     ok.mkdir()
     ms = [mounts.Mount(Path.home() / ".ssh", name="a"), mounts.Mount(tmp_path / "gone", name="b"),
           mounts.Mount(ok, "rw", "c")]
-    kept, dropped = mounts.plan(ms, config_mod.RunnerConfig())
-    assert [m.mode for m in kept] == ["ro"] and "mounts_rw" in kept[0].note
+    kept, dropped = mounts.plan(ms)
+    assert [m.mode for m in kept] == ["rw"]  # what may be rw is decided when the config is loaded
     assert len(dropped) == 2 and "refused" in dropped[0][1] and "missing" in dropped[1][1]
-    kept, _ = mounts.plan(ms, config_mod.RunnerConfig(mounts_rw=True))
-    assert kept[0].mode == "rw"
 
 
 def test_settings(tmp_path):
@@ -91,7 +88,7 @@ def test_settings(tmp_path):
     with pytest.raises(ValueError):
         settings.validate(s, [{"path": "/d", "mode": "zz"}])
     with pytest.raises(ValueError):
-        settings._check_scope(settings.find("runner.mounts_rw"), "global_default")
+        settings.set_value("global_default", None, "runner.mounts", [{"path": "/d", "mode": "rw"}])
     assert settings.find("runner.mounts").default is None
 
 
@@ -150,7 +147,7 @@ def test_folder_with_a_secret_is_refused(tmp_path, inner):
     f.write_text("k")
     why = mounts.is_secret(tmp_path / "app")
     assert why and inner in why
-    kept, dropped = mounts.plan([mounts.Mount(tmp_path / "app", name="app")], config_mod.RunnerConfig())
+    kept, dropped = mounts.plan([mounts.Mount(tmp_path / "app", name="app")])
     assert not kept and inner in dropped[0][1]
 
 
@@ -291,16 +288,20 @@ def test_yaml_list_with_mappings():
     assert yaml.safe_load(yamledit.set_value(text, "runner.mounts", []))["runner"]["mounts"] == []
 
 
-def test_config_set_and_machine_wide_rw(repo):
-    from koi import paths
-    cfg_dir = paths.config_dir()
-    (cfg_dir / "projects").mkdir(parents=True, exist_ok=True)
-    (cfg_dir / "koi.yaml").write_text("defaults:\n  runner:\n    mounts_rw: true\n")
-    project = paths.project_config("demo")
-    project.write_text(f"project:\n  repo: {repo}\n")
-    value = [{"path": "/data/b", "mode": "ro"}]
-    settings.set_value("project", "demo", "runner.mounts", value)
-    cfg = config_mod.load("demo", with_secrets=False)
-    assert cfg.runner.mounts == value and cfg.runner.mounts_rw is False
-    settings.set_value("project", "demo", "runner.mounts_rw", True)
-    assert config_mod.load("demo", with_secrets=False).runner.mounts_rw is True
+def test_rw_counts_only_in_the_projects_own_file(repo):
+    from koi import paths, removed_settings
+    paths.projects_config_dir().mkdir(parents=True, exist_ok=True)
+    rw = [{"path": "/data/b", "mode": "rw"}, "/data/c"]
+    paths.global_config().write_text(yaml.safe_dump({"defaults": {"runner": {"mounts": rw}}}))
+    paths.project_config("demo").write_text(f"project:\n  repo: {repo}\n")
+    removed_settings.clean_files()  # as every koi command does first
+
+    def loaded():
+        return config_mod.load("demo", with_secrets=False).runner.mounts
+
+    assert loaded() == [{"path": "/data/b", "mode": "ro"}, "/data/c"]
+    assert config_mod.load_global().defaults["runner"]["mounts"] == loaded()
+    settings.set_value("project", "demo", "runner.mounts", rw)
+    assert loaded() == rw
+    removed_settings.clean_files()
+    assert loaded() == rw

@@ -13,13 +13,15 @@ from typing import Any
 
 import yaml
 
-from koi import deploy_config, executors, local_ai, paths, remote_data_config, removed_settings, skills as skills_mod
+from koi import (
+    deploy_config, executors, local_ai, paths, project_tools, remote_data_config, removed_checked, removed_settings, skills as skills_mod,
+)
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (
     _build_commands, _build_mcp, _build_proof, _build_skills, _build_tool_limits, _build_workflow,
 )
-from koi.config_models import TIERS, ModelsConfig, _build_models
+from koi.config_models import ModelsConfig, _build_models
 from koi.config_secrets import load_secrets
 from koi.config_sections import (
     AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig, CommandsConfig, GitConfig, JobsConfig,
@@ -55,12 +57,11 @@ class Config:
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
-    fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
-    fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
     tool_limits: dict[str, dict[str, int]] = field(default_factory=dict)  # per-tool caps, e.g. {codex: {runs_per_day: 20}}
     local: local_ai.LocalConfig = field(default_factory=local_ai.LocalConfig)  # the server of `tool: local-ai`
     deploy: dict[str, deploy_config.DeployEnv] = field(default_factory=dict)  # `commands.deploy`; empty = no deploys
     remote_data: dict[str, remote_data_config.RemoteData] = field(default_factory=dict)  # `data.remote`; empty = none
+    project_tools: list[project_tools.ProjectTool] = field(default_factory=list)  # empty = none
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -187,10 +188,11 @@ def load_global(path: Path | None = None) -> GlobalConfig:
 
 
 def _global_defaults(raw: Any) -> dict:
-    """`defaults:` of config/koi.yaml, as a copy."""
+    """`defaults:` of config/koi.yaml, as a copy, with what counts of it."""
     raw = raw if isinstance(raw, dict) else {}
     d = raw.get("defaults")
-    return copy.deepcopy(d) if isinstance(d, dict) else {}
+    from koi import mounts  # local import: it reads the config module
+    return mounts.machine_wide(copy.deepcopy(d)) if isinstance(d, dict) else {}
 
 
 def deep_merge(base: dict, over: dict) -> dict:
@@ -204,10 +206,12 @@ def deep_merge(base: dict, over: dict) -> dict:
 def layers(project: str | Path) -> tuple[dict, dict]:
     """(machine-wide defaults, the project's own raw yaml): later code can tell where a value comes from."""
     path = project if isinstance(project, Path) else paths.project_config(project)
+    checked = removed_checked.covers(path)
     raw = yaml.safe_load(path.read_text()) or {}
     gpath = paths.global_config()
     graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
-    return _global_defaults(removed_settings.clean(graw, machine=True)[0]), removed_settings.clean(raw, above=graw)[0]
+    return (_global_defaults(removed_settings.clean(graw, machine=True)[0]),
+            removed_settings.clean(raw, above=graw, checked=checked)[0])
 
 
 def load(project: str | Path, *, with_secrets: bool = True) -> Config:
@@ -233,12 +237,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     if fallback_tool and (not isinstance(fallback_tool, str) or fallback_tool not in executors.project_names()):
         raise ValueError(f"fallback_tool must be empty or one of {', '.join(executors.project_names())} "
                          f"(got {fallback_tool!r})")
-    fallback_stages = raw.get("fallback_stages") or []
-    if not isinstance(fallback_stages, list) or not all(isinstance(x, str) for x in fallback_stages):
-        raise ValueError("fallback_stages must be a list of stage ids")
-    fallback_max = raw.get("fallback_max_complexity") or "small"
-    if fallback_max not in TIERS:
-        raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
     tool_limits = _build_tool_limits(raw.get("tool_limits"))
     mcp = _build_mcp(raw.get("mcp"))
     skills = _build_skills(raw.get("skills"))
@@ -267,12 +265,11 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         architecture_review=_build(ArchitectureReviewConfig, raw.get("architecture_review")),
         tool=tool,
         fallback_tool=fallback_tool,
-        fallback_stages=list(fallback_stages),
-        fallback_max_complexity=fallback_max,
         tool_limits=tool_limits,
         local=local_ai.build(raw.get("local")),
         deploy=deploy_config.for_project(name, own),  # never from the machine-wide defaults
         remote_data=remote_data_config.for_project(name, own),  # the same
+        project_tools=project_tools.for_project(name, own),  # the same
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -281,15 +278,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("billing.mode must be 'subscription' or 'api'")
     if cfg.billing.pace not in ("even", "session", "week", "burst"):
         raise ValueError("billing.pace must be 'even', 'session', 'week' or 'burst'")
-    full, slow = cfg.billing.pace_week_full, cfg.billing.pace_week_slow
-    for k, v in (("pace_week_full", full), ("pace_week_slow", slow)):
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
-            raise ValueError(f"billing.{k} must be a number between 0 and 1")
-    if full > slow:
-        raise ValueError("billing.pace_week_full must not be larger than billing.pace_week_slow")
-    margin = cfg.billing.pace_resume_margin
-    if isinstance(margin, bool) or not isinstance(margin, (int, float)) or not 0 <= margin <= 100:
-        raise ValueError("billing.pace_resume_margin must be a number of points between 0 and 100")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
@@ -302,7 +290,6 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     from koi import knowledge as knowledge_mod, mounts as mounts_mod
     knowledge_mod.validate(cfg.knowledge.sources)
     mounts_mod.validate(cfg.runner.mounts)
-    cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
         cfg.secrets = load_secrets(name)
     return cfg

@@ -9,7 +9,7 @@ from typing import Any
 
 from koi import investigation
 from koi.board import Ticket, normalize_kind
-from koi.config import TIERS
+from koi.config_models import TIERS
 from koi.engine_parts.common import RISKS, _brain_areas, _coding_complexity
 
 

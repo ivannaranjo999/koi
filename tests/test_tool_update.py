@@ -163,22 +163,18 @@ def test_usage_limit_network_and_missing_image_postpone(cfg):
         go(cfg, d, claude="2.1.400")
 
 
-def test_api_billing_skips_prompts_unless_allowed(cfg):
+def test_api_billing_never_pays_for_a_prompt(cfg):
     cfg.billing.mode = "api"
     d = Docker({"claude": "2.1.355"})
     assert "prompts skipped" in go(cfg, d, claude="2.1.400") and d.prompts == []
-    cfg.runner.tool_check_paid = True
-    d = Docker({"claude": "2.1.355"})
-    go(cfg, d, claude="2.1.400")
-    assert len(d.prompts) == 3
 
 
-def test_codex_is_updated_like_claude(cfg):
-    cfg.tool, cfg.runner.tool_check_paid = "codex", True
+def test_codex_is_updated_like_claude_without_a_paid_prompt(cfg):
+    cfg.tool = "codex"
     cfg.workflow.stages[0].tool = "claude"
     d = Docker({"claude": "2.1.400", "codex": "0.50.0"})
     out = go(cfg, d, claude="2.1.400", codex="0.60.1")
-    assert out.startswith("codex 0.50.0 -> 0.60.1 (") and "codex default model ran answered" in out
+    assert out.startswith("codex 0.50.0 -> 0.60.1 (") and "codex prompts skipped" in out and [m for m, _ in d.prompts] == ["haiku", "sonnet", "opus"]
     assert d.images[IMAGE]["versions"] == {"claude": "2.1.400", "codex": "0.60.1"}
 
 

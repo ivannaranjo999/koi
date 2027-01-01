@@ -52,7 +52,7 @@ def test_stage_tool_and_claude_tier_names(cfg):
 
 
 def test_fallback_runs_while_the_gate_is_closed(cfg):
-    cfg.fallback_tool, cfg.fallback_stages = "copilot", ["planned"]
+    cfg.fallback_tool = "copilot"
     e = make_engine(cfg, LocalRunner(), FixedBudget(0))
     run = run_stage(e, planned(e).id)
     assert_good(run)

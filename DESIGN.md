@@ -324,9 +324,9 @@ billing:
     per_ticket_usd: 5
     per_day_usd: 30
     per_month_usd: 400
-  warn_at: 0.8          # warning at 80 % of any cap
 ```
 
+- koi warns at 80 % of the day and month caps.
 - Cost comes from each run's result (`total_cost_usd`), stored per ticket, role, model and day.
 - When a cap would be crossed, no new runs start. Running ones finish (each is already limited by max turns). Affected tickets go to `paused` with the reason "budget", and koi says so.
 - Day and month caps reset on schedule. Paused tickets resume on their own.

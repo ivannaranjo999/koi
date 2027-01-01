@@ -45,7 +45,7 @@ class StateMixin:
         message = gate.message or gate.reason
         if kind == "full" and cap < max_parallel:  # max_agents_total is the real ceiling
             message = message.replace(f"all {max_parallel} agents", f"all {cap} agents (max_agents_total)", 1)
-        elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
+        elif cap < max_parallel:  # slow-down messages: show the real ceiling
             message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
                 # unclamped by max_agents_total: speed.speed_info scales the gate's scope to whole-koi numbers with them

@@ -41,7 +41,6 @@ def events(engine, kind):
 def test_copies_listing_events_and_binds(cfg, data):
     cfg.runner.mounts = [str(data / "snap.txt"), {"path": str(data / "ro.txt"), "mode": "ro"},
                          {"path": str(data / "rw.txt"), "mode": "rw"}, str(data / "gone")]
-    cfg.runner.mounts_rw = True
     engine, seen = run_once(cfg)
     spec = seen["spec"]
     root = str(spec.workdir)
@@ -168,7 +167,6 @@ def folder(data):
 @pytest.mark.parametrize("kind", ["docker", "local"])
 def test_copies_are_deleted_after_the_run(cfg, data, folder, kind):
     cfg.runner.kind = kind
-    cfg.runner.mounts_rw = True
     cfg.runner.mounts = [str(data / "snap.txt"), str(folder), {"path": str(data / "ro.txt"), "mode": "ro"},
                          {"path": str(data / "rw.txt"), "mode": "rw"}]
     seen = {}
