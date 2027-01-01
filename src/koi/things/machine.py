@@ -18,8 +18,8 @@ def _set_tool(s: argparse.ArgumentParser) -> None:
 
 def _run_image(s: argparse.ArgumentParser) -> None:
     s.add_argument("--for-project", action="store_true",
-                   help="show the image with the language versions this project needs and the shared one lacks, ask, "
-                        "build it and use it for this project only")
+                   help="show the image with the language versions this project needs and the shared one lacks, and its "
+                        "declared project tools, ask, build it and use it for this project only")
     s.add_argument("-y", "--yes", action="store_true", help="with --for-project: build without asking")
     s.add_argument("--tag", help="name of the image (default: the setting runner.image)")
     s.add_argument("--no-browser", action="store_true",
