@@ -43,6 +43,18 @@ Planning, scheduling, models, pacing, queue reasons and idle jobs. Merging and r
 | `balanced` (default) | medium tier | medium tier | large tier |
 | `cost` | medium tier | medium tier | medium tier |
 
+**What sensitive means:** a mistake in this change could do harm that undoing the code does not repair: lost or damaged data, leaked secrets or personal data, wrong access, lost money, or something public or in production. Otherwise the ticket is normal. Touching such an area is not enough: the change itself must be able to do the harm, and when no harm can be named, it is normal.
+
+| Project | Sensitive | Normal |
+| --- | --- | --- |
+| Web shop | changes how a payment is charged (customers pay twice) | changes the text on the checkout button |
+| Phone app | changes how the saved data is converted on update (users lose their entries) | adds a dark theme to the account screen |
+| Command line tool | changes what `clean` deletes (it may delete files of the user) | adds a `--json` option to a listing |
+
+- The agent that rates a ticket names the harm in `risk_reason`, one short sentence, in `result.json` or in the front matter of a split ticket. `sensitive` without a reason counts as normal, and the ticket's log says so (also for a role prompt of your own that gives none). `koi describe T-3` and the ticket view of the dashboard show the reason.
+- Risk is not size: a small sensitive ticket stays small and starts on the medium tier. Each part of a split ticket is rated on its own.
+- A case of your own project is a [house rule](roles.md#house-rules), not a setting: `koi create rule invoices "Changes to invoices are sensitive."`
+- A ticket rated sensitive before reasons existed keeps its rating until an agent rates it again.
 - A ticket without a size counts as medium, one without a risk as normal. The risk counts when a run starts: a ticket the builder rates sensitive during its first run gets the large tier from its next build on.
 - Reviews of medium tickets run on the large tier only with `quality`; otherwise on the medium tier, or cheaper once learned.
 - This is the start: learning can pick another tier for work that is not lifted, and repeated failures move a run up.

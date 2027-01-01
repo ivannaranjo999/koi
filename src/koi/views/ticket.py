@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from koi import gates, gitops, needs, paths, proof, sent_back, ticket_times, times
+from koi import gates, gitops, needs, paths, proof, risk, sent_back, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
 from koi.textfmt import _wrap, duration, human, kv, plain, section, table, usd, when, width
@@ -120,7 +120,7 @@ def render(cfg, board, store, tid: str, decisions: int = 10, resolver: str | Non
          if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
         ("Kind", t.kind),
-        ("Size", f"{m.get('complexity') or '-'}, risk {m.get('risk') or 'normal'}"),
+        ("Size", _wrap(f"{m.get('complexity') or '-'}, {risk.line(m)}", width() - 14)),
         ("Role", t.role),
         ("Model", str(m.get("model") or "auto") + next(
             (f" (last run {r['model']}{_effort(r)}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),

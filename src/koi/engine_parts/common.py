@@ -178,9 +178,6 @@ def _brain_areas(raw: Any) -> list[str]:
     return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
 
 
-RISKS = ("normal", "sensitive")
-
-
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
