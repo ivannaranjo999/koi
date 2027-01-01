@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.37 (2027-01-01)
 - Pond: koi swim in long, calm lines over all their water and turn away before the edge, instead of curling into an "o"; leaving koi no longer cross the words ([docs](docs/dashboard.md#pond)) (T-653).
 - One look for all lists: Done tickets have the same card as the others, with softer text, and Summary's Usage, Next, Done today and Released each lie on a white sheet like Needs you; only Now with its koi stays on the open page (T-618).
 - `koi run image --for-project` builds the declared project tools into the project's own agent image, next to the language versions. It shows every line first (they run as root and can download anything), builds only after your yes, runs each tool's check in the new image and keeps the old image when one fails; rebuilds keep the tools. A Dockerfile you edited and an image of your own are not changed: koi prints the lines to add ([docs](docs/getting-started.md#an-agent-image-with-the-projects-versions)) (T-664).
