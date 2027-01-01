@@ -2,6 +2,7 @@
 
 koi has no list of allowed tools. A project tool is a name, install lines (shell, run as root in the image build), a check
 command and an optional note for agents. The key is read from the project's own file only, never from `defaults:`.
+`steps` are the lines of the project's Dockerfile (`koi.project_image`) that install them.
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ KEY = "project_tools"
 FIELDS = ("name", "install", "check", "note")
 MAX_TOOLS, MAX_LINES = 20, 30
 MAX_NAME, MAX_LINE, MAX_CHECK, MAX_NOTE = 40, 1000, 500, 200
+CHECKS = "koi.project-tools"  # label: {name: check}, so that a rebuild needs only the Dockerfile
+APPROVED = "project_tools_approved"  # state key: the digest a person said yes to
 _NAME = re.compile(r"[a-z0-9][a-z0-9._-]*")
 
 
@@ -96,3 +99,65 @@ def digest(tools: list[ProjectTool]) -> str:
     """A stable hash of exactly what would run, in order; an approval holds only for it. Notes do not run."""
     steps = [[t.name, list(t.install), t.check] for t in tools]
     return hashlib.sha256(json.dumps(steps, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def approve(store, tools: list[ProjectTool]) -> None:
+    """Keep the person's yes in the project's store: the yaml, which kAI edits too, cannot say it for them."""
+    store.set(APPROVED, digest(tools) if tools else None)
+
+
+# ------------------------------------------------------------------ Dockerfile steps
+def shown(line: str) -> str:
+    """`line` with every invisible character written out: a person must see what they say yes to."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape", "surrogatepass").decode() for c in line)
+
+
+def _step(line: str) -> str:
+    """One RUN for each line: joined with others, `a && b` could fail without stopping the build."""
+    # Docker reads these itself instead of giving them to the shell: options, a JSON list, a here-document, a last
+    # backslash (`parse` refuses that one; here it would pull the next line of the file into this RUN)
+    if line.isascii() and line.isprintable() and not line.startswith(("-", "[")) and "<<" not in line \
+            and not line.endswith("\\"):
+        return f"RUN {line}"
+    return "RUN " + json.dumps(["/bin/sh", "-c", line]).replace("<", "\\u003c")
+
+
+def _install(tool: ProjectTool) -> str:
+    return "\n".join(_step(line) for line in tool.install)
+
+
+def _label(tools: list[ProjectTool]) -> str:
+    # In single quotes Docker changes nothing; the value itself has none
+    value = json.dumps({t.name: t.check for t in tools}).replace("'", "\\u0027")
+    return f"# koi reads this line: the command that checks each project tool after a build\nLABEL {CHECKS}='{value}'"
+
+
+def steps(tools: list[ProjectTool]) -> list[str]:
+    """The blocks of the Dockerfile for `tools`. The checks come last: changing one installs nothing again."""
+    return [*(f"# project tool {t.name}\n{_install(t)}" for t in tools), _label(tools)] if tools else []
+
+
+def checks_in(text: str) -> dict[str, str]:
+    """{name: check} of a Dockerfile; ValueError when its owner broke the line."""
+    found = re.findall(rf"^LABEL {re.escape(CHECKS)}=(.*)$", text, re.MULTILINE)
+    if not found:
+        return {}
+    value = found[-1].strip()  # as Docker does: the last one counts
+    try:
+        checks = json.loads(value[1:-1]) if value[:1] == value[-1:] == "'" else None
+    except ValueError:
+        checks = None
+    if not isinstance(checks, dict) or not all(isinstance(c, str) and c for c in checks.values()):
+        raise ValueError(f"koi cannot read the line `LABEL {CHECKS}=` of the Dockerfile")
+    return checks
+
+
+def not_in(text: str, tools: list[ProjectTool]) -> list[str]:
+    """The blocks an edited Dockerfile lacks for `tools`; its owner adds them by hand."""
+    try:
+        checks = checks_in(text)
+    except ValueError:
+        checks = {}
+    lacking = [t for t in tools if _install(t) not in text]
+    blocks = steps(lacking)[:-1]
+    return [*blocks, _label(tools)] if blocks or any(checks.get(t.name) != t.check for t in tools) else []

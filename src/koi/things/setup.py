@@ -321,7 +321,8 @@ THINGS = (
                           args=_named("a name from koi get project-tools", None, required=True),
                           examples=("koi describe project-tool jq",)),
         "set": Entry("Declare a tool the project needs, or change it. Any tool can be declared; a new one needs install and "
-                     "check. The install lines run as root when the image is built, so never put a secret in them. System "
+                     "check. Each install line runs on its own, as root, when `koi run image --for-project` builds the image, "
+                     "so never put a secret in them. System "
                      "packages and downloads with a checksum are plain lines. Out of scope: tools that need a graphics card, "
                      "a licence login, macOS or Windows.", "koi.commands.project_tool_cmd:set_project_tool",
                      args=_set_project_tool,

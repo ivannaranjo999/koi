@@ -237,12 +237,14 @@ def _php(r: Recipe, default: bool) -> list[str]:
 _STEPS = {"java": _java, "node": _node_steps, "python": _python, "php": _php}
 
 
-def dockerfile(base: str, recipes: list[Recipe]) -> str:
-    """The project's Dockerfile: the shared agent image `base` plus `recipes`."""
+def dockerfile(base: str, recipes: list[Recipe], more: list[str] | None = None) -> str:
+    """The project's Dockerfile: the shared agent image `base` plus `recipes`, then the blocks `more`."""
     recipes = sorted(recipes, key=lambda r: (list(spec.NAMES).index(r.language), r.release_numbers))
     plain = defaults(recipes)
-    parts = [f"FROM {base}", "# koi reads this line: what agents are told, and what is checked after a build\n"
-             f'LABEL koi.toolchains="{" ".join(r.key for r in recipes)}"']
+    parts = [f"FROM {base}"]
+    if recipes:
+        parts.append("# koi reads this line: what agents are told, and what is checked after a build\n"
+                     f'LABEL koi.toolchains="{" ".join(r.key for r in recipes)}"')
     packages = sorted({p for r in recipes for p in _PACKAGES.get(r.language, ())})
     if packages:
         parts.append(_run(["apt-get update", "apt-get install -y --no-install-recommends " + " ".join(packages),
@@ -253,4 +255,4 @@ def dockerfile(base: str, recipes: list[Recipe]) -> str:
         parts.append(f"{head}\n{_run(_STEPS[r.language](r, r in plain))}")
         if r.language == "java" and r in plain:
             parts.append(f"ENV JAVA_HOME={r.folder}")
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join([*parts, *(more or [])]) + "\n"
