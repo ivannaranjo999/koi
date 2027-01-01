@@ -1,7 +1,7 @@
 """Links to missing notes: gone with a note koi deleted itself, reported when the note was lost (T-683)."""
 import datetime as dt
 
-from koi import autoideas, brain, brainlinks, brainmaint as bm, fixed_values
+from koi import autoideas, brain, brainlinks, brainmaint as bm
 
 from test_brain_subnotes import FILES, INDEX, PART, STATUS, _merge, _note, _stems, dirs  # noqa: F401
 
@@ -88,4 +88,3 @@ def test_engine_files_one_ticket_for_all_lost_notes(cfg):
     assert e.file_ideas(e._brain_signals(dt.datetime.now(dt.timezone.utc))) == [None]
     out = e.brain_housekeeping(force=True)
     assert out and out["attention"] == ["lost note: Map: [[Map - A]]", "lost note: Map: [[Map - C]]"]
-    assert fixed_values.IDEAS_MAX_OPEN  # the second pass was a duplicate, not a full list
