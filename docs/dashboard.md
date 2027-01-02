@@ -239,7 +239,7 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 | Role prompts | `koi get roles`, `koi describe role NAME`, `koi set role`, `koi edit role`, `koi delete role` |
 | MCP servers | `koi get mcp`, `koi describe mcp NAME`, `koi create mcp`, `koi set mcp`, `koi edit mcp`, `koi delete mcp`, `koi run mcp`, `koi set workflow --stage ID mcp=A,B` |
 | How models do | `koi get models` (`-a` for every table) |
-| Runs and their logs | `koi get runs`, `koi logs RUN`, `koi describe cost`; the runs of one ticket are under its Details |
+| Runs and their logs | `koi get runs`, `koi logs RUN`, `koi get cost --overhead`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
 | Releases | `koi get release`, `koi create release` |
 | Routine jobs | `koi get jobs`, `koi describe job NAME`, `koi run job NAME` |

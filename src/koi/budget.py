@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from koi import fixed_values, glance, live_usage
+from koi import fixed_values, glance, live_usage, ops_cost
 from koi import usage as usage_mod
 from koi.config import Config
 from koi.pacing import PaceHold, bands, length_of, pace_of, stop_line, week_key
@@ -267,10 +267,6 @@ class SubscriptionBudget:
         return None
 
 
-def _month_start(now: dt.datetime) -> dt.datetime:
-    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-
 class ApiBudget:
     def __init__(self, cfg: Config, store: Store, clock: Callable[[], dt.datetime] | None = None):
         self.cfg, self.store = cfg, store
@@ -278,20 +274,20 @@ class ApiBudget:
 
     def spent(self) -> tuple[float, float]:
         now = self.clock()
-        day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        return self.store.cost_since(day.isoformat()), self.store.cost_since(_month_start(now).isoformat())
+        return (self.store.cost_since(ops_cost.day_start(now).isoformat()),
+                self.store.cost_since(ops_cost.month_start(now).isoformat()))
 
     def gate(self, fresh: bool = False) -> Gate:
         b = self.cfg.billing
         now = self.clock()
         today, month = self.spent()
         if month >= b.per_month_usd:
-            nxt = (_month_start(now) + dt.timedelta(days=32)).replace(day=1)
+            nxt = ops_cost.month_start(now, 1)
             return Gate(0, f"monthly cap reached (${month:.2f} of ${b.per_month_usd:.2f})", nxt, "api_cap",
                         f"Paused: monthly cap reached (${month:.2f} of ${b.per_month_usd:.2f}, billing.per_month_usd)",
                         setting="billing.per_month_usd")
         if today >= b.per_day_usd:
-            nxt = now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
+            nxt = ops_cost.day_start(now, 1)
             return Gate(0, f"daily cap reached (${today:.2f} of ${b.per_day_usd:.2f})", nxt, "api_cap",
                         f"Paused: daily cap reached (${today:.2f} of ${b.per_day_usd:.2f}, billing.per_day_usd)",
                         setting="billing.per_day_usd")
@@ -359,14 +355,13 @@ def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datet
         return Gate(0, f"{tool}: usage limit reached", until)
     if not api and cap is None:
         return Gate(b.max_parallel, f"{tool}: not metered by koi")
-    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    tomorrow = day + dt.timedelta(days=1)
+    day, tomorrow = ops_cost.day_start(now), ops_cost.day_start(now, 1)
     if api:
-        month = _month_start(now)
+        month = ops_cost.month_start(now)
         spent_day, spent_month = store.cost_since(day.isoformat(), tool), store.cost_since(month.isoformat(), tool)
         if spent_month >= b.per_month_usd:
             return Gate(0, f"{tool}: monthly cap reached (${spent_month:.2f} of ${b.per_month_usd:.2f})",
-                        (month + dt.timedelta(days=32)).replace(day=1))
+                        ops_cost.month_start(now, 1))
         if spent_day >= b.per_day_usd:
             return Gate(0, f"{tool}: daily cap reached (${spent_day:.2f} of ${b.per_day_usd:.2f})", tomorrow)
     if cap is not None:

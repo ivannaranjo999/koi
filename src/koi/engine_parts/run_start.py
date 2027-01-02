@@ -74,7 +74,7 @@ class RunStartMixin:
             return ""
 
     def _label_pipeline(self, t: Ticket) -> None:
-        """Record the workflow a ticket started in (`koi describe cost` compares them); written once."""
+        """Record the workflow a ticket started in (`koi get cost --overhead` compares them); written once."""
         label = self.board.get(t.id).meta.get("pipeline")
         if not label:
             label = self.cfg.workflow.name
