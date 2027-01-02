@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from koi import (arch_review, damage_report, modelstats, prompts, skill_users,
-                 skills, textfmt, ui_work)
+from koi import (arch_review, damage_report, local_ai, modelstats, prompts,
+                 skill_users, skills, textfmt, ui_work)
 from koi.config_models import TIERS, shown
 from koi.role_defaults import RoleConfig
-from koi.engine_parts.models import stage_plan
+from koi.engine_parts.models import plan_tool, stage_plan, stage_tool
 from koi.workflow import Stage
 
 # Roles koi starts outside the stages of a workflow.
@@ -72,11 +72,11 @@ def _models(cfg, store, board, role: str, runs: dict[str, Stage]) -> dict[str, s
     stuck = modelstats.out_of_turns(store)
     out = {}
     for sid, stage in runs.items():
-        tool = stage.tool or cfg.tool
-        local = cfg.local.model if getattr(cfg, "local", None) else ""
+        tool = stage_tool(cfg, stage)
+        local = local_ai.run_settings(cfg, tool)[0]
         picks: dict[str, list[str]] = {}
         for size in TIERS:
-            model, why = modelstats.pick_now(table, stuck, cfg, tool, role, size, "normal")
+            model, why = modelstats.pick_now(table, stuck, cfg, plan_tool(tool), role, size, "normal")
             model, why, _ = stage_plan(cfg, stage, tool, (model, why, False), local)
             picks.setdefault(shown(model, tool), []).append(size)
         if len(picks) == 1:

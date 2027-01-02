@@ -22,7 +22,7 @@ from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
 from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
-from koi.engine_parts.models import stage_plan
+from koi.engine_parts.models import plan_tool, stage_plan
 
 
 class RunStartMixin:
@@ -95,9 +95,8 @@ class RunStartMixin:
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._label_pipeline(t)
-        plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
         local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
-        model, why_model, escalated = stage_plan(self.cfg, stage, tool, self._model_plan(t, role, plan_tool), local_model)
+        model, why_model, escalated = stage_plan(self.cfg, stage, tool, self._model_plan(t, role, plan_tool(tool)), local_model)
         effort = self._effort(t, role, tool, escalated)
         label = shown(model, tool)
         run_id = self.store.add_run(t.id, role, label, complexity=self._complexity(t),

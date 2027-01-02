@@ -17,12 +17,27 @@ def stage_plan(cfg, stage: Stage, tool: str, plan: tuple[str, str, bool], local_
     `tool`: the stage's executor ("command" has no models and keeps the tier names of the default tool)."""
     model, why, escalated = plan
     if stage.model != "auto" and stage.model in TIERS:
-        plan_tool = executors.DEFAULT if tool == "command" else tool
-        model, why, escalated = cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
+        model, why, escalated = cfg.models.model(stage.model, plan_tool(tool)), f"fixed by stage {stage.id}", False
     if tool == local_ai.TOOL and model not in cfg.models.tools.get(tool, {}).values():
         # the server has its own model names: Claude's mean nothing there
         model, why, escalated = local_model, "local-ai: local.model", False
     return model, why, escalated
+
+
+def stage_tool(cfg, stage: Stage) -> str:
+    """The executor a stage's runs use: the stage's `tool`, else the project's; UnknownExecutorError for a
+    name no executor has."""
+    tool = stage.tool or cfg.tool
+    try:
+        executors.get(tool)
+    except executors.UnknownExecutorError as e:
+        raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
+    return tool
+
+
+def plan_tool(tool: str) -> str:
+    """The tool a run's model is chosen for: a command has no models, its row keeps the default tool's tier name."""
+    return executors.DEFAULT if tool == "command" else tool
 
 
 class ModelsMixin:
@@ -228,13 +243,7 @@ class ModelsMixin:
         return random.random()
 
     def _tool(self, stage: Stage) -> str:
-        """The executor a stage's runs use: the stage's `tool`, else the project's. Unknown names raise
-        UnknownExecutorError before any run record is written (try_start sends the ticket to needs_human)."""
-        tool = stage.tool or self.cfg.tool
-        try:
-            executors.get(tool)
-        except executors.UnknownExecutorError as e:
-            raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
-        return tool
+        """`stage_tool`; raised before any run record is written (try_start sends the ticket to needs_human)."""
+        return stage_tool(self.cfg, stage)
 
     # --------------------------------------------------------- human actions
