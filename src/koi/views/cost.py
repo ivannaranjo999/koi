@@ -27,7 +27,8 @@ def data(cfg, store, board, period: str) -> dict:
     by_ticket = [dict(r) for r in store.cost_by_ticket(iso)]
     done_ids = {t.id for t in done}
     per = [r["cost"] for r in by_ticket if r["ticket_id"] in done_ids]
-    return {"period": period, "since": ops_cost.shown_since(store, period, start), "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
+    return {"period": period, "since": ops_cost.shown_since(store, period, start),
+            "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
             "brain": brain, "tickets": by_ticket,
             "brain_usage": brain_usage.report(store),
             "opus_causes": escalation.opus_causes(overhead_mod._runs(store, iso)),
@@ -65,8 +66,8 @@ def render(d: dict, all_rows: bool = False) -> str:
         parts.append(section("By role (BRAIN: tokens per run with the brain vs without)",
                              table(["ROLE", "RUNS", "COST", "INPUT", "OUTPUT", "BRAIN"], rows)))
     if d["brain_usage"]:
-        parts.append(section(f"{brain_usage.TITLE}; not the chosen period", table(brain_usage.HEADERS, brain_usage.rows(d["brain_usage"]),
-                                                      right=[2, 3, 4, 5])))
+        parts.append(section(f"{brain_usage.TITLE}; not the chosen period",
+                             table(brain_usage.HEADERS, brain_usage.rows(d["brain_usage"]), right=[2, 3, 4, 5])))
     t = d["tickets"]
     if t:
         shown = t if all_rows else t[:TOP]
@@ -120,14 +121,14 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
         parts.append("No finished runs yet.")
     if rep.get("pipelines"):
         pc = pipeline_compare
-        parts.append(section(f"{pc.TITLE}; tickets with a run in the period, with all their runs", table(pc.HEADERS, pc.table_rows(rep["pipelines"]),
-                                             right=list(range(1, len(pc.HEADERS))))))
+        parts.append(section(f"{pc.TITLE}; tickets with a run in the period, with all their runs",
+                             table(pc.HEADERS, pc.table_rows(rep["pipelines"]), right=list(range(1, len(pc.HEADERS))))))
     o = rep["overlap"]
     facts = [("Parallel overlap", f"{len(o['pairs'])} pair(s) touching the same files, {o['conflicts']} conflict(s), "
                                   f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}")]
     if rep.get("resolver"):
         facts.append(("Resolver", f"{usd(rep['resolver']['cost'])}, "
-                                          f"{rep['resolver']['redone_resolutions']} redone"))
+                                  f"{rep['resolver']['redone_resolutions']} redone"))
     mo = rep.get("models")
     if mo and mo["per_model"]:
         share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
