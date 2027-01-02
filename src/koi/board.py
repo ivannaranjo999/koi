@@ -362,6 +362,12 @@ class Board:
         self._write(t)
         return t
 
+    def add_log(self, tid: str, line: str) -> None:
+        """One more log line; every field stays, also `updated`."""
+        t = self.get(tid)
+        t.body = append_log(t.body, line)
+        self._write(t)
+
     def add_handoff(self, tid: str, role: str, text: str) -> Path:
         if self.handoff_twin is not None and (twin := self.handoff_twin(tid, role, text)):
             return twin

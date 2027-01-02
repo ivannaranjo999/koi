@@ -16,6 +16,8 @@ def _get_tickets(s: argparse.ArgumentParser) -> None:
     s.add_argument("--bug", action="store_true", help="only bugs")
     s.add_argument("--parent", metavar="ID", help="only the parts of this split ticket")
     s.add_argument("--queue", action="store_true", help="the queue view: running now, next up, and waiting by reason")
+    s.add_argument("--description", action="store_true",
+                   help="with TICKET: only its text, to change and give back to koi set TICKET --from -")
     output.add_option(s)
 
 
@@ -51,6 +53,13 @@ def _set_ticket(s: argparse.ArgumentParser) -> None:
     s.add_argument("pairs", nargs="*", metavar="KEY=VALUE",
                    help="; ".join(f"{k}: {v}" for k, v in KEYS.items()) + f". Statuses: {', '.join(STATUS_HELP)}. "
                         "Without a pair, in a terminal, koi asks for the status")
+    s.add_argument("--from", dest="from_file", metavar="FILE",
+                   help="replace the ticket's description with this file (- = standard input); only in backlog and "
+                        "planned, before an agent worked on it. The log and the fields stay")
+
+
+def _edit_ticket(s: argparse.ArgumentParser) -> None:
+    s.add_argument("id", nargs="?", metavar="TICKET", help="ticket (a list to pick from is shown when missing)")
 
 
 def _delete_ticket(s: argparse.ArgumentParser) -> None:
@@ -65,7 +74,7 @@ THINGS = (
     Thing("ticket", "tickets", "Ideas and bugs the team works on", short=("t",), verbs={
         "get": Entry("Open tickets, the ones closest to done first; with TICKET its short card: where it is, why it "
                      "waits and what to do.", "koi.commands.get_cmd:get_tickets", args=_get_tickets,
-                     examples=("koi get tickets --bug", "koi get tickets -s backlog -P 1", "koi get tickets --parent T-3",
+                     examples=("koi get T-3 --description", "koi get tickets --bug", "koi get tickets -s backlog -P 1", "koi get tickets --parent T-3",
                                "koi get tickets --queue", "koi get tickets -a -o id", "koi get T-3")),
         "describe": Entry("Why a ticket waits, in full, then everything about it: its text, decisions, runs, times, "
                           "handoff and proof.", "koi.commands.get_cmd:describe_ticket", args=_describe_ticket,
@@ -73,10 +82,15 @@ THINGS = (
         "create": Entry("Give the team an idea or a bug; the builder takes it from there. The same as koi idea.",
                         "koi.commands.tickets:cmd_idea", args=idea_args,
                         examples=('koi create ticket "Dark mode" -P 2', 'koi create ticket "Login fails on Safari" --bug')),
-        "set": Entry("Change its priority, kind, title, status, or what it waits for. All pairs are checked first: one wrong "
-                     "pair changes nothing.", "koi.commands.ticket_set:set_ticket", args=_set_ticket,
+        "set": Entry("Change its priority, kind, title, status, what it waits for, add a note, or replace its text. All pairs "
+                     "are checked first: one wrong pair changes nothing.", "koi.commands.ticket_set:set_ticket", args=_set_ticket,
                      examples=("koi set T-3 priority=1 kind=bug", 'koi set ticket T-3 title="Shorter title"',
-                               "koi set T-3 status=done", "koi set T-3 without=T-1")),
+                               "koi set T-3 status=done", "koi set T-3 without=T-1", 'koi set T-3 note="also on phones"',
+                               "koi set T-3 --from new-text.md")),
+        "edit": Entry("Open its description in $VISUAL/$EDITOR; the rules are those of koi set TICKET --from.",
+                      "koi.commands.ticket_edit:edit_ticket", args=_edit_ticket, in_kai=False,
+                      instead='koi set TICKET --from -, or koi set TICKET note="..."', examples=("koi edit ticket T-3",
+                                                                                              "koi edit T-3")),
         "delete": Entry("Say that a ticket will not be done: its agent stops and the board shows it in Done as dropped. Nothing "
                         "is lost: it keeps its log and runs, its branch becomes the git tag dropped/T-3, and koi set T-3 "
                         "status=backlog puts it back in Ideas.", "koi.commands.drop_cmd:delete_ticket", args=_delete_ticket,

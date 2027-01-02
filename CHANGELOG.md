@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A ticket's text can be changed after it is created: `koi set T-3 note="..."` adds a note for the next agent run without moving the ticket, `koi get T-3 --description` prints the description, and `koi set T-3 --from -` or `koi edit ticket T-3` replace it while no agent has worked on it (the old text is kept) ([docs](docs/tickets.md#the-text-of-a-ticket)). kAI can do all but the editor, after your yes.
 
 ## v0.14.41 (2027-01-02)
 - `koi get cost` shows, per role, about how many tokens a run read from the project brain and from code and how many notes it opened, for the last 7 days and the 7 before (Claude runs from now on) ([docs](docs/roles.md#project-brain)) (T-684).

@@ -1,7 +1,7 @@
 """Handlers of `koi get` and `koi describe` for tickets and runs (the table is `koi.things.work`)."""
 from __future__ import annotations
 
-from koi import cli, sent_back, textfmt
+from koi import cli, sent_back, textfmt, ticket_text
 from koi.commands import daemon
 from koi.board import CLOSED
 from koi.store import Store
@@ -47,6 +47,8 @@ def get_tickets(args) -> int:
     usage_error = cli._SUBS["get tickets"].error
     if args.id and (args.all or args.status or args.priority or args.bug or args.parent or args.queue):
         usage_error("a filter is for the list, not for one ticket")
+    if args.description and (not args.id or args.output or args.queue):
+        usage_error("--description needs one TICKET and prints only its text")
     if args.queue:
         return _get_queue(args)
     cfg = cli._cfg(args)
@@ -119,7 +121,10 @@ def _get_queue(args) -> int:
 
 
 def _get_ticket(args, cfg, store, board) -> int:
-    """`koi get T-3`: the short card."""
+    """`koi get T-3`: the short card; with --description only the ticket's text."""
+    if args.description:
+        print(ticket_text.description(board.get(args.id)))
+        return 0
     if args.output:
         from koi import queue as queue_mod
 

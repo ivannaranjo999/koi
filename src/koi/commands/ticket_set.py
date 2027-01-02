@@ -1,17 +1,18 @@
-"""`koi set ticket T-3 KEY=VALUE ...`: priority, kind, title, status and what a ticket waits for, in one command (the
-dashboard's ticket actions). Every pair is checked before the first change, so a refused command changes nothing."""
+"""`koi set ticket T-3 KEY=VALUE ...`: priority, kind, title, status, what a ticket waits for, a note, and with
+`--from` a new description, in one command. Every pair is checked before the first change, so a refused command changes nothing."""
 from __future__ import annotations
 
 import sys
 
-from koi import cli, drop_ops, dropped, gates, ops, prompt
+from koi import cli, drop_ops, dropped, gates, ops, prompt, ticket_text
 from koi.board import KINDS, Board, Ticket
-from koi.commands import drop_cmd, pairs, tickets
+from koi.commands import drop_cmd, from_file, pairs, tickets
 
 # key: what it takes, for the help and the usage errors
 KEYS = {"priority": "1 (most urgent) to 5, only while the ticket is backlog or planned", "kind": ", ".join(KINDS),
         "title": "the new title", "status": "move it to this status; backlog also puts a dropped ticket back",
-        "without": "T-1,T-2: no longer wait for these tickets, e.g. one that was dropped"}
+        "without": "T-1,T-2: no longer wait for these tickets, e.g. one that was dropped",
+        "note": "a note in the log of an open ticket, for the next agent run; changes nothing else"}
 STATUS_HELP = {
     "backlog": "an idea (the builder picks it up)",
     "planned": "plan ready, waiting for the builder",
@@ -70,15 +71,16 @@ def set_ticket(args) -> int:
     if args.id and "=" in args.id:  # `koi set ticket status=done`: the ticket is asked for
         words, args.id = [args.id, *words], None
     new = _pairs(words)
-    if not new and not prompt.interactive(args):
-        _usage("say what to change: " + ", ".join(f"{k}=..." for k in KEYS))
+    source = args.from_file
+    if not new and source is None and not prompt.interactive(args):
+        _usage("say what to change: " + ", ".join(f"{k}=..." for k in KEYS) + ", or --from FILE for the text")
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     tid = cli._pick_ticket(args, board, "set ticket")
     if tid is None:
         return 1
     t = board.get(tid)
-    if not new:
+    if not new and source is None:
         new = {"status": _ask_status(board, t)}
         if new["status"] == dropped.DROPPED:  # chosen in the list: asks for the reason and about its parts
             args.id = t.id
@@ -86,12 +88,16 @@ def set_ticket(args) -> int:
     if "status" in new:
         _check_status(cfg, board, new["status"])
     try:
-        if t.status == dropped.DROPPED and new == {"status": "backlog"}:
+        if t.status == dropped.DROPPED and new == {"status": "backlog"} and source is None:
             print(drop_ops.undrop(store, board, t.id))
             return 0
         if why := _refusal(t, new):
             raise ValueError(why)
         without = drop_ops.check_without(board, t.id, [i for i in new.get("without", "").split(",") if i.strip()])
+        if "note" in new and (why := ticket_text.note_refusal(t)):
+            raise ValueError(why)
+        if source is not None:  # first: it checks the text itself, and a refusal must change nothing
+            print(ticket_text.replace(store, board, t.id, from_file.read_text(source)))
     except ValueError as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
@@ -100,6 +106,8 @@ def set_ticket(args) -> int:
 
 
 def _change(cfg, store, board: Board, tid: str, new: dict[str, str], without: list[str]) -> None:
+    if note := new.get("note"):  # before a status change: a ticket that gets done still takes it
+        print(ticket_text.add_note(store, board, tid, note))
     if title := new.get("title"):
         board.update(tid, title=title, log=f"human: title -> {title}")
         print(f"{tid} title: {title}")
