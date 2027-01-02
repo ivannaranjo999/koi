@@ -237,7 +237,7 @@ Free, no AI. They show the top 10 rows; `-a` shows all.
 - `koi describe cost`: what working with several agents costs on top: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, verify minutes saved by reusing a check, tickets that shared files at the same time, and the pipelines (below).
 - `koi get models [ROLE]`: the model per role and size with its reason, success rate and judged runs. `-a` adds what `models.quality_bias` is expected to cost per week (`~` = from runs of other sizes), the learned scores, damage per model, effort levels, medium builds by the model that started them, and escalations. koi names the command for a cheaper choice and never switches by itself.
 - `koi get digest`: what merged since the last digest (else the last 24 h), what needs you, what comes next, and a forecast for the week. `get` changes nothing; `koi run digest` prints the same and starts the next digest from now. koi also records one when it pauses for usage and daily after 08:00 local time.
-- `koi get usage`: your windows as [bars](glance.md#koi-get-usage); `--full` adds Claude's own text. `koi describe usage`: how many agents koi runs now, the window table with when koi starts again, and what else limits it.
+- `koi get usage`: your windows as [bars](glance.md#koi-get-usage); While koi is paused or slowed down, one line above them says why (a pause also until when) and a window that holds koi shows when it starts again; below are the settings that change it (values of per-project settings only with a project). `--full` adds Claude's own text.
 
 ### Your tickets first while usage is tight
 

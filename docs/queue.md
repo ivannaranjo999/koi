@@ -100,7 +100,7 @@ and the reason's own text. All server text goes in as text nodes.
 `limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi get tickets --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: same-file cap, 5 tickets wait.` The numbers and the setting, `Agent limit of all projects: 3/3
-(max_agents_total)`, are in `koi describe T-x`, `koi describe usage`, `now.limit.detail` and the dashboard's speed details.
+(max_agents_total)`, are in `koi describe T-x`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
@@ -183,4 +183,4 @@ Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>.
 
 - **Agent counts** cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the detail reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 it reads `2 of 3 agents (limit 2)`.
 - **The long sentence** (`speed.detail`) has the numbers, the other window (`also …`), the way back and the setting. The dashboard shows it under **why**, with the `koi set config …` command of each setting that changes it.
-- **Gate wording** (long form, for `koi describe T-x` and `koi describe usage`): it and the pacing decision record follow what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …`, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)`, `Pausing: the R running agents finish, then koi waits until <time>` or `Paused: …`. R counts the agents running across all projects when they share the subscription budget; an API-budget project counts its own. It is empty at full capacity.
+- **Gate wording** (long form, for `koi describe T-x`): it and the pacing decision record follow what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …`, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)`, `Pausing: the R running agents finish, then koi waits until <time>` or `Paused: …`. R counts the agents running across all projects when they share the subscription budget; an API-budget project counts its own. It is empty at full capacity.
