@@ -189,22 +189,47 @@ def next_version(changelog_text: str, last_tag: str | None, override: str | None
     return f"{major}.{minor}.{patch + 1}"
 
 
+def _released(text: str) -> dict[str, set[str]]:
+    """The non-blank lines (stripped) under each `## ` heading other than Unreleased."""
+    sections: dict[str, set[str]] = {}
+    current: set[str] | None = None
+    for line in textfile.lines(text):
+        if line.startswith("## "):
+            current = None if UNRELEASED.match(line) else sections.setdefault(line.strip(), set())
+        elif current is not None and line.strip():
+            current.add(line.strip())
+    return sections
+
+
+def _late_addition_headings(text: str, tag_text: str) -> set[str]:
+    """The released headings of `text` that may hold late lines: their sections were not rewritten.
+
+    A section must still have every line it had at the tag. A heading the tag lacks counts only while every
+    released heading of the tag is still there; otherwise versions were regrouped or renamed."""
+    before, now = _released(tag_text), _released(text)
+    same_headings = before.keys() <= now.keys()
+    return {heading for heading, lines in now.items()
+            if (before[heading] <= lines if heading in before else same_headings)}
+
+
 def repair_changelog(text: str, tag_text: str) -> tuple[str, list[str]]:
     """Move stray lines out of released sections into `## Unreleased`.
 
-    `tag_text` is CHANGELOG.md at the last release tag ("" without one). A non-blank, non-heading line inside a
-    `## ` section other than Unreleased that the tag's changelog lacks was added after the release (a branch
-    updated past a release can leave it below the new heading); it moves to `## Unreleased`. Returns
-    (new text, moved lines). Released history is otherwise untouched."""
+    `tag_text` is CHANGELOG.md at the last release tag ("" without one). A non-blank line inside a released
+    `## ` section that the tag's changelog lacks was added after the release (a branch updated past a release
+    can leave it below the new heading); it moves to `## Unreleased`. That holds only for a pure addition: a
+    section with an edited or removed line was rewritten on purpose and stays as it is. Returns (new text,
+    moved lines). Released history is otherwise untouched."""
     known = {line.strip() for line in textfile.lines(tag_text)}
+    late = _late_addition_headings(text, tag_text)
     out: list[str] = []
     moved: list[str] = []
-    in_released = False
+    movable = False
     for line in textfile.lines(text):
         line = line.rstrip("\n")
         if line.startswith("## "):
-            in_released = not UNRELEASED.match(line)
-        elif in_released and line.strip() and line.strip() not in known:
+            movable = line.strip() in late
+        elif movable and line.strip() and line.strip() not in known:
             moved.append(line)
             continue
         out.append(line)
