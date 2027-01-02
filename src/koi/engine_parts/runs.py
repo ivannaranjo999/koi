@@ -10,7 +10,7 @@ from koi import agent_output, arch_review, autoideas
 from koi import brain as brain_mod
 from koi import (
     fixed_values,
-    executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders,
+    brain_runs, executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders,
     run_recovery, sent_back, skill_runs, gitcore, gitworkspace,
 )
 from koi import runners as runners_mod
@@ -108,6 +108,7 @@ class RunsMixin:
         )
         self._record_mcp_usage(run, workdir, stats)
         skill_runs.ended(self.store, run, workdir)
+        brain_runs.ended(self.store, run, workdir)
         try:
             t = self.board.get(tid)
         except KeyError:

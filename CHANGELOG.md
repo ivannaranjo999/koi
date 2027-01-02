@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi get cost` shows, per role, about how many tokens a run read from the project brain and from code and how many notes it opened, for the last 7 days and the 7 before (Claude runs from now on) ([docs](docs/roles.md#project-brain)) (T-684).
 
 ## v0.14.40 (2027-01-02)
 - Brain upkeep takes deleted files out of the map notes (only when git shows the deletion and no unmerged branch brings the file back) and names every part of a split file. Links to sub-notes koi replaced itself go; a link to any other missing note stays and is reported as `lost note`, with one ticket for all of them instead of one per link ([docs](docs/roles.md#project-brain)) (T-683).

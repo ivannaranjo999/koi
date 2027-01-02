@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
 
+from koi.store_brain import BRAIN_SCHEMA, BrainStoreMixin
 from koi.store_damage import DAMAGE_SCHEMA, DamageStoreMixin
 from koi.store_mcp import MCP_SCHEMA, McpStoreMixin
 from koi.store_skills import SKILL_SCHEMA, SkillStoreMixin
@@ -81,13 +82,13 @@ def utcnow() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin):
+class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin, BrainStoreMixin):
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        self.db.executescript(MCP_SCHEMA + SKILL_SCHEMA)
+        self.db.executescript(MCP_SCHEMA + SKILL_SCHEMA + BRAIN_SCHEMA)
         self.db.executescript(DAMAGE_SCHEMA)
         self._migrate()
         self.db.commit()
