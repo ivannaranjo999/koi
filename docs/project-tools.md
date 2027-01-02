@@ -32,7 +32,7 @@ koi delete project-tool jq
 - When you edited the project's Dockerfile, koi does not change it: the row names `koi run image --for-project`, which prints the lines to add.
 - An agent can [ask for a tool](roles.md#tools-an-agent-misses): one more `PROJECT-TOOLS` row, with its own id. With several rows `koi approve PROJECT-TOOLS` needs the id.
 - With the local runner nothing is built: the row names the tools and checks, and you install what is missing and dismiss it.
-- `koi run image --for-project` still does the same by hand, with the missing language versions; see [an agent image with the project's versions and tools](getting-started.md#an-agent-image-with-the-projects-versions). Run it after you delete a tool: deleting one alone keeps it in the image.
+- `koi run image --for-project` still does the same by hand, with the missing language versions; see [an agent image with the project's versions and tools](getting-started-versions.md). Run it after you delete a tool: deleting one alone keeps it in the image.
 
 **What agents are told.** Every run in the project's own image gets, in its prompt, each tool that image was built with: name, check command and `note`. A tool that is declared but not built yet is not named. With the local runner nothing is built or installed; once you said a tool is installed, runs are told it. `koi doctor` runs each check on this machine (without secrets and with an empty home folder) and names the tools that fail.
 

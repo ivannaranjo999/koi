@@ -23,7 +23,7 @@ Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading 
 
 ## Existing projects
 
-With `code.small_changes` on ([setup](getting-started.md#an-existing-project)), the prompt of each AI run except `architect` has the section "Existing project: small changes only" (`src/koi/small_changes.py`); the reviewer is also told to ask for nothing it rules out. It names what koi read from git at the start of the run, from the base branch (the resolver: from the files of the merge):
+With `code.small_changes` on ([setup](getting-started-existing.md)), the prompt of each AI run except `architect` has the section "Existing project: small changes only" (`src/koi/small_changes.py`); the reviewer is also told to ask for nothing it rules out. It names what koi read from git at the start of the run, from the base branch (the resolver: from the files of the merge):
 
 | fact | what counts |
 |---|---|
@@ -120,7 +120,7 @@ Coding agents (builder, uiux) run what they changed the way a user would and lea
 | --- | --- |
 | Test command | CI first (`.github/workflows/*.yml` `run:` lines, `.gitlab-ci.yml` `script:`), then `Makefile` `test:`, `package.json` `scripts.test`, `pyproject.toml`/`pytest.ini`/`tox.ini`/`tests/`, `Cargo.toml`, `go.mod`; the source is shown |
 | Git host | `origin` URL: github, gitlab, gitea, other, or none |
-| Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch. [An existing project](getting-started.md#an-existing-project) uses its own branch: the default branch of `origin` first, and `dev`/`develop` only while in use |
+| Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch. [An existing project](getting-started-existing.md) uses its own branch: the default branch of `origin` first, and `dev`/`develop` only while in use |
 | Rules files | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`; agents are told to follow AGENTS.md/CONTRIBUTING.md/CLAUDE.md (names only) |
 | AI CLIs | `claude`, `codex`, `copilot`, `gemini` on PATH (claude is the default, else the first one found; logins are not checked) |
 | Docker | `docker info` answers within 5 s; otherwise the `local` runner is suggested (it runs agents on your machine without isolation; Docker isolates them). You can still choose `docker` |
@@ -174,7 +174,7 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 
 When a ticket changes a user interface, the prompt of its coding runs (builder, uiux) contains a design guide: the text of Anthropic's [`frontend-design`](https://github.com/anthropics/skills) skill (Apache-2.0, see `NOTICE`), 9.1 KB or about 2,300 tokens per run. It is in the prompt itself, not a file to open, and works with every AI tool and workflow. The ticket, the project's rules and its existing design system come before the guide. All other prompts are unchanged.
 
-After the guide, when the agent image has `koi-shot`, one sentence asks the run to look at the [states and one film strip](getting-started.md#film-strips-and-states) of each control or animation it changed, and to fix cut-off shadows, jumps, flicker and overlap. Without such a change it skips them. The uiux role has the same step under "UI checks", also when the guide is off.
+After the guide, when the agent image has `koi-shot`, one sentence asks the run to look at the [states and one film strip](getting-started-image.md#film-strips-and-states) of each control or animation it changed, and to fix cut-off shadows, jumps, flicker and overlap. Without such a change it skips them. The uiux role has the same step under "UI checks", also when the guide is off.
 
 A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no AI):
 
