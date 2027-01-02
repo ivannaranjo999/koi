@@ -108,7 +108,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `house_rules.py` | the project's house rules: read, add, edit, remove, the copy for one run (`ctx/house-rules.md`), the names a review may report (the commands are in `commands/rule_cmd.py`) |
 | `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi get todo` |
 | `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |
-| `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
+| `brainmaint.py`, `brainpaths.py`, `brainprune.py`, `brainlinks.py`, `mdcode.py` | brain checks and fixes without AI; what became of a file in git (moved, split, deleted); paths in tables and plain lists (pure); links to notes koi deleted or that were lost; markdown without its code (pure) |
 | `mcp_cli.py`, `mcp_edit.py`, `mcp_import_cli.py` | `koi create\|set\|delete mcp` and the shared helpers; `koi edit mcp` (hides secrets in the editor and puts them back); `koi create mcp --import` |
 | `commands/project_create.py`, `commands/device_cmd.py` | `koi create project` (a new idea, or `--repo`); paired phones: list, pairing code (also for `koi dash --lan`), sign out |
 | `commands/stage_set.py` | `koi set workflow --stage ID tool=NAME mcp=A,B`: one stage, with the person's yes for servers that write outside the repository |

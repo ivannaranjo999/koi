@@ -31,7 +31,7 @@ def test_check_flags(tmp_path):
     (b / "Map.md").write_text((b / "Map.md").read_text() + "[[Nope]]\n")
     r = bm.check(b, repo, 15)
     assert r.missing_paths == ["Map - Core: src/koi/gone.py"]
-    assert r.broken_links == ["Map: [[Nope]]"]
+    assert r.lost_notes == ["Map: [[Nope]]"]
     assert [o.split(":")[0] for o in r.oversize] == ["Big"]
     assert r.unlisted == ["src/koi/b.py"]
 

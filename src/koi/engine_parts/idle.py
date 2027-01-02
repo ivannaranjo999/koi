@@ -10,7 +10,7 @@ from typing import Any
 
 from koi import autoideas, idea_skips
 from koi import sweep as sweep_mod
-from koi import brain_rules, fixed_values
+from koi import brainlinks, fixed_values
 from koi import gitcore, gitops, gitworkspace, jobs, routines
 from koi.board import Ticket
 
@@ -100,7 +100,7 @@ class IdleMixin:
                 days = int((now.timestamp() - d.stat().st_mtime) // 86400)
                 if d.is_dir() and days > autoideas.STUCK_DAYS:
                     stale.append((d.name, days))
-        return autoideas.brain_findings(brain_rules.broken_links(self.cfg.brain_dir), stale)
+        return autoideas.brain_findings(brainlinks.lost(self.cfg.brain_dir), stale)
 
     def _overhead_signals(self, tickets: list) -> list[autoideas.Finding]:
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).isoformat()

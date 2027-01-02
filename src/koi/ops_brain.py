@@ -4,16 +4,16 @@ The note rules are in `brain.py`. Nothing here raises: a brain problem must neve
 
 from __future__ import annotations
 
-from koi import brain as brain_mod, brain_rules, fixed_values
+from koi import brain as brain_mod, brain_rules, brainlinks, fixed_values
 from koi.board import CLOSED, Board
 from koi.store import Store
 
 
 def _brain_warnings(cfg, store: Store, tid: str) -> None:
-    """Warn (event only) about broken wikilinks and notes near the line limit, except archives (koi fills
+    """Warn (event only) about links to lost notes and notes near the line limit, except archives (koi fills
     them on purpose). Never raises."""
     try:
-        parts = [f"broken link {b}" for b in brain_rules.broken_links(cfg.brain_dir)]
+        parts = [brainlinks.lost_line(b) for b in brainlinks.lost(cfg.brain_dir)]
         for f in sorted(cfg.brain_dir.glob("*.md")):
             if not brain_rules.is_archive(f.stem) and brain_rules.size_warning(f.read_text(), fixed_values.BRAIN_MAX_NOTE_LINES):
                 parts.append(f"{f.stem} is near the {fixed_values.BRAIN_MAX_NOTE_LINES}-line limit; koi splits it when it goes over")
