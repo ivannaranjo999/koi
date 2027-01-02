@@ -120,7 +120,7 @@ The most trusted files that name a language decide; a lower one that says someth
 - **Reminder:** once a day koi compares (job `image_need`). While versions are missing, Needs you has one row `IMAGE`; `koi delete todo IMAGE versions` takes it off until other versions are missing.
 - These old versions get no security updates any more. They are only in the image agents of this project run in.
 
-**Project tools.** The image also gets the [tools the project declares](project-tools.md), after the language versions; a project that needs no old version can have an image with only tools. You can also say yes to them in Needs you (row `PROJECT-TOOLS`), and the running koi builds the image.
+**Project tools.** The image also gets the [tools the project declares](project-tools.md), after the language versions; a project that needs no old version can have an image with only tools. You can also say yes to them in Needs you (row `PROJECT-TOOLS`), and the running koi builds the image. At setup, kAI proposes the tools the repository needs and asks first ([kAI setup](kai.md#your-projects-own-tools)).
 
 - koi shows every install line and check before it asks. The lines run as root while the image is built and can download anything: say yes only when you know what they do. Your yes (or `--yes`) counts for exactly these lines; koi keeps a hash of them in the project's database.
 - Tools built from [your own files or with a secret](project-tools.md#tools-that-are-not-public): koi also shows the files (with size and hash) and the names of the secrets, never a value. A changed file needs a new yes.
