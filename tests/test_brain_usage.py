@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import sqlite3
 
-from koi import brain_runs, brain_usage
+from koi import brain_runs, brain_usage, streamfile
 from koi.board import Board
 from koi.store import Store
 from koi.views import cost as cost_view
@@ -151,3 +151,13 @@ def test_a_database_from_before_the_table_gets_it(cfg):
     old.close()
 
     assert brain_usage.report(Store(cfg.db_path)) == []
+
+
+def test_reads_a_packed_transcript_and_a_raw_line_separator(tmp_path):
+    path = stream(tmp_path, [call("r", "Read", {"file_path": "/work/repo/a.py"})])
+    with path.open("a") as f:  # claude writes U+2028 unescaped inside a JSON string
+        f.write(json.dumps(answer("r", "c" * 39 + "\u2028"), ensure_ascii=False) + "\n")
+    assert streamfile.pack(path)
+
+    assert brain_usage.parse(path, tmp_path).code_tokens == 10
+    assert brain_usage.parse(tmp_path / "no" / "stream.jsonl", tmp_path) is None

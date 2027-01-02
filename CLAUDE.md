@@ -105,6 +105,7 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/gitops.py`: git questions about history (tags, merged tickets, unreleased commits); `gitcore.py` (run git, refs), `gitworkspace.py` (scratch repo of a run), `gitremote.py` (fetch, push, PRs), `gitmerge.py` (merges). Agents never push.
 - `src/koi/brain.py`: the project brain (markdown notes): assemble into `ctx/brain/`, validate, stage per ticket, apply after merge. Pure functions, no AI. Note rules in `brain_rules.py`, append-only notes in `brain_log.py`; `brainsplit.py` splits long notes (reading in `brainparse.py`).
 - `src/koi/brain_usage.py`: what a run read from the brain notes and from code (parser of `stream.jsonl`, the 7-day report and its rows for `koi get cost`); `brain_runs.py` records it when a run ends. Shell commands are read through `feed_shell.parts`.
+- `src/koi/stream_calls.py`: pairs each tool call of a claude stream with its result; a new reader of tool results uses `walk`, not its own loop.
 - `src/koi/brainmaint.py`: brain checks and fixes without AI; `brainpaths.py` finds a moved file's new path in git, `mdcode.py` strips code from markdown.
 - `src/koi/roles/*.md`: agent system prompts. They are stable text, so keep them free of variable data (for prompt caching).
 - `src/koi/cli.py`: the `koi` command: `main`, shared helpers (`_cfg`, `_pid_alive`, ...).

@@ -7,12 +7,11 @@ from __future__ import annotations
 
 import datetime as dt
 import fnmatch
-import json
 import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from koi import feed_shell
+from koi import feed_shell, stream_calls
 from koi.mcp_usage import estimate_tokens
 from koi.runners.docker import ROOT
 from koi.textfmt import human
@@ -90,38 +89,26 @@ def _text(content) -> str:
     return "".join(str(b.get("text") or "") for b in content if isinstance(b, dict) and b.get("type") == "text")
 
 
-def _blocks(line: str):
-    try:
-        ev = json.loads(line)
-        content = ev["message"]["content"]
-        return ev, [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
-    except (ValueError, KeyError, TypeError):
-        return {}, []
-
-
 def parse(path: Path, workdir: Path) -> Read | None:
-    """What the agent and its helpers read, from a claude stream; None without a transcript."""
-    if not path.is_file():
-        return None
+    """What the agent and its helpers read, from a claude stream; None without a readable transcript."""
     places, got, seen = _Places(workdir), Read(), False
     folders: dict[object, str] = {}  # agent (None or a helper's call) -> its shell's folder
-    pending: dict[str, tuple[str, list]] = {}
-    with path.open(errors="replace") as f:
-        for line in f:
-            ev, blocks = _blocks(line)
-            for b in blocks:
-                if ev.get("type") == "assistant" and b.get("type") == "tool_use":
-                    seen = True
-                    who, args = ev.get("parent_tool_use_id"), b.get("input")
-                    name = str(b.get("name") or "")
-                    targets, folders[who] = _targets(name, args if isinstance(args, dict) else {}, places,
-                                                     folders.get(who, places.start))
-                    pending[str(b.get("id"))] = (name, targets)
-                elif ev.get("type") == "user" and b.get("type") == "tool_result":
-                    name, targets = pending.pop(str(b.get("tool_use_id")), ("", []))
-                    # a failed command line still printed what it read; a failed Read or Grep read nothing
-                    if targets and (name == "Bash" or not b.get("is_error")):
-                        _add(got, places, targets, _text(b.get("content")), bool(b.get("is_error")))
+    reading: dict[str, list] = {}  # call -> what it reads
+    try:
+        for call in stream_calls.walk(path):
+            name = str(call.use.get("name") or "")
+            if call.result is None:
+                seen = True
+                who, args = call.use_event.get("parent_tool_use_id"), call.use.get("input")
+                reading[call.id], folders[who] = _targets(name, args if isinstance(args, dict) else {}, places,
+                                                          folders.get(who, places.start))
+                continue
+            targets, failed = reading.pop(call.id, []), bool(call.result.get("is_error"))
+            # a failed command line still printed what it read; a failed Read or Grep read nothing
+            if targets and (name == "Bash" or not failed):
+                _add(got, places, targets, _text(call.result.get("content")), failed)
+    except OSError:
+        return None
     return got if seen else None
 
 
