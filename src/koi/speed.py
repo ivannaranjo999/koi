@@ -9,7 +9,7 @@ the dashboard; the default turns them into this process's local time, for the CL
 
 from __future__ import annotations
 
-from koi import glance, limit_reasons
+from koi import glance, limit_reasons, machine_billing
 from koi import pause as pause_mod
 from koi import reason
 from koi import speed_note
@@ -211,7 +211,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
         note = [times.localize(n) for n in note]
         button = times.short(button)
-    return {"cause": cause, "label": label, "text": text, "detail": detail, "button": button,
+    return {"machine_only": list(machine_billing.KEYS), "cause": cause, "label": label, "text": text, "detail": detail, "button": button,
             "running": running, "max": mx,
             "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": shown, "note": note,
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}

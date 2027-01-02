@@ -59,8 +59,8 @@ def read() -> BillingConfig | None:
     return out if usable else None
 
 
-def refusal(key: str, value: object = None) -> str:
-    """What `koi set config` says when one of the keys is set for a project."""
-    change = "--default" if value is None else str(value)
+def refusal(key: str, change: object = None) -> str:
+    """What is said when one of the keys is set for a project. `change`: the value asked for, or `--default`."""
+    change = "VALUE" if change is None else change
     return (f"{key} is set for the whole computer, not per project (the Claude usage is one pool): "
             f"run `koi set config {key} {change}` without -p")

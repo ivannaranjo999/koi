@@ -103,7 +103,7 @@ def test_speed_panel_gives_the_command_of_each_setting():
         pytest.skip("node not installed")
     fn = re.search(r"^function setCommand.*$", JS, re.M).group(0)
     keys = ["billing.max_parallel", "max_parallel", *machine_billing.KEYS]  # those have no project level
-    script = 'const state = {selected:"demo"};' + fn + "".join(f'console.log(setCommand("{k}"));' for k in keys)
+    script = 'const state = {selected:"demo"};' + fn + "".join(f'console.log(setCommand("{k}", {json.dumps(list(machine_billing.KEYS))}));' for k in keys)
     r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert r.stdout.splitlines() == ["koi set config billing.max_parallel VALUE --project demo", "koi set config max_parallel VALUE",
                                      *[f"koi set config {k} VALUE" for k in machine_billing.KEYS]]
