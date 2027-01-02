@@ -74,6 +74,23 @@ koi delete rule one-text-builder
 - **Proposals:** an agent that saw the same mistake in at least two places can propose a rule, in `result.json` as `house_rules_proposed: [{name, text, why}]` (at most 3 per run, same limits as above). It changes nothing by itself: koi notifies you once and shows it as a `RULES` row in `koi get todo`, `koi status` and the dashboard's Needs you. `koi describe todo RULES NAME` prints it, `koi approve RULES NAME` accepts it (asks first; `-y` skips that) and `koi delete todo RULES NAME` dismisses it. Malformed proposals, names that are rules already and names proposed before, accepted or dismissed, are dropped silently. With 20 rules in the list accepting fails and the proposal stays open.
 - Only you, or [kAI](kai.md) after your yes, change the list. A project that overrides `reviewer` or `_common` keeps its own copy of the prompt, so add the check there yourself.
 
+## Tools an agent misses
+
+An agent that lacks a program asks for it in `result.json` (at most 3 per run):
+
+```json
+"tool_requests": [{"name": "jq", "why": "the tests read JSON", "install": ["apt-get update && apt-get install -y jq"],
+                   "check": "jq --version", "note": "use jq -e in scripts", "blocking": true}]
+```
+
+- It changes nothing by itself. Needs you gets one `PROJECT-TOOLS` row per tool, with every step the agent wrote. Several tickets that ask for the same tool share the row; the steps of the first one stay.
+- **Yes** (`koi approve PROJECT-TOOLS ID`, or **Yes, build**) adds the tool to the project's [project tools](project-tools.md) and builds it, without a second question. Only when other declared tools still wait for your yes, or you edited the project's Dockerfile, the row of the declared tools asks once more: the image always gets all of them.
+- **No** (`koi delete todo PROJECT-TOOLS ID`, or **Refuse**): koi does not ask for these steps again, and not for this tool on the same ticket.
+- `blocking: true` holds the ticket in Needs you without counting an attempt. After the build it goes back to its stage by itself. After a no it goes back too, with a note to go on without the tool. After a failed build it stays held: try again, or dismiss the row to let it go on without the tool. `koi retry T-3` goes on without waiting. Questions the run asked besides stand in the ticket's reason and go to the next run as a handoff; only a `human_only` question comes before the wait for the tool. Without `blocking` nothing is held.
+- From then on the prompt of every run names the project tools it has, with their notes and checks.
+- With the local runner koi installs nothing: install the tool on this machine, then say so with the same command or **It is installed**.
+- Agents cannot ask for `files` or `secrets`, and cannot change a tool that is declared already. A request koi cannot use is in the ticket's log with the reason.
+
 ## Damage: what a change broke besides its job
 
 After every successful coding run koi measures the ticket's diff against its base (plain git, no AI; `src/koi/damage.py`):

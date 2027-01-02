@@ -183,7 +183,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 commands: Sequence[str] | None = None,
                 knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
                 has_scan: bool = False, design_guide: str = "", project_env: Sequence[str] = (),
-                small_changes: str = "", image_tools: str = "") -> str:
+                small_changes: str = "", image_tools: str = "", project_tools: str = "") -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -271,6 +271,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if project_tools:  # only when the project's tools are there: other prompts stay byte for byte
+        lines += ["", f"Project tools you can use in this run: {project_tools}."]
     if small_changes:  # only for an existing project (`koi.small_changes`): other prompts stay byte for byte
         lines += ["", small_changes.rstrip("\n")]
     if project_env:  # only when the test command sets some: other prompts stay byte for byte

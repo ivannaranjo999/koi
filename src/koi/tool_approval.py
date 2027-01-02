@@ -6,19 +6,24 @@ The CLI and the dashboard only record the yes (`approve`); the job `project_tool
 
 State keys in the project's store. Each has one writer at a time, so a yes during a build is never lost:
 `project_tools.APPROVED` (digest) and `REQUEST` (one build a person asked for) belong to the person, `BUILD` (the last
-build and which request it was for) to whoever builds, `DISMISSED` (digest) hides the row until the steps change."""
+build and which request it was for) and `BUILT` (the tools in the image) to whoever builds, `DISMISSED` (digest) hides the
+row until the steps change.
+
+A tool an agent asks for (`koi.tool_requests`) is one more row: the yes to it declares the tool and is the yes to build it."""
 from __future__ import annotations
 
 import datetime as dt
 import json
+from dataclasses import replace
 
-from koi import agent_images, deploy_process, jobs, project_image, project_tools, run_folders, tool_files
+from koi import agent_images, deploy_process, jobs, project_image, project_tools, run_folders, settings, tool_files, tool_requests
 from koi import config as config_mod
 from koi.store import Store
 
 TICKET = "PROJECT-TOOLS"  # pseudo ticket id in Needs you
 KIND = "project_tools"  # of the row; also the name of the job
 REQUEST, BUILD, DISMISSED = "project_tools_request", "project_tools_build", "project_tools_dismissed"
+BUILT = "project_tools_built"  # {name: digest of its steps} of the tools in the last good image
 ID_LENGTH = 16  # hex digits: nobody can make other steps with the same id
 BUSY_HOURS = 0.1  # the wait when another image build runs
 ROOT_WARNING = ("The lines of the project tools run as root while the image is built and can download anything from the "
@@ -28,7 +33,15 @@ TODO = {"ask": "read the steps, then say yes or dismiss them",
         "failed": "read why it failed, then try again or dismiss it",
         "edited": "add the lines to your Dockerfile, or dismiss it",
         "files": "fix the files of the project tools, or dismiss this",
-        "local": "install what is missing on this machine, then dismiss this"}
+        "local": "install what is missing on this machine, then dismiss this",
+        "request": "read the steps, then say yes or refuse the tool",
+        "request_local": "install it on this machine and say so, or refuse the tool"}
+YES = {"ask": "Yes, build", "failed": "Try again", "request": "Yes, build", "request_local": "It is installed"}  # the button
+NO = {"request": "Refuse", "request_local": "Refuse"}  # the other button; "Dismiss" for every other state
+NO_HINT = {"Refuse": "koi does not ask for it again; tickets that waited go on without it",
+           "Dismiss": "koi asks again only when the steps change"}
+BUILDS = "koi builds the image now and then uses it for this project; if that fails, it is in Needs you"
+REFUSED_TEXT = "refused; koi does not ask for these steps again, and a ticket that waited for the tool goes on without it"
 
 
 def _now() -> str:
@@ -72,6 +85,8 @@ def warning(tools: list[project_tools.ProjectTool]) -> str:
 
 def _current(cfg) -> tuple[str, dict[str, tool_files.Bundle], str]:
     """(digest of the steps and of what the tools' files hold now, those files, why they cannot be read or "")."""
+    if cfg.runner.kind != "docker":  # nothing is built, so nothing is read
+        return _digest(cfg.project_tools, {}), {}, ""
     try:
         files, why = tool_files.read(cfg.project_tools, cfg.repo), ""
     except RuntimeError as e:
@@ -121,18 +136,46 @@ def _state(cfg, store, digest: str, unreadable: str) -> str:
 
 
 def items(cfg, store) -> list[dict]:
-    """The open row, shaped like a human action, with `state`, `steps` and, after a failed build, `output`. Needs
-    no Docker; reads the tools' own files."""
+    """The open rows, shaped like a human action, with `state`, `steps`, the words of the buttons (`_buttons`), `tool_names`
+    and, after a failed build, `output`. First the declared tools (one row), then one row for each tool
+    agents ask for. Needs no Docker; reads the tools' own files."""
+    rows = [*_declared(cfg, store), *(_request(cfg, r) for r in tool_requests.open_items(cfg, store))]
+    return [{**row, **_buttons(cfg.name, row)} for row in rows]
+
+
+def _buttons(project: str, row: dict) -> dict:
+    """The words of the two buttons of a row: `yes` ("" = koi cannot do it) and `no`, with the names for a screen reader."""
+    yes, no, about = YES.get(row["state"], ""), NO.get(row["state"], "Dismiss"), f"{', '.join(row['tool_names'])} ({project})"
+    return {"yes": yes, "yes_label": f"{yes}: {about}" if yes else "", "no": no, "no_label": f"{no}: {about}",
+            "no_hint": NO_HINT[no]}
+
+
+def _request(cfg, r: dict) -> dict:
+    """The row of a tool an agent asks for; its id stands for the steps of this tool."""
+    tool, local = r["tool"], cfg.runner.kind != "docker"
+    ident = tool_requests.digest(tool)[:ID_LENGTH]
+    accept, refuse = f"koi approve {TICKET} {ident}", f"koi delete todo {TICKET} {ident}"
+    yes = "you installed it on this machine" if local else "koi adds it to the project and builds it into the agents' image"
+    after = "koi installs nothing on this machine: run there what you agree with." if local else warning([tool])
+    return {"id": ident, "kind": KIND, "blocking": False, "state": "request_local" if local else "request",
+            "steps": listing([tool]), "can_build": True, "command": accept, "output": "", "at": r["at"],
+            "tool_names": [tool.name], "how": f"{accept} (yes: {yes}) or {refuse} (no: never asked again)",
+            "what": f"an agent asks for the project tool {tool.name}",
+            "why": f"{r['why']} ({tool_requests.asked_by(r)}). An agent wrote the steps, koi did not check them. {after}"}
+
+
+def _declared(cfg, store) -> list[dict]:
     tools = cfg.project_tools
     if not tools:
         return []
-    digest, files, unreadable = _current(cfg) if cfg.runner.kind == "docker" else (_digest(tools, {}), {}, "")
+    digest, files, unreadable = _current(cfg)
     state = _state(cfg, store, digest, unreadable)
     if not state:
         return []
     ident = digest[:ID_LENGTH]
     row = {"id": ident, "kind": KIND, "blocking": False, "state": state, "steps": listing(tools, files),
-           "can_build": state in ("ask", "failed"), "how": f"koi approve {TICKET} {ident}", "output": ""}
+           "can_build": state in ("ask", "failed"), "how": f"koi approve {TICKET} {ident}", "output": "",
+           "tool_names": [t.name for t in tools]}
     if state == "ask":
         return [{**row, "what": f"build these project tools into the agents' image? {_names(tools)}",
                  "why": f"agents have them only after your yes; koi then builds the image by itself. {warning(tools)}"}]
@@ -154,32 +197,114 @@ def items(cfg, store) -> list[dict]:
 
 def find(cfg, store, ident: str) -> dict:
     """The open row with this id; KeyError when there is none, e.g. because the steps changed since they were shown."""
-    row = next(iter(items(cfg, store)), None)
-    if row is None:
+    rows = items(cfg, store)
+    if not rows:
         raise KeyError(f"nothing waits for you on {TICKET}")
-    if row["id"] != ident.lower():
+    row = next((r for r in rows if r["id"] == ident.lower()), None)
+    if row is None:
         raise KeyError(f"no open item {ident!r} on {TICKET}: the steps changed since they were shown, or the id is wrong. "
                        f"Read them again: koi describe todo {TICKET}")
     return row
 
 
+def row_for(cfg, store, names: list[str]) -> dict | None:
+    """The open row that decides about one of these tools."""
+    return next((r for r in items(cfg, store) if set(names) & set(r["tool_names"])), None) if names else None
+
+
+# ------------------------------------------------------------------ what the agents have
+def built(cfg, store) -> list[project_tools.ProjectTool]:
+    """The declared tools agents have: in the image in use, or, with the local runner, settled by the person."""
+    if cfg.runner.kind != "docker":
+        return list(cfg.project_tools) if store.get(DISMISSED) == _current(cfg)[0] else []
+    if cfg.runner.image != project_image.tag(cfg.name):
+        return []
+    there = jobs.saved_dict(store, BUILT)
+    return [t for t in cfg.project_tools if there.get(t.name) == _digest([t], {})]
+
+
+def standing(cfg, store, name: str) -> str:
+    """Where a tool stands: `there` (agents have it), `open` (a person decides, or koi builds it) or `no`."""
+    if name in {t.name for t in built(cfg, store)}:
+        return "there"
+    if row_for(cfg, store, [name]):
+        return "open"
+    if name not in {t.name for t in cfg.project_tools} or cfg.runner.kind != "docker":
+        return "no"
+    last = jobs.saved_dict(store, BUILD)
+    building = last.get("state") == "building" and last.get("digest") == _current(cfg)[0]
+    return "open" if building or waiting(cfg, store) else "no"
+
+
+def prompt_line(cfg, store) -> str:
+    """The project tools agents have, for the prompt of a run; "" without one."""
+    shown = project_tools.shown
+    return "; ".join(f"`{t.name}`{f' ({shown(t.note)})' if t.note else ''}, check: `{shown(t.check)}`" for t in built(cfg, store))
+
+
 # ------------------------------------------------------------------ what a person decides
+def declare(project: str, tools: list[project_tools.ProjectTool]) -> None:
+    """Check the whole list, then write the project file once (a backup is kept; ValueError writes nothing)."""
+    rows = [t.data() for t in project_tools.parse([t.data() for t in tools])]
+    if rows:
+        text = settings.block_text("project", project, project_tools.KEY, rows)
+    else:
+        text = settings.removed_text("project", project, project_tools.KEY)
+    settings.check_text("project", project, text)
+    settings.write_file("project", project, text)
+
+
 def approve(cfg, store, ident: str) -> str:
     """Record the yes to exactly the steps with this id, for one build. KeyError: not open any more; ValueError: koi
     cannot build them."""
     row = find(cfg, store, ident)
+    if row["state"] in ("request", "request_local"):
+        return _accept(cfg, store, _asked_tool(store, row))
     if not row["can_build"]:
         raise ValueError(f"koi cannot build this: {row['why']}. {row['how']}")
     digest, files, _ = _current(cfg)
     if digest[:ID_LENGTH] != row["id"]:  # a file changed since the row was read
         raise KeyError(f"the steps changed since they were shown. Read them again: koi describe todo {TICKET}")
-    project_tools.approve(store, cfg.project_tools, {n: b.hash for n, b in files.items()})
+    return _say_yes(store, cfg.project_tools, files, digest)
+
+
+def _say_yes(store, tools, files: dict[str, tool_files.Bundle], digest: str) -> str:
+    project_tools.approve(store, tools, {n: b.hash for n, b in files.items()})
     store.set(REQUEST, json.dumps({"digest": digest, "at": _now()}))
-    return "koi builds the image now and then uses it for this project; if that fails, it is in Needs you"
+    return BUILDS
+
+
+def _asked_tool(store, row: dict) -> project_tools.ProjectTool:
+    """The tool of a request row, read again: a yes or no is only for the steps of this row."""
+    request = tool_requests.get(store, row["tool_names"][0])
+    if request is None or tool_requests.digest(request["tool"])[:ID_LENGTH] != row["id"]:
+        raise KeyError(f"the steps changed since they were shown. Read them again: koi describe todo {TICKET}")
+    return request["tool"]
+
+
+def _accept(cfg, store, tool: project_tools.ProjectTool) -> str:
+    """The yes to a tool an agent asked for: declare it and let koi build it. The image always gets all declared tools, so
+    when nobody said yes to the others yet, their row asks about all of them: this row did not show those steps."""
+    local = cfg.runner.kind != "docker"
+    before, files, _ = _current(cfg)
+    settled = not cfg.project_tools or store.get(DISMISSED if local else project_tools.APPROVED) == before
+    cfg = replace(cfg, project_tools=[*cfg.project_tools, tool])
+    declare(cfg.name, cfg.project_tools)
+    digest = _digest(cfg.project_tools, files)
+    if settled and local:
+        store.set(DISMISSED, digest)
+        return f"saved; agents are told that they can use {tool.name}"
+    if settled and not project_image.edited(project_image.read(cfg.name)):
+        return _say_yes(store, cfg.project_tools, files, digest)
+    store.set(DISMISSED, None)  # this yes asks for the tool: a row dismissed before must not hide the next step
+    return f"{tool.name} is a project tool now, and one more step waits for you: koi describe todo {TICKET}"
 
 
 def dismiss(cfg, store, ident: str) -> str:
-    find(cfg, store, ident)
+    row = find(cfg, store, ident)
+    if row["state"] in ("request", "request_local"):
+        tool_requests.refuse(store, _asked_tool(store, row))
+        return REFUSED_TEXT
     store.set(DISMISSED, _current(cfg)[0])
     return DISMISSED_TEXT
 
@@ -194,6 +319,8 @@ def record(cfg, store, state: str, request: str | None = None, error: Exception 
         "digest": _current(cfg)[0], "state": state, "at": _now(), "request": request,
         "why": hide(str(error)) if error else "", "output": hide(getattr(error, "output", ""))}))
     store.set(DISMISSED, None)
+    if state == "done":
+        store.set(BUILT, json.dumps({t.name: _digest([t], {}) for t in cfg.project_tools}))
 
 
 def settled(cfg, store, hashes: dict[str, str]) -> None:

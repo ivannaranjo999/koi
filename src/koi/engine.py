@@ -57,6 +57,7 @@ from koi.engine_parts.proof_gate import ProofGate
 from koi.engine_parts.person_stops import PersonStopsMixin
 from koi.engine_parts.drops import DropsMixin
 from koi.engine_parts.ci_watch import CiWatchMixin
+from koi.engine_parts.tool_waits import ToolWaitsMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
@@ -64,7 +65,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
-             CiWatchMixin, BaselineMixin):
+             CiWatchMixin, BaselineMixin, ToolWaitsMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
@@ -241,6 +242,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
                     (self.approvals_tick, "reading approvals"),
+                    (self.tool_waits_tick, None),
                     (self.sync_remote, "updating in-flight branches"),
                     (self.runner_gate_tick, "probing Docker"),
                     (self.mcp_health_tick, "checking MCP servers")]

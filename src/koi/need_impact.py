@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from koi import tool_requests
 from koi.board import CLOSED, normalize_id
 
 FULL, SHORT = 6, 3  # how many ticket ids a sentence and a table cell name before "and N more"
@@ -94,17 +95,19 @@ class Impacts:
         if then in self.by_id and self.by_id[then].status not in CLOSED:
             self.next.setdefault(first, set()).add(then)
 
-    def _behind(self, tid: str) -> list[str]:
-        """Every open ticket that waits for `tid`, directly or through another one, by number."""
-        seen, todo = {tid}, [tid]
+    def _behind(self, *tids: str) -> list[str]:
+        """Every open ticket that waits for one of `tids`, directly or through another one, by number."""
+        seen, todo = set(tids), list(tids)
         while todo:
             new = self.next.get(todo.pop(), set()) - seen
             seen |= new
             todo += new
-        return sorted(seen - {tid}, key=lambda i: self.by_id[i].number)
+        return sorted(seen - set(tids), key=lambda i: self.by_id[i].number)
 
     def of(self, need) -> Impact:
         """The impact of one `needs.Need`."""
+        if names := need.raw.get("tool_names"):
+            return self._of_tools(set(names))
         t = self.by_id.get(need.ticket)
         if t is None:
             return Impact()
@@ -116,3 +119,13 @@ class Impacts:
         parents = tuple(i for i in behind if self.by_id[i].status == "split")
         return Impact(t.id, tuple(i for i in behind if i not in parents), parents,
                       bool(self.release & {t.id, *behind}))
+
+    def _of_tools(self, names: set[str]) -> Impact:
+        """A row about project tools: it holds every ticket that waits for one of them."""
+        held = [i for i, t in self.by_id.items() if names & set(tool_requests.waits(t))]
+        if not held:
+            return Impact()
+        behind = self._behind(*held)
+        parents = tuple(i for i in behind if self.by_id[i].status == "split")
+        tickets = sorted({*held, *behind} - set(parents), key=lambda i: self.by_id[i].number)
+        return Impact(held[0], tuple(tickets), parents, bool(self.release & {*held, *behind}))

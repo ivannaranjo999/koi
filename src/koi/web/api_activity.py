@@ -16,8 +16,9 @@ from koi.web.api_needs import Marks
 
 
 def actions_view() -> dict:
-    """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what
-    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), missing language versions (`kind: image`), project tools (`kind: project_tools`), proposed house
+    """Open human actions, tickets that depend on a dropped one (`kind: dropped`) and project tools (`kind: project_tools`)
+    across all projects, what
+    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), missing language versions (`kind: image`), proposed house
     rules (`kind: rule`), failing tests on the git host (`kind: tests`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
@@ -37,8 +38,9 @@ def actions_view() -> dict:
                      for f in tool_update.failures(cfg)]
             data += [{**i, "project": name, "ticket": image_need.TICKET, "title": "Language versions", "kind": "image"}
                      for i in image_need.items(cfg)]
-            data += [{**i, "project": name, "ticket": tool_approval.TICKET, "title": "Project tools"}
-                     for i in tool_approval.items(cfg, Store(cfg.db_path))]
+            out += [marks.add({**i, "project": name, "ticket": tool_approval.TICKET, "title": "Project tools"},
+                              tool_approval.KIND, tool_approval.TICKET, i["id"])
+                    for i in tool_approval.items(cfg, Store(cfg.db_path))]
             if tests := ci_results.item(Store(cfg.db_path)):
                 data.append({**tests, "project": name, "ticket": ci_results.TICKET, "title": "Tests on the git host"})
             data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}

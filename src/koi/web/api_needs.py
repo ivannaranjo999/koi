@@ -9,14 +9,16 @@ from koi.store import Store
 
 class Marks:
     """`add(row)` gives a row `blocks_line` (`needs.impact_line`) and `rank` (0 holds other work, 1 its own ticket,
-    2 nothing). One per project. Rows of the pseudo tickets (DEPLOY, DATA, ...) never block; they need no project.
+    2 nothing). One per project. Rows of the pseudo tickets (DEPLOY, DATA, ...) never block and need no
+    project, except PROJECT-TOOLS, which tickets may wait for.
     When the impact cannot be worked out, the rows stay, without the line."""
 
     def __init__(self, cfg=None, tickets=()) -> None:
         self.unknown = False
         self.found: dict[tuple, needs.Need] = {}
         try:
-            found = needs.ticket_items(cfg, Store(cfg.db_path), tickets) if tickets else []
+            store = Store(cfg.db_path) if tickets else None
+            found = [*needs.ticket_items(cfg, store, tickets), *needs.tool_items(cfg, store, tickets)] if tickets else []
             self.found = {(n.kind, n.ticket, n.id): n for n in found}
         except Exception:
             self.unknown = True

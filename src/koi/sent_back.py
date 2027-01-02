@@ -1,4 +1,5 @@
-"""A ticket with work that goes back to wait for an agent: after an answer, a retry, a resume or a re-plan.
+"""A ticket with work that goes back to wait for an agent: after an answer, a retry, a resume, a re-plan or a wait for a
+project tool.
 
 Its status stays the one it goes back to (Ideas, Ready), so the queue, the file limit, the usage rules and the next
 run are as for any ticket there. Only what is shown differs: Building, with a short note. This module is the one
@@ -12,10 +13,14 @@ MARK = "waits_again"  # ticket meta: how it came back; `Board.update` forgets it
 WORK = "work_saved"  # ticket meta: its branch has commits of its own (set where a run's work is saved)
 BUILDING = "in_progress"
 
-ANSWERED, RETRIED, RESUMED, REPLANNED = "answered", "retried", "resumed", "replanned"
+ANSWERED, RETRIED, RESUMED, REPLANNED, TOOLS = "answered", "retried", "resumed", "replanned", "tools"
 _NOTES = {ANSWERED: "answered, waits for an agent", RETRIED: "sent back, waits for an agent",
-          RESUMED: "resumed, waits for an agent", REPLANNED: "back with the builder, waits for an agent"}
+          RESUMED: "resumed, waits for an agent", REPLANNED: "back with the builder, waits for an agent",
+          TOOLS: "tool decided, waits for an agent"}
 _BACK_TO = ("backlog", "planned", BUILDING)  # from these the builder goes on with the work
+OWNER_ANSWERS = ("- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and write the decision "
+                 "down. Ask a human only for money, security, legal, privacy or irreversible or public actions (then set "
+                 "\"human_only\": true in result.json).\n")  # for the builder, in the handoff of a ticket that had questions
 KEPT = "the work so far is kept, the builder goes on with it"
 
 
