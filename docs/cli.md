@@ -31,7 +31,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `digest` | yes |  |  |  |  |  | yes | What happened and what comes next |
 | `release`, `releases` | yes | yes | yes |  |  |  |  | What waits for a release, and what was decided |
 | `jobs`, `job` | yes | yes |  |  |  |  | yes | Routines, deploys and data fetches |
-| `projects`, `project` | yes | yes | yes |  |  |  |  | The projects koi works on |
+| `projects`, `project` | yes | yes | yes |  |  | yes |  | The projects koi works on |
 | `config` | yes | yes |  | yes | yes |  |  | Settings: values, defaults and their origin |
 | `workflow` | yes |  |  | yes | yes |  |  | The stages a ticket goes through |
 | `roles`, `role` | yes | yes |  | yes | yes | yes |  | The prompts of the agents |
@@ -49,7 +49,24 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 - **A ticket id is enough for a ticket:** `koi get T-3` is `koi get ticket T-3`. `T-3`, `t3` and `3` are the same.
 - **`get` and `describe` only read.** They never change anything and never print a secret.
 - **Checks come first.** A wrong value changes nothing. `--dry-run` shows what would be lost, where something would be.
-- **Projects and releases cannot be deleted;** koi says why.
+- **Releases cannot be deleted;** koi says why. A project can: [delete a project](#delete-a-project).
+
+## Delete a project
+
+```sh
+koi delete project demo --dry-run     # show what would go and what stays, change nothing
+koi delete project demo               # asks, then takes the project out of koi
+koi create project demo --restore     # bring it back
+koi delete project demo --purge       # delete its data for good (also after a plain delete)
+```
+
+koi stops the project's agents, forgets the project and goes on with the others; a running `koi up` needs no restart. Before it asks, it lists the open tickets, the running agents and the tickets that are done but not released. Without a terminal, or as `koi --no-input delete project demo`, it needs `--yes`.
+
+- **By default the data is kept** in `~/.koi/removed/<name>/<time>/`: settings, `.env` file, board, brain and run history. The agent image stays too. `--restore` brings back the newest kept copy.
+- **`--purge` deletes for good:** that data and every kept copy, the project's `.env` file, its containers and its own agent image (never the shared `koi-agent` image). The daily [backups](storage.md) still hold settings, board and brain until they rotate out.
+- **The repository is never touched:** no files, no branches, nothing pushed. A stopped agent's work that it had not handed over stays in its run folder.
+- A repository that lies inside the project's data folders is refused; move it first. Of a link among those folders only the link goes.
+- It works on your computer only; [kAI](kai.md) gives you the command to run.
 
 ## Commands beside the verbs
 

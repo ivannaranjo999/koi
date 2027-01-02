@@ -8,7 +8,7 @@ from pathlib import Path
 
 from koi import paths
 
-RESERVED = {"config", "projects", "state", "venv", "kai", "README.md"}
+RESERVED = {"config", "projects", "state", "venv", "kai", "removed", "README.md"}
 
 README = """\
 # ~/.koi

@@ -104,6 +104,7 @@ def _create_project(s: argparse.ArgumentParser) -> None:
     s.add_argument("name", nargs="?", metavar="NAME", help="project name (with --repo default: the folder name)")
     s.add_argument("--repo", metavar="PATH", help="a git repository you already have")
     s.add_argument("--idea", help="new idea: what the builder makes first")
+    s.add_argument("--restore", action="store_true", help="bring back a deleted project NAME whose data was kept")
     s.add_argument("--no-auto-merge", action="store_true", help="new idea: you merge instead of koi")
     s.add_argument("--auto-merge", action="store_true", help="--repo: koi merges by itself")
     s.add_argument("--verify", help="--repo: test command run on merged code before pushing")
@@ -116,6 +117,14 @@ def _create_project(s: argparse.ArgumentParser) -> None:
 
 def _dry_run(s: argparse.ArgumentParser) -> None:
     s.add_argument("--dry-run", action="store_true", help="run every check and say what would go, delete nothing")
+
+
+def _delete_project(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", metavar="NAME", help="a project (koi get projects)")
+    s.add_argument("--purge", action="store_true",
+                   help="delete its data for good: settings, .env file, board, brain, history, containers and agent image")
+    _dry_run(s)
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask")
 
 
 def _create_skill(s: argparse.ArgumentParser) -> None:
@@ -194,8 +203,7 @@ def _rule_text(s: argparse.ArgumentParser) -> None:
 
 
 THINGS = (
-    Thing("project", "projects", "The projects koi works on", cannot={
-        "delete": "a project cannot be deleted: to let it rest, run koi -p NAME pause; its repository is yours"}, verbs={
+    Thing("project", "projects", "The projects koi works on", verbs={
         "get": Entry("Every project with its state, or one in short.", "koi.commands.project_get:get_projects",
                      args=_named("only this one"), examples=("koi get projects", "koi get project demo -o json")),
         "describe": Entry("The facts of a project, then the summary agents read.", "koi.commands.project_get:describe_project",
@@ -205,7 +213,13 @@ THINGS = (
                         "no kAI; koi init opens the chat instead). Asks for what is missing, in a terminal.",
                         "koi.commands.project_create:create_project", args=_create_project, in_kai=False,
                         examples=('koi create project habit-tracker --idea "A web app to track habits"',
-                                  "koi create project --repo ~/src/shop", "koi create project shop --repo . --tool codex -y")),
+                                  "koi create project --repo ~/src/shop", "koi create project shop --repo . --tool codex -y",
+                                  "koi create project shop --restore")),
+        "delete": Entry("Stop a project's agents and take it out of koi. Its settings, board, brain and history are kept "
+                        "(bring them back with koi create project NAME --restore) unless you say --purge. Its repository "
+                        "is never touched.", "koi.commands.project_delete:delete_project", args=_delete_project,
+                        in_kai=False, examples=("koi delete project demo --dry-run", "koi delete project demo",
+                                                "koi delete project demo --purge")),
     }),
     Thing("config", "config", "Settings: values, defaults and their origin", verbs={
         "get": Entry("The settings that differ from their default, or the value of one KEY.",

@@ -75,6 +75,9 @@ says what to use instead, if there is something):
 - setting a secret
 
 `koi init`, in a repository's folder, sets it up in a chat with you; `koi create project NAME --idea "..."` starts a new one.
+`koi delete project NAME` takes one out of koi (data kept; `koi create project NAME --restore` brings it back;
+`--purge` deletes the data for good). The repository is never touched. Both run on the person's computer only: give
+them the command.
 
 ## Where things are
 

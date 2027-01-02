@@ -14,6 +14,7 @@ Layout (KOI_HOME, default ~/.koi):
     state/koi.db, state.json, devices.json, logins.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/,
         backups/
     state/projects/<n>/koi.db, runs/, deploys/
+    removed/<n>/<time>/           data of projects taken out with `koi delete project`
     kai/                          kAI's home (mode 700): brief, Claude Code settings and chats (`koi.kai`)
 
 Standard library only.
@@ -116,6 +117,13 @@ def project_roles_dir(name: str) -> Path:
 def house_rules(name: str) -> Path:
     """The project's house rules, one `- name: text` per line (`koi.house_rules`)."""
     return project_dir(name) / "house-rules.md"
+
+
+# ----------------------------------------------------------------- removed/
+def removed_dir() -> Path:
+    """The kept data of deleted projects: removed/<n>/<time>/ (`koi.project_removal`), mode 700: it holds .env files.
+    kAI's container never sees it."""
+    return home() / "removed"
 
 
 # ------------------------------------------------------------------- state/

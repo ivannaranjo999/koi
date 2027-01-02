@@ -30,7 +30,8 @@ def allow_rules(projects: list[str]) -> list[str]:
 
 def deny_rules() -> list[str]:
     """The .env files and their backups. `//` starts an absolute path in Claude Code's rules."""
-    files = (paths.secrets_env(), paths.projects_config_dir() / "*.env", paths.config_backups_dir() / "*.env")
+    files = (paths.secrets_env(), paths.projects_config_dir() / "*.env", paths.config_backups_dir() / "*.env",
+             paths.removed_dir() / "**" / "*.env")
     return [f"Read(/{f})" for f in files]
 
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 
-from koi import config as config_mod, shared_budget
+from koi import config as config_mod, run_recovery, shared_budget
 
 
 def why(name: str, repo) -> str | None:
@@ -16,13 +16,26 @@ def why(name: str, repo) -> str | None:
     return None if repo.is_dir() else f"its repository is gone ({repo})"
 
 
+def end_runs(e) -> None:
+    """Stop the agents of a project whose settings are gone (`koi delete project`). Unlike a normal stop nothing is
+    brought into the repository: koi does not write to the repository of a project it was told to forget. What an
+    agent had not handed over stays in its run folder."""
+    for run in e.store.active_runs():
+        if run["handle"]:
+            e.runner.stop(run["handle"])
+        run_recovery.end_interrupted(e, run, "project removed", "was stopped: koi no longer has this project")
+
+
 def drop(sup) -> None:
     """Stop and forget every project of `sup` that is gone. Its own files may be gone too, so nothing here may raise."""
     for name, e in list(sup.engines.items()):
         reason = why(name, e.cfg.repo)
         if reason is None:
             continue
-        for step in (lambda e=e: [e.runner.stop(r["handle"]) for r in e.store.active_runs() if r["handle"]], e.shutdown):
+        gone_settings = not config_mod.exists(name)
+        stop = (lambda e=e: end_runs(e), e.stop_background) if gone_settings else \
+            (lambda e=e: [e.runner.stop(r["handle"]) for r in e.store.active_runs() if r["handle"]], e.shutdown)
+        for step in stop:
             try:
                 step()
             except Exception as err:
