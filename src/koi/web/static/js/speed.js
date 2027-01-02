@@ -41,16 +41,17 @@ function fillSpeed(o){
       el("tbody",{}, ...ws.map(w=>winRow(w, lead && w.name === lead.name))))));
     for (const tr of why.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", heads[i]));
   }
-  fillSpeedSettings(sp && sp.settings || []);
+  fillSpeedSettings(sp && sp.settings || [], sp && sp.machine_only || []);
 }
 // The settings behind the speed, each as the command that changes it. Redrawn only when they change: the panel refreshes every 4 s.
-function setCommand(key){ return `koi set config ${key} VALUE${key.includes(".") && state.selected ? ` --project ${state.selected}` : ""}`; }
-function fillSpeedSettings(keys){
-  const box = $("#speedSet"), cmds = keys.map(setCommand), shown = JSON.stringify(cmds);
+// `wide`: the keys that exist only for the whole computer, as the server names them.
+function setCommand(key, wide=[]){ return `koi set config ${key} VALUE${key.includes(".") && !wide.includes(key) && state.selected ? ` --project ${state.selected}` : ""}`; }
+function fillSpeedSettings(keys, wide){
+  const box = $("#speedSet"), cmds = keys.map(k=>setCommand(k, wide)), shown = JSON.stringify(cmds);
   if (box.dataset.shown===shown) return;
   box.dataset.shown = shown; $("#speedSay").textContent = "";
   fill(box, keys.length ? [el("h3",{}, "Settings that change this"),
-    el("p",{class:"muted small"}, "Run the command in a terminal with your value in place of VALUE. A running koi applies a project's setting to new runs without a restart; a machine-wide setting needs koi down, then koi up."),
+    el("p",{class:"muted small"}, "Run the command in a terminal with your value in place of VALUE. A running koi applies a project's setting to new runs without a restart, and the pace and reserve of the whole computer too; another machine-wide setting needs koi down, then koi up."),
     el("ul",{class:"speedsets"}, ...keys.map((k,i)=>el("li",{},
       SET_WHY[k] ? el("div",{}, SET_WHY[k]) : null,
       el("div",{class:"cmdline"}, el("code",{}, cmds[i]),

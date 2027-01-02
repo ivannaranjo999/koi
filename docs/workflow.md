@@ -211,7 +211,7 @@ Stage names are one set everywhere (board, `koi status`, `koi get workflow`): Id
 
 ## Pacing the usage windows
 
-With a Claude subscription, `billing.pace: even` spreads the 5-hour session and the week (`session` or `week`: only that one). koi stops at your line, `100% - billing.reserve_for_me`, so the even pace ends there (T-588):
+With a Claude subscription, `billing.pace: even` spreads the 5-hour session and the week (`session` or `week`: only that one). koi stops at your line, `100% - billing.reserve_for_me`, so the even pace ends there (T-588). Both settings are for the whole computer, not per project ([settings](settings.md#changing-settings)):
 
 ```text
 even pace = share of the window passed × line        (half of the week at the line 70 = 35%)

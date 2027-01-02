@@ -21,8 +21,8 @@ More: [MCP servers](mcp.md), [project tools](project-tools.md), [workflow stages
 | `commands.verify` | `null` | test command run on the merged code before pushing; null: skip |
 | `billing.mode` | `subscription` | `subscription` (your Claude plan) or `api` (API key) |
 | `billing.max_parallel` | `2` | agents at once for this project |
-| `billing.reserve_for_me` | `0.3` | share of each usage window kept for you |
-| `billing.pace` | `even` | use of the usage windows: `even`, `session`, `week` or `burst` |
+| `billing.reserve_for_me` | `0.3` | share of each usage window kept for you; whole computer only |
+| `billing.pace` | `even` | use of the usage windows: `even`, `session`, `week` or `burst`; whole computer only |
 | `git.auto_merge` | `false` | merge by itself once review and tests pass |
 | `git.release` | `auto` | `auto`: koi decides when to release; `manual`: `koi create release` |
 | `models.quality_bias` | `balanced` | `cost`, `balanced` or `quality`: when the large model writes and reviews |
@@ -121,7 +121,8 @@ koi get config [KEY] --path                         # where the files are
 
 - `koi set config` without arguments opens a menu in a terminal. Every change is validated, comments stay, and the old file is copied to `state/config-backups/` (newest 20 per file).
 - The first hit wins: project file, then `defaults:`, then the built-in default. Secrets: environment, then the project's `.env`, then the shared one. Secret values are never printed.
-- A running koi applies project settings at once. Settings of `koi.yaml` (except `backup_secrets`), secrets, `project.repo` and `runner.kind` need `koi down`, then `koi up`.
+- `billing.reserve_for_me` and `billing.pace` are for the whole computer only, because your Claude usage is one pool for all projects. `koi set config billing.pace burst` writes them to `defaults:`, also inside a repository folder; with `-p NAME` it is refused. A value an earlier version left in a project file does nothing (that project now gets the machine-wide value, or the built-in default); `koi doctor` names the file and key. `billing.max_parallel`, `billing.mode` and the USD caps stay per project; the projects on your subscription together run at most as many agents as the largest of their `max_parallel`.
+- A running koi applies project settings at once. Settings of `koi.yaml` (except `backup_secrets`, `billing.reserve_for_me` and `billing.pace`), secrets, `project.repo` and `runner.kind` need `koi down`, then `koi up`.
 - `project.repo`, `project.enabled`, `runner.kind`, `commands.deploy` and `data.remote` cannot be set under `defaults:`. koi runs the last two on your computer with your keys, so only you write them.
 - A key that a section does not know is an error that names it. A file shape koi cannot edit safely is refused; use `koi edit config`.
 

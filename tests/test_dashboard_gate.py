@@ -40,7 +40,7 @@ def test_gate_text_resume_time():
 
 def test_html_has_speed_line_and_setting_commands(web):
     html = page_source()
-    assert "function setCommand(key)" in html
+    assert "function setCommand(key, wide=[])" in html
 
 
 def _g(allowed, **kw):

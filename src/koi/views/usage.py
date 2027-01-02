@@ -12,14 +12,15 @@ DAY = 86400
 
 
 def windows(u, cfg=None, now: dt.datetime | None = None) -> list[dict]:
-    """The rows of `budget.windows_info` for a usage reading, judged with the project's (or the default) settings."""
-    from koi import paths
+    """The rows of `budget.windows_info` for a usage reading. What they are judged by is the same for every project
+    (`machine_billing.py`), so without a project they are read from koi.yaml."""
+    from koi import machine_billing, paths
     from koi.budget import SubscriptionBudget
     from koi.config import BillingConfig
     from koi.pacing import PaceHold
     from koi.store import Store
 
-    cfg = cfg or SimpleNamespace(billing=BillingConfig())
+    cfg = cfg or SimpleNamespace(billing=machine_billing.read() or BillingConfig())
     clock = lambda: now or dt.datetime.now(dt.timezone.utc)  # noqa: E731
     if not u:
         return []

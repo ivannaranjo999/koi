@@ -90,9 +90,13 @@ class StateMixin:
         cap = getattr(billing, "max_parallel", None)
         return cap if isinstance(cap, int) and cap > 0 else None
 
+    def _scope_max(self, engines: list) -> int:
+        """The `max_parallel` that the gate of the shared budget speaks of, whichever of `engines` comes first."""
+        return self._shared_max() or engines[0].cfg.billing.max_parallel
+
     def ceiling(self, clamp: bool = True) -> int:
         """Most agents koi may run at once across every project: each project's max_parallel, summed;
-        the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all
+        the shared subscription budget caps its projects together at the largest of theirs; max_agents_total caps all
         (skipped with clamp=False)."""
         sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
         own = sum(e.cfg.billing.max_parallel for e in self.engines.values() if e not in sub)

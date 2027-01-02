@@ -35,9 +35,10 @@ class SchedulingMixin:
         agent may start."""
         subs = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
         if self.last_gate_info is None and subs and (self._own_waits or reserve.claude_runs(subs)):
-            self.last_gate_info = self._gate_info(self.sub_budget.gate(), subs[0].cfg.billing.max_parallel, self.running_total())
+            self.last_gate_info = self._gate_info(self.sub_budget.gate(), self._scope_max(subs), self.running_total())
 
     def _schedule(self) -> None:
+        shared_budget.follow(self)  # first: the pause and the reserve below are judged with what counts now
         pause_check.recheck(self)
         reserve.protect(self)
         shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
@@ -137,7 +138,7 @@ class SchedulingMixin:
             shared_max = self._shared_max()
             for e in sub_engines:
                 self._gates[e.cfg.name] = (gate, shared_max or e.cfg.billing.max_parallel, True)
-            self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel, self.running_total())
+            self.last_gate_info = self._gate_info(gate, self._scope_max(sub_engines), self.running_total())
             if gate.allowed == 0:
                 fallbacks(sub_engines)
                 if not any(e.usage_paused() for e in sub_engines):  # already paused: don't notify every tick

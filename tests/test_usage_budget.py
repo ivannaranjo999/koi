@@ -181,9 +181,6 @@ def test_pace_default_and_old_config(tmp_path):
     f = tmp_path / "p.yaml"
     f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  mode: subscription\n")
     assert config_mod.load(f, with_secrets=False).billing.pace == "even"
-    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")
-    with pytest.raises(ValueError):
-        config_mod.load(f, with_secrets=False)
 
 
 def test_read_failures_count_real_reads_and_reset_on_success(cfg, tmp_path):
@@ -363,15 +360,19 @@ def test_on_pace_session_not_slowed_by_fixed_line(cfg, tmp_path):
 
 
 def test_pace_config_values(tmp_path):
-    from koi import config as config_mod
+    from koi import config as config_mod, paths
     f = tmp_path / "p.yaml"
+    f.write_text("project:\n  name: x\n  repo: /tmp\n")
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
     for v in ("session", "week", "even", "burst"):
-        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n")
-        c = config_mod.load(f, with_secrets=False)
-        assert c.billing.pace == v
-    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")
+        paths.global_config().write_text(f"defaults:\n  billing: {{pace: {v}}}\n")
+        assert config_mod.load(f, with_secrets=False).billing.pace == v
+    paths.global_config().write_text("defaults:\n  billing: {pace: fast}\n")
     with pytest.raises(ValueError):
         config_mod.load(f, with_secrets=False)
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")  # a project's own value counts for nothing
+    paths.global_config().unlink()
+    assert config_mod.load(f, with_secrets=False).billing.pace == "even"
 
 
 def test_gate_kinds_and_messages(cfg, tmp_path):
