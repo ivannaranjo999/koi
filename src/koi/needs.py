@@ -159,6 +159,11 @@ def hold(t, cfg=None, store=None) -> Need | None:
                 {"reason": reason, "for_tools": bool(tool_requests.waits(t)), "tool_row": tool_approval.TICKET in command})
 
 
+def in_tool_row(n: Need) -> bool:
+    """A hold that is not listed itself: the row of the tool its ticket waits for stands for it."""
+    return bool(n.raw.get("tool_row"))
+
+
 # ---------------------------------------------------------------- the other kinds
 def open_actions(t) -> list[dict]:
     """The human actions of a ticket still to do. A done ticket keeps them (set a key, publish); a dropped one not."""
@@ -270,8 +275,7 @@ def tool_items(cfg, store, tickets) -> list[Need]:
 
 def items(cfg, store, tickets) -> list[Need]:
     """Everything that waits for the person in one project, what holds other work first, then what holds only its own ticket."""
-    # tickets that wait for a tool share the row of that tool
-    out = [n for n in ticket_items(cfg, store, tickets) if not n.raw.get("tool_row")]
+    out = [n for n in ticket_items(cfg, store, tickets) if not in_tool_row(n)]
     if cfg.deploy:
         out += [_system("deploy", "Failed deploy", deploy_jobs.TICKET, f) for f in deploy_jobs.failures(cfg, store)]
     out += [_system("tools", "Agent tools", tool_update.TICKET, f) for f in tool_update.failures(cfg)]

@@ -97,6 +97,7 @@ def test_one_yes_builds_and_every_waiting_ticket_goes_on(old, where):
     assert all(i in row.raw["why"] for i in ids) and "run as root" in row.raw["why"]
     [shown] = [a for a in api_activity.actions_view()["actions"]]
     assert shown["rank"] == 0 and ids[0] in shown["blocks_line"] and shown["yes"] == "Yes, build"
+    assert (shown["yes_label"], shown["no_label"]) == ("Yes, build: zorb (old)", "Refuse: zorb (old)") and "go on without it" in shown["no_hint"]
     assert api_gates.hold_rows(e.cfg, e.store, e.board.tickets()) == []
     assert "PROJECT-TOOLS" in ticket_card.render(e.cfg, e.board, e.store, ids[0])
     assert config.load("old").project_tools == [] and not old.builds(), "nothing without the yes"
@@ -153,6 +154,7 @@ def test_a_failed_build_keeps_the_ticket_until_a_person_decides(old):
     press(rows(e)[0].id)
     until(e, lambda: any(n.raw["state"] == "failed" for n in rows(e)))
     [row] = listed(e)
+    assert row.raw["no"] == "Dismiss" and "steps change" in row.raw["no_hint"]
     assert row.raw["yes"] == "Try again" and row.impact.tickets == (tid,) and "E: boom" in row.raw["output"]
     for _ in range(3):
         e.tick()
@@ -197,6 +199,51 @@ def test_a_question_only_a_person_can_answer_comes_first(old):
     until(e, lambda: held(e, tid))
     assert not e.board.get(tid).meta.get(tool_requests.WAITS)
     assert {n.kind for n in listed(e)} == {"hold", tool_approval.KIND}
+
+
+@pytest.mark.parametrize("how", ["build", "retry"])
+def test_other_questions_are_kept_for_the_next_run(old, how):
+    e, agents, [tid] = start(ASK, questions=["CSV or JSON?", "which port?"])
+    until(e, lambda: held(e, tid))
+    assert e.board.get(tid).meta[tool_requests.WAITS] == ["zorb"], "it still waits for the tool"
+    [row] = listed(e)
+    assert row.kind == tool_approval.KIND
+    [told] = [r["message"] for r in e.store.events_of_kind("notice") if "needs you: " in r["message"]]
+    for text in (told, log_of(e, tid), handoffs(e, tid)):
+        assert "CSV or JSON?" in text and "which port?" in text
+    if how == "build":
+        press(row.id)
+    else:
+        assert koi("retry", tid) == 0
+    until(e, lambda: len(agents.prompts[tid]) > 1)
+    assert "Answer any open questions yourself" in handoffs(e, tid)
+    assert handoffs(e, tid).count("- CSV or JSON?") == 1
+
+
+@pytest.mark.parametrize("result, asked", [
+    ({"status": "needs_human", "questions": ["a", "", 3]}, ["a", "3"]), ({"status": "needs_human", "questions": "a b"}, ["a b"]),
+    ({"status": "needs_human"}, []), ({"status": "failed", "questions": ["a"]}, [])])
+def test_questions_of_a_result(result, asked):
+    assert tool_requests.questions(result) == asked
+    assert ("questions" in tool_requests.hold_reason(["zorb"], asked)) == bool(asked)
+
+
+def test_one_damaged_ticket_does_not_stop_the_others_and_is_told_once(old, monkeypatch):
+    e, agents, ids = start(ASK, tickets=2)
+    until(e, lambda: held(e, *ids))
+    decided = type(e)._tools_decided
+
+    def broken(self, t, *args):
+        if t.id == ids[0]:
+            raise OSError("damaged")
+        decided(self, t, *args)
+    monkeypatch.setattr(type(e), "_tools_decided", broken)
+    press(rows(e)[0].id, "resolve")
+    until(e, lambda: len(agents.prompts[ids[1]]) > 1)
+    for _ in range(3):
+        e.tick()
+    [told] = e.store.events_of_kind("tool_request_error")
+    assert "OSError: damaged" in told["message"] and told["ticket_id"] == ids[0] and held(e, ids[0])
 
 
 # ------------------------------------------------------------------ with tools that are declared already

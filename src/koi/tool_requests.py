@@ -13,7 +13,7 @@ import datetime as dt
 import json
 from typing import Any
 
-from koi import project_tools
+from koi import project_tools, sent_back
 
 KEY, REFUSED = "tool_request:", "tool_refused:"
 WAITS = "waits_for_tools"  # ticket meta: names of the tools it is held for; only meant while it is in needs_human
@@ -111,8 +111,22 @@ def _named(names: list[str]) -> str:
     return f"the project tool{'s' if len(names) > 1 else ''} {', '.join(names)}"
 
 
-def hold_reason(names: list[str]) -> str:
-    return f"needs {_named(names)}; koi goes on with it by itself once that is decided and built"
+def questions(result: dict) -> list[str]:
+    """What a run that waits for a tool asked besides; only a run that ended with `needs_human` asks."""
+    asked = result.get("questions") if result.get("status") == "needs_human" else None
+    return [str(q) for q in (asked if isinstance(asked, list) else [asked]) if q]
+
+
+def hold_reason(names: list[str], asked: list[str]) -> str:
+    """It never starts like the reason of a plain question: an answer would send the ticket on without the tool."""
+    also = f". The next run also gets its questions: {'; '.join(asked)}" if asked else ""
+    return f"needs {_named(names)}; koi goes on with it by itself once that is decided and built{also}"
+
+
+def questions_note(tid: str, role: str, asked: list[str]) -> str:
+    """The handoff that keeps the questions of a run that waits for a tool, however the ticket goes on."""
+    return "\n".join([f"# {tid} · coordinator", f"## Questions of the {role} before the ticket waited for a project tool",
+                      *(f"- {q}" for q in asked), "", "## What the builder should do", sent_back.OWNER_ANSWERS])
 
 
 def asked_by(request: dict) -> str:

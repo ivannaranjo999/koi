@@ -37,6 +37,9 @@ TODO = {"ask": "read the steps, then say yes or dismiss them",
         "request": "read the steps, then say yes or refuse the tool",
         "request_local": "install it on this machine and say so, or refuse the tool"}
 YES = {"ask": "Yes, build", "failed": "Try again", "request": "Yes, build", "request_local": "It is installed"}  # the button
+NO = {"request": "Refuse", "request_local": "Refuse"}  # the other button; "Dismiss" for every other state
+NO_HINT = {"Refuse": "koi does not ask for it again; tickets that waited go on without it",
+           "Dismiss": "koi asks again only when the steps change"}
 BUILDS = "koi builds the image now and then uses it for this project; if that fails, it is in Needs you"
 REFUSED_TEXT = "refused; koi does not ask for these steps again, and a ticket that waited for the tool goes on without it"
 
@@ -133,11 +136,18 @@ def _state(cfg, store, digest: str, unreadable: str) -> str:
 
 
 def items(cfg, store) -> list[dict]:
-    """The open rows, shaped like a human action, with `state`, `steps`, `yes` (the word on the button; "" = koi cannot do
-    it), `tool_names` and, after a failed build, `output`. First the declared tools (one row), then one row for each tool
+    """The open rows, shaped like a human action, with `state`, `steps`, the words of the buttons (`_buttons`), `tool_names`
+    and, after a failed build, `output`. First the declared tools (one row), then one row for each tool
     agents ask for. Needs no Docker; reads the tools' own files."""
     rows = [*_declared(cfg, store), *(_request(cfg, r) for r in tool_requests.open_items(cfg, store))]
-    return [{**row, "yes": YES.get(row["state"], "")} for row in rows]
+    return [{**row, **_buttons(cfg.name, row)} for row in rows]
+
+
+def _buttons(project: str, row: dict) -> dict:
+    """The words of the two buttons of a row: `yes` ("" = koi cannot do it) and `no`, with the names for a screen reader."""
+    yes, no, about = YES.get(row["state"], ""), NO.get(row["state"], "Dismiss"), f"{', '.join(row['tool_names'])} ({project})"
+    return {"yes": yes, "yes_label": f"{yes}: {about}" if yes else "", "no": no, "no_label": f"{no}: {about}",
+            "no_hint": NO_HINT[no]}
 
 
 def _request(cfg, r: dict) -> dict:

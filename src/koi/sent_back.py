@@ -18,6 +18,9 @@ _NOTES = {ANSWERED: "answered, waits for an agent", RETRIED: "sent back, waits f
           RESUMED: "resumed, waits for an agent", REPLANNED: "back with the builder, waits for an agent",
           TOOLS: "tool decided, waits for an agent"}
 _BACK_TO = ("backlog", "planned", BUILDING)  # from these the builder goes on with the work
+OWNER_ANSWERS = ("- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and write the decision "
+                 "down. Ask a human only for money, security, legal, privacy or irreversible or public actions (then set "
+                 "\"human_only\": true in result.json).\n")  # for the builder, in the handoff of a ticket that had questions
 KEPT = "the work so far is kept, the builder goes on with it"
 
 
