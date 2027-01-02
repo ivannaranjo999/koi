@@ -6,6 +6,9 @@ without a question (`kai/permissions.py`) all come from here. A new thing is one
 The rule of `READ_VERBS`: a `get` or a `describe` never changes koi's state, never asks a question that changes
 something and never prints a secret, whatever arguments follow. kAI runs them without asking because of it.
 tests/test_things.py runs the examples of every such entry to check it, so each entry needs at least one.
+
+`get` is the short view, `describe` the same thing in full. A thing has `describe` only if you can pick one from a
+list by name or id, so every `describe` takes a name; a report (usage, cost, a release) has `get` with options.
 """
 from __future__ import annotations
 

@@ -89,7 +89,7 @@ def test_devices_show_no_token(proj, capsys):
 
 def test_what_get_prints_is_input_for_set(proj, capsys, tmp_path):
     for get, change in ((["get", "workflow", "-o", "yaml"], ["set", "workflow"]),
-                        (["get", "role", "reviewer"], ["set", "role", "reviewer"])):
+                        (["get", "role", "reviewer", "--prompt"], ["set", "role", "reviewer"])):
         text = koi(capsys, *get)
         (tmp_path / "in").write_text(text)
         koi(capsys, *change, "--from", str(tmp_path / "in"))
@@ -100,7 +100,7 @@ def test_describe_says_where_it_comes_from(proj, capsys):
     out = koi(capsys, "describe", "config", "backup_secrets")
     assert "built-in default" in out and "What it does:" in out and "Default:" in out
     out = koi(capsys, "describe", "role", "reviewer")
-    assert "the built-in prompt" in out and "DIFFERENCE FROM THE BUILT-IN" in out.upper()
+    assert "Source:  built-in" in out and "Differs: no, the built-in is in use" in out and "PROMPT" in out.upper()
     out = koi(capsys, "describe", "skill", "frontend-design")
     assert "SKILL.md" in out and "Used by:" in out and "none recorded in the last" in out
     assert "All fish" in koi(capsys, "get", "rule", "one-pond")

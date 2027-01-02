@@ -2,7 +2,7 @@
 
 import json
 
-
+import pytest
 from koi import ops_status
 from koi.store import Store
 from koi.web.server import load_project
@@ -57,7 +57,7 @@ def test_cli_describe_shows_decisions(home, tmp_path, capsys):
     assert ["merge", "merged", "checks", "passed"] in [ln.split()[2:] for ln in capsys.readouterr().out.splitlines()]
 
 
-def test_cli_why_release_shows_input(home, tmp_path, capsys):
+def test_cli_release_decisions_show_the_input(home, tmp_path, capsys):
     from koi import cli
     from test_supervisor_web import make_repo
     from koi import projects
@@ -66,6 +66,14 @@ def test_cli_why_release_shows_input(home, tmp_path, capsys):
     st = Store(cfg.db_path)
     st.decision("release", "wait", "T-1 belongs to T-0", None, {"tickets": ["T-1 x"], "lines": ["- a"], "open_children": {"T-0": ["T-2"]}})
     st.decision("release", "release", "small model: yes, ok", None, {"prompt": "PROMPT line1\nline2"})
-    assert cli.main(["-p", "webby2", "describe", "release"]) == 0
+    assert cli.main(["-p", "webby2", "get", "release", "--decisions"]) == 0
     out = capsys.readouterr().out
     assert "PROMPT line1" in out and "the model was not asked" in out and "T-0" in out
+    assert cli.main(["-p", "webby2", "get", "release"]) == 0
+    out = capsys.readouterr().out
+    assert "T-1 belongs to T-0" in out and "PROMPT line1" not in out
+    assert cli.main(["-p", "webby2", "get", "release", "--decisions", "-n", "1", "-o", "json"]) == 0
+    assert [d["choice"] for d in json.loads(capsys.readouterr().out)] == ["release"]
+    with pytest.raises(SystemExit) as e:
+        cli.main(["-p", "webby2", "describe", "release"])
+    assert e.value.code == 2

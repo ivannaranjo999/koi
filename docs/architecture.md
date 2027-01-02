@@ -40,7 +40,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
-| `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
+| `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool`; `FirstRun` = the same choice for a first run, for the role card |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `verdicts.py` | run lifecycle, stage outcomes, verdicts |
 | `run_recovery.py` | goes on with a run on which koi was killed while it started it (a running row without a `handle`) or processed its result (the note `run_finishing:<run id>` in the state store: what the ticket looked like, which steps are done). A new step of finishing a run that must not happen twice goes through `Engine._once`, also when it only writes a log line, an event or a decision before the ticket moves on (`tests/test_run_recovery_steps.py` compares each outcome with and without a kill). `end_interrupted` is the one ending of a run that was cut off or stopped by a person (row, ticket log, event, notice); `finished_event` is the one `run_finished` event of a run that came to its own end |

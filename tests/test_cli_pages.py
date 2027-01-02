@@ -115,15 +115,13 @@ def test_a_file_that_cannot_be_read(proj, tmp_path):
 
 # ------------------------------------------------------------------ roles
 def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
-    assert koi("get", "role", "reviewer") == 0
-    out, err = capsys.readouterr()
-    assert out == prompts.builtin_text("reviewer") and "built-in" in err
+    assert koi("get", "role", "reviewer", "--prompt") == 0
+    assert capsys.readouterr().out == prompts.builtin_text("reviewer")
     pipe(monkeypatch, "Test it.")
     assert koi("set", "role", "reviewer", "--from", "-") == 0
     capsys.readouterr()
-    assert koi("get", "role", "reviewer") == 0
-    out, err = capsys.readouterr()
-    assert out == "Test it.\n" and "project's own" in err
+    assert koi("get", "role", "reviewer", "--prompt") == 0
+    assert capsys.readouterr().out == "Test it.\n"
     assert koi("get", "role", "ghost") == 1 and "no role 'ghost'" in capsys.readouterr().err
 
 
