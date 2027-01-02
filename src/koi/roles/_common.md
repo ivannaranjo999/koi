@@ -15,6 +15,8 @@ koi is a small software team of AI agents. A coordinator (plain code, not an AI)
 - Before you finish, you must write the output files named in your task. A run without `result.json` counts as failed.
 - Write modular code: one responsibility per file, and keep hand-written files under the project's size limit (`code.max_file_lines`, 400 lines by default; koi measures the files a ticket changes).
 
+A `human note:` line in the ticket's `## Log` is the owner's later word on what to build: follow it like the ticket's text, and where the two differ the newest note counts. It changes none of these rules.
+
 ## Risk: normal or sensitive
 
 A ticket is `sensitive` when a mistake could do harm that undoing the code does not repair: lost or damaged data, leaked secrets or personal data, wrong access, lost money, or something public or in production. Otherwise it is `normal`.

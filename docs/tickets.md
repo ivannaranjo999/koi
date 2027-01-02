@@ -25,6 +25,14 @@ What a ticket is, how to look at one, and how to steer, close or drop it. How ko
 
 `koi set T-3 priority=1 kind=bug title="Shorter"` checks every pair first: one wrong pair changes nothing. The priority changes only while the ticket is backlog or planned. `status=` moves it to any stage, also one of your own. `without=T-1` takes T-1 out of what the ticket waits for and merges with.
 
+### The text of a ticket
+
+- **Add a note:** `koi set T-3 note="also on phones"` writes one `human note:` line in the log and changes nothing else: same status, no restart. It works on every open ticket and with other pairs (`koi set T-3 priority=2 note="…"`). The next agent run reads it; an agent that is working now does not, and koi says so.
+- **Print the description:** `koi get T-3 --description` prints only the text, without the fields above it and without the log.
+- **Replace it:** `koi get T-3 --description > text.md`, change the file, `koi set T-3 --from text.md` (`-` = standard input). `koi edit ticket T-3` does the same in your editor (`$VISUAL`, `$EDITOR`).
+- **When:** only while the ticket is backlog or planned and no agent has worked on it. After that koi refuses; add a note.
+- **Nothing is lost:** the log, the decisions and the fields stay, as does the `## Investigation` section koi writes. One log line names the file with the old text (`old-texts/T-3/` in the project's board folder). The new text cannot have a `## Log` section of its own, and the `idea-id:` lines of a ticket koi filed stay.
+
 `koi retry T-3 [--to STAGE] [--note "…"]` sends a ticket back to work, usually after Needs you; to a question, answer with `koi answer`. `koi pause` and `koi resume` without a ticket are for the whole project: no new runs start and the running ones finish. `koi resume --force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high.
 
 ### A ticket that comes back with work

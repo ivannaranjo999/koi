@@ -273,8 +273,8 @@ def test_a_new_thing_needs_one_entry(proj, capsys, monkeypatch):
     koi(capsys, "edit", "fish", "Koi")
     assert seen == [("get", "fish"), ("edit", "fish")]
     assert "\n  edit " in cli_help.top_help() and "edit" in cli_help.command_names()
-    assert refused(capsys, "edit", "T-3") == ("koi: 'edit' does not work for a ticket; use: koi get tickets, koi describe ticket, "
-                                             "koi create ticket, koi set ticket, koi delete ticket\n")
+    assert refused(capsys, "run", "T-3") == ("koi: 'run' does not work for a ticket; use: koi get tickets, koi describe ticket, "
+                                            "koi create ticket, koi set ticket, koi edit ticket, koi delete ticket\n")
     assert inside.works_here(cli.parse(["get", "fish"])) and not inside.works_here(cli.parse(["edit", "fish", "x"]))
     rules = permissions.allow_rules(["demo"])
     assert "Bash(koi get:*)" in rules and not [r for r in rules if "edit" in r]

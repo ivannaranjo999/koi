@@ -12,7 +12,7 @@ from __future__ import annotations
 from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
-from koi import sent_back, yours_first
+from koi import sent_back, ticket_text, yours_first
 from koi.ops_brain import apply_brain
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
@@ -53,7 +53,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     # a stage the person named (`--to`) is where the ticket goes and shows
     back = {} if to else sent_back.mark(t, target, how, workflow or workflow_mod.default_workflow())
     if note:
-        board.update(t.id, log=f"human note: {note}")
+        board.update(t.id, log=ticket_text.NOTE + note)
     board.update(t.id, status=target, **PERSON_RESTART, **back, log=f"human: retry from {target}")
     return sent_back.message(t.id, how) if back else f"{t.id} moved to {target}"
 
