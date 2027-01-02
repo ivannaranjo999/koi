@@ -42,7 +42,7 @@ def test_assemble_copies_every_brief_map_and_runtimes_note_however_large(tmp_pat
     (b / "Map - Link.md").symlink_to(b / "Map.md")
     dest = tmp_path / "ctx" / "brain"
     assert brain.assemble(b, dest) == wanted
-    assert sorted(p.name for p in dest.iterdir()) == sorted(wanted + ["Decisions (tail).md"])
+    assert sorted(p.name for p in dest.iterdir()) == sorted(wanted + ["Decisions (tail).md", "Index (generated).md"])
 
 
 def test_assemble_without_brain_creates_nothing(tmp_path):

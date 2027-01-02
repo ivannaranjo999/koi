@@ -15,7 +15,7 @@ import re
 import shutil
 from pathlib import Path
 
-from koi import brainlinks, fixed_values
+from koi import brain_index, brainlinks, fixed_values
 from koi.brain_log import _append_lines, _archive_all, _write_atomic, record_merge
 from koi.brain_rules import (
     _WIKILINK, DELETE_SUFFIX, TAIL_LINES, TAIL_NAME, _additions, _merge_lines, _split_frontmatter,
@@ -26,7 +26,8 @@ from koi.mdcode import without_code
 
 def assemble(brain_dir: Path, dest: Path) -> list[str]:
     """Copy every Brief, Map and Runtimes note into `dest`: a note costs no tokens until an agent opens it.
-    Decisions and Log stay out; only the last lines of Decisions go along."""
+    Decisions and Log stay out; only the last lines of Decisions go along. With area notes, a generated index
+    (`brain_index.INDEX_NAME`) is written beside them; the names returned are the copied notes only."""
     if not brain_dir.is_dir():
         return []
     copied: list[str] = []
@@ -38,6 +39,7 @@ def assemble(brain_dir: Path, dest: Path) -> list[str]:
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dest / src.name)
         copied.append(src.name)
+    _write_index(dest, copied)
     decisions = brain_dir / "Decisions.md"
     if decisions.is_file() and not decisions.is_symlink():
         try:
@@ -47,6 +49,19 @@ def assemble(brain_dir: Path, dest: Path) -> list[str]:
         except (OSError, UnicodeDecodeError):
             pass
     return copied
+
+
+def _write_index(dest: Path, copied: list[str]) -> None:
+    texts: dict[str, str] = {}
+    for name in copied:
+        if name.startswith("Map"):
+            try:
+                texts[name] = (dest / name).read_text()
+            except (OSError, UnicodeDecodeError):
+                pass  # the note is there for the agent to open; it only gets no index line
+    index = brain_index.build(texts)
+    if index:
+        (dest / brain_index.INDEX_NAME).write_text(index)
 
 
 def stage(out_brain: Path, pending: Path, max_lines: int, brain_dir: Path | None = None,

@@ -44,12 +44,12 @@ Update the README, the `docs/` folder and usage or help text wherever behaviour 
 
 ## Project brain
 
-The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Map.md` there first, then open only the notes for this ticket and the files they point to; find a file with grep over `ctx/brain/`. Don't explore the repository beyond that unless the notes are missing something.
+The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Index (generated).md` there first (`Map.md` if there is no index), then open only the notes for this ticket and the files they point to; find a file with grep over `ctx/brain/`, never print the whole folder. Don't explore the repository beyond that unless the notes are missing something.
 
-If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). When your change moves, renames or deletes files, update every note that names them, with full paths from the repository root. Note rules:
+If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`, and start it with one line that says what the area is for). When your change moves, renames or deletes files, update every note that names them, with full paths from the repository root. Note rules:
 
 - Frontmatter with `updated: YYYY-MM-DD` and `tags`; link other notes with `[[wikilinks]]`.
-- Notes form a tree: `Map.md` is the root index. Open the index, follow `[[links]]` and read only the notes you need. Keep a note under 60 lines; when it is near full, add a sub-note `<Note> - <Topic>.md`, link it from the parent with one line and keep the parent short. A note over the limit is split by koi at `## ` headings, so nothing is lost. Never rewrite `Decisions`/`Log` (append only; older entries live in `Log YYYY-MM` / `Decisions YYYY-MM` archives).
+- Notes form a tree under `Map.md`: follow `[[links]]` and read only the notes you need. Keep a note under 60 lines; when it is near full, add a sub-note `<Note> - <Topic>.md`, link it from the parent with one line and keep the parent short. A note over the limit is split by koi at `## ` headings, so nothing is lost. Never rewrite `Decisions`/`Log` (append only; older entries live in `Log YYYY-MM` / `Decisions YYYY-MM` archives).
 - Write facts and file paths, never copied code. Use absolute dates. Never put secrets in a note.
 - Area notes have a file table (path | purpose) and a "Status and gotchas" section, newest first.
 - Every note except `Log*` and `Decisions` must contain at least one `[[wikilink]]` to a related note (notes without one are dropped).

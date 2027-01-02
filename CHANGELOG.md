@@ -2,7 +2,10 @@
 
 ## Unreleased
 - `billing.reserve_for_me` and `billing.pace` are now for the whole computer only, so the pause decision, `koi get usage`, `koi status` and the dashboard agree whatever project you ask about, and a change in `koi.yaml` counts without a restart. A value left in a project file no longer counts (`koi doctor` names it): if you kept less than 30% for yourself there, set it again with `koi set config billing.reserve_for_me VALUE`. The agents all projects run together are capped by the largest `billing.max_parallel`, no longer by that of the project that happened to load first ([docs](docs/settings.md#changing-settings)) (T-685).
+
+## v0.14.41 (2027-01-02)
 - `koi get cost` shows, per role, about how many tokens a run read from the project brain and from code and how many notes it opened, for the last 7 days and the 7 before (Claude runs from now on) ([docs](docs/roles.md#project-brain)) (T-684).
+- Agents read the project brain through a short generated index, `ctx/brain/Index (generated).md`: one line per area, at most 8,000 bytes, built without AI. The prompts tell them to read it after `Brief.md` and then open only the notes they need ([docs](docs/roles.md#project-brain)) (T-682).
 
 ## v0.14.40 (2027-01-02)
 - Brain upkeep takes deleted files out of the map notes (only when git shows the deletion and no unmerged branch brings the file back) and names every part of a split file. Links to sub-notes koi replaced itself go; a link to any other missing note stays and is reported as `lost note`, with one ticket for all of them instead of one per link ([docs](docs/roles.md#project-brain)) (T-683).

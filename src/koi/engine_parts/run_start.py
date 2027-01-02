@@ -9,7 +9,7 @@ from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skill_runs, skills as skills_mod
 from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
-from koi import brain as brain_mod, brainmaint
+from koi import brain as brain_mod, brain_index, brainmaint
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
@@ -138,12 +138,14 @@ class RunStartMixin:
                 shutil.copy(self.board.summary_path, ctx / "project-summary.md")
             has_diff = role == "reviewer"
             has_brain = False
+            has_index = False
             brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi get cost`)
             has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
                 try:
                     copied = brain_mod.assemble(self.cfg.brain_dir, ctx / "brain")
                     has_brain = True
+                    has_index = (ctx / "brain" / brain_index.INDEX_NAME).is_file()
                     brain_in_context = "Brief.md" in copied
                 except Exception as e:  # a brain problem never stops a run
                     self.store.event("brain_error", f"could not assemble brain: {e}", t.id)
@@ -228,7 +230,7 @@ class RunStartMixin:
             image_tools = "" if small or tool == "command" else image_prompt.with_tools(self.cfg)
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
-                                    has_staged_brain=has_staged,
+                                    has_staged_brain=has_staged, has_brain_index=has_index,
                                     has_attention=has_attention,
                                     knowledge=notes, house_rules=has_rules, has_data=has_data,
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
