@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: shorter README and design page, getting started split into short pages, and a new docs index.
 - `CHANGELOG.md` has one short line per change, so old versions are quick to read (T-690).
 - kAI proposes the project's own tools at setup (a program the repository needs that the agent image lacks, such as Godot, Flutter or LaTeX), with exact steps, and asks before `koi set project-tool`; the build still waits for your yes in Needs you ([docs](docs/kai.md#your-projects-own-tools)) (T-669).
 

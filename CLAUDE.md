@@ -1,6 +1,6 @@
 # koi — notes for agents working on this repo
 
-koi is a Python 3.11+ package (`src/koi`) that coordinates Claude Code agents. Read `DESIGN.md` for the why.
+koi is a Python 3.11+ package (`src/koi`) that coordinates Claude Code agents. Read `DESIGN.md` for the why; `docs/index.md` lists the docs pages and `tests/test_docs_layout.py` holds the page rules.
 
 ## Setup and tests
 

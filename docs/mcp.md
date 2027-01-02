@@ -23,7 +23,7 @@ After each run koi stores, in the project's SQLite store, which MCP servers the 
 
 ## Container runtimes for MCP servers
 
-A stdio MCP server runs inside the agent container, so its `command` must exist there. The koi image has `node`/`npx` and `uvx` (from `uv`), `python3` and `pip`. For language versions see [the project's own image](getting-started.md#an-agent-image-with-the-projects-versions). For anything else, build on the koi image and point `runner.image` (per project or machine-wide; a name or tag without spaces) at it:
+A stdio MCP server runs inside the agent container, so its `command` must exist there. The koi image has `node`/`npx` and `uvx` (from `uv`), `python3` and `pip`. For language versions see [the project's own image](getting-started-versions.md). For anything else, build on the koi image and point `runner.image` (per project or machine-wide; a name or tag without spaces) at it:
 
 ```dockerfile
 FROM koi-agent:latest

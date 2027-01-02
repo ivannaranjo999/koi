@@ -11,7 +11,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   projects/<n>/board/            tickets, project-summary.md, handoffs/ (human-readable)
   projects/<n>/brain/            the project brain (see above)
   projects/<n>/house-rules.md    the project's house rules, one `- name: text` per line ([House rules](roles.md#house-rules))
-  projects/<n>/agent-image/      Dockerfile of the project's own agent image, yours to edit, and `files/` with the approved copies of [project tools' files](project-tools.md#tools-that-are-not-public) ([Getting started](getting-started.md#an-agent-image-with-the-projects-versions))
+  projects/<n>/agent-image/      Dockerfile of the project's own agent image, yours to edit, and `files/` with the approved copies of [project tools' files](project-tools.md#tools-that-are-not-public) ([Getting started](getting-started-versions.md))
   kai/                           the kAI assistant's home, mode 700: brief, Claude Code settings, chats ([kAI](kai.md))
   state/koi.db                   machine-wide usage cache
   state/state.json, koi.pid      written by the running koi (read by the dashboard)

@@ -84,9 +84,9 @@ koi stops the project's agents, forgets the project and goes on with the others;
 | `koi logs T-3`, `koi logs RUN` | [what an agent did](tickets.md#look-at-a-ticket); `--events`: what koi did |
 | `koi chat` | talk to [kAI](kai.md), the assistant for using koi |
 | `koi dash [--lan]` | the [dashboard](dashboard.md), also on your phone |
-| `koi init [REPO]` | [set up koi](getting-started.md#koi-init) for a repository |
+| `koi init [REPO]` | [set up koi](getting-started-init.md) for a repository |
 | `koi doctor [-a]` | check the setup and say what to fix |
-| `koi update`, `koi uninstall` | [update](getting-started.md#update) koi, or [remove](getting-started.md#uninstall) it |
+| `koi update`, `koi uninstall` | [update](getting-started-upkeep.md#update) koi, or [remove](getting-started-upkeep.md#uninstall) it |
 
 `koi get cost` also shows, per role, how many tokens a run read from the brain notes and from code ([roles](roles.md#project-brain)).
 
