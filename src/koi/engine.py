@@ -19,7 +19,7 @@ from koi import fixed_values, gitcore, gitremote, gitworkspace, ops, routines, r
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
-from koi.config import Config, RoleConfig
+from koi.config import Config
 from koi.config_models import TIERS
 from koi.notify import Notifier
 from koi.store import Store
@@ -335,10 +335,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so its result has somewhere to go."""
         return run_stage(t, self.cfg.workflow, role)
-
-    def _role_cfg(self, role: str) -> RoleConfig:
-        """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
-        return self.cfg.roles.setdefault(role, RoleConfig())
 
     def _decide(self, kind: str, choice: str, reason: str, tid: str | None = None, data: dict | None = None,
                 once: bool = False) -> None:

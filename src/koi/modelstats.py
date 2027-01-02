@@ -168,6 +168,11 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     return None
 
 
+def learns(role: str) -> bool:
+    """False for the architecture review: one a week, always the routed tier, there is nothing to learn from."""
+    return role != arch_review.ROLE
+
+
 def can_pick(cfg, tool: str, role: str) -> bool:
     """False for a command stage or an unknown role or tool: there is no model to pick."""
     from koi import executors
@@ -189,7 +194,7 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
         return shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
     if bias and m.lifted(role, cx, risk):
         return models[default], f"default routing: quality_bias {m.quality_bias} → {models[default]}"
-    if role == arch_review.ROLE:  # one review a week: the engine never learns for it
+    if not learns(role):
         return models[default], f"default routing → {models[default]}"
     if not m.can_learn(tool):
         return models[default], f"default routing (learning off: {tool} tiers share one model) → {models[default]}"

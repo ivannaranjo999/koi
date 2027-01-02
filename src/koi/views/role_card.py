@@ -5,11 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from koi import (arch_review, damage_report, local_ai, modelstats, prompts,
-                 skill_users, skills, textfmt, ui_work)
+from koi import arch_review, prompts, skill_users, skills, textfmt, ui_work
 from koi.config_models import TIERS, shown
-from koi.role_defaults import RoleConfig
-from koi.engine_parts.models import plan_tool, stage_plan, stage_tool
+from koi.engine_parts.models import FirstRun, stage_tool
 from koi.workflow import Stage
 
 # Roles koi starts outside the stages of a workflow.
@@ -52,10 +50,9 @@ def _runs(cfg, store, board, role: str) -> list[tuple[str, object]]:
         return rows + [("Model", f"that of the {who} run"), ("Skills", f"those of the {who} run")]
     runs = stages or {"": Stage(id="")}
     rows.append(("Model", _per_stage(_models(cfg, store, board, role, runs))))
-    given = _per_stage({sid: ", ".join(skills.for_stage(cfg, stage, role)) or "none" for sid, stage in runs.items()})
-    if ui_work.gives_guide(role):
-        given[-1] += f"; UI tickets also get {ui_work.GUIDE}"
-    return rows + [("Skills", given)]
+    guide = f"; UI tickets also get {ui_work.GUIDE}" if ui_work.gives_guide(role) else ""
+    given = {sid: (", ".join(skills.for_stage(cfg, stage, role)) or "none") + guide for sid, stage in runs.items()}
+    return rows + [("Skills", _per_stage(given))]
 
 
 def _per_stage(texts: dict[str, str]) -> list[str]:
@@ -67,17 +64,13 @@ def _per_stage(texts: dict[str, str]) -> list[str]:
 
 def _models(cfg, store, board, role: str, runs: dict[str, Stage]) -> dict[str, str]:
     """stage -> the model a first run of normal risk gets now, by ticket complexity."""
-    cfg.roles.setdefault(role, RoleConfig())  # as the engine does for a custom role
-    table = modelstats.scores(store, harm=damage_report.harm(cfg, store, board.tickets()))
-    stuck = modelstats.out_of_turns(store)
+    first = FirstRun(cfg, store, board)
     out = {}
     for sid, stage in runs.items():
         tool = stage_tool(cfg, stage)
-        local = local_ai.run_settings(cfg, tool)[0]
         picks: dict[str, list[str]] = {}
         for size in TIERS:
-            model, why = modelstats.pick_now(table, stuck, cfg, plan_tool(tool), role, size, "normal")
-            model, why, _ = stage_plan(cfg, stage, tool, (model, why, False), local)
+            model, why = first.plan(role, stage, size)
             picks.setdefault(shown(model, tool), []).append(size)
         if len(picks) == 1:
             fixed = why if why.startswith(("fixed by", "local-ai")) else ""
