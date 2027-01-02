@@ -18,7 +18,7 @@ PROBLEMS = ("deploy", "tools", "fetch", "tests")  # kinds of `needs` that are so
 USAGE_CAUSES = ("week_pace", "session_pace", "usage_line")  # the usage bars show these
 MAX_YOU, MAX_NEXT, MAX_RANKED = 3, 6, 2
 _OPEN = {"in_progress": "building", "ready_to_merge": "merging", "needs_human": "you"}
-_HOLD_WORD = {"gate": "OK", "data": "data", "rule": "new rule?", "dropped": "decide"}
+_HOLD_WORD = {"gate": "OK", "data": "data", "rule": "new rule?", "project_tools": "new tool?", "dropped": "decide"}
 
 
 def _int(v):

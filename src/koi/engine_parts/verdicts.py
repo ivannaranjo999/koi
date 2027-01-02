@@ -212,9 +212,7 @@ class VerdictsMixin:
         self.board.add_handoff(t.id, "coordinator", (
             f"# {t.id} · coordinator\n## Why this ticket is back with the builder\n{why}\n\n"
             f"## What the builder should do\n- Read every handoff, including the reports of the review.\n"
-            "- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and "
-            "write the decision down. Ask a human only for money, security, legal, privacy or irreversible or "
-            "public actions (then set \"human_only\": true in result.json).\n"
+            f"{sent_back.OWNER_ANSWERS}"
             "- Write a corrected, more concrete plan, then build it. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
         role = floor_role or run_role(t.role)

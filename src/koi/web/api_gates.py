@@ -57,7 +57,7 @@ def hold_rows(cfg, store: Store, tickets) -> list[dict]:
              "questions": needs.asked(n.raw["reason"]), "answer": needs.wants_answer(n.raw["reason"]),
              "command": "" if needs.button_does_it(n) else n.command, "finish": needs.finishes(n),
              "since": _iso_local(n.since)}
-            for t in tickets if (n := needs.hold(t, cfg, store))]
+            for t in tickets if (n := needs.hold(t, cfg, store)) and not needs.in_tool_row(n)]
 
 
 def deploy_rows(cfg, store: Store) -> list[dict]:

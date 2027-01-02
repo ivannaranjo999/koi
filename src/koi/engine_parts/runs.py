@@ -21,8 +21,6 @@ from koi.runners import RunSpec
 from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, RUN_COPIES, _now, limit_hit, read_result
 
 
-
-
 class RunsMixin:
     _copies_swept = False  # sweep_run_copies ran in this process
     _finishing: run_recovery.Finishing | None = None  # the run whose result is being processed
@@ -203,7 +201,8 @@ class RunsMixin:
 
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
-        self._record_extras(run, t, result)
+        if self._hold_for_tools(t, role, result, self._record_extras(run, t, result)):
+            return
         if result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
@@ -237,12 +236,13 @@ class RunsMixin:
         except gitcore.GitError:
             return ""
 
-    def _record_extras(self, run, t: Ticket, result: dict) -> None:
-        """What a result asks for besides the ticket's next step."""
+    def _record_extras(self, run, t: Ticket, result: dict) -> list[str]:
+        """What a result asks for besides the ticket's next step. Returns the tools it cannot go on without."""
         self._once("human_actions", lambda: self._record_human_actions(t, run["role"], result))
         self._record_data_paths(run["id"], t.id, run["role"], result)  # always: a kill also ends its background job
         self._once("followups", lambda: self._file_followups(run["id"], result))
         self._once("rules", lambda: self._record_rule_proposals(t.id, run["role"], result))
+        return self._once("tools", lambda: self._record_tool_requests(t.id, run["role"], result))
 
     def _save_work(self, run, branch: str) -> None:
         """Commit what the agent left and copy its branch into the host repo."""

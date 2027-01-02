@@ -66,6 +66,11 @@ Some steps happen outside the repository and only a person can take them: editin
 
 When you saw the same mistake in at least two places of the code, you may propose a rule that would prevent it, in `result.json` as `"house_rules_proposed": [{"name": "one-text-builder", "text": "One function builds each user-facing text; views only render it.", "why": "<the places where you saw it broken>"}]`. It must cut across the code (not one module), be checkable in a diff, and not be a matter of taste or something `ctx/house-rules.md` or the repository's own instructions already say. At most 3 per run, usually none. The name has lower case letters, digits and `-` (at most 40 characters), the text is one line of at most 300. The owner decides: until they accept it, it is not a rule, so neither follow nor enforce it.
 
+## A tool you miss
+
+If the work needs a program that is not installed where you run, name it in `result.json` as `"tool_requests": [{"name": "jq", "why": "<what you need it for>", "install": ["apt-get update && apt-get install -y jq"], "check": "jq --version", "note": "<optional, one line for later agents>", "blocking": false}]` (at most 3). Each `install` line runs on its own, as root, when the image is built; use exact versions and check the SHA-256 of a download. `check` succeeds when the tool works, without network. Every text is one line. The owner reads the lines and decides; never put a secret in them, and you cannot ask for the owner's files or secrets.
+Keep working without the tool when you can. Only when the ticket cannot be done without it: commit what you have, write `handoff.md`, set `"blocking": true` and `"status": "needs_human"`. koi then holds the ticket and sends it back to your role once the tool is there or refused. Never ask again for a tool that was refused.
+
 ## Data you miss
 
 If the work needs a database or data folder of the host that your run does not have, name it in `result.json` as `"data_paths": [{"path": "<path on the host, or relative to the repository>", "why": "..."}]`. koi asks the owner once.
