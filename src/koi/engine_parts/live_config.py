@@ -58,7 +58,9 @@ class LiveConfigMixin:
 
     def ensure_work_branch(self) -> None:
         """Create the work branch if it is missing: on the first tick, and again when the branches or the remote
-        were changed."""
+        were changed. Never in a switched-off project."""
+        if not self.cfg.enabled:
+            return
         g = self.cfg.git
         wanted = (g.remote, g.work_branch, g.release_branch)
         if self._work_branch_checked == wanted:
@@ -75,6 +77,7 @@ class LiveConfigMixin:
         are already going to their end, and what notices that it was switched on again."""
         if phase == "before":
             return [(self.reload_config, "reloading config"),
+                    (self.ensure_work_branch, "updating in-flight branches"),  # it may just have been switched on
                     (self.stop_by_person, "stopping agents"),
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges")]

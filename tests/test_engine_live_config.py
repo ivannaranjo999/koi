@@ -128,3 +128,19 @@ def test_switching_a_project_off_starts_nothing_and_keeps_the_work_of_running_ag
     sup.tick_engines()
     back = sup.engines[NAME]
     assert ("reviewer", first.id) in back.runner.started and ("builder", second.id) in back.runner.started
+
+
+def test_switched_on_again_while_draining_with_a_new_work_branch_it_is_there_before_a_run_starts(repo):
+    write_project(repo, TWO_SLOTS)
+    sup = start(runner=lambda: HeldRunner(happy_agent))
+    engine = sup.engines[NAME]
+    sup.tick_engines()
+    write_project(repo, {**TWO_SLOTS, "project.enabled": False, "git.work_branch": "next"})
+    sup.tick_engines()
+    assert not git("branch", "--list", "next", cwd=repo).strip()  # nothing is made for a switched-off project
+
+    write_project(repo, {**TWO_SLOTS, "git.work_branch": "next"})
+    ticket = engine.board.create("first")
+    sup.tick_engines()
+    assert engine.runner.started == [("builder", ticket.id)]
+    assert git("branch", "--list", "next", cwd=repo).strip()
