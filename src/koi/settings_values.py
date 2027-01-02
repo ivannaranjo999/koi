@@ -187,8 +187,8 @@ def machine_wide_ok(setting: Setting) -> bool:
 def _check_scope(setting: Setting, scope: str) -> None:
     if scope not in SCOPES:
         raise ValueError(f"unknown scope {scope!r} (one of {', '.join(SCOPES)})")
-    if setting.key in machine_billing.KEYS and scope == "project":
-        raise ValueError(machine_billing.refusal(setting.key))
+    if scope == "project":
+        machine_billing.refuse_for_project(setting.key)
     if scope == "global_default":
         if not machine_wide_ok(setting):
             raise ValueError(f"{setting.key} cannot be set machine-wide (it is a {setting.scope} setting"

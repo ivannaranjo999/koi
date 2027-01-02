@@ -5,7 +5,8 @@ import os
 import pytest
 import yaml
 
-from koi import cli, doctor, gone, human_actions, machine_billing, paths, projects, settings, shared_budget, usage
+from koi import cli, doctor, gone, human_actions, machine_billing, paths, projects, prompt, settings, shared_budget
+from koi import usage
 from koi import config as config_mod
 from koi.board import Board
 from koi.views import usage as usage_view
@@ -134,6 +135,23 @@ def test_setting_one_for_a_project_is_refused_and_names_the_command(home, tmp_pa
     assert cli.main(["set", "config", "billing.reserve_for_me", "0.2"]) == 0
     assert yaml.safe_load(paths.global_config().read_text())["defaults"]["billing"]["reserve_for_me"] == 0.2
     assert "reserve_for_me" not in paths.project_config("alpha").read_text()
+
+
+def test_the_menu_refuses_one_for_a_project_too(home, tmp_path, capsys, monkeypatch):
+    _project(tmp_path, "alpha")
+
+    def pick(label, options, **kw):
+        if label == "Which group?":
+            return next(i for i, o in enumerate(options) if o.startswith("billing:"))
+        if label == "Which setting?":
+            return next(i for i, o in enumerate(options) if o.startswith("billing.pace ="))
+        return 0  # set a new value
+
+    monkeypatch.setattr(prompt, "interactive", lambda args=None: True)
+    monkeypatch.setattr(prompt, "choose", pick)
+    monkeypatch.setattr(prompt, "confirm", lambda *a, **kw: False)
+    assert cli.main(["set", "config", "-p", "alpha"]) == 0
+    assert "`koi set config billing.pace VALUE` without -p" in capsys.readouterr().err
 
 
 def test_get_shows_the_machine_value_with_and_without_a_project(home, tmp_path, capsys):

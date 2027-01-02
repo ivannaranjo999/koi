@@ -148,8 +148,8 @@ def _config_menu(args) -> int:
         try:
             if s.secret and action != 2:
                 inside.check_secret(s.key, name)
-            if s.key in machine_billing.KEYS and getattr(args, "project", None) and action != 2:
-                raise ValueError(machine_billing.refusal(s.key))
+            if getattr(args, "project", None) and action != 2:
+                machine_billing.refuse_for_project(s.key)
             if action == 0:
                 if s.secret:
                     try:
@@ -183,8 +183,8 @@ def set_config(args) -> int:
         cli._SUBS["set config"].error("--default takes no VALUE: it goes back to the default")
     try:
         s = settings.find(args.key)
-        if s.key in machine_billing.KEYS and getattr(args, "project", None):
-            raise ValueError(machine_billing.refusal(s.key, "--default" if args.default else args.value))
+        if getattr(args, "project", None):
+            machine_billing.refuse_for_project(s.key, "--default" if args.default else args.value)
         scope, name = _setting_scope(args, s)
         if s.secret:
             inside.check_secret(s.key, name)
