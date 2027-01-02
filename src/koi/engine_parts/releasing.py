@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-import re
 import shutil
 import uuid
 from pathlib import Path
@@ -13,13 +12,10 @@ from typing import Callable
 
 from koi import (
     coauthor, fixed_values, gitops, old_failures, release_recover, routines, runner_health, releases_log, gitcore, gitremote,
-    gitmerge, gitworkspace, project_kind, textfile,
+    gitmerge, gitworkspace, next_release, project_kind, textfile,
 )
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
-
-MAX_COMMIT_LINES = 200  # notes of a project without a changelog: they go into a tag message
-KOI_SUBJECT = re.compile(r"^T-\d+: | [(]merged by koi[)]$")
 
 
 class ReleaseMixin:
@@ -57,19 +53,6 @@ class ReleaseMixin:
             if t.status == "done":
                 out.append(t)
         return out
-
-    def _generated_lines(self, ids: list[str], repo: Path, work: str, since: str | None) -> list[str]:
-        """Changelog lines koi writes itself: the merged tickets' titles; with `since` or `work` commits but no
-        ticket, the commit subjects (merge commits left out)."""
-        tickets = [t for t in (self._ticket_or_none(i) for i in ids) if t]
-        if tickets:
-            return [f"- {t.title} ({t.id})" for t in tickets]
-        rng = f"{since}..{work}" if since else work
-        subjects = gitops.git("log", "--no-merges", "--format=%s", rng, cwd=repo, check=False).splitlines()
-        lines = ["- " + KOI_SUBJECT.sub("", s) for s in subjects if s.strip()]
-        if len(lines) > MAX_COMMIT_LINES:
-            lines = lines[:MAX_COMMIT_LINES] + [f"- … and {len(lines) - MAX_COMMIT_LINES} earlier commits"]
-        return lines
 
     def release(self, version: str | None = None, by: str = "manual") -> str:
         """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog
@@ -250,27 +233,16 @@ class ReleaseMixin:
             changelog = ws / "CHANGELOG.md"
             has_changelog = changelog.is_file()  # optional: without one the text only lives in memory
             text = textfile.read(changelog) if has_changelog else ""
-            tagged = gitcore.file_at(repo, f"refs/tags/{last}", "CHANGELOG.md") if last and has_changelog else None
-            tag_text = textfile.decode(tagged or b"")
-            text, moved = release_mod.repair_changelog(text, tag_text)
-            for tid in gitops.merged_ticket_ids(ws, "HEAD", since):  # merged per git, missing from the list
-                t = self._ticket_or_none(tid)
-                if t and t.status == "done" and tid not in included:
-                    included.append(tid)
-            generated: list[str] = []
-            if not release_mod.unreleased_lines(text):  # merged without a changelog line: use the titles
-                if has_changelog:
-                    generated = [f"- {t.title} ({t.id})" for t in map(self._ticket_or_none, included) if t]
-                else:
-                    generated = self._generated_lines(included, ws, "HEAD", since)
-                    if not generated:
-                        raise release_mod.ReleaseError(
-                            f"nothing to release: {work} has no commits since the last release")
-                if generated:
-                    text = release_mod.add_unreleased(text, generated)
+            included = next_release.with_merged(self.board, ws, "HEAD", since, included)
+            text, moved, generated = next_release.planned_changelog(
+                self.board, ws, "HEAD", since, included, text,
+                next_release.tag_changelog(repo, last, has_changelog), has_changelog)
+            if not has_changelog and not release_mod.unreleased_lines(text):
+                raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
             if has_changelog and (moved or generated):
                 self.store.event("changelog_repair", f"moved {len(moved)} line(s) to Unreleased, generated {len(generated)}")
-            new_version = release_mod.next_version(text, last, version)
+            kinds = next_release.ticket_kinds(self.cfg, self.board, included)
+            new_version = release_mod.next_version(text, last, version, kinds)
             tag = f"v{new_version}"
             if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
                     remote and gitops.git("ls-remote", "--tags", remote, f"refs/tags/{tag}", cwd=repo)):

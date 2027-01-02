@@ -7,7 +7,7 @@ import json
 import shutil
 from typing import Any, Callable
 
-from koi import fixed_values, gitcore, gitops, limit_reasons, routines
+from koi import fixed_values, gitcore, gitops, limit_reasons, next_release, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -91,7 +91,7 @@ class AutoReleaseMixin:
                 lines = release_mod.unreleased_lines(text)
             elif pending or commits:  # no changelog: the lines the release itself would generate
                 known = since if since and gitops.ref_exists(repo, since) else None
-                lines = self._generated_lines([t.id for t in pending], repo, ref, known)
+                lines = next_release.generated_lines(self.board, [t.id for t in pending], repo, ref, known)
         idle, blocked_long = self._release_idle(everything)
         return tickets, lines, open_children, commits, sha, idle, blocked_long
 

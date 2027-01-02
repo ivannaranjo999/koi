@@ -112,11 +112,11 @@ THINGS = (
     }),
     Thing("release", "release", "What waits for a release, and what was decided", short=("releases",), cannot={
         "delete": "a release cannot be deleted: its tag and its commit are public; fix what is wrong and run koi create release"}, verbs={
-        "get": Entry("What waits for a release, the last release and the latest decisions; --decisions: the decisions "
+        "get": Entry("What waits for a release, the next version, the last release and the latest decisions; --decisions: the decisions "
                      "with their exact input.", "koi.commands.reports:get_release", args=_get_release,
                      examples=("koi get release", "koi get release --decisions -n 3", "koi get release -n 1 -o yaml")),
-        "create": Entry("Release the work branch now: merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
-                        "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), roll the "
+        "create": Entry("Release the work branch now: merge release-branch hotfixes back, bump the version (by git.version_scheme: "
+                        "the words of CHANGELOG.md ## Unreleased, or the ticket kinds with linux; or --version), roll the "
                         "changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.",
                         "koi.commands.reports:create_release", args=_create_release, in_kai=False,
                         examples=("koi create release", "koi create release --version 1.4.0")),

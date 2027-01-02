@@ -23,6 +23,8 @@ GROUPS: dict[str, dict[str, str]] = {
     "Git and commands": {
         "git.work_branch": "agents branch from here and merges land here; null: the release branch",
         "git.release_branch": "where releases live; null: `main`",
+        "git.version_scheme": "`semantic`: changelog words pick the version; `linux`: ticket kinds do "
+                              "([releases](merging.md#version-numbers))",
         "git.remote": "git remote koi pushes to",
         "git.push": "push branches that pass review and tests",
         "git.co_author": "author of tickets without a requester: `Name <email>`, null (git user) or `off`",
