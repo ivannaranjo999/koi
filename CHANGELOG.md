@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## v1.0.0 (2027-01-02)
+
 - Old `CHANGELOG.md` versions you shorten or rewrite now stay in place at release instead of showing up again in the next release notes; a line added late to an old version still moves to `## Unreleased` (T-689).
 - **`get` is short, `describe` is full:** `koi describe release` is gone, use `koi get release --decisions` (`koi get release` now lists the decisions without their input); `koi get role NAME` is now a card (source, stages, model, skills), `--prompt` prints only the prompt for `koi set role NAME --from -`, and `koi describe role NAME` is the card and the full prompt instead of a diff.
 - BREAKING: `koi describe cost` is gone, its report is now `koi get cost --overhead`. `koi get cost` has a new period `all`, which is the new default, and names the period in its first line; "Per ticket" follows it. Days and months start at local midnight instead of UTC, also for the spending caps (T-687)
+- `koi describe usage` is gone: `koi get usage` now says why koi is paused or slowed down, when it starts again, and which settings change it ([docs](docs/workflow.md)) (T-686).
+- An agent that lacks a tool asks for it: `tool_requests` in `result.json` becomes a `PROJECT-TOOLS` row with every step, and one yes declares the tool and builds it. A ticket that cannot go on without the tool is held and goes back to its stage by itself after the build, or without the tool when you refuse it; a failed build keeps it held. Prompts now name the project tools a run has ([docs](docs/roles.md#tools-an-agent-misses)) (T-668).
+
 ## v0.14.44 (2027-01-02)
 - `koi delete project NAME` takes a project out of koi without a restart. Its settings, board, brain and history are kept (`koi create project NAME --restore` brings them back) unless you add `--purge`, which also removes its containers and its own agent image. The repository is never touched ([docs](docs/cli.md#delete-a-project)) (T-680).
-- `koi describe usage` is gone: `koi get usage` now says why koi is paused or slowed down, when it starts again, and which settings change it ([docs](docs/workflow.md)) (T-686).
 
 ## v0.14.43 (2027-01-02)
 - A ticket's text can be changed after it is created: `koi set T-3 note="..."` adds a note for the next agent run without moving the ticket, `koi get T-3 --description` prints the description, and `koi set T-3 --from -` or `koi edit ticket T-3` replace it while no agent has worked on it (the old text is kept) ([docs](docs/tickets.md#the-text-of-a-ticket)). kAI can do all but the editor, after your yes.
@@ -34,7 +38,6 @@
 - A project tool that is not public can be built into the project's agent image: `files=PATH` gives its install lines your own file or folder, `secrets=NAME` a secret from koi's `.env` files. koi copies the files only after your yes and asks again when one changed; a secret's value is never in the Dockerfile, the build folder, the command line or the output. What an install line itself writes to disk stays in the image ([docs](docs/settings.md#tools-that-are-not-public)) (T-665).
 - Declared project tools ask in Needs you: one row `PROJECT-TOOLS` shows every step, and after one yes (`koi approve PROJECT-TOOLS` or the dashboard button) the running koi builds the image and uses it for that project, with no further command. Changed steps ask again, a failed build shows the end of its log with "Try again", and dismissing hides the row until the steps change. With the local runner the row only names the tools to install ([docs](docs/settings.md#project-tools)) (T-667).
 - A project can declare its own tools: `koi set project-tool NAME install=... check=...`, with `koi get project-tools`, `koi describe project-tool` and `koi delete project-tool` (new key `project_tools` in the project file). koi has no list of allowed tools. It only keeps the declaration: it does not put the tools into the agents' image yet ([docs](docs/project-tools.md#project-tools)) (T-663).
-- An agent that lacks a tool asks for it: `tool_requests` in `result.json` becomes a `PROJECT-TOOLS` row with every step, and one yes declares the tool and builds it. A ticket that cannot go on without the tool is held and goes back to its stage by itself after the build, or without the tool when you refuse it; a failed build keeps it held. Prompts now name the project tools a run has ([docs](docs/roles.md#tools-an-agent-misses)) (T-668).
 
 ## v0.14.37 (2027-01-01)
 - Pond: koi swim in long, calm lines over all their water and turn away before the edge, instead of curling into an "o"; leaving koi no longer cross the words ([docs](docs/dashboard.md#pond)) (T-653).
