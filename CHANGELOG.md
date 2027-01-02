@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.44 (2027-01-02)
 - `koi delete project NAME` takes a project out of koi without a restart. Its settings, board, brain and history are kept (`koi create project NAME --restore` brings them back) unless you add `--purge`, which also removes its containers and its own agent image. The repository is never touched ([docs](docs/cli.md#delete-a-project)) (T-680).
 - `koi describe usage` is gone: `koi get usage` now says why koi is paused or slowed down, when it starts again, and which settings change it ([docs](docs/workflow.md)) (T-686).
 
