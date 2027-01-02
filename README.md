@@ -50,7 +50,7 @@ open http://localhost:7777
 
 (`koi run image` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI). kAI itself runs only on Claude: without a Claude login, `koi init` asks a few short questions instead, and the team works without it.
+`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you, and proposes any tools the project needs that the agents' image lacks (`--yes`: detection only, no AI). kAI itself runs only on Claude: without a Claude login, `koi init` asks a few short questions instead, and the team works without it.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard or with `koi idea "…"`. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 

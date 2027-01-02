@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- kAI proposes the project's own tools at setup (a program the repository needs that the agent image lacks, such as Godot, Flutter or LaTeX), with exact steps, and asks before `koi set project-tool`; the build still waits for your yes in Needs you ([docs](docs/kai.md#your-projects-own-tools)) (T-669).
+
 ## v1.0.0 (2027-01-02)
 
 - Old `CHANGELOG.md` versions you shorten or rewrite now stay in place at release instead of showing up again in the next release notes; a line added late to an old version still moves to `## Unreleased` (T-689).

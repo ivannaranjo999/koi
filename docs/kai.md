@@ -44,6 +44,10 @@ chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux k
 If the project has a UI, or will have one, it also asks: "Do you want to see design changes before they merge?" The default is no. With yes
 it switches to the workflow [`design`](workflow.md#workflow-presets-default-and-design): [design work](workflow.md#approval-gates) then waits for your OK.
 
+### Your project's own tools
+
+If the repository needs a program that the agents' image lacks and koi does not detect (a game engine, Flutter, LaTeX, an in-house script), kAI looks for it in the repository's own files and proposes it: the exact install steps and a check command. It pins a version and its checksum only when the repository or the tool's own release page says them, and never invents one. It shows every line and asks; after your yes it declares the tool with `koi set project-tool`. The image is built only after another yes, in Needs you (row `PROJECT-TOOLS`). Secrets are never in the steps: kAI only names the one you add to your `.env` file. Out of scope: tools that need a graphics card, a licence login, macOS or Windows. On the local runner kAI only tells you what to install on your computer. Details: [project tools](project-tools.md).
+
 In an empty repository it also asks what the project is, proposes a stack and files one "Project skeleton" ticket
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 

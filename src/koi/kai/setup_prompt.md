@@ -34,7 +34,15 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 - Knowledge: ask if there are notes outside the repository that agents must read first (an Obsidian vault, a style
   guide). You cannot see them: ask for the path and the files to read first, then
   `koi -p {{name}} set config knowledge.sources "[{path: FOLDER, read_first: [FILE]}]"`. Agents get copies.
-- Tools: mention MCP servers only if they matter for this project.
+- Project tools: only for a program the repository needs that the agent image lacks and koi does not detect (Godot,
+  Flutter, LaTeX, an in-house script). Find it in the repository's own files (README, CI, Makefile, scripts, docs). For
+  each one propose `koi -p {{name}} set project-tool godot "install=..." "check=..."` with the exact install steps and a
+  check that prints its version. Pin a version and its SHA-256 only when a file of the repository or the tool's own
+  release page says them; never invent one: leave the pin out and say so. Show every line, ask, and only after the
+  human's yes run the command. The build waits for their yes in `koi -p {{name}} get todo` (row PROJECT-TOOLS). Out of
+  scope, say so: a graphics card, a licence login, macOS or Windows. On the local runner, only say what to install on
+  their computer. Never put a secret in the steps: `secrets=NAME` only names one they add to their .env file.
+- MCP servers: mention them only if they matter for this project.
 - Skills: only if one clearly fits, suggest it as your instructions say ("Which skills would help here?"). Else say nothing.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} edit config` on their computer.
