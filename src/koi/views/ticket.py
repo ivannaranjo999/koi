@@ -175,7 +175,8 @@ def release_info(cfg, store, board) -> dict:
         coming = next_release.preview(cfg, board, [str(i) for i in ids] if isinstance(ids, list) else [])
     except Exception:  # noqa: BLE001 - the repository is missing or unreadable
         coming = None
-    return {"unreleased": unreleased, "next_version": coming and f"v{coming}", "last_tag": last, "last_date": last_date, "mode": cfg.git.release,
+    return {"unreleased": unreleased, "next_version": coming and f"v{coming}", "last_tag": last,
+            "last_date": last_date, "mode": cfg.git.release,
             "blocked_since": store.get("release_blocked_since") or None, "failed": store.get("release_failed_msg")}
 
 

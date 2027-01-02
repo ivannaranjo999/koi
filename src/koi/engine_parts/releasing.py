@@ -17,6 +17,7 @@ from koi import (
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
+
 class ReleaseMixin:
     _settle_failed_at: dt.datetime | None = None  # when a leftover release could not be settled
     _settle_error = ""  # logged once per distinct error
@@ -240,7 +241,8 @@ class ReleaseMixin:
                 raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
             if has_changelog and (moved or generated):
                 self.store.event("changelog_repair", f"moved {len(moved)} line(s) to Unreleased, generated {len(generated)}")
-            new_version = release_mod.next_version(text, last, version, next_release.ticket_kinds(self.cfg, self.board, included))
+            kinds = next_release.ticket_kinds(self.cfg, self.board, included)
+            new_version = release_mod.next_version(text, last, version, kinds)
             tag = f"v{new_version}"
             if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
                     remote and gitops.git("ls-remote", "--tags", remote, f"refs/tags/{tag}", cwd=repo)):
