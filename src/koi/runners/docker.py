@@ -10,7 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-from koi import ci_parity, mounts as data_mounts, package_cache, runner_health
+from koi import ci_parity, container_limits, package_cache, runner_health
+from koi import mounts as data_mounts
 from koi.config import RunnerConfig
 from koi.local_ai import HOST_ALIAS
 from koi.runners import OUTPUT_TAIL, OUTPUT_TEXT, RunSpec, RunState, containers, read_exit_code, write_script
@@ -80,11 +81,16 @@ class DockerRunner:
         self.owner = containers.owner(project)  # in every name and label: ticket and run ids repeat between projects
         self._stopping = False
 
+    def reconfigure(self, cfg: RunnerConfig) -> None:
+        """The settings changed while koi runs: the next container gets the new limits and image."""
+        self.cfg = cfg
+
     def agent_root(self, spec: RunSpec) -> str:
         return ROOT
 
     def start(self, spec: RunSpec) -> str:
-        write_script(spec, ROOT, start_app=True)
+        cfg = self.cfg  # one reading: a reload must not mix two sets of limits into one run
+        write_script(spec, ROOT, start_app=True, prelude=container_limits.exports(cfg.cpus))
         job = containers.run_job(spec.run_id)
         name = containers.container_name(containers.RUN_PREFIX, self.owner, str(spec.run_id))
         mounts: list[str] = []
@@ -99,7 +105,7 @@ class DockerRunner:
             "-v", f"{spec.workdir}:{ROOT}",
             "-w", f"{ROOT}/repo",
             "-e", f"HOME={ROOT}/home",
-            "--cpus", self.cfg.cpus, "--memory", self.cfg.memory,
+            "--cpus", cfg.cpus, "--memory", cfg.memory,
             "--add-host", f"{HOST_ALIAS}:host-gateway",  # Docker Desktop has the name already, Linux does not
         ]
         args += mounts
@@ -112,7 +118,7 @@ class DockerRunner:
         for key in spec.secret_env:
             if os.environ.get(key):
                 args += ["-e", key]  # value comes from our environment, never on the command line
-        args += [self.cfg.image, "bash", f"{ROOT}/ctx/run.sh"]
+        args += [cfg.image, "bash", f"{ROOT}/ctx/run.sh"]
         proc = subprocess.run(["docker", "run", "-d", "--name", name, *args], capture_output=True, text=True)
         if proc.returncode != 0 and runner_health.is_name_conflict(proc.stderr):  # not ours to kill: it may be running
             containers.remove_leftover_run(self.owner, job)
@@ -169,9 +175,12 @@ class DockerRunner:
         `name` is the job (so `stop_command(name)` can kill it); what an earlier koi process left of it is removed."""
         job = name or f"cmd-{os.getpid()}-{secrets.token_hex(4)}"
         command, extra = _container_command(command)
+        cfg = self.cfg  # commands run on worker threads, beside a reload
+        cpus = cpus or cfg.cpus
         args = [*containers.labels(self.owner, job), "--user", f"{os.getuid()}:{os.getgid()}",
                 "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp", *extra,
-                "--cpus", cpus or self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
+                "--cpus", cpus, "--memory", cfg.memory, cfg.image, "bash", "-lc",
+                container_limits.exports(cpus) + command]
         if name:
             containers.remove_leftover_commands(self.owner, job)
         container = containers.container_name("koi-verify-", self.owner, job)

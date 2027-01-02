@@ -1,6 +1,6 @@
 # Architecture: the engine modules
 
-`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` (test files: twice that).
+`src/koi/engine.py` is the hub: `class Engine` with `__init__`, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` (test files: twice that).
 
 Import each name from the module that defines it, in code and in tests (`gitmerge.publish_merge`, not through `gitops`). No module only passes a name on; `tests/test_no_pass_through.py` fails on an import a module does not use itself. Patch a name in the module that defines it.
 
@@ -39,6 +39,8 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `yamlflow.py`, `envedit.py`, `filewrite.py` | behind `yamledit.py`: deletes from mappings on one line (pure text); edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
+| `engine_parts/live_config.py`, `project_off.py` | `LiveConfigMixin`: re-reads a changed project file, hands the values to the runner and (through the Supervisor) the budget, prepares a new work branch, and the few steps of a project with `project.enabled: false`, which `project_off` leaves out once nothing of it is going |
+| `container_limits.py` | the CPU and memory limit as agents and test containers are told it: the exports for their scripts and the prompt line |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool`; `FirstRun` = the same choice for a first run, for the role card |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
@@ -75,7 +77,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `finished_branches.py`, `gitclean.py` | which branches finished tickets left, what koi pushed, the cleanup and the list in `koi doctor`; the git steps for it and for the branch of a dropped ticket (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
 | `pacing.py` | the even pace of the session and the week up to the stop line (`Pace`, `pace_of`), its limits, the forecast, where a paused window goes on again (`fixed_values.PACE_RESUME_MARGIN`) and `PaceHold`, the windows koi waits for |
-| `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
+| `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), and which budget `billing.mode` asks for; checked after a reload and every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |
 | `yours_first.py` | while usage is ahead of its pace: which tickets koi filed itself wait for the person's |

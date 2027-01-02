@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v1.1.1 (2027-01-02)
+
+- Fix: `runner.cpus`, `runner.memory`, `runner.image`, `billing.mode`, `project.enabled` and `git.work_branch` now apply to a running koi without a restart (T-713).
+- Agents and test containers are told their CPU limit, so `pytest -n auto`, `nproc` and build tools no longer start one process per core of the computer ([docs](docs/settings.md#cpu-and-memory-of-agents)) (T-713).
+
 ## v1.1.0 (2027-01-02)
 
 - New setting `git.version_scheme`: `semantic` (default, changelog words) or `linux` (a feature raises the second number, fixes and chores the third, only `--version` the first) ([docs](docs/merging.md#version-numbers)) (T-712).

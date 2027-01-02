@@ -4,7 +4,7 @@
   each project's own `billing.max_parallel` still applies.
 - One shared SubscriptionBudget: Claude usage limits are per account, not per project. Projects that never run claude
   are not on it (`shared_budget.py`).
-- Picks up new or re-enabled projects while running.
+- Picks up new or re-enabled projects while running, and leaves out a switched-off one once its agents ended.
 - Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping and
   restarting runs.
 - Writes ~/.koi/state/state.json every tick for the dashboard.
@@ -28,7 +28,8 @@ import threading
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import fixed_values, gone, machine_billing, parity, run_control, run_load, shared_budget, tool_offer
+from koi import fixed_values, gone, machine_billing, parity, project_off, run_control, run_load, shared_budget
+from koi import tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RestartMixin, _run_smoke
@@ -77,14 +78,19 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         `Engine.tick` / `Engine.schedule` (tests and helpers). Never reads ~/.koi; errors are re-raised."""
         sup = cls(gcfg=config_mod.GlobalConfig(), smoke_fn=lambda *a, **k: None)
         sup.engines = {engine.cfg.name: engine}
+        sup._follow_reloads(engine)
         if engine.cfg.billing.mode == "subscription" and budget_mod.uses_claude(engine.cfg):
             sup.sub_budget = engine.budget
         sup.strict = True
         return sup
 
     # ---------------------------------------------------------------- projects
+    def _follow_reloads(self, engine: Engine) -> None:
+        engine.on_reload = lambda: shared_budget.refresh(self)  # before anything of the tick asks the budget
+
     def refresh_projects(self) -> None:
         gone.drop(self)
+        project_off.drop(self)
         for name in config_mod.projects():
             if self.only and name not in self.only:
                 continue
@@ -101,6 +107,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
             if not cfg.enabled or gone.why(name, cfg.repo):
                 continue
             self.engines[name] = self.engine_factory(cfg, shared_budget.join(self, cfg))
+            self._follow_reloads(self.engines[name])
             self.engines[name].clear_stale_workspaces()
             self.engines[name].notify(f"{name}: joined ({cfg.billing.mode}, {cfg.runner.kind} runner)")
 

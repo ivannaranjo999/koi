@@ -13,7 +13,7 @@ from koi import brain as brain_mod, brain_index, brainmaint
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
-from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
+from koi import arch_review, container_limits, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
 from koi import image_prompt, project_kind, sent_back, small_changes, tool_approval
 from koi.executors import credentials
 from koi.board import Ticket
@@ -237,6 +237,7 @@ class RunStartMixin:
                                     followups=(prompts.is_last_ai_stage(self.cfg.workflow, stage.id)
                                                and not project_kind.small(self.cfg)),  # koi files no ideas there
                                     small_changes=small, image_tools=image_tools,
+                                    limits=container_limits.prompt_line(self.cfg.runner),
                                     project_tools=tool_approval.prompt_line(self.cfg, self.store),
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
