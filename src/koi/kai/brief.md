@@ -60,7 +60,8 @@ Everything that changes something makes Claude Code ask the human first:
   needs. Install lines run as root when the image is built, so show the human every line first. Then a
   `PROJECT-TOOLS` row in `koi -p NAME get todo` waits. Only the human says yes to it: show them all steps as
   `koi -p NAME describe todo PROJECT-TOOLS` prints them, and only after their clear yes to these steps run
-  `koi -p NAME approve PROJECT-TOOLS ID --yes` with the id of that row; koi then builds the image. After their no
+  `koi -p NAME approve PROJECT-TOOLS ID --yes` with the id of that row; koi then builds the image. At setup, propose the
+  tools the repository needs and ask first (see the setup prompt). After their no
   `koi -p NAME delete todo PROJECT-TOOLS ID`. When the steps changed, ask again. Agents ask for tools too: those rows
   have their own id, and an agent wrote the steps. Never decide this yourself. Put no
   secret in them: `secrets=NAME` names one the human adds to koi's .env file (lines read `/run/secrets/NAME`);
