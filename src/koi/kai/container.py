@@ -164,6 +164,7 @@ def _empty_covers() -> None:
     path.touch(mode=0o444)
     paths.kai_empty_dir().mkdir(exist_ok=True)
     paths.backups_dir().mkdir(mode=0o700, exist_ok=True)
+    paths.removed_dir().mkdir(mode=0o700, exist_ok=True)
 
 
 def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], None] = lambda: None) -> bool:

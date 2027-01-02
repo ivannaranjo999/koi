@@ -82,6 +82,13 @@ def utcnow() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
+def active_rows(db: sqlite3.Connection) -> list[sqlite3.Row]:
+    """The runs that are running now; also for a database opened read-only, without a Store."""
+    cur = db.cursor()
+    cur.row_factory = sqlite3.Row
+    return cur.execute("SELECT * FROM runs WHERE status = 'running' ORDER BY id").fetchall()
+
+
 class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin, BrainStoreMixin):
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +184,7 @@ class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin, BrainStoreMixin):
         return self.db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
 
     def active_runs(self) -> list[sqlite3.Row]:
-        return self.db.execute("SELECT * FROM runs WHERE status = 'running' ORDER BY id").fetchall()
+        return active_rows(self.db)
 
     def runs(self, ticket_id: str | None = None, limit: int = 50) -> list[sqlite3.Row]:
         if ticket_id:

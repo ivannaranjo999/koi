@@ -63,7 +63,7 @@ def test_create_project_refuses_what_does_not_fit(monkeypatch, capsys, argv, say
     assert says in capsys.readouterr().err and config_mod.projects() == []
 
 
-@pytest.mark.parametrize("argv", [["project", "demo"], ["project"], ["release"], ["release", "v1.0.0"]])
+@pytest.mark.parametrize("argv", [["release"], ["release", "v1.0.0"]])
 def test_what_cannot_be_deleted_says_why_in_one_line(proj, capsys, argv):
     assert koi("delete", *argv) == 2
     err = capsys.readouterr().err

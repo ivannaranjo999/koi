@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi delete project NAME` takes a project out of koi without a restart. Its settings, board, brain and history are kept (`koi create project NAME --restore` brings them back) unless you add `--purge`, which also removes its containers and its own agent image. The repository is never touched ([docs](docs/cli.md#delete-a-project)) (T-680).
 
 ## v0.14.43 (2027-01-02)
 - A ticket's text can be changed after it is created: `koi set T-3 note="..."` adds a note for the next agent run without moving the ticket, `koi get T-3 --description` prints the description, and `koi set T-3 --from -` or `koi edit ticket T-3` replace it while no agent has worked on it (the old text is kept) ([docs](docs/tickets.md#the-text-of-a-ticket)). kAI can do all but the editor, after your yes.
