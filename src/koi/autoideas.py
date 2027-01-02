@@ -254,18 +254,24 @@ BOUNCE_AREA_MIN = 3  # bounces summed over >= 2 tickets that share a `touches` e
 CONFLICT_DAYS = 30  # only merge conflicts newer than this count
 HOTSPOT_MIN = 3  # merge conflicts in one file
 SCAN_INTERVAL_S = 3600
+LOST_NOTES_KEY = "brain:lost-notes"  # the same for every lost note, so an open ticket covers them all
 
 
-def brain_findings(broken: list[str], stale: list[tuple[str, int]]) -> list[Finding]:
-    """Brain warnings -> priority 4. `broken` as `Note: [[Target]]`, `stale` = (ticket id, days) of pending
-    notes that never got applied. Log, Decisions and their `YYYY-MM` archives are skipped. A long note is no
-    finding: `brainmaint.split_oversize` splits it without AI when it goes over the limit."""
+def brain_findings(lost: list[str], stale: list[tuple[str, int]]) -> list[Finding]:
+    """Brain warnings -> priority 4. `lost` = `Note: [[Target]]` of `brainlinks.lost`: one finding for all of them,
+    so a lost note is one ticket however many links it had. `stale` = (ticket id, days) of pending notes that
+    never got applied. Log, Decisions and their `YYYY-MM` archives are skipped. A long note is no finding:
+    `brainmaint.split_oversize` splits it without AI when it goes over the limit."""
     out: list[Finding] = []
-    for b in broken:
-        if is_append_only(b.split(":", 1)[0]):
-            continue
-        out.append(Finding("brain", f"brain:broken:{b}", f"Fix a broken brain link ({b})",
-                           f"A brain note links to a note that does not exist: {b}.", b.split(":", 1)[0], "chore", "quality"))
+    lost = [b for b in lost if not is_append_only(b.split(":", 1)[0])]
+    if lost:
+        notes = sorted({b.split(": ", 1)[1] for b in lost})
+        what = "a lost brain note" if len(notes) == 1 else f"{len(notes)} lost brain notes"
+        out.append(Finding("brain", LOST_NOTES_KEY, f"Restore {what}",
+                           f"Brain notes link to notes that do not exist and that koi did not delete: {', '.join(notes)}. "
+                           "Write them anew from the code and docs, or take the links out if nobody needs them.",
+                           ", ".join(dict.fromkeys(b.split(":", 1)[0] for b in lost)), "chore", "quality",
+                           detail="\n".join(f"- {b}" for b in lost)))
     for tid, days in stale:
         out.append(Finding("brain", f"brain:stale:{tid}", f"Apply or drop the pending brain notes of {tid}",
                            f"Brain notes of {tid} have been pending for {days} days without being applied.",

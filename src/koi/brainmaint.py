@@ -1,38 +1,35 @@
 """Brain maintenance without AI: check the notes against the repo and apply the safe fixes.
 
-Pure stdlib. `check` reports; `fix` corrects the paths of moved files in the first column of file
-tables (`brainpaths` finds them in git), appends rows for unlisted files to an
-`## Unlisted files` section and takes those rows out again once they are not needed
-(human-written text is never deleted or rewritten);
+Pure stdlib. `check` reports; `fix` corrects the paths of moved files in the first column of file tables and takes
+out deleted ones (`brainpaths` asks git, `brainprune` edits the text), removes links to notes koi deleted itself
+(`brainlinks`), appends rows for unlisted files to an `## Unlisted files` section and takes those rows out again
+once they are not needed (prose is never deleted or rewritten);
 `attention` and `write_attention` turn what is left into a file for a human.
 """
 from __future__ import annotations
 
-import re
 import subprocess
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from . import brain, brainpaths, brain_rules
+from . import brain, brain_rules, brainlinks, brainpaths, brainprune
+from .brainprune import SOURCE_EXT, row_paths
 
 SECTION = "## Unlisted files"
 PLACEHOLDER = "(new file, describe me)"
-SOURCE_EXT = {".py", ".sh", ".js", ".ts", ".html", ".css", ".md"}
 _SOURCE_DIRS = ("src/", "scripts/")  # tracked files here count as source; tests/docs are named in area notes by hand
-_BACKTICK = re.compile(r"`([^`\n]+)`")
-_PATHLIKE = re.compile(r"^[\w.\-]+(?:/[\w.\-]+)*/?$")
 
 
 @dataclass
 class Report:
     missing_paths: list[str] = field(default_factory=list)
-    broken_links: list[str] = field(default_factory=list)
+    lost_notes: list[str] = field(default_factory=list)
     oversize: list[str] = field(default_factory=list)
     unlisted: list[str] = field(default_factory=list)
 
     def clean(self) -> bool:
-        return not (self.missing_paths or self.broken_links or self.oversize or self.unlisted)
+        return not (self.missing_paths or self.lost_notes or self.oversize or self.unlisted)
 
 
 def _map_notes(brain_dir: Path) -> list[Path]:
@@ -46,32 +43,6 @@ def _read(p: Path) -> str:
         return p.read_text()
     except (OSError, UnicodeDecodeError):
         return ""
-
-
-def _is_repo_path(tok: str) -> bool:
-    if any(c in tok for c in "*?[]{}<>") or "://" in tok or tok.startswith(("~", "/")):
-        return False
-    if not _PATHLIKE.match(tok):
-        return False
-    return "/" in tok or PurePosixPath(tok).suffix in SOURCE_EXT | {".yaml", ".yml", ".json", ".toml"}
-
-
-def _row_paths(text: str) -> list[str]:
-    """Backticked repo paths in the first cell of each markdown table row."""
-    out: list[str] = []
-    for line in text.splitlines():
-        s = line.strip()
-        if not s.startswith("|"):
-            continue
-        cells = s.split("|")
-        if len(cells) < 3:
-            continue
-        out += [t.strip() for t in _BACKTICK.findall(cells[1]) if _is_repo_path(t.strip())]
-    return out
-
-
-def _named(text: str) -> set[str]:
-    return {t.strip() for t in _BACKTICK.findall(text) if _is_repo_path(t.strip())}
 
 
 def _tracked(repo: Path) -> list[str] | None:
@@ -106,11 +77,11 @@ def check(brain_dir: Path, repo: Path, max_lines: int) -> Report:
     named: set[str] = set()
     for note in _map_notes(brain_dir):
         text = _read(note)
-        named |= _named(text)
-        for p in _row_paths(text):
+        named.update(brainprune.named(text))
+        for p in row_paths(text):
             if not (repo / p).exists():
                 rep.missing_paths.append(f"{note.stem}: {p}")
-    rep.broken_links = brain_rules.broken_links(brain_dir)
+    rep.lost_notes = brainlinks.lost(brain_dir)
     if brain_dir.is_dir():
         for f in sorted(brain_dir.glob("*.md")):
             n = len(_read(f).splitlines())
@@ -169,7 +140,7 @@ def _best_note(brain_dir: Path, path: str) -> Path:
     for note in _map_notes(brain_dir):
         if note.name == "Map.md":
             continue
-        s = max((_common(path, p) for p in _row_paths(_read(note))), default=0)
+        s = max((_common(path, p) for p in row_paths(_read(note))), default=0)
         if s > score:
             best, score = note, s
     return best
@@ -196,7 +167,7 @@ def _placeholder_row(path: str) -> str:
 
 def _placeholder_path(line: str) -> str | None:
     """The path of a row koi added and nobody has described yet, else None."""
-    paths = _row_paths(line)
+    paths = row_paths(line)
     return paths[0] if paths and line.strip() == _placeholder_row(paths[0]) else None
 
 
@@ -205,47 +176,43 @@ def _write_dated(note: Path, text: str, day: str) -> None:
     brain._write_atomic(note, brain_rules._with_updated(front, day) + body if front else text)
 
 
-def _rewrite_rows(text: str, moved: dict[str, str]) -> str:
-    """Replace backticked paths in the first cell of table rows; a placeholder row koi added for a new path
-    goes away, because the corrected row describes that file now."""
-    drop = {_placeholder_row(p) for p in moved.values()}
-    out: list[str] = []
-    for line in text.split("\n"):
-        if line.strip() in drop:
-            continue
-        if _row_paths(line):
-            lead, cell, rest = line.split("|", 2)
-            cell = _BACKTICK.sub(lambda m: f"`{moved.get(m.group(1).strip(), m.group(1))}`", cell)
-            line = "|".join((lead, cell, rest))
-        out.append(line)
-    return "\n".join(out)
-
-
-def fix_moved(brain_dir: Path, repo: Path, day: str) -> list[str]:
-    """Rewrite table paths of moved or renamed files when git names exactly one target; one line per change."""
+def fix_paths(brain_dir: Path, repo: Path, day: str) -> list[str]:
+    """Correct the table paths of moved and split files and take out those of deleted files, also from plain lists
+    of paths; one line per change. Only what git shows: a path it never knew, or one that an unmerged branch
+    has, stays."""
     brain_dir, repo = Path(brain_dir), Path(repo)
     tracked = _tracked(repo)
     if tracked is None:
         return []
-    moved: dict[str, str] = {}
+    now: dict[str, list[str]] = {}
     looked: set[str] = set()
+    kept: set[str] | None = None  # asked only when a file was deleted
     changes: list[str] = []
     notes = _map_notes(brain_dir)
     for note in notes:
-        for p in dict.fromkeys(_row_paths(_read(note))):
+        text = _read(note)
+        rows = set(row_paths(text))
+        for p in dict.fromkeys(row_paths(text) + brainprune.list_paths(text)):
             if (repo / p).exists():
                 continue
             if p not in looked:
                 looked.add(p)
                 new = brainpaths.resolve(repo, p, tracked)
-                if new and _is_repo_path(new) and (repo / new).exists():
-                    moved[p] = new
-            if p in moved:
-                changes.append(f"{note.stem}: {p} -> {moved[p]}")
-    if moved:
+                if new == [] and kept is None:
+                    kept = brainpaths.on_branches(repo)
+                if new and all(brainprune.is_repo_path(n) and (repo / n).exists() for n in new) \
+                        or new == [] and kept is not None and p not in kept:
+                    now[p] = new
+            if now.get(p) and p in rows:  # a list entry is only taken out, never renamed
+                changes.append(f"{note.stem}: {p} -> {', '.join(now[p])}")
+            elif now.get(p) == []:
+                changes.append(f"{note.stem}: removed {p} (deleted in git)")
+    if now:
+        # The corrected row describes the file, so a placeholder row koi added for its new path goes.
+        drop = {_placeholder_row(p) for new in now.values() for p in new}
         for note in notes:
             text = _read(note)
-            new_text = _rewrite_rows(text, moved)
+            new_text = brainprune.rewrite(text, now, drop)
             if new_text != text:
                 _write_dated(note, new_text, day)
     return changes
@@ -260,7 +227,7 @@ def drop_placeholders(brain_dir: Path, repo: Path, day: str) -> list[str]:
     texts = {note: _read(note) for note in _map_notes(brain_dir)}
     named: set[str] = set()
     for text in texts.values():
-        named |= _named("\n".join(ln for ln in text.split("\n") if not _placeholder_path(ln)))
+        named.update(brainprune.named("\n".join(ln for ln in text.split("\n") if not _placeholder_path(ln))))
     changes: list[str] = []
     for note, text in texts.items():
         kept: list[str] = []
@@ -277,10 +244,11 @@ def drop_placeholders(brain_dir: Path, repo: Path, day: str) -> list[str]:
 
 
 def fix(brain_dir: Path, repo: Path, day: str) -> list[str]:
-    """Correct moved paths, drop placeholder rows nobody needs, then append rows for unlisted files; one line
-    per change. A second run changes nothing."""
+    """Correct moved paths and take out deleted ones, drop links to notes koi deleted and placeholder rows nobody
+    needs, then append rows for unlisted files; one line per change. A second run changes nothing."""
     brain_dir = Path(brain_dir)
-    changes = fix_moved(brain_dir, repo, day) + drop_placeholders(brain_dir, repo, day)
+    changes = fix_paths(brain_dir, repo, day) + brainlinks.drop_links(brain_dir, day) \
+        + drop_placeholders(brain_dir, repo, day)
     rep = check(brain_dir, repo, 10**9)
     by_note: dict[Path, list[str]] = {}
     for path in rep.unlisted:
@@ -298,14 +266,14 @@ def fix(brain_dir: Path, repo: Path, day: str) -> list[str]:
 def attention(report: Report, brain_dir: Path | None = None) -> list[str]:
     """Readable lines for everything a human still has to look at."""
     lines = [f"missing path: {m}" for m in report.missing_paths]
-    lines += [f"broken link: {b}" for b in report.broken_links]
+    lines += [brainlinks.lost_line(n) for n in report.lost_notes]
     lines += [f"oversize note: {o}" for o in report.oversize]
     lines += [f"unlisted file: {u}" for u in report.unlisted]
     if brain_dir is not None:
         for note in _map_notes(Path(brain_dir)):
             for line in _read(note).splitlines():
                 if PLACEHOLDER in line:
-                    paths = _row_paths(line)
+                    paths = row_paths(line)
                     if paths:
                         lines.append(f"undescribed file: {note.stem}: {paths[0]}")
     return lines
@@ -321,7 +289,7 @@ def attention_for(text: str, areas: list[str], touches: list[str]) -> list[str]:
             continue
         kind, _, rest = line[2:].partition(": ")
         note, path = ("", rest) if kind == "unlisted file" else rest.partition(": ")[::2]
-        note, path = note.lower(), "" if kind in ("broken link", "oversize note") else path  # those name no file
+        note, path = note.lower(), "" if kind in ("lost note", "oversize note") else path  # those name no file
         if any(note == n or note.startswith(f"{n} - ") for n in notes) or path and any(
                 path == t or fnmatchcase(path, t) or path.startswith(t.rstrip("/") + "/") for t in touches if t):
             kept.append(line[2:])
