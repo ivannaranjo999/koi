@@ -31,6 +31,7 @@ More: [MCP servers](mcp.md), [project tools](project-tools.md), [workflow stages
 | **Git and commands** | | |
 | `git.work_branch` | `null` | agents branch from here and merges land here; null: the release branch |
 | `git.release_branch` | `null` | where releases live; null: `main` |
+| `git.version_scheme` | `semantic` | `semantic`: changelog words pick the version; `linux`: ticket kinds do ([releases](merging.md#version-numbers)) |
 | `git.remote` | `origin` | git remote koi pushes to |
 | `git.push` | `true` | push branches that pass review and tests |
 | `git.co_author` | `null` | author of tickets without a requester: `Name <email>`, null (git user) or `off` |

@@ -32,7 +32,7 @@ few minutes. There is one session for all projects; two terminals show the same 
 
 `koi init` in a terminal asks for the project's AI tool, registers the project, then opens a new chat in its own tmux window, named after the
 project. The chat starts with a prompt (`src/koi/kai/setup_prompt.md`) that names the project, its path and
-whether it is empty, and for [an existing project](getting-started.md#an-existing-project) that only small changes
+whether it is empty, and for [an existing project](getting-started-existing.md) that only small changes
 are wanted, so kAI does not propose to modernise it, nor auto-merge, a dev branch or releases by koi unless you ask. Older chats stay: `/resume` lists them. With several
 chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux keys, such as opening a plain shell, are off.
 
@@ -44,6 +44,10 @@ chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux k
 If the project has a UI, or will have one, it also asks: "Do you want to see design changes before they merge?" The default is no. With yes
 it switches to the workflow [`design`](workflow.md#workflow-presets-default-and-design): [design work](workflow.md#approval-gates) then waits for your OK.
 
+### Your project's own tools
+
+If the repository needs a program that the agents' image lacks and koi does not detect (a game engine, Flutter, LaTeX, an in-house script), kAI looks for it in the repository's own files and proposes it: the exact install steps and a check command. It pins a version and its checksum only when the repository or the tool's own release page says them, and never invents one. It shows every line and asks; after your yes it declares the tool with `koi set project-tool`. The image is built only after another yes, in Needs you (row `PROJECT-TOOLS`). Secrets are never in the steps: kAI only names the one you add to your `.env` file. Out of scope: tools that need a graphics card, a licence login, macOS or Windows. On the local runner kAI only tells you what to install on your computer. Details: [project tools](project-tools.md).
+
 In an empty repository it also asks what the project is, proposes a stack and files one "Project skeleton" ticket
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 
@@ -54,7 +58,7 @@ your yes. It can also show you the rules agents propose (`koi get todo`) and acc
 To change the steps a ticket goes through, see [Change the workflow](#change-the-workflow). To turn the OK for design changes on or off
 later, say "ask me before a design merges" or "stop asking me about designs". If you have a workflow of your own, kAI changes only that step in it.
 
-If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
+If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started-init.md) instead.
 
 ### Skills
 

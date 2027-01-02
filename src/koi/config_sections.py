@@ -49,6 +49,8 @@ class GitConfig:
     work_branch: str | None = None  # where agents branch from and auto-merge lands (default: release_branch)
     release_branch: str | None = None  # where releases live (default: main)
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
+    # semantic: the changelog words pick the number to raise; linux: the ticket kinds, never the first number
+    version_scheme: str = "semantic"
     push: bool = True  # push ready branches to the remote
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
     verify_timeout_min: int = 20
@@ -65,6 +67,8 @@ class GitConfig:
         self.work_branch = self.work_branch or self.release_branch
         if self.release not in ("auto", "manual"):
             raise ValueError("git.release must be 'auto' or 'manual'")
+        if self.version_scheme not in ("semantic", "linux"):
+            raise ValueError("git.version_scheme must be 'semantic' or 'linux'")
         if self.co_author is False:  # YAML 1.1 reads an unquoted `off` as False
             self.co_author = coauthor.OFF
         if not isinstance(self.conflict_rules, list) or not all(

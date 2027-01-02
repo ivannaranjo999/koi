@@ -70,6 +70,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release_branch": ("str", "git", "where releases live (null: main)", {"nullable": True}),
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi create release`",
                     {"choices": ("auto", "manual")}),
+        "version_scheme": ("enum", "git", "how a release picks its version. semantic: a BREAKING line raises the first "
+                           "number, a line starting with add/new/feat/support the second, else the third; linux: a finished "
+                           "feature raises the second, bugs, chores and docs the third, only `--version` the first",
+                           {"choices": ("semantic", "linux")}),
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
         "co_author": ("str", "git", "who authors the commits of tickets without a requester: \"Name <email>\" (e.g. a GitHub "

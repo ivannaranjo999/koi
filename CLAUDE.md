@@ -1,6 +1,6 @@
 # koi — notes for agents working on this repo
 
-koi is a Python 3.11+ package (`src/koi`) that coordinates Claude Code agents. Read `DESIGN.md` for the why.
+koi is a Python 3.11+ package (`src/koi`) that coordinates Claude Code agents. Read `DESIGN.md` for the why; `docs/index.md` lists the docs pages and `tests/test_docs_layout.py` holds the page rules.
 
 ## Setup and tests
 
@@ -89,6 +89,7 @@ The related tests must pass before you finish (koi runs the verify command, the 
 - `src/koi/remote_data.py`: state, folders and swap of the copies of `data.remote`; `remote_data_jobs.py` shows them as jobs and Needs you rows, `engine_parts/remote_fetch.py` runs the fetches on the host, `mounts.for_run` gives each run its own copy.
 - `src/koi/relogin.py`: a paired phone signs in again with a short code (requests, codes, the one sentence that shows them); only the dashboard writes its file. `web/phone_login.py` = the LAN endpoints without a login and the cookie; `devices.py` = pairing codes and tokens.
 - `src/koi/ci_results.py`: do the tests on the git host keep failing: the watched commits, the series, its Needs you row and bug (pure; state key `ci_results`). `ci_host.py` = the only module that asks GitHub for results; `engine_parts/ci_watch.py` reads them on its own worker thread. Code that pushes the work branch calls `Engine.note_ci_push`.
+- `src/koi/next_release.py`: which tickets the next release holds, its changelog and version number (read-only), shared by the release and `koi get release`; the numbering rules themselves are `release.next_version` (`git.version_scheme`).
 - `src/koi/release_recover.py`: the record of a release while it is published (`release_publishing`) and what git says became of it; every tag koi publishes goes through `Engine._publish_release` under the release lock, and code that reads tags to act on them calls `Engine.settle_release` first.
 - `src/koi/risk.py`: what an agent's `risk` and `risk_reason` become on a ticket and the one text that shows them; what sensitive means is only in `roles/_common.md`.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
