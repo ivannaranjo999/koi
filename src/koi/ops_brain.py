@@ -13,7 +13,7 @@ def _brain_warnings(cfg, store: Store, tid: str) -> None:
     """Warn (event only) about links to lost notes and notes near the line limit, except archives (koi fills
     them on purpose). Never raises."""
     try:
-        parts = [f"lost note {b}" for b in brainlinks.lost(cfg.brain_dir)]
+        parts = [brainlinks.lost_line(b) for b in brainlinks.lost(cfg.brain_dir)]
         for f in sorted(cfg.brain_dir.glob("*.md")):
             if not brain_rules.is_archive(f.stem) and brain_rules.size_warning(f.read_text(), fixed_values.BRAIN_MAX_NOTE_LINES):
                 parts.append(f"{f.stem} is near the {fixed_values.BRAIN_MAX_NOTE_LINES}-line limit; koi splits it when it goes over")

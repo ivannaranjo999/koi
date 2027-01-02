@@ -266,7 +266,7 @@ def fix(brain_dir: Path, repo: Path, day: str) -> list[str]:
 def attention(report: Report, brain_dir: Path | None = None) -> list[str]:
     """Readable lines for everything a human still has to look at."""
     lines = [f"missing path: {m}" for m in report.missing_paths]
-    lines += [f"lost note: {n}" for n in report.lost_notes]
+    lines += [brainlinks.lost_line(n) for n in report.lost_notes]
     lines += [f"oversize note: {o}" for o in report.oversize]
     lines += [f"unlisted file: {u}" for u in report.unlisted]
     if brain_dir is not None:

@@ -1,7 +1,8 @@
 """Links to missing notes: gone with a note koi deleted itself, reported when the note was lost (T-683)."""
 import datetime as dt
 
-from koi import autoideas, brain, brainlinks, brainmaint as bm
+from koi import autoideas, brain, brainlinks, brainmaint as bm, ops_brain
+from koi.store import Store
 
 from test_brain_subnotes import FILES, INDEX, PART, STATUS, _merge, _note, _stems, dirs  # noqa: F401
 
@@ -31,6 +32,15 @@ def test_link_to_a_note_koi_deleted_goes_and_a_lost_one_stays(dirs, tmp_path):  
         f"  - a nested line\n- [[Map - Lost]]: knowledge\n```\n- [[{FILES}]]\n```\n")
     assert brainlinks.drop_links(live, DAY) == []
     assert bm.attention(bm.check(live, tmp_path, 60)) == ["lost note: Map - Core: [[Map - Lost]]"]
+
+
+def test_merge_warning_and_attention_word_a_lost_note_the_same(cfg, tmp_path):
+    cfg.brain_dir.mkdir(parents=True, exist_ok=True)
+    (cfg.brain_dir / "Map.md").write_text("---\nupdated: 2026-01-01\n---\n[[Map - A]]\n")
+    store = Store(tmp_path / "koi.db")
+    ops_brain._brain_warnings(cfg, store, "T-1")
+    warned = [e["message"] for e in store.events() if e["kind"] == "brain_warning"]
+    assert warned == bm.attention(bm.check(cfg.brain_dir, tmp_path, 60))
 
 
 def test_up_line_to_a_deleted_note_goes(dirs):  # noqa: F811

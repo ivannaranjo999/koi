@@ -60,6 +60,11 @@ def lost(brain_dir: Path) -> list[str]:
     return [b for b in broken_links(brain_dir) if b.split(": [[", 1)[1][:-2] not in gone]
 
 
+def lost_line(link: str) -> str:
+    """The one wording of a lost note, for `link` of `lost`."""
+    return f"lost note: {link}"
+
+
 def _unlink(line: str, nested: bool, gone: set[str]) -> str | None:
     """`line` without its links to `gone` notes; None when the line was only there for such a link."""
     targets = [m.group(1).strip() for m in _WIKILINK.finditer(line)]
