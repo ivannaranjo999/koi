@@ -106,14 +106,14 @@ def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch, command):
     pkg = Path(koi.__file__).resolve().parent
     assert f"{pkg}:/opt/koi-src/koi:ro" in args
     assert "PYTHONPATH=/opt/koi-src" in args
-    assert args[-3:] == ["bash", "-lc", "python3 -m koi.ci_parity --ref HEAD"]
+    assert args[-3:-1] == ["bash", "-lc"] and args[-1].splitlines()[-1] == "python3 -m koi.ci_parity --ref HEAD"
     assert args.index("PYTHONPATH=/opt/koi-src") < args.index(RunnerConfig().image)
     assert not any("TOKEN" in a or "API_KEY" in a for a in args)
 
 
 def test_docker_other_commands_unchanged(tmp_path, monkeypatch):
     args = _docker_verify_argv(tmp_path, monkeypatch, "make test")
-    assert args[-3:] == ["bash", "-lc", "make test"]
+    assert args[-3:-1] == ["bash", "-lc"] and args[-1].splitlines()[-1] == "make test"
     assert not any("koi-src" in a for a in args)
     for other in ("koi run ci-checker", "koi ci-check", "koi run image", "echo koi run ci-check", "koi run job ci-check", "koi -h ci-check"):
         assert docker_mod._container_command(other) == (other, [])

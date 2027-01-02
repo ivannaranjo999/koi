@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import fixed_values, image_prompt, outage, role_defaults, small_changes, times, verify_env
+from koi import container_limits, fixed_values, image_prompt, outage, role_defaults, small_changes, times, verify_env
 from koi import budget as budget_mod
 from koi import (
     conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery,
@@ -48,7 +48,9 @@ class ResolverMixin:
             f"{prompts.RELATED_TESTS} and commit.\n"))
 
     def _resolver_blocker(self, active: list | None = None) -> str | None:
-        """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
+        """Why a conflict resolver cannot start now (off, paused, no free slot, budget), or None when it can."""
+        if not self.cfg.enabled:
+            return "the project is switched off (project.enabled)"
         active = self.store.active_runs() if active is None else active
         own_caps = self._tool_unmetered(self.cfg.tool)  # not claude: a usage pause is not its pause
         if self.store.get("paused") == "1" or (self.usage_paused() and not own_caps):
@@ -132,7 +134,8 @@ class ResolverMixin:
             (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.commands.verify,
                                                                    house_rules=has_rules,
                                                                    project_env=list(spec.project_env),
-                                                                   small_changes=small, image_tools=image_tools))
+                                                                   small_changes=small, image_tools=image_tools,
+                                                                   limits=container_limits.prompt_line(self.cfg.runner)))
             self.store.set(key, json.dumps({
                 "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))

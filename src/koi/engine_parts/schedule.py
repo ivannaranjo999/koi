@@ -46,6 +46,8 @@ class ScheduleMixin:
         starts them first and reserves their slot. More than `fixed_values.MAX_MERGING` tickets in Merging hold new builds."""
         self.file_capped = 0  # tickets held this tick by limits.max_same_file (the speed sentence's cause)
         self.gives_way = set()  # koi's own tickets that wait while usage is tight (`yours_first.look`)
+        if not self.cfg.enabled:  # `project.enabled: false`
+            return []
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
@@ -274,6 +276,8 @@ class ScheduleMixin:
         self.reasons.clear()
         self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
         self.started_tick = []
+        if not self.cfg.enabled:
+            return []
         self._close_split_parents()
         self.settle_dropped()
         self._settle_brain_pending()

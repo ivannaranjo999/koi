@@ -1,13 +1,12 @@
 """Which projects wait on the shared Claude subscription budget of a Supervisor: only those that can run claude, and
 what that budget is judged by: never the settings of one project, so the order of loading does not matter.
 
-Settings reload while koi runs, so `refresh` checks again before every scheduling round: a project switched to claude
-must not keep a budget without the `/usage` gate, and one that left claude must not wait on it. `follow` takes over a
+Settings reload while koi runs, so `refresh` checks again right after a reload and before every scheduling round: a
+project switched to claude or to `billing.mode: subscription` must not keep a budget without the `/usage` gate, and one
+that left either must not wait on it, nor miss the caps of `billing.mode: api`. `follow` takes over a
 change of `billing.reserve_for_me` or `billing.pace` in koi.yaml (`machine_billing.py`)."""
 
 from __future__ import annotations
-
-import dataclasses
 
 from koi import budget as budget_mod, machine_billing, paths, usage_probe
 from koi.config_sections import BillingConfig
@@ -19,7 +18,9 @@ class SharedSettings:
     largest one of the projects on it (each project still keeps to its own)."""
 
     def __init__(self, billing: BillingConfig):
-        self.billing = dataclasses.replace(billing)  # a copy: changing it changes no project
+        # a copy (changing it changes no project) of these keys only: a value it does not follow would go stale
+        self.billing = BillingConfig(max_parallel=billing.max_parallel,
+                                     **{name: getattr(billing, name) for name in machine_billing.NAMES})
 
 
 def join(sup, cfg):
@@ -63,21 +64,37 @@ def follow(sup) -> None:
 
 
 def refresh(sup) -> None:
+    """Give every project the budget its settings ask for: `billing.mode` or the tools may have changed."""
     for e in sup.engines.values():
         own = getattr(e, "budget", None)
-        if isinstance(own, budget_mod.ToolOnlyBudget):
-            shared = join(sup, e.cfg)
-            if shared is not None:
+        if isinstance(own, budget_mod.ApiBudget):
+            if e.cfg.billing.mode != "api":
+                _switch(e, join(sup, e.cfg) or budget_mod.make(e.cfg, e.store))
+        elif isinstance(own, budget_mod.ToolOnlyBudget):
+            if e.cfg.billing.mode == "api":
+                _switch(e, budget_mod.make(e.cfg, e.store))
+            elif (shared := join(sup, e.cfg)) is not None:
                 e.set_budget(shared)
             elif e.store.get("paused_until"):  # a Claude pause from before the project left claude
-                e.store.set("paused_until", None)
-                e.store.set("pause_info", None)
-        elif own is not None and own is sup.sub_budget and not budget_mod.uses_claude(e.cfg):
-            e.set_budget(budget_mod.ToolOnlyBudget(e.cfg, e.store))
-            e.store.set("paused_until", None)
-            e.store.set("pause_info", None)
+                _end_pause(e)
+        elif own is not None and own is sup.sub_budget and (
+                e.cfg.billing.mode == "api" or not budget_mod.uses_claude(e.cfg)):
+            _switch(e, budget_mod.make(e.cfg, e.store))
             left(sup, e.cfg.name)
     _share_max(sup)  # a project's `max_parallel` may have been reloaded
+
+
+def _end_pause(e) -> None:
+    e.store.set("paused_until", None)
+    e.store.set("pause_info", None)
+
+
+def _switch(e, budget) -> None:
+    """A budget of another kind: what the old one made koi wait for or warn about does not count for the new one
+    (`koi pause` of a person stays)."""
+    e.set_budget(budget)
+    _end_pause(e)
+    e._usage_warned, e._timing_warned = False, {}
 
 
 def left(sup, name: str) -> None:

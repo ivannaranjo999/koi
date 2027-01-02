@@ -10,15 +10,13 @@ import datetime as dt
 import threading
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import fields as dc_fields
 from pathlib import Path
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import fixed_values, gitcore, gitremote, gitworkspace, ops, routines, runner_health, times
+from koi import fixed_values, ops, routines, runner_health, times
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
-from koi import config as config_mod
 from koi.config import Config
 from koi.config_models import TIERS
 from koi.notify import Notifier
@@ -31,6 +29,7 @@ from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
 from koi.engine_parts.idle import IdleMixin
+from koi.engine_parts.live_config import LiveConfigMixin
 from koi.engine_parts.integrate import IntegrateMixin
 from koi.engine_parts.merge import MergeMixin
 from koi.engine_parts.merge_complete import MergeCompleteMixin
@@ -65,12 +64,13 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
-             CiWatchMixin, BaselineMixin, ToolWaitsMixin):
+             CiWatchMixin, BaselineMixin, ToolWaitsMixin, LiveConfigMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
         self.running_total: Callable[[], int] | None = None
+        self.on_reload: Callable[[], None] | None = None  # set by the Supervisor: a setting may move the budget
         self.file_capped = 0  # tickets the same-file cap held at the last candidates()
         self.gives_way: set[str] = set()  # koi's own tickets that wait while usage is tight, and is the week slowed
         self.week_slowed = False  # (both set by `yours_first.look`)
@@ -88,7 +88,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._ready_seen: set[str] = set()  # the ready_to_merge tickets of the last `sync_remote`
         self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
         self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
-        self._work_branch_checked = False
+        self._work_branch_checked: tuple | None = None  # (remote, work, release) last prepared
         self._floors_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
@@ -118,18 +118,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             yield
         finally:
             self.busy = prev
-
-    def ensure_work_branch(self) -> None:
-        """Once per process (first tick): create the work branch if it is missing."""
-        if self._work_branch_checked:
-            return
-        self._work_branch_checked = True
-        g = self.cfg.git
-        remote = g.remote if gitremote.has_remote(self.cfg.repo, g.remote) else None
-        try:
-            gitworkspace.ensure_work_branch(self.cfg.repo, remote, g.work_branch, g.release_branch)
-        except gitcore.GitError as e:
-            self.notify(f"could not prepare work branch {g.work_branch}: {e}", kind="error")
 
     def drop_infra_floors(self) -> None:
         """Once per process: drop kept tier floors that came only from infrastructure failures."""
@@ -171,12 +159,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         except Exception as e:
             self.store.event("floor_cleanup_error", type(e).__name__)
 
-    def _cfg_stamp(self) -> int | None:
-        try:
-            return self.cfg.config_path.stat().st_mtime_ns
-        except OSError:
-            return None
-
     def _image_browser(self) -> bool | None:
         """Does the docker agent image have koi-shot? None for other runners or when it cannot be told
         (no image, no docker, inspect failed): then the prompt says nothing about koi-shot."""
@@ -198,40 +180,12 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             budget.watch(self.cfg.name, lambda: [Path(r["workdir"]) / "out" / "stream.jsonl"
                                                  for r in self.store.active_runs() if r["workdir"]])
 
-    # Fixed while koi runs: identity, paths and secrets (the runner kind is kept too, see reload_config).
-    _CFG_KEEP = ("name", "repo", "dir", "state_dir", "secrets")
-
-    def reload_config(self) -> bool:
-        """Re-read the project yaml when its mtime changed; keep the old config (and say so once) if it is broken.
-
-        The Config object is updated in place so the budget, runner, which share it, see the new values.
-        """
-        stamp = self._cfg_stamp()
-        if stamp is None or stamp == self._cfg_mtime:
-            return False
-        self._cfg_mtime = stamp  # one attempt per mtime: a broken file is reported once, not every tick
-        try:
-            new = config_mod.load(self.cfg.name, with_secrets=False)
-        except Exception as e:
-            self.notify(f"{self.cfg.name}: koi.yaml changed but is invalid ({type(e).__name__}); "
-                        "keeping the previous settings", kind="error")
-            return False
-        kind = self.cfg.runner.kind
-        for f in dc_fields(self.cfg):
-            if f.name not in self._CFG_KEEP:
-                setattr(self.cfg, f.name, getattr(new, f.name))
-        if self.cfg.runner.kind != kind:
-            self.cfg.runner.kind = kind
-            self.notify(f"{self.cfg.name}: runner.kind changes need a restart (`koi down && koi up`)")
-        self.board.statuses = Board.for_config(self.cfg).statuses  # the workflow may have changed
-        self.store.event("config_reload", self.cfg.name)
-        self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml")
-        return True
-
     def tick_steps(self, phase: str) -> list[tuple]:
         """This project's steps of one loop turn, as (callable, activity) pairs, shared by `Engine.tick` and
         `Supervisor.tick` (`koi up`) so the two loops cannot drift apart: phase "before" runs before scheduling,
         "after" after it. Add a new per-tick step here, never to one loop only."""
+        if not self.cfg.enabled:
+            return self.switched_off_steps(phase)
         if phase == "before":
             return [(self.reload_config, "reloading config"),
                     (lambda: routines.watch(self), "watching routines"),

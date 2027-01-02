@@ -32,7 +32,8 @@ def _build_registry() -> dict[str, Setting]:
     add("kai.model", "global", ("str", "kai", "Claude model of the kAI assistant, e.g. opus or sonnet", {}),
         _default(config_mod.KaiConfig, "model"))
     out.append(Setting("project.enabled", "project", "bool", _default(config_mod.Config, "enabled"),
-                       "koi works on this project (false: it is skipped)", "general"))
+                       "koi works on this project (false: it starts no new run, running agents finish, then it is "
+                       "skipped)", "general"))
     out.append(Setting("project.repo", "project", "path", None, "the project's git repository (required)",
                        "general"))
     out.append(Setting("tool", "project", "enum", _default(config_mod.Config, "tool"),
