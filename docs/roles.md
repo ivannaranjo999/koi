@@ -9,10 +9,11 @@ Agents run only the tests related to their change, also after a rebase or a conf
 Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`uiux`, `reviewer`, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `default` workflow; your own stage list can name any of them, or [roles you write](workflow.md#your-own-stages-and-roles)). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi set role` or `koi edit role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi get roles`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
-- `koi get role NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
+- `koi get role NAME`: a short card: the source, the stages that use it, the model a first run gets (by ticket size, normal risk; learned choices included), the skills and whether it differs from the built-in. `-o json|yaml` gives the name, source and text.
+- `koi get role NAME --prompt`: only the prompt text in use, byte for byte, ready for `koi set role NAME --from -`.
 - `koi set role NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
-- `koi edit role NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi describe role NAME` shows that gap.
-- `koi describe role NAME`: where the text comes from, the stages that use it, and how the project's file differs from the built-in.
+- `koi edit role NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi get role NAME` says whether it differs from the built-in.
+- `koi describe role NAME`: the card of `koi get role NAME`, then the full prompt.
 - `koi set role NAME --default`: deletes the project's file so the built-in is used again.
 - `koi delete role NAME`: deletes a custom role with its text; koi asks first (`-y`: it does not).
 - `koi set role NAME skills=A,B`: the [skills](#skills) its runs get.

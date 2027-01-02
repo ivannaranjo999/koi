@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from koi import cli, config as config_mod, paths, prompt, textfmt
+from koi import cli, paths, prompt, textfmt
 from koi.commands import config_cmd, editor, from_file, pairs
 from koi.things import output
+from koi.views import role_card
 
 
 def _role_file(args) -> tuple[str, Path]:
@@ -31,10 +32,12 @@ def _in_use(role: str, path: Path, builtin: str | None) -> tuple[str, str] | Non
 
 
 def get_roles(args) -> int:
-    """`koi get roles`; with NAME the prompt in use on stdout, as it is, and where it comes from on stderr."""
+    """`koi get roles`; with NAME its card, with --prompt only the prompt text."""
     from koi import prompts
 
     if not args.name:
+        if args.prompt:
+            cli._SUBS["get roles"].error("--prompt needs the NAME of a role")
         rows = [{"name": n, "source": kind} for n, kind in prompts.list_roles(paths.project_roles_dir(config_cmd._project_name(args)))]
         if args.output:
             output.show(args.output, rows, ident=lambda r: r["name"])
@@ -45,50 +48,33 @@ def get_roles(args) -> int:
     found = _in_use(role, path, prompts.builtin_text(role))
     if found is None:
         return 1
-    source, text = found
-    if args.output:
-        output.show(args.output, {"name": role, "source": prompts.role_kind(role, path.parent), "text": text},
+    if args.prompt:  # the bytes of the file in use, nothing added
+        sys.stdout.flush()
+        sys.stdout.buffer.write((path if path.is_file() else prompts.PACKAGE_ROLES / f"{role}.md").read_bytes())
+        sys.stdout.buffer.flush()
+    elif args.output:
+        output.show(args.output, {"name": role, "source": prompts.role_kind(role, path.parent), "text": found[1]},
                     ident=lambda r: r["name"])
-        return 0
-    print(f"{role}: {source}", file=sys.stderr)
-    print(text, end="" if text.endswith("\n") else "\n")
+    else:
+        print(role_card.render(args, role, path))
     return 0
 
 
 def describe_role(args) -> int:
-    """Where the prompt comes from, the stages whose runs use it, and how it differs from the built-in."""
-    from koi import prompts, skill_users
+    """The card of `koi get role NAME` and then the full prompt."""
+    from koi import prompts
 
     role, path = _role_file(args)
-    builtin = prompts.builtin_text(role)
-    found = _in_use(role, path, builtin)
+    found = _in_use(role, path, prompts.builtin_text(role))
     if found is None:
         return 1
-    try:
-        stages = skill_users.stages_of_roles(config_mod.load(config_cmd._project_name(args), with_secrets=False).workflow).get(role)
-        used = ", ".join(stages) if stages else "no stage of this project's workflow"
-    except ValueError as e:
-        used = f"not known, the settings do not load: {e}"
-    print(textfmt.kv([("Role", role), ("Kind", prompts.role_kind(role, path.parent)), ("Source", found[0]),
-                      ("Used in", used), ("Size", f"{len(found[1])} characters")]))
-    print("\n" + textfmt.section("Difference from the built-in", _difference(role, path, builtin)))
+    print(role_card.render(args, role, path))
+    print("\n" + textfmt.section("Prompt", found[1].rstrip("\n")))
     return 0
 
 
 def _no_override(role: str) -> str:
     return f"{role} uses the built-in prompt (no override)"
-
-
-def _difference(role: str, path: Path, builtin: str | None) -> str:
-    """The built-in (or nothing, for a custom role) against the project's file."""
-    import difflib
-
-    if not path.exists():
-        return _no_override(role)
-    before = (builtin or "").splitlines(keepends=True)
-    after = path.read_text().splitlines(keepends=True)
-    text = "".join(difflib.unified_diff(before, after, fromfile=f"built-in/{role}.md", tofile=str(path)))
-    return text.rstrip("\n") or f"{role}: the override is the same as the built-in"
 
 
 KEYS = {"skills": "A,B: the skills its runs get instead of the list it has (empty: no list), machine-wide or with -p NAME for one project"}

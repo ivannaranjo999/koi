@@ -70,7 +70,7 @@ Everything that changes something makes Claude Code ask the human first:
 - `koi set T-3 --from -` replaces a ticket's description with the text on standard input, only before an agent worked on
   it. Start from `koi get T-3 --description` and keep what is not changed.
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
-  or `koi get role ROLE` and keep what is not changed.
+  or `koi get role ROLE --prompt` and keep what is not changed.
 
 Only the human can run these, on their computer (here koi refuses, prints the command to pass on and
 says what to use instead, if there is something):

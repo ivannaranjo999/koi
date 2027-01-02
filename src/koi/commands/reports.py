@@ -115,18 +115,15 @@ def get_release(args) -> int:
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    limit = max(1, args.limit)
+    limit = max(1, args.limit if args.limit is not None else 10 if args.decisions else 5)
     if args.output:
-        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops_status.kind_decisions(store, "release", limit)})
-        return 0
-    print(release_waiting(cfg, store, board) + "\n")
-    print(release_text(store, limit))
-    return 0
-
-
-def describe_release(args) -> int:
-    store, _ = cli._stores(cli._cfg(args))
-    print(ops_status.decisions_text(store, None, max(1, args.limit), kind="release"))
+        decisions = ops_status.kind_decisions(store, "release", limit)
+        output.show(args.output, decisions if args.decisions else {**release_info(cfg, store, board), "decisions": decisions})
+    elif args.decisions:
+        print(ops_status.decisions_text(store, None, limit, kind="release"))
+    else:
+        print(release_waiting(cfg, store, board) + "\n")
+        print(release_text(store, limit))
     return 0
 
 

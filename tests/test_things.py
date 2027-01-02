@@ -1,4 +1,5 @@
 """The verb table (`koi.things`): one entry makes a command with help and kAI's rules (T-606)."""
+import argparse
 import builtins
 import json
 import re
@@ -228,6 +229,15 @@ def test_the_words_of_the_table_are_unique():
             for example in entry.examples:
                 args = cli.parse(shlex.split(example)[1:])
                 assert (args.cmd, args.thing) == (verb, thing.name), example
+
+
+@pytest.mark.parametrize("thing", [t for t in table.things() if "describe" in t.verbs], ids=lambda t: t.name)
+def test_only_a_thing_picked_by_name_or_id_has_describe(thing):
+    """The rule of docs/cli.md: a report has `get` with options, not `describe`."""
+    parser = argparse.ArgumentParser()
+    thing.verbs["describe"].args(parser)
+    picked = [a.dest for a in parser._actions if not a.option_strings]
+    assert picked and picked[0] in ("id", "name", "key"), thing.name
 
 
 def _state() -> dict:

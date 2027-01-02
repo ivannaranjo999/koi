@@ -4,12 +4,25 @@ from __future__ import annotations
 
 import random
 
-from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, modelstats
+from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, local_ai, modelstats
 from koi.board import Ticket
 from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES
+
+
+def stage_plan(cfg, stage: Stage, tool: str, plan: tuple[str, str, bool], local_model: str) -> tuple[str, str, bool]:
+    """(model, reason, escalated) of a run in this stage: `plan`, unless the stage or `local:` says otherwise.
+    `tool`: the stage's executor ("command" has no models and keeps the tier names of the default tool)."""
+    model, why, escalated = plan
+    if stage.model != "auto" and stage.model in TIERS:
+        plan_tool = executors.DEFAULT if tool == "command" else tool
+        model, why, escalated = cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
+    if tool == local_ai.TOOL and model not in cfg.models.tools.get(tool, {}).values():
+        # the server has its own model names: Claude's mean nothing there
+        model, why, escalated = local_model, "local-ai: local.model", False
+    return model, why, escalated
 
 
 class ModelsMixin:

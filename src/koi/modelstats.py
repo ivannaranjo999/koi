@@ -11,7 +11,7 @@ import datetime as dt
 import math
 from dataclasses import dataclass
 
-from koi import fixed_values
+from koi import arch_review, fixed_values
 from koi.escalation import EXPLORE, SMALL_FIX
 
 
@@ -189,6 +189,8 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
         return shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
     if bias and m.lifted(role, cx, risk):
         return models[default], f"default routing: quality_bias {m.quality_bias} → {models[default]}"
+    if role == arch_review.ROLE:  # one review a week: the engine never learns for it
+        return models[default], f"default routing → {models[default]}"
     if not m.can_learn(tool):
         return models[default], f"default routing (learning off: {tool} tiers share one model) → {models[default]}"
     c = choose(table, tool, role, complexity, risk, models, default, stuck=stuck)

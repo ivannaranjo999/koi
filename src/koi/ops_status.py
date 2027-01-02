@@ -36,7 +36,7 @@ def merge_timing_text(d: dict) -> str:
 
 
 def kind_decisions(store: Store, kind: str, limit: int, tid: str | None = None) -> list[dict]:
-    """The newest decisions of one kind: the one selection of `koi get release` and `koi describe release`."""
+    """The newest decisions of one kind: the one selection of `koi get release`, with and without `--decisions`."""
     return [r for r in store.decisions(tid, 500) if r.get("kind") == kind][:limit]
 
 

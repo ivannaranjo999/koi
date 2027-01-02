@@ -17,12 +17,12 @@ from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui
 from koi import image_prompt, project_kind, sent_back, small_changes
 from koi.executors import credentials
 from koi.board import Ticket
-from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
 from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
+from koi.engine_parts.models import stage_plan
 
 
 class RunStartMixin:
@@ -96,13 +96,8 @@ class RunStartMixin:
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._label_pipeline(t)
         plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
-        model, why_model, escalated = self._model_plan(t, role, plan_tool)
-        if stage.model != "auto" and stage.model in TIERS:
-            model, why_model, escalated = self.cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
         local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
-        if tool == local_ai.TOOL and model not in self.cfg.models.tools.get(tool, {}).values():
-            # the server has its own model names: Claude's mean nothing there
-            model, why_model, escalated = local_model, "local-ai: local.model", False
+        model, why_model, escalated = stage_plan(self.cfg, stage, tool, self._model_plan(t, role, plan_tool), local_model)
         effort = self._effort(t, role, tool, escalated)
         label = shown(model, tool)
         run_id = self.store.add_run(t.id, role, label, complexity=self._complexity(t),
