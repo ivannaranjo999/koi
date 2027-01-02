@@ -69,7 +69,7 @@ def proj(repo, monkeypatch, tmp_path):
 COMMANDS = [
     [], ["status"], ["status", "-a"], ["get", "tickets"], ["get", "tickets", "-a"], ["get", "tickets", "--queue"],
     ["get", "T-002"], ["describe", "T-002"], ["get", "T-004"], ["get", "release"], ["describe", "T-002"], ["describe", "T-004"], ["describe", "-h"], ["logs", "1"], ["logs", "T-002"],
-    ["get", "cost"], ["get", "cost", "-a"], ["describe", "cost"], ["get", "models"], ["get", "models", "-a"], ["get", "usage"], ["get", "usage", "--full"],
+    ["get", "cost"], ["get", "cost", "-a"], ["get", "cost", "--overhead"], ["describe", "cost"], ["get", "models"], ["get", "models", "-a"], ["get", "usage"], ["get", "usage", "--full"],
     ["get", "digest"], ["doctor"], ["get", "jobs"], ["describe", "job", "selfcheck"], ["describe", "job", "data-stats"], ["describe", "todo", "DATA", "F-stats"], ["get", "skills"], ["get", "mcp"],
     ["describe", "mcp"], ["get", "projects"], ["get", "todo"], ["get", "todo", "-v"], ["get", "config"],
     ["get", "roles"], ["get", "runs"], ["logs", "--events"], ["describe", "project"], ["get", "workflow"], ["get", "devices"], ["-h"], ["get", "tickets", "-h"], ["describe", "config", "git.push"], ["describe", "role", "reviewer"], ["describe", "skill", "frontend-design"], ["get", "config", "-h"], ["chat"], ["chat", "-h"],

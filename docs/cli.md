@@ -26,7 +26,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `runs`, `run` | yes |  |  |  |  |  |  | What agents did, one row per run |
 | `todo` | yes | yes |  |  |  | yes |  | What waits for you: questions, approvals, actions |
 | `usage` | yes |  |  |  |  |  |  | Your Claude usage, and how many agents it allows |
-| `cost` | yes | yes |  |  |  |  |  | What the team spent |
+| `cost` | yes |  |  |  |  |  |  | What the team spent |
 | `models`, `model` | yes |  |  |  |  |  |  | Which model koi picks per role, and why |
 | `digest` | yes |  |  |  |  |  | yes | What happened and what comes next |
 | `release`, `releases` | yes | yes | yes |  |  |  |  | What waits for a release, and what was decided |
@@ -94,7 +94,7 @@ More about one thing: [tickets](tickets.md), [settings](settings.md), [MCP serve
 ## Options
 
 - `-p NAME`: the project, before the verb or after it. Default: the one whose repository you are in.
-- `-o json|yaml|id`: data for scripts, on every `get`. `id` prints only the names (a todo item: `T-3 A1`; a setting: its key). A report such as `cost` has no ids. One thing is an object, a list is a list. `describe cost`, `describe job` and `describe mcp` take `json` and `yaml`.
+- `-o json|yaml|id`: data for scripts, on every `get`. `id` prints only the names (a todo item: `T-3 A1`; a setting: its key). A report such as `cost` has no ids. One thing is an object, a list is a list. `describe job` and `describe mcp` take `json` and `yaml`.
 - `-a`: all rows. `-y`: don't ask. `--no-input`: never ask questions, a missing argument is an error.
 
 ## Output

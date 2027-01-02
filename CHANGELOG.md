@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- BREAKING: `koi describe cost` is gone, its report is now `koi get cost --overhead`. `koi get cost` has a new period `all`, which is the new default, and names the period in its first line; "Per ticket" follows it. Days and months start at local midnight instead of UTC, also for the spending caps (T-687)
 ## v0.14.44 (2027-01-02)
 - `koi delete project NAME` takes a project out of koi without a restart. Its settings, board, brain and history are kept (`koi create project NAME --restore` brings them back) unless you add `--purge`, which also removes its containers and its own agent image. The repository is never touched ([docs](docs/cli.md#delete-a-project)) (T-680).
 - `koi describe usage` is gone: `koi get usage` now says why koi is paused or slowed down, when it starts again, and which settings change it ([docs](docs/workflow.md)) (T-686).
