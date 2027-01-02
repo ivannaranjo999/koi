@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.41 (2027-01-02)
 - `koi get cost` shows, per role, about how many tokens a run read from the project brain and from code and how many notes it opened, for the last 7 days and the 7 before (Claude runs from now on) ([docs](docs/roles.md#project-brain)) (T-684).
 - Agents read the project brain through a short generated index, `ctx/brain/Index (generated).md`: one line per area, at most 8,000 bytes, built without AI. The prompts tell them to read it after `Brief.md` and then open only the notes they need ([docs](docs/roles.md#project-brain)) (T-682).
 
