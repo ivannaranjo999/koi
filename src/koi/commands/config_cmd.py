@@ -126,7 +126,7 @@ def _config_menu(args) -> int:
         groups = list(settings_schema.GROUPS)
         g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings_schema.GROUPS.items()])]
         items = [s for s in settings_registry.all_settings(g)
-                 if project or s.scope in ("global", "secret_shared") or s.key in machine_billing.KEYS]
+                 if project or settings_registry.listed_without_project(s)]
         if not items:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
