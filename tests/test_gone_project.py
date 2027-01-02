@@ -25,7 +25,8 @@ def test_a_deleted_project_leaves_and_the_other_goes_on(home, tmp_path):  # noqa
     shutil.rmtree(cfg.db_path.parent)
     sup.tick()
     assert set(sup.engines) == {"beta"}
-    assert "alpha" not in sup.sub_budget._streams and sup.sub_budget.cfg is sup.engines["beta"].cfg
+    assert "alpha" not in sup.sub_budget._streams
+    assert sup.sub_budget.cfg.billing.max_parallel == sup.engines["beta"].cfg.billing.max_parallel
 
 
 def test_a_missing_repository_joins_again_when_it_is_back(home, tmp_path):  # noqa: F811

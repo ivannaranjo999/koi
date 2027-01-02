@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from koi import old_settings
+from koi import machine_billing, old_settings
 from koi import budget, codesize, fixed_values, gitcore, paths, usage
 from koi import config as config_mod
 from koi.config import Config
@@ -121,10 +121,15 @@ def _labelled_windows(u: usage.Usage) -> list[tuple[str, usage.Window]]:
 
 
 def check_old_settings(cfg: Config) -> list[Check]:
-    """One line per file that still has a section koi ignores (`koi.old_settings`)."""
-    return [Check("old settings", True, f"`{old_settings.SECTION}:` in {path} does nothing any more: delete it",
-                  required=False)
-            for path in old_settings.files_with_section(cfg.config_path, paths.global_config())]
+    """What koi ignores: a section of a removed feature (`koi.old_settings`), and the keys of the whole computer in a
+    project's file (`koi.machine_billing`, a warning: the value there is not what counts)."""
+    sections = [Check("old settings", True, f"`{old_settings.SECTION}:` in {path} does nothing any more: delete it",
+                      required=False)
+                for path in old_settings.files_with_section(cfg.config_path, paths.global_config())]
+    return sections + [Check("machine-wide setting", False,
+                             f"`{key}` in {cfg.config_path} does nothing: it counts only for the whole computer",
+                             f"delete it there; set it with `koi set config {key} VALUE`", required=False)
+                       for key in machine_billing.left_in(cfg.config_path)]
 
 
 def check_sweep(cfg: Config) -> list[Check]:

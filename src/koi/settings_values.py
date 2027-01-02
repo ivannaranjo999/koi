@@ -11,8 +11,8 @@ from typing import Any
 import yaml
 
 from koi import (
-    coauthor, config as config_mod, knowledge, mcp as mcp_mod, mounts as mounts_mod, skills as skills_mod,
-    envedit,
+    coauthor, config as config_mod, knowledge, machine_billing, mcp as mcp_mod, mounts as mounts_mod,
+    skills as skills_mod, envedit,
 )
 from koi.settings_schema import SCOPES, SECRET_SCOPES, Setting
 from koi.settings_sections import OWNER_ONLY, PROJECT_ONLY
@@ -187,6 +187,8 @@ def machine_wide_ok(setting: Setting) -> bool:
 def _check_scope(setting: Setting, scope: str) -> None:
     if scope not in SCOPES:
         raise ValueError(f"unknown scope {scope!r} (one of {', '.join(SCOPES)})")
+    if setting.key in machine_billing.KEYS and scope == "project":
+        raise ValueError(machine_billing.refusal(setting.key))
     if scope == "global_default":
         if not machine_wide_ok(setting):
             raise ValueError(f"{setting.key} cannot be set machine-wide (it is a {setting.scope} setting"

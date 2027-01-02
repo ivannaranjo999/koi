@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 from koi import (
-    config as config_mod, deploy_config, executors, local_ai, quality_bias, remote_data_config, config_sections,
+    config as config_mod, deploy_config, executors, local_ai, machine_billing, quality_bias, remote_data_config,
+    config_sections,
 )
 
 # key -> (type, group, help, extra) for every plain dataclass field; defaults come from the dataclass
@@ -28,11 +29,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "mode": ("enum", "billing", "subscription (your Claude plan) or api (ANTHROPIC_API_KEY)",
                  {"choices": ("subscription", "api")}),
         "max_parallel": ("int", "billing", "agents at once for this project", {"min": 1}),
-        "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you."
+        "reserve_for_me": ("float", "billing", "whole computer, not per project; subscription: share of each usage window kept for you."
                            " At this line no agent starts and koi stops the running ones; their work is saved and goes on after the reset",
                            {"min": 0, "max": 1}),
-        "pace": ("enum", "billing", "subscription: even spreads the 5-hour session and the week evenly up to your stop line (reserve_for_me) at the reset, session or week paces only that one, burst uses it as fast as possible",
-                 {"choices": ("even", "session", "week", "burst")}),
+        "pace": ("enum", "billing", "whole computer, not per project; subscription: even spreads the 5-hour session and the week evenly up to your stop line (reserve_for_me) at the reset, session or week paces only that one, burst uses it as fast as possible",
+                 {"choices": machine_billing.PACES}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),
         "per_day_usd": ("float", "billing", "api mode: spending cap per day (USD)", {"min": 0}),
         "per_month_usd": ("float", "billing", "api mode: spending cap per month (USD)", {"min": 0}),

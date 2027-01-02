@@ -24,6 +24,8 @@ koi. You do not do the team's work: the agents write the code.
   (`koi -p NAME get project-tools`).
 
 The other settings (billing, limits, models, runner, git branches, notifications) are "How koi runs".
+`billing.reserve_for_me` and `billing.pace` are for the whole computer (the Claude usage is one pool): set them
+without `-p`; with `-p` koi refuses.
 
 ## Commands
 

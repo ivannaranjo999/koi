@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 from koi import (
-    deploy_config, executors, local_ai, paths, project_tools, remote_data_config, removed_checked, removed_settings, skills as skills_mod,
+    deploy_config, executors, local_ai, machine_billing, paths, project_tools, remote_data_config, removed_checked, removed_settings, skills as skills_mod,
 )
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
@@ -199,8 +199,9 @@ def layers(project: str | Path) -> tuple[dict, dict]:
     raw = yaml.safe_load(path.read_text()) or {}
     gpath = paths.global_config()
     graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
+    own = removed_settings.clean(raw, above=graw, checked=checked)[0]
     return (_global_defaults(removed_settings.clean(graw, machine=True)[0]),
-            removed_settings.clean(raw, above=graw, checked=checked)[0])
+            machine_billing.drop(own))  # those two count only from `defaults:`
 
 
 def load(project: str | Path, *, with_secrets: bool = True) -> Config:
@@ -265,7 +266,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     local_ai.validate(cfg)
     if cfg.billing.mode not in ("subscription", "api"):
         raise ValueError("billing.mode must be 'subscription' or 'api'")
-    if cfg.billing.pace not in ("even", "session", "week", "burst"):
+    if cfg.billing.pace not in machine_billing.PACES:
         raise ValueError("billing.pace must be 'even', 'session', 'week' or 'burst'")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")

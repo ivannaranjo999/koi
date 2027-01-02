@@ -5,7 +5,7 @@ import textwrap
 from typing import NamedTuple
 
 from koi import config as config_mod, config_template
-from koi import places, settings, settings_registry, settings_sections, settings_text, textfmt
+from koi import machine_billing, places, settings, settings_registry, settings_sections, settings_text, textfmt
 from koi.kai import inside
 
 WIDE = 100  # from this width the short view also says where a value is set and what it is
@@ -64,7 +64,7 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
             pass
     out, skipped, written = [], False, _init_keys()
     for s in settings_registry.all_settings(group):
-        if project is None and s.scope not in ("global", "secret_shared"):
+        if project is None and s.scope not in ("global", "secret_shared") and s.key not in machine_billing.KEYS:
             skipped = True
             continue
         info = settings.resolve(project, s.key)

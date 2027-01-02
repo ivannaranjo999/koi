@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 from koi import config as config_mod
+from koi import machine_billing
 from koi import paths
 from koi import prompt
 from koi import cli
@@ -48,6 +49,8 @@ def _setting_scope(args, s) -> tuple[str, str | None]:
         raise ValueError("--global and --project cannot be used together")
     if s.scope == "global":
         return "global", None
+    if s.key in machine_billing.KEYS:  # machine-wide whatever -p or the folder say; `set_config` refuses -p
+        return "global_default", None
     if s.secret:
         if glob:
             if s.scope == "secret_project":
@@ -122,7 +125,8 @@ def _config_menu(args) -> int:
     while True:
         groups = list(settings_schema.GROUPS)
         g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings_schema.GROUPS.items()])]
-        items = [s for s in settings_registry.all_settings(g) if project or s.scope in ("global", "secret_shared")]
+        items = [s for s in settings_registry.all_settings(g)
+                 if project or s.scope in ("global", "secret_shared") or s.key in machine_billing.KEYS]
         if not items:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
@@ -177,6 +181,8 @@ def set_config(args) -> int:
         cli._SUBS["set config"].error("--default takes no VALUE: it goes back to the default")
     try:
         s = settings.find(args.key)
+        if s.key in machine_billing.KEYS and getattr(args, "project", None):
+            raise ValueError(machine_billing.refusal(s.key, None if args.default else args.value))
         scope, name = _setting_scope(args, s)
         if s.secret:
             inside.check_secret(s.key, name)

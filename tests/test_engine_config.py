@@ -25,11 +25,11 @@ def test_config_reloads_when_file_changes_and_only_then(cfg, monkeypatch):
     real = config_mod.load
     monkeypatch.setattr(config_mod, "load", lambda *a, **k: (loads.append(a), real(*a, **k))[1])
     assert eng.reload_config() is False and not loads  # unchanged mtime: no load
-    p.write_text(f"project:\n  name: test\n  repo: /elsewhere\nbilling:\n  pace: burst\n")
+    p.write_text(f"project:\n  name: test\n  repo: /elsewhere\nbilling:\n  max_parallel: 5\n")
     st = p.stat()
     os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000))
     assert eng.reload_config() is True
-    assert cfg.billing.pace == "burst" and cfg.repo != __import__("pathlib").Path("/elsewhere")
+    assert cfg.billing.max_parallel == 5 and cfg.repo != __import__("pathlib").Path("/elsewhere")
     assert eng.reload_config() is False and len(loads) == 1
 
 
