@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Agents read the project brain through a short generated index, `ctx/brain/Index (generated).md`: one line per area, at most 8,000 bytes, built without AI. The prompts tell them to read it after `Brief.md` and then open only the notes they need ([docs](docs/roles.md#project-brain)) (T-682).
 
 ## v0.14.40 (2027-01-02)
 - Brain upkeep takes deleted files out of the map notes (only when git shows the deletion and no unmerged branch brings the file back) and names every part of a split file. Links to sub-notes koi replaced itself go; a link to any other missing note stays and is reported as `lost note`, with one ticket for all of them instead of one per link ([docs](docs/roles.md#project-brain)) (T-683).

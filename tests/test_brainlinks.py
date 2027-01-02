@@ -75,7 +75,7 @@ def test_record_is_never_copied_into_a_run(dirs, tmp_path):  # noqa: F811
     live = _live(dirs)
     brain.assemble(live, tmp_path / "ctx")
     assert (live / brainlinks.RECORD).is_file()
-    assert sorted(p.name for p in (tmp_path / "ctx").iterdir()) == sorted(f"{s}.md" for s in _stems(live))
+    assert sorted(p.name for p in (tmp_path / "ctx").iterdir()) == sorted(["Index (generated).md", *(f"{s}.md" for s in _stems(live))])
 
 
 def test_lost_notes_are_one_finding_with_a_stable_key():
