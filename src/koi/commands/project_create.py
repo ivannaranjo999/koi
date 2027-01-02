@@ -37,7 +37,22 @@ def _ask_name() -> str:
             print(f"  {e}")
 
 
+def _restore(args) -> int:
+    from koi.commands import project_delete
+
+    given = {"--repo": args.repo, "--idea": args.idea, "--no-auto-merge": args.no_auto_merge, "--auto-merge": args.auto_merge,
+             "--verify": args.verify, "--runner": args.runner, "--branch": args.branch, "--changes": args.changes,
+             "--tool": getattr(args, "tool", None)}
+    if wrong := [option for option, value in given.items() if value]:
+        cli._SUBS["create project"].error(f"{wrong[0]} does not go with --restore")
+    if not args.name:
+        cli._missing("create project", "NAME")
+    return project_delete.restore_project(args)
+
+
 def create_project(args) -> int:
+    if args.restore:
+        return _restore(args)
     _refuse_options(args)
     if not args.name and not args.repo:
         if not prompt.interactive(args):

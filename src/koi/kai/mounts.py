@@ -118,6 +118,7 @@ def plan() -> Plan:
     hide(secrets)
     # the whole folder, not its files: koi adds archives while kAI runs
     add(os.path.abspath(paths.kai_empty_dir()), os.path.abspath(paths.backups_dir()))
+    add(os.path.abspath(paths.kai_empty_dir()), os.path.abspath(paths.removed_dir()))  # deleted projects, .env files too
     repos, result.skipped = project_repos()
     for name, repo in repos:
         why = _refusal(repo)

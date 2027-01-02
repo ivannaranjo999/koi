@@ -19,6 +19,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
   state/config-backups/          copies of config files before koi changed them, also when it took out settings it no longer has (newest 20 per file)
+  removed/<n>/<time>/            data of projects taken out with [`koi delete project`](cli.md#delete-a-project), mode 700; kAI never sees it
   state/backups/                 daily archives of settings, boards and brains, mode 700 ([below](#backups))
   state/kai.json                 progress of the last kAI start asked for in the dashboard ([kAI](kai.md))
   state/kai-empty                empty file mounted over secret files in kAI's container ([kAI](kai.md))
