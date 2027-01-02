@@ -1,9 +1,9 @@
-"""`koi get cost` and `koi describe cost` as tables. The top 10 rows by default, `-a` for all."""
+"""`koi get cost` and `koi get cost --overhead` as tables. The top 10 rows by default, `-a` for all."""
 from __future__ import annotations
 
 from koi import brain_usage
 from koi.views import damage as damage_view
-from koi.textfmt import human, kv, section, table, usd, when
+from koi.textfmt import human, kv, section, table, usd
 
 TOP = 10
 
@@ -16,8 +16,8 @@ def data(cfg, store, board, period: str) -> dict:
     from koi import damage_report, escalation, mcp_report, ops_cost
     from koi import overhead as overhead_mod  # `overhead` is a view here
 
-    since = ops_cost.period_start(period)
-    iso = since.isoformat()
+    start = ops_cost.period_start(period)
+    iso = start.isoformat()
     roles = [dict(r) for r in store.cost_by_role(iso)]
     brain = {}
     for r in store.tokens_by_brain(iso):
@@ -25,13 +25,14 @@ def data(cfg, store, board, period: str) -> dict:
     tickets = board.tickets()
     done = [t for t in tickets if t.status == "done"]
     by_ticket = [dict(r) for r in store.cost_by_ticket(iso)]
-    per = [store.cost_for_ticket(t.id) for t in done]
-    return {"period": period, "since": iso, "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
+    done_ids = {t.id for t in done}
+    per = [r["cost"] for r in by_ticket if r["ticket_id"] in done_ids]
+    return {"period": period, "since": ops_cost.shown_since(store, period, start), "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
             "brain": brain, "tickets": by_ticket,
             "brain_usage": brain_usage.report(store),
             "opus_causes": escalation.opus_causes(overhead_mod._runs(store, iso)),
             "runs": [dict(r) for r in store.top_runs(iso, 5)],
-            "avg_done": (sum(per) / len(per)) if per else None, "done": len(done),
+            "avg_done": (sum(per) / len(per)) if per else None, "done": len(per),
             "merges": ops_cost.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso),
             "damage": damage_report.report(cfg, store, tickets, {r["ticket_id"] for r in by_ticket})}
 
@@ -48,10 +49,12 @@ def opus_causes(causes: dict, period: str = "") -> str:
 
 
 def render(d: dict, all_rows: bool = False) -> str:
-    head = kv([("Since", when(d["since"])),
-               ("Total", f"{usd(d['total'])} (API-equivalent on a subscription)"),
-               ("Per ticket", f"{usd(d['avg_done'])} average over {d['done']} done ticket(s)" if d["avg_done"] is not None else None)])
-    parts = [head]
+    from koi import ops_cost
+
+    head = kv([("Total", f"{usd(d['total'])} (API-equivalent on a subscription)"),
+               ("Per ticket", f"{usd(d['avg_done'])} average over {d['done']} done ticket(s) with runs in the period"
+                               if d["avg_done"] is not None else None)])
+    parts = [ops_cost.period_line(d["period"], d["since"]) + "\n" + head]
     if d["roles"]:
         rows = []
         for r in d["roles"]:
@@ -62,7 +65,7 @@ def render(d: dict, all_rows: bool = False) -> str:
         parts.append(section("By role (BRAIN: tokens per run with the brain vs without)",
                              table(["ROLE", "RUNS", "COST", "INPUT", "OUTPUT", "BRAIN"], rows)))
     if d["brain_usage"]:
-        parts.append(section(brain_usage.TITLE, table(brain_usage.HEADERS, brain_usage.rows(d["brain_usage"]),
+        parts.append(section(f"{brain_usage.TITLE}; not the chosen period", table(brain_usage.HEADERS, brain_usage.rows(d["brain_usage"]),
                                                       right=[2, 3, 4, 5])))
     t = d["tickets"]
     if t:
@@ -70,7 +73,10 @@ def render(d: dict, all_rows: bool = False) -> str:
         parts.append(section(f"Tickets, most expensive first {_more(len(t), len(shown))}".strip(),
                              table(["TICKET", "RUNS", "COST"], [(r["ticket_id"], r["runs"], usd(r["cost"])) for r in shown])))
     parts.append(opus_causes(d["opus_causes"]))
-    parts += damage_view.sections(d["damage"], all_rows)
+    damage = damage_view.sections(d["damage"], all_rows)
+    if damage:
+        parts.append("Damage below: tickets with runs in the period, counted over their whole history.")
+    parts += damage
     if d["runs"]:
         parts.append(section("Most expensive runs", table(
             ["RUN", "TICKET", "ROLE", "MODEL", "TURNS", "CACHED", "COST"],
@@ -91,10 +97,10 @@ def render(d: dict, all_rows: bool = False) -> str:
 
 
 def overhead(rep: dict, all_rows: bool = False) -> str:
-    from koi import pipeline_compare
+    from koi import ops_cost, pipeline_compare
     from koi.overhead import _na
 
-    parts = []
+    parts = [ops_cost.period_line(rep["period"], rep["since"])]
     st = sorted(rep["stages"], key=lambda s: -s["cost"])
     if st:
         shown = st if all_rows else st[:TOP]
@@ -114,13 +120,13 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
         parts.append("No finished runs yet.")
     if rep.get("pipelines"):
         pc = pipeline_compare
-        parts.append(section(pc.TITLE, table(pc.HEADERS, pc.table_rows(rep["pipelines"]),
+        parts.append(section(f"{pc.TITLE}; tickets with a run in the period, with all their runs", table(pc.HEADERS, pc.table_rows(rep["pipelines"]),
                                              right=list(range(1, len(pc.HEADERS))))))
     o = rep["overlap"]
     facts = [("Parallel overlap", f"{len(o['pairs'])} pair(s) touching the same files, {o['conflicts']} conflict(s), "
                                   f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}")]
     if rep.get("resolver"):
-        facts.append(("Resolver, 7 days", f"{usd(rep['resolver']['weekly_cost'])}, "
+        facts.append(("Resolver", f"{usd(rep['resolver']['cost'])}, "
                                           f"{rep['resolver']['redone_resolutions']} redone"))
     mo = rep.get("models")
     if mo and mo["per_model"]:

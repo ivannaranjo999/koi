@@ -1,6 +1,6 @@
 """Multi-agent overhead report (no AI): what each stage costs, split vs unsplit tickets, parallel overlap.
 
-Pure functions over the run store and the board; `koi describe cost` and `koi get models` print it."""
+Pure functions over the run store and the board; `koi get cost --overhead` and `koi get models` print it."""
 
 from __future__ import annotations
 
@@ -210,19 +210,17 @@ def ticket_resolver(store, tid: str) -> dict | None:
             "text": f"resolver runs {n} of {of} (${cost:.2f})"}
 
 
-def resolver_block(store, since_iso: str | None = None, now: dt.datetime | None = None) -> dict:
-    """Resolver spend of the last 7 days and redone resolutions (per ticket: resolver conflict events minus 1)."""
-    since = (now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=7)
-    cost = 0.0
-    for r in store.db.execute("SELECT started_at, cost_usd FROM runs WHERE role = 'resolver'").fetchall():
-        t = _parse(r["started_at"])
-        if t is not None and t >= since:
-            cost += float(r["cost_usd"] or 0)
+def resolver_block(store, since_iso: str | None = None) -> dict:
+    """Resolver spend and redone resolutions (per ticket: resolver conflict events minus 1) since `since_iso`."""
+    since = since_iso or ""
+    cost = store.db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE role = 'resolver' AND started_at >= ?",
+                            (since,)).fetchone()[0]
     per: dict[str, int] = {}
-    for e in store.db.execute("SELECT ticket_id FROM events WHERE kind = 'conflict' AND message LIKE 'resolution=resolver%'"):
+    for e in store.db.execute("SELECT ticket_id FROM events WHERE kind = 'conflict' AND message LIKE 'resolution=resolver%'"
+                              " AND ts >= ?", (since,)):
         if e["ticket_id"]:
             per[e["ticket_id"]] = per.get(e["ticket_id"], 0) + 1
-    return {"weekly_cost": round(cost, 4), "redone_resolutions": sum(max(n - 1, 0) for n in per.values())}
+    return {"cost": round(float(cost), 4), "redone_resolutions": sum(max(n - 1, 0) for n in per.values())}
 
 
 def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None,

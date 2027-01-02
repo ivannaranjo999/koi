@@ -51,26 +51,19 @@ def get_cost(args) -> int:
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    d = cost_view.data(cfg, store, board, args.period)
+    if args.overhead:
+        from koi import overhead
+
+        start = ops_cost.period_start(args.period)
+        d = overhead.report(store, board, start.isoformat(), repo=cfg.repo, work_branch=cfg.git.work_branch)
+        d = {"period": args.period, "since": ops_cost.shown_since(store, args.period, start), **d}
+        render = cost_view.overhead
+    else:
+        d, render = cost_view.data(cfg, store, board, args.period), cost_view.render
     if args.output:
         output.show(args.output, d)
     else:
-        print(cost_view.render(d, args.all))
-    return 0
-
-
-def describe_cost(args) -> int:
-    from koi import overhead
-    from koi.views import cost as cost_view
-
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    rep = overhead.report(store, board, ops_cost.period_start(args.period).isoformat(), repo=cfg.repo,
-                          work_branch=cfg.git.work_branch)
-    if args.output:
-        output.show(args.output, rep)
-    else:
-        print(cost_view.overhead(rep, args.all))
+        print(render(d, args.all))
     return 0
 
 

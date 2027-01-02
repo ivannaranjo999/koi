@@ -188,7 +188,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 set config runner.mounts []|get skills|set role tester skills=|approve DATA A1|delete todo DATA A1|dash --lan|dash --no-lan
 create device|get devices|delete device x|get workflow|set workflow default|set workflow --stage in_progress tool=codex
 get roles|describe role tester|set role tester --default|get mcp|create mcp x|set mcp x|edit mcp x|delete mcp x|set mcp x enabled=true
-set workflow --stage in_progress mcp=x --approve|run mcp x|describe mcp x|get models|describe cost|get digest|create release|get jobs|describe job selfcheck
+set workflow --stage in_progress mcp=x --approve|run mcp x|describe mcp x|get models|get cost --overhead|get digest|create release|get jobs|describe job selfcheck
 run job selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
     assert cli.parse(command.split()).fn

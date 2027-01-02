@@ -103,14 +103,14 @@ def proj(repo, monkeypatch):
 
 
 def test_cli_cost_overhead_and_models(proj, capsys):
-    assert cli.main(["describe", "cost"]) == 0
+    assert cli.main(["get", "cost", "--overhead"]) == 0
     assert "No finished runs" in capsys.readouterr().out
     store = Store(proj.db_path)
     rid = store.add_run("T-001", "programmer", "sonnet")
     store.update_run(rid, cost_usd=1.0, status="finished", input_tokens=10, cache_read_tokens=30)
-    assert cli.main(["describe", "cost", "-o", "json"]) == 0
+    assert cli.main(["get", "cost", "--overhead", "-o", "json"]) == 0
     assert json.loads(capsys.readouterr().out)["stages"][0]["cache_share"] == 0.75
-    assert cli.main(["describe", "cost"]) == 0
+    assert cli.main(["get", "cost", "--overhead"]) == 0
     assert "SPLIT VS UNSPLIT" in capsys.readouterr().out
     assert cli.main(["get", "models", "-o", "json"]) == 0
     assert "overhead" in json.loads(capsys.readouterr().out)
@@ -200,9 +200,9 @@ def test_resolver_block_weekly_spend_and_redone(env):
         store.event("conflict", "resolution=resolver files=a.py", "T-1")
     store.event("conflict", "resolution=resolver files=a.py", "T-2")
     store.event("conflict", "resolution=auto files=a.py", "T-3")
-    b = overhead.resolver_block(store, now=T0 + dt.timedelta(days=1))
-    assert b == {"weekly_cost": 0.25, "redone_resolutions": 2}
-    assert overhead.resolver_block(store, now=T0 + dt.timedelta(days=9))["weekly_cost"] == 0
+    assert overhead.resolver_block(store) == {"cost": 0.25, "redone_resolutions": 2}
+    later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
+    assert overhead.resolver_block(store, later) == {"cost": 0, "redone_resolutions": 0}
 
 
 def test_why_shows_resolver_line(env):

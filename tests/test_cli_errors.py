@@ -33,8 +33,8 @@ def usage_error(argv, capsys) -> str:
 def test_invalid_choice_explains_choices(capsys):
     lines = usage_error(["get", "cost", "year"], capsys).splitlines()
     assert lines[0].startswith("usage: koi get cost") and any("invalid choice: 'year'" in ln for ln in lines)
-    assert "period is one of:" in lines and "  month  since the 1st of this month (default)" in lines
-    assert "  today  since midnight (UTC)" in lines and "  week   the last 7 days" in lines
+    assert "period is one of:" in lines and "  all    since the first run of the project (default)" in lines
+    assert "  today  since local midnight" in lines and "  week   the last 7 days" in lines
     assert lines[-1] == "More: koi get cost -h"
 
 
@@ -117,7 +117,7 @@ def test_every_choice_has_an_explanation():
             missing = [c for c in a.choices if not cli.choice_help(name.split()[-1], a.dest, c) and f"  {c} " not in (parser.epilog or "")]
             assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
             checked += 1
-    assert checked >= 3  # get cost, describe cost, edit config
+    assert checked >= 2  # get cost, edit config
 
 
 def _state(paths_mod, gate):

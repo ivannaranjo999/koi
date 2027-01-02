@@ -158,7 +158,7 @@ def test_opus_causes_shown(repo, monkeypatch, capsys):
     want = {"escalation": (1, 3.0), "default": (1, 1.0), "learned": (2, 4.0), "fixed": (1, 1.0), "other": (1, 1.0)}
     assert cli.main(["get", "cost", "-o", "json"]) == 0
     assert {k: (c["runs"], c["cost"]) for k, c in json.loads(capsys.readouterr().out)["opus_causes"].items()} == want
-    for args in (["get", "cost"], ["describe", "cost"], ["get", "models", "-a"]):
+    for args in (["get", "cost"], ["get", "cost", "--overhead"], ["get", "models", "-a"]):
         assert cli.main(args) == 0
         out = capsys.readouterr().out
         assert "OPUS RUNS BY CAUSE" in out.upper()

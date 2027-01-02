@@ -16,7 +16,10 @@ def _get_usage(s: argparse.ArgumentParser) -> None:
 
 
 def _cost(s: argparse.ArgumentParser) -> None:
-    s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month", help="default: month")
+    s.add_argument("period", nargs="?", choices=["today", "week", "month", "all"], default="all",
+                   help="default: all, since the first run; today and month start at local midnight")
+    s.add_argument("--overhead", action="store_true",
+                   help="what several agents cost on top: per ticket and stage, split vs unsplit, parallel overlap")
     s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
     output.add_option(s, DATA)
 
@@ -99,11 +102,10 @@ THINGS = (
                           "koi.commands.reports:describe_usage", examples=("koi describe usage",)),
     }),
     Thing("cost", "cost", "What the team spent", verbs={
-        "get": Entry("Spend per role, per ticket and the 5 most expensive runs.", "koi.commands.reports:get_cost", args=_cost,
-                     examples=("koi get cost", "koi get cost week -a", "koi get cost today -o json")),
-        "describe": Entry("What working with several agents costs on top: overhead per ticket and stage, split vs unsplit, "
-                          "parallel overlap (free).", "koi.commands.reports:describe_cost", args=_cost,
-                          examples=("koi describe cost", "koi describe cost week -o json")),
+        "get": Entry("Spend per role, per ticket and the 5 most expensive runs; with --overhead what several agents "
+                     "cost on top (free).", "koi.commands.reports:get_cost", args=_cost,
+                     examples=("koi get cost", "koi get cost week -a", "koi get cost --overhead",
+                               "koi get cost today -o json")),
     }),
     Thing("model", "models", "Which model koi picks per role, and why", verbs={
         "get": Entry("What koi would pick now per role, and the learned scores behind it (free).",

@@ -172,9 +172,10 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "cost": {"period": {
-        "today": "since midnight (UTC)",
+        "today": "since local midnight",
         "week": "the last 7 days",
-        "month": "since the 1st of this month (default)",
+        "month": "since the 1st of this month, local midnight",
+        "all": "since the first run of the project (default)",
     }},
 }
 
