@@ -63,7 +63,7 @@ koi delete project demo --purge       # delete its data for good (also after a p
 koi stops the project's agents, forgets the project and goes on with the others; a running `koi up` needs no restart. Before it asks, it lists the open tickets, the running agents and the tickets that are done but not released. Without a terminal, or as `koi --no-input delete project demo`, it needs `--yes`.
 
 - **By default the data is kept** in `~/.koi/removed/<name>/<time>/`: settings, `.env` file, board, brain and run history. The agent image stays too. `--restore` brings back the newest kept copy.
-- **`--purge` deletes for good:** that data and every kept copy, the project's `.env` file, its containers and its own agent image (never the shared `koi-agent` image). The daily [backups](storage.md) still hold settings, board and brain until they rotate out.
+- **`--purge` deletes for good:** that data and every kept copy, the project's `.env` file, its containers and its own agent image (never the shared `koi-agent` image). The daily [backups](storage.md) still hold settings, board and brain (and the `.env` file when `backup_secrets` is on) until they rotate out.
 - **The repository is never touched:** no files, no branches, nothing pushed. A stopped agent's work that it had not handed over stays in its run folder.
 - A repository that lies inside the project's data folders is refused; move it first. Of a link among those folders only the link goes.
 - It works on your computer only; [kAI](kai.md) gives you the command to run.

@@ -16,14 +16,20 @@ def why(name: str, repo) -> str | None:
     return None if repo.is_dir() else f"its repository is gone ({repo})"
 
 
+def _stop_agents(e, then=lambda run: None) -> None:
+    """Stop every running agent of the project; `then(run)` follows each one."""
+    for run in e.store.active_runs():
+        if run["handle"]:
+            e.runner.stop(run["handle"])
+        then(run)
+
+
 def end_runs(e) -> None:
     """Stop the agents of a project whose settings are gone (`koi delete project`). Unlike a normal stop nothing is
     brought into the repository: koi does not write to the repository of a project it was told to forget. What an
     agent had not handed over stays in its run folder."""
-    for run in e.store.active_runs():
-        if run["handle"]:
-            e.runner.stop(run["handle"])
-        run_recovery.end_interrupted(e, run, "project removed", "was stopped: koi no longer has this project")
+    _stop_agents(e, lambda run: run_recovery.end_interrupted(
+        e, run, "project removed", "was stopped: koi no longer has this project"))
 
 
 def drop(sup) -> None:
@@ -34,7 +40,7 @@ def drop(sup) -> None:
             continue
         gone_settings = not config_mod.exists(name)
         stop = (lambda e=e: end_runs(e), e.stop_background) if gone_settings else \
-            (lambda e=e: [e.runner.stop(r["handle"]) for r in e.store.active_runs() if r["handle"]], e.shutdown)
+            (lambda e=e: _stop_agents(e), e.shutdown)
         for step in stop:
             try:
                 step()

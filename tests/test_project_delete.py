@@ -240,7 +240,7 @@ def test_kai_is_told_to_pass_it_on(home, tmp_path, monkeypatch, capsys):
     assert config_mod.projects() == ["alpha"]
 
 
-def test_a_run_left_behind_is_stopped_while_koi_is_down(home, tmp_path, monkeypatch):
+def test_a_run_left_behind_is_stopped_while_koi_is_down(home, tmp_path, monkeypatch, capsys):
     repo = _project(tmp_path, "alpha")
     store = Store(paths.project_db("alpha"))
     ticket = Board(paths.board_dir("alpha")).tickets()[0]
@@ -249,6 +249,8 @@ def test_a_run_left_behind_is_stopped_while_koi_is_down(home, tmp_path, monkeypa
     runner = type("R", (), {"kind": "fake", "stop": staticmethod(stopped.append)})()
     monkeypatch.setattr(project_delete, "Engine", lambda cfg: Engine(cfg, runner=runner, notifier=lambda *a, **k: None))
     before = _tree(repo)
+    assert _koi("delete", "project", "alpha", "--dry-run") == 0
+    assert f"running agents:          1 (builder on {ticket.id})" in capsys.readouterr().out and not stopped
     assert _koi("delete", "project", "alpha", "--yes") == 0
     assert stopped == ["fake:1"] and _tree(repo) == before
     kept = project_removal.copies("alpha")[-1]

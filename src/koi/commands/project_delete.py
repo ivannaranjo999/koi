@@ -10,6 +10,7 @@ from koi import cli, config as config_mod, fixed_values, gone, paths, prompt
 from koi import project_docker, project_removal as removal
 from koi.board import CLOSED, Board
 from koi.engine import Engine
+from koi.store import active_rows
 
 WAIT_SECONDS = 180  # for the running koi to finish its step and let go of the project
 
@@ -26,15 +27,15 @@ def _load(name: str):
         return None
 
 
-def _query(name: str, sql: str) -> list[tuple]:
-    """Read the project's database without creating or migrating it."""
+def _read(name: str, read) -> list:
+    """`read(connection)` on the project's database, without creating or migrating it."""
     db = paths.project_db(name)
     if not db.is_file():
         return []
     try:
         con = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
         try:
-            return con.execute(sql).fetchall()
+            return read(con)
         finally:
             con.close()
     except sqlite3.Error:
@@ -46,8 +47,9 @@ def _work(name: str, cfg) -> list[str]:
     stages = [s.id for s in cfg.workflow.stages] if cfg else ()
     board = paths.board_dir(name)
     open_ = [t for t in Board(board, stages).tickets() if t.status not in CLOSED] if board.is_dir() else []
-    runs = _query(name, "SELECT ticket_id, role FROM runs WHERE status = 'running' ORDER BY id")
-    pending = _query(name, "SELECT value FROM state WHERE key = 'unreleased_tickets'")
+    agents = [f"{r['role']} on {r['ticket_id']}" for r in _read(name, active_rows)]
+    pending = _read(name, lambda con: con.execute(
+        "SELECT value FROM state WHERE key = 'unreleased_tickets'").fetchall())
     try:
         unreleased = json.loads(pending[0][0] or "[]") if pending else []
     except ValueError:
@@ -58,7 +60,7 @@ def _work(name: str, cfg) -> list[str]:
         return f"{len(items)} ({shown})" if items else "none"
 
     return [f"  open tickets:            {listed([t.id for t in open_])}",
-            f"  running agents:          {listed([f'{role} on {tid}' for tid, role in runs])}",
+            f"  running agents:          {listed(agents)}",
             f"  done but not released:   {listed(unreleased)}"]
 
 
@@ -102,7 +104,7 @@ def _let_go(name: str) -> bool:
 def _remove(name: str, cfg) -> tuple[object, list[str]]:
     """Stop the project and move its files to a new kept copy: (the copy, what could not be done)."""
     engine, warnings = None, []
-    if cfg and _query(name, "SELECT 1 FROM runs WHERE status = 'running'"):
+    if cfg and _read(name, active_rows):
         try:
             engine = Engine(cfg)  # made while the settings are there
         except Exception as e:  # noqa: BLE001
