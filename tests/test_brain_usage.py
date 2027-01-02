@@ -4,7 +4,7 @@ import datetime as dt
 import json
 import sqlite3
 
-from koi import brain_runs, brain_usage, streamfile
+from koi import brain_runs, brain_usage, stream_calls, streamfile
 from koi.board import Board
 from koi.store import Store
 from koi.views import cost as cost_view
@@ -161,3 +161,9 @@ def test_reads_a_packed_transcript_and_a_raw_line_separator(tmp_path):
 
     assert brain_usage.parse(path, tmp_path).code_tokens == 10
     assert brain_usage.parse(tmp_path / "no" / "stream.jsonl", tmp_path) is None
+
+
+def test_result_text_has_no_image_blocks():
+    image = {"type": "image", "source": {"data": "x" * 400}}
+    assert stream_calls.result_text([{"type": "text", "text": "ab"}, image, "c"]) == "abc"
+    assert stream_calls.result_text(None) == "" and stream_calls.result_text("abc") == "abc"

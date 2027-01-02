@@ -80,15 +80,6 @@ def _targets(name: str, args: dict, places: _Places, cwd: str) -> tuple[list[str
     return out, cwd
 
 
-def _text(content) -> str:
-    """The text of a tool result; image blocks have none."""
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    return "".join(str(b.get("text") or "") for b in content if isinstance(b, dict) and b.get("type") == "text")
-
-
 def parse(path: Path, workdir: Path) -> Read | None:
     """What the agent and its helpers read, from a claude stream; None without a readable transcript."""
     places, got, seen = _Places(workdir), Read(), False
@@ -106,7 +97,7 @@ def parse(path: Path, workdir: Path) -> Read | None:
             targets, failed = reading.pop(call.id, []), bool(call.result.get("is_error"))
             # a failed command line still printed what it read; a failed Read or Grep read nothing
             if targets and (name == "Bash" or not failed):
-                _add(got, places, targets, _text(call.result.get("content")), failed)
+                _add(got, places, targets, stream_calls.result_text(call.result.get("content")), failed)
     except OSError:
         return None
     return got if seen else None

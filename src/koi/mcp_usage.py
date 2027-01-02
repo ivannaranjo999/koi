@@ -30,14 +30,6 @@ def split_name(name: str) -> tuple[str, str] | None:
     return (server, tool) if server and sep and tool else None
 
 
-def _text(content) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
-    return "" if content is None else str(content)
-
-
 def _ts(ev: dict) -> float | None:
     v = ev.get("timestamp")
     try:
@@ -58,7 +50,7 @@ def parse_calls(path: Path) -> dict[tuple[str, str], Counts]:
                 continue
             c, start, end = out[key], _ts(call.use_event), _ts(call.result_event)
             c.errors += 1 if call.result.get("is_error") else 0
-            c.result_tokens += estimate_tokens(_text(call.result.get("content")))
+            c.result_tokens += estimate_tokens(stream_calls.result_text(call.result.get("content")))
             if start is not None and end is not None:
                 c.duration_ms = (c.duration_ms or 0) + max(0, int((end - start) * 1000))
     except FileNotFoundError:

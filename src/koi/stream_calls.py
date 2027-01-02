@@ -1,5 +1,5 @@
-"""The tool calls of a claude stream, each paired with its result (no AI): the one walk `mcp_usage` and
-`brain_usage` share."""
+"""The tool calls of a claude stream, each paired with its result and the text of a result (no AI), shared by
+`mcp_usage` and `brain_usage`."""
 
 from __future__ import annotations
 
@@ -18,6 +18,15 @@ class Call:
     use: dict  # the tool_use block: name and input
     result_event: dict | None = None
     result: dict | None = None  # the tool_result block; None until it arrived
+
+
+def result_text(content) -> str:
+    """The text of a tool result, as it is counted in tokens; image blocks have none."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(str(b.get("text") or "") if isinstance(b, dict) else str(b) for b in content)
+    return "" if content is None else str(content)
 
 
 def walk(path: Path) -> Iterator[Call]:
