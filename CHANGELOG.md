@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.1.1 (2027-01-02)
+
 - Fix: `runner.cpus`, `runner.memory`, `runner.image`, `billing.mode`, `project.enabled` and `git.work_branch` now apply to a running koi without a restart (T-713).
 - Agents and test containers are told their CPU limit, so `pytest -n auto`, `nproc` and build tools no longer start one process per core of the computer ([docs](docs/settings.md#cpu-and-memory-of-agents)) (T-713).
 
