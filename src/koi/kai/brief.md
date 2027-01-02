@@ -65,6 +65,10 @@ Everything that changes something makes Claude Code ask the human first:
   secret in them: `secrets=NAME` names one the human adds to koi's .env file (lines read `/run/secrets/NAME`);
   `files=PATH` gives the lines the human's own file or folder in `/koi-files`. Tools that need a graphics card, a licence login, macOS or Windows are out of scope.
 - `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow --stage STAGE tool=NAME mcp=A,B`.
+- `koi set T-3 note="..."` adds to a ticket: one line in its log, nothing else changes, the next agent run reads it.
+  Use it for new scope or a correction, not `koi retry`.
+- `koi set T-3 --from -` replaces a ticket's description with the text on standard input, only before an agent worked on
+  it. Start from `koi get T-3 --description` and keep what is not changed.
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
   or `koi get role ROLE` and keep what is not changed.
 

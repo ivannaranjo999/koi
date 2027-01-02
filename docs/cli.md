@@ -22,7 +22,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 
 | Thing | `get` | `describe` | `create` | `set` | `edit` | `delete` | `run` | What it is |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
-| `tickets`, `ticket`, `t` | yes | yes | yes | yes |  | yes |  | Ideas and bugs the team works on |
+| `tickets`, `ticket`, `t` | yes | yes | yes | yes | yes | yes |  | Ideas and bugs the team works on |
 | `runs`, `run` | yes |  |  |  |  |  |  | What agents did, one row per run |
 | `todo` | yes | yes |  |  |  | yes |  | What waits for you: questions, approvals, actions |
 | `usage` | yes | yes |  |  |  |  |  | Your Claude usage, and how many agents it allows |
@@ -78,6 +78,7 @@ koi stops the project's agents, forgets the project and goes on with the others;
 | `koi approve T-3 [ITEM]` | say yes to [what waits for you](tickets.md#what-waits-for-you-koi-get-todo) |
 | `koi answer T-3 "…"` | answer an agent, or say what to change |
 | `koi pause [T-3]`, `koi resume [T-3]` | pause or go on: the project, or [one ticket](tickets.md#closing-or-pausing-a-ticket) |
+| `koi set T-3 note="…"`, `koi set T-3 --from FILE` | [add a note or replace the text](tickets.md#the-text-of-a-ticket) of a ticket; `koi get T-3 --description` prints it, `koi edit ticket T-3` opens it |
 | `koi retry T-3 [--note "…"]` | send [a ticket](tickets.md#change-a-ticket) back to work |
 | `koi logs T-3`, `koi logs RUN` | [what an agent did](tickets.md#look-at-a-ticket); `--events`: what koi did |
 | `koi chat` | talk to [kAI](kai.md), the assistant for using koi |
