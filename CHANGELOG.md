@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.14.40 (2027-01-02)
+- Brain upkeep takes deleted files out of the map notes (only when git shows the deletion and no unmerged branch brings the file back) and names every part of a split file. Links to sub-notes koi replaced itself go; a link to any other missing note stays and is reported as `lost note`, with one ticket for all of them instead of one per link ([docs](docs/roles.md#project-brain)) (T-683).
+
 ## v0.14.39 (2027-01-02)
 - `risk: sensitive` now means harm that undoing the code does not repair, in any project, and needs a one-sentence reason (`risk_reason`), shown by `koi describe T-3` and the ticket view; without one the ticket counts as normal. Small sensitive tickets stay small, and split parts are rated on their own ([docs](docs/workflow.md#the-model-a-build-starts-on)) (T-670).
 - Agents now get every area note of the project brain: `ctx/brain/` holds all `Brief`, `Map` and `Runtimes` notes (before, the first area note was dropped once the index notes passed 24,000 bytes). A run gets only the "needs attention" lines about its ticket's areas and files. The per-area code outlines in `projects/<n>/skeleton/`, which never reached a run, are gone and koi deletes the generated files.

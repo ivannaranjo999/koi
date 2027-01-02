@@ -82,24 +82,25 @@ def test_renames_are_followed_over_several_commits(env):
     assert env.fix() == ["Map: old/a.py -> new/c.py"]
 
 
-def test_split_with_one_part_is_followed_and_with_two_is_ambiguous(env):
+def test_split_names_every_part(env):
     lines = BODY.splitlines(keepends=True)
     env.commit({"one.py": BODY, "two.py": BODY.replace("func", "other")})
     env.commit({"p/small.py": "".join(lines[:12]), "p/noise.py": "print('unrelated')\n"}, remove=["one.py"])
     two = BODY.replace("func", "other").splitlines(keepends=True)
     env.commit({"q/x.py": "".join(two[:30]), "q/y.py": "".join(two[30:])}, remove=["two.py"])
     env.note("one.py", "two.py")
-    env.fix()
-    assert "`p/small.py`" in env.text()
-    assert env.missing() == ["Map: two.py"]
+    assert env.fix() == ["Map: one.py -> p/small.py", "Map: two.py -> q/x.py, q/y.py"]
+    assert "| `p/small.py` | does one.py |" in env.text()
+    assert "| `q/x.py`, `q/y.py` | does two.py |" in env.text()
+    assert env.missing() == [] and env.fix() == []
 
 
 def test_deleted_file_is_not_mistaken_for_an_older_namesake(env):
     env.commit({"src/util.py": BODY, "tests/util.py": "print('something else')\n"})
     env.commit(remove=["src/util.py"])
     env.note("src/util.py")
-    env.fix()
-    assert env.missing() == ["Map: src/util.py"]
+    assert env.fix() == ["Map: removed src/util.py (deleted in git)"]
+    assert "tests/util.py" not in env.text() and "src/util.py" not in env.text()
 
 
 def test_file_that_lives_on_another_branch_is_left_alone(env):
