@@ -20,8 +20,9 @@ MODES = {"terminal 80": (80, True), "terminal 120": (120, True), "pipe": (120, F
 # One ticket per way to wait: usage, another ticket, the person, running, merge queue (its wide title).
 TICKETS = ["T-015", "T-023", "T-054", "T-034", "T-049"]
 COMMANDS = [["status"], ["get", "tickets"], ["get", "tickets", "--queue"], *[[c, t] for c in ("get", "describe") for t in TICKETS],
-            ["describe", "usage"], ["get", "usage"], ["get", "config"], ["get", "models"], ["doctor"], ["get", "jobs"]]
+            ["get", "usage"], ["get", "config"], ["get", "models"], ["doctor"], ["get", "jobs"]]
 NO_SETTINGS = ("status", "get")
+SETTINGS_SHOWN = (["get", "config"], ["get", "usage"])  # their point is the setting to change
 SETTING = re.compile(r"\b(?:billing|limits|models|runner|git|notify|runs|code|project|data)\.[a-z]+_?[a-z_]*\b")
 BAR = re.compile(r"[█░|]{10,}|\[[#|-]{15,}\]")
 WIDE_TITLE = "ダッシュボードの待ち行列を電話の画面でも読みやすくして、理由は一度だけ表示する 🚀"  # two columns a character
@@ -119,7 +120,7 @@ def test_the_output_stays_short(sample, capsys, monkeypatch):
                 out = capsys.readouterr().out
                 assert out.strip(), (mode, argv)
                 found += [f"{mode}, koi {' '.join(argv)}: {p}" for p in problems(
-                    out, width, reasons, titles, ascii_only=mode == "pipe", settings=argv[0] not in NO_SETTINGS or argv == ["get", "config"])]
+                    out, width, reasons, titles, ascii_only=mode == "pipe", settings=argv[0] not in NO_SETTINGS or argv in SETTINGS_SHOWN)]
     assert not found, "\n".join(found)
 
 

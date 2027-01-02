@@ -1,4 +1,4 @@
-"""Command handlers: `koi get|describe` of usage, cost, models, digest and release, koi create release, and koi brain/logs."""
+"""Command handlers: `koi get usage`, `koi get|describe` of cost, models, digest and release, koi create release, and koi brain/logs."""
 from __future__ import annotations
 
 import dataclasses
@@ -28,22 +28,12 @@ def get_usage(args) -> int:
     if args.output and u:
         output.show(args.output, usage_view.windows(u, cfg))
     else:
-        print(usage_view.render(u, cfg, args.full), file=sys.stderr if args.output else sys.stdout)
+        from koi.views import why
+
+        above, below = why.around_usage(cfg.name if cfg else None, daemon._gate_info(), daemon._speed_facts())
+        print(usage_view.render(u, cfg, args.full, above=above, below=below),
+              file=sys.stderr if args.output else sys.stdout)
     return 0 if u else 1
-
-
-def describe_usage(args) -> int:
-    """Why koi runs fewer agents. It is about the whole koi: no project needed."""
-    from koi.views import why
-
-    try:
-        name = cli._cfg(args).name
-    except SystemExit:
-        if args.project:
-            raise
-        name = None
-    print(why.usage(name, bool(cli._pid_alive()), daemon._gate_info(), daemon._speed_facts()))
-    return 0
 
 
 def get_cost(args) -> int:

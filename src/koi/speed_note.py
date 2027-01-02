@@ -1,4 +1,4 @@
-"""The sentences above the usage table (the Speed box's "why", `koi describe usage`). Pure.
+"""The sentences above the usage table (the dashboard's Speed box under "why"). Pure.
 
 The table says which window holds koi back and until when, so a sentence only says what the table cannot."""
 

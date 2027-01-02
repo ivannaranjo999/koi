@@ -25,7 +25,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `tickets`, `ticket`, `t` | yes | yes | yes | yes | yes | yes |  | Ideas and bugs the team works on |
 | `runs`, `run` | yes |  |  |  |  |  |  | What agents did, one row per run |
 | `todo` | yes | yes |  |  |  | yes |  | What waits for you: questions, approvals, actions |
-| `usage` | yes | yes |  |  |  |  |  | Your Claude usage, and how many agents it allows |
+| `usage` | yes |  |  |  |  |  |  | Your Claude usage, and how many agents it allows |
 | `cost` | yes | yes |  |  |  |  |  | What the team spent |
 | `models`, `model` | yes |  |  |  |  |  |  | Which model koi picks per role, and why |
 | `digest` | yes |  |  |  |  |  | yes | What happened and what comes next |

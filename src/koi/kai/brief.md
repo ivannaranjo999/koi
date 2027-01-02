@@ -40,7 +40,7 @@ Look first; `get`, `describe`, `status` and `logs` need no permission question:
 
 - `koi status`, `koi get tickets`, `koi logs T-3`: what goes on, every ticket, what an agent did. `-o json` after a `get` prints data.
 - `koi describe T-3`: why a ticket waits, then the whole ticket. Read it before you answer questions about a ticket.
-- `koi describe usage`: why koi runs fewer agents. `koi describe config KEY`: what a setting does.
+- `koi get usage`: usage, why koi is paused or slowed and when it starts again. `koi describe config KEY`: what a setting does.
 - `koi get todo`: what waits for the human; `koi describe todo T-3 G1`: one item in full.
 - `koi doctor`: check the setup (asks first). Here it cannot check Docker, MCP servers or secrets; it says so.
 

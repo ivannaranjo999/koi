@@ -195,13 +195,15 @@ def test_reports_as_data(proj, capsys):
     data = yaml.safe_load(koi(capsys, "get", "release", "-o", "yaml"))
     assert data["mode"] == "auto" and [d["choice"] for d in data["decisions"]] == ["wait"]
     assert "invalid choice" in refused(capsys, "get", "cost", "-o", "id")
-    assert "'run' does not work for usage; use: koi get usage, koi describe usage" in refused(capsys, "run", "usage")
+    assert "'run' does not work for usage; use: koi get usage" in refused(capsys, "run", "usage")
+    assert "'describe' does not work for usage; use: koi get usage" in refused(capsys, "describe", "usage")  # exit 2
 
 
 def test_usage_needs_no_project_and_no_running_koi(proj, capsys, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(config_mod, "find_project", lambda name: (_ for _ in ()).throw(SystemExit("no project")))
-    assert "session" in koi(capsys, "get", "usage") and "koi is stopped" in koi(capsys, "describe", "usage")
+    out = koi(capsys, "get", "usage")
+    assert "session" in out and "billing.pace (even)" in out and "billing.max_parallel" not in out
     monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
     assert "Could not read" in koi(capsys, "get", "usage", code=1) and koi(capsys, "get", "usage", "-o", "json", code=1) == ""
 

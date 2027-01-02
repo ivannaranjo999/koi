@@ -93,10 +93,9 @@ THINGS = (
                         examples=("koi delete todo T-3 A1", "koi delete todo DEPLOY dev")),
     }),
     Thing("usage", "usage", "Your Claude usage, and how many agents it allows", verbs={
-        "get": Entry("Your Claude subscription usage (free).", "koi.commands.reports:get_usage", args=_get_usage,
+        "get": Entry("Your Claude subscription usage, why koi is paused or slowed down, when it starts again and the "
+                     "settings that change it (free).", "koi.commands.reports:get_usage", args=_get_usage,
                      examples=("koi get usage", "koi get usage --full")),
-        "describe": Entry("How many agents koi runs now and why, with the settings that change it.",
-                          "koi.commands.reports:describe_usage", examples=("koi describe usage",)),
     }),
     Thing("cost", "cost", "What the team spent", verbs={
         "get": Entry("Spend per role, per ticket and the 5 most expensive runs.", "koi.commands.reports:get_cost", args=_cost,

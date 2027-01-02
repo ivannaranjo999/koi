@@ -1,11 +1,12 @@
-"""The usage windows as bars, for `koi get usage` and `koi status` (docs/glance.md): name, bar, pace, state, reset."""
+"""The usage windows as bars, for `koi get usage` and `koi status` (docs/glance.md): name, bar, pace, state, reset,
+and for a window that holds koi, when it starts again."""
 from __future__ import annotations
 
 import datetime as dt
 import sqlite3
 from types import SimpleNamespace
 
-from koi import glance, textfmt
+from koi import glance, textfmt, times
 from koi.views.notes import WIDE
 
 DAY = 86400
@@ -38,6 +39,13 @@ def _time(iso) -> dt.datetime | None:
         return dt.datetime.fromisoformat(str(iso)).astimezone()
     except ValueError:
         return None
+
+
+def again(w: dict, state: str) -> str:
+    """When koi starts again, for a window that holds it: `17:24` today, else `Wed 17:24`; `-` for one that does not."""
+    if state != "stop":
+        return "-"
+    return times.short(times.token(w.get("again"))) or "unknown"
 
 
 def _reset(w: dict, now: dt.datetime, long: bool) -> str:
@@ -77,25 +85,31 @@ def status_rows(rows: list[dict], now: dt.datetime, unicode: bool) -> list[tuple
             for n, b, _, pace, state, at in cells(fresh, now, unicode)]
 
 
-def render(u, cfg=None, full: bool = False, now: dt.datetime | None = None) -> str:
+def render(u, cfg=None, full: bool = False, now: dt.datetime | None = None, above: str = "", below: str = "") -> str:
+    """The whole screen of `koi get usage`: `above` (why koi is paused or slowed), the table once, `below` (settings)."""
     if not u:
-        return "Could not read subscription usage (API key login, or the /usage format changed)."
+        failed = "Could not read subscription usage (API key login, or the /usage format changed)."
+        return "\n\n".join(p for p in (above, failed, below) if p)
     now = now or dt.datetime.now(dt.timezone.utc)
     long = textfmt.width() >= WIDE
     rows = windows(u, cfg, now)
     body = cells(rows, now, textfmt.symbols(), long)
     if not body:
         out = "No limits reported."
-    elif long:
-        heads = ["", "USED", "TARGET", "PACE", "NOW"] + (["AGENTS"] if cfg else []) + ["RESETS"]
-        most = cfg.billing.max_parallel if cfg else 0
-        agents = {"ok": most, "slow": min(1, most), "stop": 0}
-        out = textfmt.table(heads, [(*c[:5], *([f"{agents.get(c[4], '?')} of {most}"] if cfg else []), c[5])
-                                    for c in body], right=[2, 3])
     else:
-        out = textfmt.table(["", "USED", "PACE", "NOW", "RESETS"], [(*c[:2], *c[3:]) for c in body], right=[2])
+        if long:
+            heads = ["", "USED", "TARGET", "PACE", "NOW"] + (["AGENTS"] if cfg else []) + ["RESETS"]
+            most = cfg.billing.max_parallel if cfg else 0
+            agents = {"ok": most, "slow": min(1, most), "stop": 0}
+            shown = [(*c[:5], *([f"{agents.get(c[4], '?')} of {most}"] if cfg else []), c[5]) for c in body]
+        else:
+            heads, shown = ["", "USED", "PACE", "NOW", "RESETS"], [(*c[:2], *c[3:]) for c in body]
+        if any(c[4] == "stop" for c in body):  # the column before the last, only while a window holds koi
+            heads = [*heads[:-1], "STARTS AGAIN", heads[-1]]
+            shown = [(*row[:-1], again(w, c[4]), row[-1]) for row, w, c in zip(shown, rows, body)]
+        out = textfmt.table(heads, shown, right=[2, 3] if long else [2])
     if any(w.get("target") is not None for w in rows):
         out += f"\n{glance.BAR_LEGEND}"
     if full and u.raw:
-        out += "\n\n" + textfmt.plain(u.raw.strip())
-    return out
+        below = "\n\n".join(p for p in (below, textfmt.plain(u.raw.strip())) if p)
+    return "\n\n".join(p for p in (above, out, below) if p)

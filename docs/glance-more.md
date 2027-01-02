@@ -87,9 +87,40 @@ takes two lines (name and numbers, then the bar) and nothing scrolls sideways.
 
 ## The usage table
 
-The table of usage windows (Speed box under **why**, `koi describe usage`) has the column **koi starts again**: when a
+The table of usage windows (Speed box under **why**; `koi get usage` while a window holds koi) has the column **koi starts again**: when a
 window that holds koi lets it go on (waiting for the pace to catch up: that time; at the stop line: the reset; unknown
 reset: `unknown`), and `-` for a window that does not hold it. No sentence repeats the table. One stands above it only
 for what it cannot show: paused by you, API budget, files in use, usage unknown, a tool's own limit, no window details,
 or a pause (after a refused run) that ends at another time than the table says. A second cause of that kind gets its own
 sentence. While koi is stopped, the box says how to start it.
+
+## koi get usage
+
+```text w80
+         USED                        PACE  NOW    RESETS
+session  ███|████░░░░░░░░░░░░░  36%   +23  slow   02:59
+week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok     Tue
+| = even pace, ends at your stop line
+
+setting  billing.reserve_for_me (0.3)
+         billing.pace (even)
+change   koi set config KEY VALUE
+```
+
+While koi is paused or slowed down, one line above the table says why (`Paused until 14:10 · week pace`,
+`1 of 2 agents · session pace`). While a window holds koi, the table also says when koi starts again:
+
+```text w80
+Paused until 14:10 · week pace
+
+      USED                        PACE  NOW    STARTS AGAIN  RESETS
+week  ██████|██████░░░░░░░░  60%   +30  stop   14:10             Tue
+| = even pace, ends at your stop line
+```
+
+```text w120
+         USED                        TARGET  PACE  NOW    AGENTS  RESETS
+session  ███|████░░░░░░░░░░░░░  36%     13%   +23  slow   1 of 2  today 02:59
+week     █░░|░░░░░░░░░░░░░░░░░   3%     14%   -11  ok     2 of 2  Tue 23:07
+| = even pace, ends at your stop line
+```

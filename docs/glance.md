@@ -9,7 +9,7 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
 2. At most about 8 words per cell (ticket titles are cut with `...`).
 3. One reason in one place. Never the same sentence twice on a screen.
-4. A setting's name appears only in the detail (`koi describe`, `koi describe usage`, a closed "why").
+4. A setting's name appears only in the detail (`koi describe`, a closed "why") and under the table of `koi get usage`.
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
 7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
@@ -320,22 +320,6 @@ setting  billing.pace (even)
 change   koi set config billing.pace VALUE
 ```
 
-### koi get usage
-
-```text w80
-         USED                        PACE  NOW    RESETS
-session  ███|████░░░░░░░░░░░░░  36%   +23  slow   02:59
-week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok     Tue
-| = even pace, ends at your stop line
-```
-
-```text w120
-         USED                        TARGET  PACE  NOW    AGENTS  RESETS
-session  ███|████░░░░░░░░░░░░░  36%     13%   +23  slow   1 of 2  today 02:59
-week     █░░|░░░░░░░░░░░░░░░░░   3%     14%   -11  ok     2 of 2  Tue 23:07
-| = even pace, ends at your stop line
-```
-
 ### koi get config
 
 Changed settings first; defaults are counted, `-a` lists them.
@@ -392,9 +376,9 @@ sentence under the table says which tickets cost less, with the command when tha
 
 ## For contributors
 
-`tests/test_glance_output.py` guards these rules for `status`, `get tickets` (also `--queue`), `get T-3`, `describe T-3`, `describe usage`, `get usage`,
+`tests/test_glance_output.py` guards these rules for `status`, `get tickets` (also `--queue`), `get T-3`, `describe T-3`, `get usage`,
 `get config`, `get models`, `doctor` and `get jobs`, at 80 and 120 columns and as a pipe: no line wider than the terminal
 (in columns), no reason or line of 4 or more words twice (table headings may), no setting name in `status` and
-`get`, every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
+`get` (except under the table of `get usage`), every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
 agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status
 command goes into the test's `COMMANDS`. Cut and pad text with `textfmt.clip`, `pad` and `table`, not with `len`.
