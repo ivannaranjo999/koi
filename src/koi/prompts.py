@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from koi import knowledge as knowledge_mod, role_shell, verify_env
+from koi import brain_index, knowledge as knowledge_mod, role_shell, verify_env
 from koi.proof import MAX_FILES
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
@@ -171,7 +171,7 @@ def _knowledge_lines(copies: Sequence[knowledge_mod.Copy], root: str) -> list[st
 
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
-                has_staged_brain: bool = False,
+                has_staged_brain: bool = False, has_brain_index: bool = False,
                 rules_files: list[str] | None = None, max_turns: int | None = None,
                 has_attention: bool = False,
                 has_stages: bool = False, has_code_skeleton: bool = False,
@@ -195,9 +195,10 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append("- Handoffs from earlier stages, oldest first:")
         lines += [f"  - {root}/ctx/handoffs/{name}" for name in handoffs]
     if has_brain:
-        lines.append(f"- Project brain: in {root}/ctx/brain/ read Brief.md and Map.md first, open only the notes "
-                     "for this ticket, find a file with grep over that folder; write new or changed notes to "
-                     f"{root}/out/brain/")
+        index = brain_index.INDEX_NAME if has_brain_index else "Map.md"
+        lines.append(f"- Project brain: in {root}/ctx/brain/ read Brief.md and {index} first, open only the notes "
+                     "for this ticket, find a file with grep over that folder (never print it all); write new or "
+                     f"changed notes to {root}/out/brain/")
     if has_staged_brain:
         lines.append("- Brain notes this ticket already changed (staged, applied after merge): "
                      f"{root}/ctx/brain-staged/")

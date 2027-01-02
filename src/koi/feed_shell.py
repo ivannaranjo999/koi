@@ -31,6 +31,7 @@ _ORDER = ("test", "commit", "shot", "edit", "install", "other", "search", "read"
 class Command:
     kind: str = "other"
     targets: list[str] = field(default_factory=list)  # files, search patterns or the program's name
+    paths: list[str] = field(default_factory=list)  # where a search looks; empty: the current folder
 
 
 def _segments(command: str) -> list[tuple[str, bool]]:
@@ -151,7 +152,9 @@ def _one(words: list[str]) -> Command | None:
         return Command("install")
     if prog in ("grep", "rg", "egrep", "fgrep", "ag"):
         pattern = args[args.index("-e") + 1] if "-e" in args[:-1] else next(iter(_plain_args(args, _SEARCH_FLAGS)), "")
-        return Command("search", [pattern] if pattern else [])
+        plain = _plain_args(args, _SEARCH_FLAGS | {"-e"})
+        given = any(a in ("-e", "-f") for a in args)  # the pattern came with a flag: every word left is a place
+        return Command("search", [pattern] if pattern else [], plain if given else plain[1:])
     if prog in ("sed", "perl") and any(re.match(r"^-\w*i", a) for a in args):
         return Command("edit", _plain_args([a for a in args if a != "-e"])[1:])
     if prog in ("sed", "awk"):
@@ -164,10 +167,11 @@ def _one(words: list[str]) -> Command | None:
     return Command("other", [prog])
 
 
-def describe(command: str) -> Command:
-    """What a whole command line is about: its most telling part, with the files of all parts of that kind."""
+def parts(command: str, cwd: str = "") -> tuple[list[Command], str, str]:
+    """(the simple commands that say something, the first program, the folder the command line ends in). Files
+    read, written and searched are joined to the folder they were named in, which starts as `cwd`."""
     text = _HEREDOC.sub(r" \3\n", command.replace("\\\n", " "))
-    cwd, found, last = "", [], None
+    found, first = [], ""
     for segment, piped in _segments(text):
         words = _words(segment)
         if not words:
@@ -175,15 +179,23 @@ def describe(command: str) -> Command:
         if words[0] == "cd" and len(words) > 1:
             cwd = posixpath.join(cwd, words[1])
             continue
-        last = last or posixpath.basename(words[0])
+        first = first or posixpath.basename(words[0])
         got = _one(words)
         if got is None or (piped and got.kind in ("read", "search", "other", "list")):
             continue  # `| tail` only trims what the command before it said
         if got.kind in ("read", "edit"):
             got.targets = [posixpath.join(cwd, t) for t in got.targets if "$" not in t]
+        elif got.kind == "search":
+            got.paths = [posixpath.join(cwd, t) for t in got.paths or ["."] if "$" not in t]
         found.append(got)
+    return found, first, cwd
+
+
+def describe(command: str) -> Command:
+    """What a whole command line is about: its most telling part, with the files of all parts of that kind."""
+    found, first, _ = parts(command)
     if not found:
-        return Command("other", [last or "a command"])
+        return Command("other", [first or "a command"])
     kind = min((c.kind for c in found), key=_ORDER.index)
     same = [t for c in found if c.kind == kind for t in c.targets]
     return Command(kind, list(dict.fromkeys(same)))

@@ -1,6 +1,7 @@
 """`koi get cost` and `koi describe cost` as tables. The top 10 rows by default, `-a` for all."""
 from __future__ import annotations
 
+from koi import brain_usage
 from koi.views import damage as damage_view
 from koi.textfmt import human, kv, section, table, usd, when
 
@@ -27,6 +28,7 @@ def data(cfg, store, board, period: str) -> dict:
     per = [store.cost_for_ticket(t.id) for t in done]
     return {"period": period, "since": iso, "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
             "brain": brain, "tickets": by_ticket,
+            "brain_usage": brain_usage.report(store),
             "opus_causes": escalation.opus_causes(overhead_mod._runs(store, iso)),
             "runs": [dict(r) for r in store.top_runs(iso, 5)],
             "avg_done": (sum(per) / len(per)) if per else None, "done": len(done),
@@ -59,6 +61,9 @@ def render(d: dict, all_rows: bool = False) -> str:
             rows.append((r["role"], r["runs"], usd(r["cost"]), human(r["input"] or 0), human(r["output"] or 0), eff))
         parts.append(section("By role (BRAIN: tokens per run with the brain vs without)",
                              table(["ROLE", "RUNS", "COST", "INPUT", "OUTPUT", "BRAIN"], rows)))
+    if d["brain_usage"]:
+        parts.append(section(brain_usage.TITLE, table(brain_usage.HEADERS, brain_usage.rows(d["brain_usage"]),
+                                                      right=[2, 3, 4, 5])))
     t = d["tickets"]
     if t:
         shown = t if all_rows else t[:TOP]

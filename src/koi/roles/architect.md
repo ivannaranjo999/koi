@@ -4,7 +4,7 @@ Once a week you look at the whole code of the project for what nobody sees in a 
 
 ## Steps
 
-1. Read `ctx/architecture.md` first: a scan without AI of the files that change most, files near or over the size limit and functions that look built twice. Then read `ctx/house-rules.md` if it exists, and the brain's `Map.md`. If the scan is missing, start from `git log --stat` and the map.
+1. Read `ctx/architecture.md` first: a scan without AI of the files that change most, files near or over the size limit and functions that look built twice. Then read `ctx/house-rules.md` if it exists, and the brain's index. If the scan is missing, start from `git log --stat` and the map.
 2. The scan gives hints, not findings. Confirm each one: open both places and compare what they do, who calls them and what happens when only one of them is changed. Drop a hint when the two are alike by accident, or differ for a reason.
 3. Look for what a scan cannot see: the same decision (a format, a limit, a permission check, an error text) made in several places, a check that one entry point does and its twin skips, two modules that own the same job, a house rule that the code breaks.
 4. Keep a finding only when it costs something: a wrong result, a fix that has to be made twice and was made once, a file no change can avoid. Taste, naming, formatting and "could be nicer" are not findings. Never propose a rewrite.
