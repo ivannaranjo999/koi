@@ -84,6 +84,13 @@ def _set_workflow(s: argparse.ArgumentParser) -> None:
     s.add_argument("--dry-run", action="store_true", help="run every check and show the steps before and after, save nothing")
 
 
+def _get_role(s: argparse.ArgumentParser) -> None:
+    s.add_argument("name", nargs="?", metavar="NAME", help="the card of this role")
+    how = s.add_mutually_exclusive_group()
+    how.add_argument("--prompt", action="store_true", help="NAME: only the prompt text, as it is, for koi set role NAME --from -")
+    output.add_option(how)
+
+
 def _set_role(s: argparse.ArgumentParser) -> None:
     from koi.commands.role_cmd import KEYS
 
@@ -256,10 +263,11 @@ THINGS = (
                       examples=("koi edit workflow", "koi edit workflow --move-to in_progress")),
     }),
     Thing("role", "roles", "The prompts of the agents", verbs={
-        "get": Entry("Every role with its source; with NAME the prompt in use, ready for koi set role NAME --from -.",
-                     "koi.commands.role_cmd:get_roles", args=_named("print the prompt of this role"),
-                     examples=("koi get roles", "koi get role reviewer")),
-        "describe": Entry("Where the prompt of a role comes from, who uses it and how it differs from the built-in.",
+        "get": Entry("Every role with its source; with NAME its source, stages, model, skills and whether it differs from "
+                     "the built-in; --prompt: only the prompt, ready for koi set role NAME --from -.",
+                     "koi.commands.role_cmd:get_roles", args=_get_role,
+                     examples=("koi get roles", "koi get role reviewer", "koi get role reviewer --prompt")),
+        "describe": Entry("The card of a role (koi get role NAME) and its full prompt.",
                           "koi.commands.role_cmd:describe_role", args=_named("a name from koi get roles", None, required=True),
                           examples=("koi describe role reviewer",)),
         "set": Entry("Replace the prompt of a role in this project, go back to the built-in one, or choose the skills its runs get.",

@@ -19,7 +19,7 @@ from koi import fixed_values, gitcore, gitremote, gitworkspace, ops, routines, r
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
-from koi.config import Config, RoleConfig
+from koi.config import Config
 from koi.config_models import TIERS
 from koi.notify import Notifier
 from koi.store import Store
@@ -57,6 +57,7 @@ from koi.engine_parts.proof_gate import ProofGate
 from koi.engine_parts.person_stops import PersonStopsMixin
 from koi.engine_parts.drops import DropsMixin
 from koi.engine_parts.ci_watch import CiWatchMixin
+from koi.engine_parts.tool_waits import ToolWaitsMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
@@ -64,7 +65,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin,
-             CiWatchMixin, BaselineMixin):
+             CiWatchMixin, BaselineMixin, ToolWaitsMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
@@ -241,6 +242,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
                     (self.approvals_tick, "reading approvals"),
+                    (self.tool_waits_tick, None),
                     (self.sync_remote, "updating in-flight branches"),
                     (self.runner_gate_tick, "probing Docker"),
                     (self.mcp_health_tick, "checking MCP servers")]
@@ -335,10 +337,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so its result has somewhere to go."""
         return run_stage(t, self.cfg.workflow, role)
-
-    def _role_cfg(self, role: str) -> RoleConfig:
-        """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
-        return self.cfg.roles.setdefault(role, RoleConfig())
 
     def _decide(self, kind: str, choice: str, reason: str, tid: str | None = None, data: dict | None = None,
                 once: bool = False) -> None:

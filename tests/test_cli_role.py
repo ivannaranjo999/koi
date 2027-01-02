@@ -1,4 +1,5 @@
-"""`koi get roles`, `koi describe role` and `koi edit|set|delete role` (T-088): per project, no real editor, traversal rejected."""
+"""`koi get roles`, `koi get|describe role` and `koi edit|set|delete role` (T-088): per project, no real editor, traversal rejected."""
+import io
 import subprocess
 
 import pytest
@@ -149,30 +150,63 @@ def test_reset_unknown_role_is_an_error(proj, capsys):
     assert "no role 'ghost'" in capsys.readouterr().err
 
 
-def test_diff_shows_changes_against_builtin(proj, capsys):
-    rdir().mkdir(parents=True)
-    builtin = prompts.builtin_text("reviewer")
-    (rdir() / "reviewer.md").write_text(builtin.replace("Read", "Skim", 1))
+def test_card_and_describe(proj, capsys):
+    assert koi("get", "role", "reviewer") == 0
+    card = capsys.readouterr().out
+    rows = dict(ln.split(":", 1) for ln in card.splitlines())
+    assert rows["Source"].strip() == "built-in" and rows["Used in"].strip() == "review"
+    assert rows["Model"].strip() and rows["Skills"].strip() and "built-in is in use" in rows["Differs"]
+    assert prompts.builtin_text("reviewer") not in card
     assert koi("describe", "role", "reviewer") == 0
     out = capsys.readouterr().out
-    assert "-" in out and "+" in out and "Skim" in out
-    assert "built-in/reviewer.md" in out
+    assert out.startswith(card) and prompts.builtin_text("reviewer").rstrip() in out
 
 
-def test_diff_identical_and_no_override(proj, capsys):
-    assert koi("describe", "role", "reviewer") == 0
-    assert "no override" in capsys.readouterr().out
+def test_card_says_whether_it_differs(proj, capsys):
     rdir().mkdir(parents=True)
-    (rdir() / "reviewer.md").write_text(prompts.builtin_text("reviewer"))
-    assert koi("describe", "role", "reviewer") == 0
-    assert "same as the built-in" in capsys.readouterr().out
+    for text, words in ((prompts.builtin_text("reviewer"), "same as the built-in"), ("mine\n", "yes, from the built-in")):
+        (rdir() / "reviewer.md").write_text(text)
+        assert koi("get", "role", "reviewer") == 0
+        out = capsys.readouterr().out
+        assert "override (" in out and words in out
+    (rdir() / "docs.md").write_text("docs\n")
+    assert koi("get", "role", "docs") == 0
+    out = capsys.readouterr().out
+    assert "no built-in" in out and "no stage of this project's workflow" in out
 
 
-def test_diff_custom_role_shows_whole_file_as_added(proj, capsys):
-    rdir().mkdir(parents=True)
-    (rdir() / "mine.md").write_text("line one\n")
-    assert koi("describe", "role", "mine") == 0
-    assert "+line one" in capsys.readouterr().out
+def test_card_model_is_what_the_stage_and_role_say(proj, capsys):
+    cfg = paths.config_dir() / "projects" / "demo.yaml"
+    cfg.write_text(cfg.read_text() + "\nroles:\n  builder:\n    model: small\n")
+    assert koi("get", "role", "builder") == 0
+    assert "haiku (fixed by builder config)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("role", ["builder", "resolver", "architect", "diffreview", "uiux"])
+def test_every_kind_of_role_has_a_card(proj, capsys, role):
+    assert koi("get", "role", role) == 0
+    assert "Model:" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("override", [None, "# mine\n\nüber … text\n"])
+def test_prompt_piped_into_set_changes_nothing(proj, monkeypatch, capsys, override):
+    if override:
+        rdir().mkdir(parents=True)
+        (rdir() / "reviewer.md").write_text(override, encoding="utf-8")
+    before = prompts.role_text("reviewer", rdir())
+    assert koi("get", "role", "reviewer", "--prompt") == 0
+    out, err = capsys.readouterr()
+    assert out == before and err == ""
+    monkeypatch.setattr("sys.stdin", io.StringIO(out))
+    assert koi("set", "role", "reviewer", "--from", "-") == 0
+    assert (rdir() / "reviewer.md").read_text(encoding="utf-8") == before
+
+
+def test_prompt_needs_a_name_and_a_role(proj, capsys):
+    with pytest.raises(SystemExit) as e:
+        koi("get", "role", "--prompt")
+    assert e.value.code == 2
+    assert koi("get", "role", "ghost", "--prompt") == 1
 
 
 def test_missing_name_is_a_usage_error(proj, capsys):

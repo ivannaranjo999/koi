@@ -1,15 +1,15 @@
-"""Why something waits (`koi describe T-3`, `koi describe usage`): the one place for the whole
+"""Why something waits (`koi describe T-3`, `koi get usage`): the one place for the whole
 sentence, the numbers and the setting (docs/glance.md).
 
-`ticket`: why a ticket waits. `usage`: how many agents koi runs now and what changes that."""
+`ticket`: why a ticket waits. `around_usage`: what `koi get usage` says above and below its table."""
 from __future__ import annotations
 
 import re
 import textwrap
 
-from koi import dropped, glance, limit_reasons, queue, settings, settings_text, speed, times
+from koi import dropped, glance, limit_reasons, machine_billing, queue, settings, settings_text, speed, times
 from koi.textfmt import plain, symbols, table, when, width
-from koi.views import ticket_card
+from koi.views import ticket_card, usage as usage_view
 
 USAGE_CODES = ("usage_slow", "usage_gate", "yours_first")
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")  # agent-written text must not drive the terminal
@@ -25,11 +25,6 @@ def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:] + ("" if text.endswith((".", "?", "!")) else ".") if text else ""
 
 
-def _day_time(iso) -> str:
-    """`17:24` today, else `Wed 17:24`, so the table fits 80 columns; "" when unknown."""
-    return times.short(times.token(iso))
-
-
 def window_table(windows) -> str:
     """The usage windows as bars with their pace and state; "" without a reading."""
     rows, unicode = [], symbols()
@@ -38,19 +33,21 @@ def window_table(windows) -> str:
         rows.append((w.get("name"), glance.bar(pct, w.get("target"), unicode=unicode),
                      "?" if pct is None else f"{pct:.0f}%", "?" if ahead is None else f"{ahead:+.0f}" if ahead else "0",
                      state := glance.window_state(w),
-                     "-" if state != "stop" else _day_time(w.get("again")) or "unknown",
-                     _day_time(w.get("resets")) or "-"))
+                     usage_view.again(w, state), times.short(times.token(w.get("resets"))) or "-"))
     return table(["", "used", "", "pace", "now", "koi starts again", "resets"], rows, right=[2, 3]) + f"\n{glance.BAR_LEGEND}" if rows else ""
 
 
 def setting_lines(project: str | None, keys: list[str]) -> str:
-    """`setting  billing.pace (even)` per key and how to change it."""
+    """`setting  billing.pace (even)` per key and how to change it. Without a project only the settings of the whole
+    computer have a value."""
     out = []
     for key in keys:
+        value = ""
         try:
-            value = f" ({settings_text.show(settings.resolve(project, key)['value'])})"
-        except (ValueError, OSError):  # unknown to this version, or no project to ask
-            value = ""
+            if project or key in machine_billing.KEYS:
+                value = f" ({settings_text.show(settings.resolve(project, key)['value'])})"
+        except (ValueError, OSError):  # unknown to this version, or a project that cannot be read
+            pass
         out.append(f"{'' if out else 'setting':<9}{key}{value}")
     if not out:
         return "setting  none changes this"
@@ -86,8 +83,8 @@ _PLAIN = {"done": "It is done.", "split": "It was split: it is done when its par
           "running": "It is being worked on now."}
 
 
-def _stopped(more: str = "") -> str:
-    """The one sentence that koi is stopped; `more`: what that means for the thing asked about."""
+def _stopped(more: str) -> str:
+    """The one sentence that koi is stopped; `more`: what that means for the ticket asked about."""
     return _wrap(f"koi is stopped, so no agent starts ({glance.START_LINE}). {more}")
 
 
@@ -111,13 +108,12 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def usage(project: str | None, alive: bool, gate_info, facts) -> str:
-    """The whole koi: agents, windows, what the table cannot show and every setting that changes it."""
-    if not alive:
-        return _stopped("Usage now: koi get usage.")
-    if not (gate_info or facts):
-        return "koi has not saved its speed yet: try again in a moment (usage now: koi get usage)."
-    info = speed.all_projects_info(gate_info, facts)
-    head = glance.plain_words(info["button"], symbols())
-    return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap("\n".join(info["note"])),
-                                   setting_lines(project, info["settings"])) if p)
+def around_usage(project: str | None, gate_info, facts) -> tuple[str, str]:
+    """For `koi get usage`, about the whole koi (`gate_info`, `facts`: None while it is stopped): one line with the
+    reason while it is paused or slowed down, else ""; and the settings that change the usage table or that reason."""
+    info = speed.all_projects_info(gate_info, facts) if gate_info or facts else {}
+    held = info.get("paused") or (info.get("max") is not None and info.get("allowed") is not None
+                                  and info["allowed"] < info["max"])
+    reason = glance.plain_words(info["button"], symbols()) if held else ""
+    keys = list(dict.fromkeys(["billing.reserve_for_me", "billing.pace", *info.get("settings", [])]))
+    return reason, setting_lines(project, keys)

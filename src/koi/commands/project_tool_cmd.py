@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 
-from koi import cli, project_tools, settings, textfmt
+from koi import cli, project_tools, textfmt, tool_approval
 from koi.commands import pairs
 from koi.things import output
 
@@ -59,17 +59,6 @@ def describe_project_tool(args) -> int:
     return 0
 
 
-def _save(project: str, tools: list) -> None:
-    """Check the whole list, then write the project file once (a backup is kept; ValueError writes nothing)."""
-    rows = [t.data() for t in project_tools.parse([t.data() for t in tools])]
-    if rows:
-        text = settings.block_text("project", project, project_tools.KEY, rows)
-    else:
-        text = settings.removed_text("project", project, project_tools.KEY)
-    settings.check_text("project", project, text)
-    settings.write_file("project", project, text)
-
-
 def set_project_tool(args) -> int:
     cfg = cli._cfg(args)
     new = pairs.parse(args.pairs, KEYS, cli._SUBS["set project-tool"].error, may_be_empty=("note", "files", "secrets"),
@@ -88,7 +77,7 @@ def set_project_tool(args) -> int:
             print("unchanged")
             return 0
         tools = [tool if t.name == args.name else t for t in cfg.project_tools]
-        _save(cfg.name, tools if old else [*tools, tool])
+        tool_approval.declare(cfg.name, tools if old else [*tools, tool])
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
@@ -101,7 +90,7 @@ def delete_project_tool(args) -> int:
     if _find(cfg.project_tools, args.name) is None:
         return _unknown(args.name)
     try:
-        _save(cfg.name, [t for t in cfg.project_tools if t.name != args.name])
+        tool_approval.declare(cfg.name, [t for t in cfg.project_tools if t.name != args.name])
     except (ValueError, OSError) as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1

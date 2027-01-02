@@ -40,7 +40,7 @@ Look first; `get`, `describe`, `status` and `logs` need no permission question:
 
 - `koi status`, `koi get tickets`, `koi logs T-3`: what goes on, every ticket, what an agent did. `-o json` after a `get` prints data.
 - `koi describe T-3`: why a ticket waits, then the whole ticket. Read it before you answer questions about a ticket.
-- `koi describe usage`: why koi runs fewer agents. `koi describe config KEY`: what a setting does.
+- `koi get usage`: usage, why koi is paused or slowed and when it starts again. `koi describe config KEY`: what a setting does.
 - `koi get todo`: what waits for the human; `koi describe todo T-3 G1`: one item in full.
 - `koi doctor`: check the setup (asks first). Here it cannot check Docker, MCP servers or secrets; it says so.
 
@@ -61,7 +61,8 @@ Everything that changes something makes Claude Code ask the human first:
   `PROJECT-TOOLS` row in `koi -p NAME get todo` waits. Only the human says yes to it: show them all steps as
   `koi -p NAME describe todo PROJECT-TOOLS` prints them, and only after their clear yes to these steps run
   `koi -p NAME approve PROJECT-TOOLS ID --yes` with the id of that row; koi then builds the image. After their no
-  `koi -p NAME delete todo PROJECT-TOOLS ID`. When the steps changed, ask again. Never decide this yourself. Put no
+  `koi -p NAME delete todo PROJECT-TOOLS ID`. When the steps changed, ask again. Agents ask for tools too: those rows
+  have their own id, and an agent wrote the steps. Never decide this yourself. Put no
   secret in them: `secrets=NAME` names one the human adds to koi's .env file (lines read `/run/secrets/NAME`);
   `files=PATH` gives the lines the human's own file or folder in `/koi-files`. Tools that need a graphics card, a licence login, macOS or Windows are out of scope.
 - `koi set config KEY VALUE` (`--default`: back to the default), `koi set workflow --stage STAGE tool=NAME mcp=A,B`.
@@ -70,7 +71,7 @@ Everything that changes something makes Claude Code ask the human first:
 - `koi set T-3 --from -` replaces a ticket's description with the text on standard input, only before an agent worked on
   it. Start from `koi get T-3 --description` and keep what is not changed.
 - `--from -` replaces a workflow or a role's prompt with the text on standard input. Start from `koi get workflow -o yaml`
-  or `koi get role ROLE` and keep what is not changed.
+  or `koi get role ROLE --prompt` and keep what is not changed.
 
 Only the human can run these, on their computer (here koi refuses, prints the command to pass on and
 says what to use instead, if there is something):

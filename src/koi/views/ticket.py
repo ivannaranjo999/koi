@@ -186,23 +186,10 @@ def release_waiting(cfg, store, board) -> str:
 
 
 def release_text(store, limit: int) -> str:
-    """`koi get release`: each release decision (time, choice, reason) with its exact input below it."""
+    """`koi get release`: one line per release decision (time, choice, reason); the input: `--decisions`."""
     from koi.ops_status import kind_decisions
 
     rows = kind_decisions(store, "release", limit)
     if not rows:
         return "No release decisions recorded yet."
-    out = []
-    for d in rows:
-        out.append(f"{when(d.get('ts'))}  {d.get('choice', '')}  {plain(str(d.get('reason', '')))}")
-        data = d.get("data") or {}
-        if data.get("prompt"):
-            out.append("  Input sent to the model:")
-            out += ["    " + ln for ln in str(data["prompt"]).splitlines()]
-        elif data:
-            kids = data.get("open_children") or {}
-            out.append(kv([("Tickets", list(data.get("tickets") or []) or "-"),
-                           ("Unreleased lines", len(data.get("lines") or [])),
-                           ("Open children", "; ".join(f"{k}: {', '.join(v)}" for k, v in kids.items()) or "-"),
-                           ("Model", "not asked")], indent="  "))
-    return "\n".join(out)
+    return "\n".join(f"{when(d.get('ts'))}  {d.get('choice', '')}  {plain(str(d.get('reason', '')))}" for d in rows)

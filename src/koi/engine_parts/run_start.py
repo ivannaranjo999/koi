@@ -14,10 +14,9 @@ from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, gitworkspace, house_rules, local_ai, prompts, role_defaults, role_shell
 from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
-from koi import image_prompt, project_kind, sent_back, small_changes
+from koi import image_prompt, project_kind, sent_back, small_changes, tool_approval
 from koi.executors import credentials
 from koi.board import Ticket
-from koi.config_models import TIERS
 from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
@@ -74,7 +73,7 @@ class RunStartMixin:
             return ""
 
     def _label_pipeline(self, t: Ticket) -> None:
-        """Record the workflow a ticket started in (`koi describe cost` compares them); written once."""
+        """Record the workflow a ticket started in (`koi get cost --overhead` compares them); written once."""
         label = self.board.get(t.id).meta.get("pipeline")
         if not label:
             label = self.cfg.workflow.name
@@ -95,14 +94,8 @@ class RunStartMixin:
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._label_pipeline(t)
-        plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
-        model, why_model, escalated = self._model_plan(t, role, plan_tool)
-        if stage.model != "auto" and stage.model in TIERS:
-            model, why_model, escalated = self.cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
         local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
-        if tool == local_ai.TOOL and model not in self.cfg.models.tools.get(tool, {}).values():
-            # the server has its own model names: Claude's mean nothing there
-            model, why_model, escalated = local_model, "local-ai: local.model", False
+        model, why_model, escalated = self._run_plan(t, role, stage, tool, local_model)
         effort = self._effort(t, role, tool, escalated)
         label = shown(model, tool)
         run_id = self.store.add_run(t.id, role, label, complexity=self._complexity(t),
@@ -244,6 +237,7 @@ class RunStartMixin:
                                     followups=(prompts.is_last_ai_stage(self.cfg.workflow, stage.id)
                                                and not project_kind.small(self.cfg)),  # koi files no ideas there
                                     small_changes=small, image_tools=image_tools,
+                                    project_tools=tool_approval.prompt_line(self.cfg, self.store),
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),

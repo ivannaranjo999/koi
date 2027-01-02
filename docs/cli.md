@@ -25,11 +25,11 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `tickets`, `ticket`, `t` | yes | yes | yes | yes | yes | yes |  | Ideas and bugs the team works on |
 | `runs`, `run` | yes |  |  |  |  |  |  | What agents did, one row per run |
 | `todo` | yes | yes |  |  |  | yes |  | What waits for you: questions, approvals, actions |
-| `usage` | yes | yes |  |  |  |  |  | Your Claude usage, and how many agents it allows |
-| `cost` | yes | yes |  |  |  |  |  | What the team spent |
+| `usage` | yes |  |  |  |  |  |  | Your Claude usage, and how many agents it allows |
+| `cost` | yes |  |  |  |  |  |  | What the team spent |
 | `models`, `model` | yes |  |  |  |  |  |  | Which model koi picks per role, and why |
 | `digest` | yes |  |  |  |  |  | yes | What happened and what comes next |
-| `release`, `releases` | yes | yes | yes |  |  |  |  | What waits for a release, and what was decided |
+| `release`, `releases` | yes |  | yes |  |  |  |  | What waits for a release, and what was decided |
 | `jobs`, `job` | yes | yes |  |  |  |  | yes | Routines, deploys and data fetches |
 | `projects`, `project` | yes | yes | yes |  |  | yes |  | The projects koi works on |
 | `config` | yes | yes |  | yes | yes |  |  | Settings: values, defaults and their origin |
@@ -47,6 +47,7 @@ This table comes from the code (`python3 -m koi.things --markdown`); a test keep
 | `service` | yes |  | yes |  |  | yes |  | Starting koi at login (Linux, systemd) |
 
 - **A ticket id is enough for a ticket:** `koi get T-3` is `koi get ticket T-3`. `T-3`, `t3` and `3` are the same.
+- **`get` is the short view, `describe` the same thing in full.** A thing has `describe` only if you can pick one from a list by name or id (a ticket, a run, a role); a report such as usage, cost or a release has `get` with options instead (`koi get release --decisions`).
 - **`get` and `describe` only read.** They never change anything and never print a secret.
 - **Checks come first.** A wrong value changes nothing. `--dry-run` shows what would be lost, where something would be.
 - **Releases cannot be deleted;** koi says why. A project can: [delete a project](#delete-a-project).
@@ -94,7 +95,7 @@ More about one thing: [tickets](tickets.md), [settings](settings.md), [MCP serve
 ## Options
 
 - `-p NAME`: the project, before the verb or after it. Default: the one whose repository you are in.
-- `-o json|yaml|id`: data for scripts, on every `get`. `id` prints only the names (a todo item: `T-3 A1`; a setting: its key). A report such as `cost` has no ids. One thing is an object, a list is a list. `describe cost`, `describe job` and `describe mcp` take `json` and `yaml`.
+- `-o json|yaml|id`: data for scripts, on every `get`. `id` prints only the names (a todo item: `T-3 A1`; a setting: its key). A report such as `cost` has no ids. One thing is an object, a list is a list. `describe job` and `describe mcp` take `json` and `yaml`.
 - `-a`: all rows. `-y`: don't ask. `--no-input`: never ask questions, a missing argument is an error.
 
 ## Output

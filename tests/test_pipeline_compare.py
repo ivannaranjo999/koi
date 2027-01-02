@@ -87,10 +87,11 @@ def test_overhead_prints_the_table_only_with_done_tickets(env, repo):
     run(store, "T-099", 1.0)
     empty = overhead.report(store, board, repo=repo, work_branch="main")
     assert empty["pipelines"] == {}
-    assert "PIPELINE" not in cost_view.overhead(empty)
+    period = {"period": "all", "since": None}
+    assert "PIPELINE" not in cost_view.overhead({**period, **empty})
     seed(store, board)
     rep = overhead.report(store, board, repo=repo, work_branch="main")
-    text = cost_view.overhead(rep)
+    text = cost_view.overhead({**period, **rep})
     assert "PIPELINE" in text and pipeline_compare.UNLABELLED in text
 
 

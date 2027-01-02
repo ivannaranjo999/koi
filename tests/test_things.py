@@ -1,4 +1,5 @@
 """The verb table (`koi.things`): one entry makes a command with help and kAI's rules (T-606)."""
+import argparse
 import builtins
 import json
 import re
@@ -195,13 +196,15 @@ def test_reports_as_data(proj, capsys):
     data = yaml.safe_load(koi(capsys, "get", "release", "-o", "yaml"))
     assert data["mode"] == "auto" and [d["choice"] for d in data["decisions"]] == ["wait"]
     assert "invalid choice" in refused(capsys, "get", "cost", "-o", "id")
-    assert "'run' does not work for usage; use: koi get usage, koi describe usage" in refused(capsys, "run", "usage")
+    assert "'run' does not work for usage; use: koi get usage" in refused(capsys, "run", "usage")
+    assert "'describe' does not work for usage; use: koi get usage" in refused(capsys, "describe", "usage")  # exit 2
 
 
 def test_usage_needs_no_project_and_no_running_koi(proj, capsys, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(config_mod, "find_project", lambda name: (_ for _ in ()).throw(SystemExit("no project")))
-    assert "session" in koi(capsys, "get", "usage") and "koi is stopped" in koi(capsys, "describe", "usage")
+    out = koi(capsys, "get", "usage")
+    assert "session" in out and "billing.pace (even)" in out and "billing.max_parallel" not in out
     monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
     assert "Could not read" in koi(capsys, "get", "usage", code=1) and koi(capsys, "get", "usage", "-o", "json", code=1) == ""
 
@@ -226,6 +229,15 @@ def test_the_words_of_the_table_are_unique():
             for example in entry.examples:
                 args = cli.parse(shlex.split(example)[1:])
                 assert (args.cmd, args.thing) == (verb, thing.name), example
+
+
+@pytest.mark.parametrize("thing", [t for t in table.things() if "describe" in t.verbs], ids=lambda t: t.name)
+def test_only_a_thing_picked_by_name_or_id_has_describe(thing):
+    """The rule of docs/cli.md: a report has `get` with options, not `describe`."""
+    parser = argparse.ArgumentParser()
+    thing.verbs["describe"].args(parser)
+    picked = [a.dest for a in parser._actions if not a.option_strings]
+    assert picked and picked[0] in ("id", "name", "key"), thing.name
 
 
 def _state() -> dict:

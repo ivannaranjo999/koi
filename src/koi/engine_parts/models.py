@@ -3,16 +3,51 @@
 from __future__ import annotations
 
 import random
+from functools import cached_property
+from pathlib import Path
 
-from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, modelstats
+from koi import damage_report, effort, escalation, executors, fix_rounds, fixed_values, local_ai, modelstats
 from koi.board import Ticket
 from koi.config_models import TIERS
 from koi.config_models import shown
+from koi.role_defaults import RoleConfig
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES
 
 
+def stage_plan(cfg, stage: Stage, tool: str, plan: tuple[str, str, bool], local_model: str) -> tuple[str, str, bool]:
+    """(model, reason, escalated) of a run in this stage: `plan`, unless the stage or `local:` says otherwise.
+    `tool`: the stage's executor ("command" has no models and keeps the tier names of the default tool)."""
+    model, why, escalated = plan
+    if stage.model != "auto" and stage.model in TIERS:
+        model, why, escalated = cfg.models.model(stage.model, plan_tool(tool)), f"fixed by stage {stage.id}", False
+    if tool == local_ai.TOOL and model not in cfg.models.tools.get(tool, {}).values():
+        # the server has its own model names: Claude's mean nothing there
+        model, why, escalated = local_model, "local-ai: local.model", False
+    return model, why, escalated
+
+
+def stage_tool(cfg, stage: Stage) -> str:
+    """The executor a stage's runs use: the stage's `tool`, else the project's; UnknownExecutorError for a
+    name no executor has."""
+    tool = stage.tool or cfg.tool
+    try:
+        executors.get(tool)
+    except executors.UnknownExecutorError as e:
+        raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
+    return tool
+
+
+def plan_tool(tool: str) -> str:
+    """The tool a run's model is chosen for: a command has no models, its row keeps the default tool's tier name."""
+    return executors.DEFAULT if tool == "command" else tool
+
+
 class ModelsMixin:
+    def _role_cfg(self, role: str) -> RoleConfig:
+        """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
+        return self.cfg.roles.setdefault(role, RoleConfig())
+
     def _failures(self, t: Ticket, role: str) -> int:
         return sum(self._failure_parts(t, role))
 
@@ -88,6 +123,10 @@ class ModelsMixin:
         model, reason, _ = self._model_plan(t, role, self._tool(self._stage(t, role)))
         return model, reason
 
+    def _run_plan(self, t: Ticket, role: str, stage: Stage, tool: str, local_model: str) -> tuple[str, str, bool]:
+        """(model, reason, escalated) a run of `role` in this stage starts with."""
+        return stage_plan(self.cfg, stage, tool, self._model_plan(t, role, plan_tool(tool)), local_model)
+
     def _model_plan(self, t: Ticket, role: str, tool: str = executors.DEFAULT) -> tuple[str, str, bool]:
         """(model of `tool`, reason, escalated); "" = the tool's own default model.
 
@@ -127,7 +166,7 @@ class ModelsMixin:
         choice = held = origin = None
         if not m.can_learn(tool):
             pick_reason += f" (learning off: {tool} tiers share one model)"
-        elif role != "architect":  # one review a week: always the routed tier, nothing to learn from
+        elif modelstats.learns(role):
             try:
                 if self._repeats(t, role):
                     origin = escalation.origin(self.store, t, role, tool, complexity, risk,
@@ -140,7 +179,7 @@ class ModelsMixin:
                 base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, roll, 0, stuck=stuck,
                                                 no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
-                self.store.event("learning_error", f"model learning failed: {e}", t.id)
+                self._learning_error(f"model learning failed: {e}", t.id)
                 choice = base_choice = origin = None
             if origin is not None or (failures and choice is not None and choice.tier < plain):
                 choice = base_choice = None  # a retry keeps what the stage started with, no new pick
@@ -201,8 +240,11 @@ class ModelsMixin:
         try:
             return damage_report.harm(self.cfg, self.store, self.board.tickets())
         except Exception as e:  # noqa: BLE001
-            self.store.event("learning_error", f"could not read the damage of past runs: {e}")
+            self._learning_error(f"could not read the damage of past runs: {e}")
             return {}
+
+    def _learning_error(self, text: str, tid: str | None = None) -> None:
+        self.store.event("learning_error", text, tid)
 
     def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
         """Thinking effort of a run (see koi.effort); None when the tool has no such levels."""
@@ -215,13 +257,31 @@ class ModelsMixin:
         return random.random()
 
     def _tool(self, stage: Stage) -> str:
-        """The executor a stage's runs use: the stage's `tool`, else the project's. Unknown names raise
-        UnknownExecutorError before any run record is written (try_start sends the ticket to needs_human)."""
-        tool = stage.tool or self.cfg.tool
-        try:
-            executors.get(tool)
-        except executors.UnknownExecutorError as e:
-            raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
-        return tool
+        """`stage_tool`; raised before any run record is written (try_start sends the ticket to needs_human)."""
+        return stage_tool(self.cfg, stage)
 
-    # --------------------------------------------------------- human actions
+
+class FirstRun(ModelsMixin):
+    """The engine's own model choice for a ticket nobody worked on yet, for views: it writes nothing and never explores."""
+
+    def __init__(self, cfg, store, board) -> None:
+        self.cfg, self.store, self.board = cfg, store, board
+
+    def plan(self, role: str, stage: Stage, complexity: str) -> tuple[str, str]:
+        """(model, reason) of a first run of `role` on a ticket of this size and normal risk."""
+        tool = stage_tool(self.cfg, stage)
+        t = Ticket(Path(), {"id": "-", "complexity": complexity, "risk": "normal"}, "")  # no run has this id
+        return self._run_plan(t, role, stage, tool, local_ai.run_settings(self.cfg, tool)[0])[:2]
+
+    @cached_property
+    def _damage(self) -> dict[int, float]:
+        return super()._harm()
+
+    def _harm(self) -> dict[int, float]:
+        return self._damage  # the same for every size and stage
+
+    def _explore_roll(self) -> float:
+        return 1.0
+
+    def _learning_error(self, text: str, tid: str | None = None) -> None:
+        """A view writes no events."""

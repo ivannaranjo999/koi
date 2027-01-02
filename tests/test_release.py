@@ -515,6 +515,39 @@ def test_repair_changelog_creates_missing_heading_and_handles_no_tag():
     assert moved == [] and new.endswith("- b\n")
 
 
+OLD_VERSIONS = ("# Changelog\n\n## Unreleased\n\n## v0.2.0 (b)\n\n- new thing\n\n"
+                "## v0.1.0 (a)\n\n- a long first line\n- a second line\n")
+
+
+@pytest.mark.parametrize("rewritten", [
+    "- a long first line\n",  # a line removed
+    "- first and second, short\n",  # both lines merged into one
+    "- a long first line\n- second, short\n",  # one line edited
+])
+def test_repair_changelog_leaves_a_rewritten_section(rewritten):
+    from koi.release import repair_changelog
+
+    text = OLD_VERSIONS.replace("- a long first line\n- a second line\n", rewritten)
+    assert repair_changelog(text, OLD_VERSIONS) == (text, [])
+
+
+def test_repair_changelog_moves_a_late_line_beside_a_rewritten_section():
+    from koi.release import repair_changelog, unreleased_lines
+
+    rewritten = OLD_VERSIONS.replace("- a long first line\n- a second line\n", "- short\n")
+    new, moved = repair_changelog(rewritten.replace("- new thing\n", "- new thing\n- late\n"), OLD_VERSIONS)
+    assert moved == ["- late"] == unreleased_lines(new)
+    assert new.endswith("## v0.1.0 (a)\n\n- short\n")
+
+
+@pytest.mark.parametrize("heading", ["## v0.1.0 to v0.2.0", "## v0.1.0"])
+def test_repair_changelog_leaves_regrouped_or_renamed_headings(heading):
+    from koi.release import repair_changelog
+
+    text = f"# Changelog\n\n## Unreleased\n\n{heading}\n\n- both in short\n"
+    assert repair_changelog(text, OLD_VERSIONS) == (text, [])
+
+
 def _released_once(cfg, tmp_path):
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     e = make_engine(cfg, happy_agent)
@@ -535,6 +568,18 @@ def test_release_repairs_bullet_landed_in_released_section(cfg, tmp_path):
     new = out.index("## v0.2.0")
     assert out.index("- Add g.py") > new and out.index("- Add g.py") < out.index("## v0.1.0")
     assert out.count("- Add f.py") == 1 and out.index("- Add f.py") > out.index("## v0.1.0")
+
+
+def test_release_keeps_a_shortened_old_version_in_place(cfg, tmp_path):
+    remote, e = _released_once(cfg, tmp_path)
+    log = (cfg.repo / "CHANGELOG.md").read_text()
+    shorter = log.replace("- Add f.py", "- f.py, in short").replace("## Unreleased\n", "## Unreleased\n\n- Add g.py\n")
+    _commit(cfg.repo, {"CHANGELOG.md": shorter, "g.py": "g = 1\n"}, "T-2: g (merged by koi)")
+    git("push", "-q", "origin", "dev", cwd=cfg.repo)
+    assert e.release_text() == "released v0.2.0"
+    out = git("show", "main:CHANGELOG.md", cwd=remote)
+    assert out.index("- f.py, in short") > out.index("## v0.1.0")
+    assert "f.py" not in git("tag", "-l", "--format=%(contents)", "v0.2.0", cwd=remote)
 
 
 def test_release_generates_line_for_ticket_without_changelog_entry(cfg, tmp_path):

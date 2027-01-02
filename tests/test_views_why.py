@@ -84,28 +84,8 @@ def test_other_states_and_no_snapshot(proj, say, monkeypatch):  # noqa: F811
     works(proj[2], t.id, "tester")
     out = say(t.id)
     assert "This run goes on" in out
-    same = "koi is stopped, so no agent starts (start it: koi up -d)."
-    assert same in out and same in say("usage")  # one sentence for one state
+    assert "koi is stopped, so no agent starts (start it: koi up -d)." in out
     say("T-999", code=1)
-
-
-def test_why_usage(proj, say, monkeypatch):  # noqa: F811
-    assert len(say("usage").splitlines()) == 1  # koi runs but has saved nothing yet
-    supervisor()
-    out = say("usage")
-    assert out.startswith("1 of 2 agents, session pace")
-    assert "KOI STARTS AGAIN" in out and "session 36% used" not in out  # the table says it
-    assert "billing.pace (even)" in out and "billing.max_parallel (" in out and "[###|####" in out
-    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
-    out = say("usage")
-    assert out.startswith("koi is stopped") and len(out.splitlines()) == 1
-
-
-def test_why_usage_needs_no_project(proj, say, monkeypatch, tmp_path):  # noqa: F811
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cli, "_cfg", lambda args: (_ for _ in ()).throw(SystemExit("which project?")))
-    supervisor()
-    assert "session pace" in say("usage")
 
 
 def test_control_characters_never_reach_the_terminal():

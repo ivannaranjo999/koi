@@ -115,15 +115,13 @@ def test_a_file_that_cannot_be_read(proj, tmp_path):
 
 # ------------------------------------------------------------------ roles
 def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
-    assert koi("get", "role", "reviewer") == 0
-    out, err = capsys.readouterr()
-    assert out == prompts.builtin_text("reviewer") and "built-in" in err
+    assert koi("get", "role", "reviewer", "--prompt") == 0
+    assert capsys.readouterr().out == prompts.builtin_text("reviewer")
     pipe(monkeypatch, "Test it.")
     assert koi("set", "role", "reviewer", "--from", "-") == 0
     capsys.readouterr()
-    assert koi("get", "role", "reviewer") == 0
-    out, err = capsys.readouterr()
-    assert out == "Test it.\n" and "project's own" in err
+    assert koi("get", "role", "reviewer", "--prompt") == 0
+    assert capsys.readouterr().out == "Test it.\n"
     assert koi("get", "role", "ghost") == 1 and "no role 'ghost'" in capsys.readouterr().err
 
 
@@ -188,7 +186,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 set config runner.mounts []|get skills|set role tester skills=|approve DATA A1|delete todo DATA A1|dash --lan|dash --no-lan
 create device|get devices|delete device x|get workflow|set workflow default|set workflow --stage in_progress tool=codex
 get roles|describe role tester|set role tester --default|get mcp|create mcp x|set mcp x|edit mcp x|delete mcp x|set mcp x enabled=true
-set workflow --stage in_progress mcp=x --approve|run mcp x|describe mcp x|get models|describe cost|get digest|create release|get jobs|describe job selfcheck
+set workflow --stage in_progress mcp=x --approve|run mcp x|describe mcp x|get models|get cost --overhead|get digest|create release|get jobs|describe job selfcheck
 run job selfcheck""".replace("\n", "|").split("|"))
 def test_the_other_page_actions_have_a_command(command):
     assert cli.parse(command.split()).fn

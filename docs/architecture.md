@@ -40,7 +40,7 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
-| `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
+| `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool`; `FirstRun` = the same choice for a first run, for the role card |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `verdicts.py` | run lifecycle, stage outcomes, verdicts |
 | `run_recovery.py` | goes on with a run on which koi was killed while it started it (a running row without a `handle`) or processed its result (the note `run_finishing:<run id>` in the state store: what the ticket looked like, which steps are done). A new step of finishing a run that must not happen twice goes through `Engine._once`, also when it only writes a log line, an event or a decision before the ticket moves on (`tests/test_run_recovery_steps.py` compares each outcome with and without a kill). `end_interrupted` is the one ending of a run that was cut off or stopped by a person (row, ticket log, event, notice); `finished_event` is the one `run_finished` event of a run that came to its own end |
@@ -53,7 +53,8 @@ Import each name from the module that defines it, in code and in tests (`gitmerg
 | `toolchains.py` | language versions a project needs and the agent image lacks (`toolchain_files.py`, `toolchain_spec.py`, `toolchain_image.py`) |
 | `project_image.py`, `toolchain_recipes.py`, `image_need.py` | the agent image of one project: whose image it is, build, rebuild on the shared one, prompt line; the table of versions koi can add and the Dockerfile steps (pure; those of declared tools are in `project_tools.py`); the daily look and its IMAGE row in Needs you |
 | `project_tools.py`, `tool_files.py`, `tool_secrets.py` | the tools a project declares: parse, hash, Dockerfile steps (pure); the person's own files as hashed copies in the build context; secrets for the install steps only, hidden in Docker's output |
-| `tool_approval.py` | declared project tools that wait for a yes: the PROJECT-TOOLS row, the recorded yes, and the job that builds once for it |
+| `tool_approval.py` | project tools that wait for a yes: the PROJECT-TOOLS rows, the recorded yes, the job that builds once for it, and which tools agents have (`built`, `standing`) |
+| `tool_requests.py`, `engine_parts/tool_waits.py` | tools agents ask for (`tool_requests` in result.json): check, store, refuse; `ToolWaitsMixin` holds a ticket that cannot go on without one and sends it back |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/baseline.py`, `old_failures.py`, `failed_tests.py` | `BaselineMixin`: in small-changes projects tests the target branch once when a merge, hotfix or release fails, keeps the result (a sweep saves it too), and tells the agents; the record, the comparison (new, old, cannot tell) and all its sentences (pure); the names of failing tests in the output of the common test tools, also used by `sweep.py` (pure) |
 | `engine_parts/merge_lane.py` | one merge at a time: the ready tickets that wait for the slot are tried again when it is free |

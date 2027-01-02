@@ -16,7 +16,10 @@ def _get_usage(s: argparse.ArgumentParser) -> None:
 
 
 def _cost(s: argparse.ArgumentParser) -> None:
-    s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month", help="default: month")
+    s.add_argument("period", nargs="?", choices=["today", "week", "month", "all"], default="all",
+                   help="default: all, since the first run; today and month start at local midnight")
+    s.add_argument("--overhead", action="store_true",
+                   help="what several agents cost on top: per ticket and stage, split vs unsplit, parallel overlap")
     s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
     output.add_option(s, DATA)
 
@@ -32,17 +35,10 @@ def _get_digest(s: argparse.ArgumentParser) -> None:
     output.add_option(s, DATA)
 
 
-def _limit(s: argparse.ArgumentParser, default: int) -> None:
-    s.add_argument("-n", "--limit", type=int, default=default, metavar="N", help=f"how many decisions (default {default})")
-
-
 def _get_release(s: argparse.ArgumentParser) -> None:
-    _limit(s, 5)
+    s.add_argument("--decisions", action="store_true", help="only the release decisions, each with its exact input")
+    s.add_argument("-n", "--limit", type=int, metavar="N", help="how many decisions (default 5, with --decisions 10)")
     output.add_option(s, DATA)
-
-
-def _describe_release(s: argparse.ArgumentParser) -> None:
-    _limit(s, 10)
 
 
 def _get_jobs(s: argparse.ArgumentParser) -> None:
@@ -82,28 +78,26 @@ THINGS = (
                      examples=("koi get todo", "koi get todo -v", "koi get todo -o json")),
         "describe": Entry("One item in full: an action (T-3 A1), an approval gate (T-3 G1), data for agents (DATA A1), a "
                           "failed fetch (DATA F-NAME), a failed deploy (DEPLOY dev), a proposed house rule (RULES NAME), "
-                          "project tools to build (PROJECT-TOOLS), "
+                          "project tools to build, also those an agent asks for (PROJECT-TOOLS), "
                           "failing tests on the git host (TESTS host) or a failed tool update (TOOLS update).",
                           "koi.commands.todo_cmd:describe_todo", args=_todo_item,
                           examples=("koi describe todo T-3 A1",)),
         "delete": Entry("Take one item off the list without doing it: an action you did or do not want (T-3 A1; no setting is "
                         "written), data (DATA A1, never asked again), a failed fetch, deploy or tool update, failing tests, "
-                        "project tools (PROJECT-TOOLS ID, asked again when the steps change), or a proposed house rule (RULES NAME, never asked again).",
+                        "project tools (PROJECT-TOOLS ID, asked again when the steps change; a tool an agent asked for is refused), or a proposed house rule (RULES NAME, never asked again).",
                         "koi.commands.todo_cmd:delete_todo", args=_todo_item,
                         examples=("koi delete todo T-3 A1", "koi delete todo DEPLOY dev")),
     }),
     Thing("usage", "usage", "Your Claude usage, and how many agents it allows", verbs={
-        "get": Entry("Your Claude subscription usage (free).", "koi.commands.reports:get_usage", args=_get_usage,
+        "get": Entry("Your Claude subscription usage, why koi is paused or slowed down, when it starts again and the "
+                     "settings that change it (free).", "koi.commands.reports:get_usage", args=_get_usage,
                      examples=("koi get usage", "koi get usage --full")),
-        "describe": Entry("How many agents koi runs now and why, with the settings that change it.",
-                          "koi.commands.reports:describe_usage", examples=("koi describe usage",)),
     }),
     Thing("cost", "cost", "What the team spent", verbs={
-        "get": Entry("Spend per role, per ticket and the 5 most expensive runs.", "koi.commands.reports:get_cost", args=_cost,
-                     examples=("koi get cost", "koi get cost week -a", "koi get cost today -o json")),
-        "describe": Entry("What working with several agents costs on top: overhead per ticket and stage, split vs unsplit, "
-                          "parallel overlap (free).", "koi.commands.reports:describe_cost", args=_cost,
-                          examples=("koi describe cost", "koi describe cost week -o json")),
+        "get": Entry("Spend per role, per ticket and the 5 most expensive runs; with --overhead what several agents "
+                     "cost on top (free).", "koi.commands.reports:get_cost", args=_cost,
+                     examples=("koi get cost", "koi get cost week -a", "koi get cost --overhead",
+                               "koi get cost today -o json")),
     }),
     Thing("model", "models", "Which model koi picks per role, and why", verbs={
         "get": Entry("What koi would pick now per role, and the learned scores behind it (free).",
@@ -118,10 +112,9 @@ THINGS = (
     }),
     Thing("release", "release", "What waits for a release, and what was decided", short=("releases",), cannot={
         "delete": "a release cannot be deleted: its tag and its commit are public; fix what is wrong and run koi create release"}, verbs={
-        "get": Entry("What waits for a release, the last release and the latest decisions.", "koi.commands.reports:get_release",
-                     args=_get_release, examples=("koi get release", "koi get release -n 1 -o yaml")),
-        "describe": Entry("The release decisions with their exact input.", "koi.commands.reports:describe_release",
-                          args=_describe_release, examples=("koi describe release -n 3",)),
+        "get": Entry("What waits for a release, the last release and the latest decisions; --decisions: the decisions "
+                     "with their exact input.", "koi.commands.reports:get_release", args=_get_release,
+                     examples=("koi get release", "koi get release --decisions -n 3", "koi get release -n 1 -o yaml")),
         "create": Entry("Release the work branch now: merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
                         "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), roll the "
                         "changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.",

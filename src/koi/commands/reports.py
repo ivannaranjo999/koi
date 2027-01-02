@@ -1,4 +1,4 @@
-"""Command handlers: `koi get|describe` of usage, cost, models, digest and release, koi create release, and koi brain/logs."""
+"""Command handlers: `koi get usage`, `koi get|describe` of cost, models, digest and release, koi create release, and koi brain/logs."""
 from __future__ import annotations
 
 import dataclasses
@@ -28,22 +28,12 @@ def get_usage(args) -> int:
     if args.output and u:
         output.show(args.output, usage_view.windows(u, cfg))
     else:
-        print(usage_view.render(u, cfg, args.full), file=sys.stderr if args.output else sys.stdout)
+        from koi.views import why
+
+        above, below = why.around_usage(cfg.name if cfg else None, daemon._gate_info(), daemon._speed_facts())
+        print(usage_view.render(u, cfg, args.full, above=above, below=below),
+              file=sys.stderr if args.output else sys.stdout)
     return 0 if u else 1
-
-
-def describe_usage(args) -> int:
-    """Why koi runs fewer agents. It is about the whole koi: no project needed."""
-    from koi.views import why
-
-    try:
-        name = cli._cfg(args).name
-    except SystemExit:
-        if args.project:
-            raise
-        name = None
-    print(why.usage(name, bool(cli._pid_alive()), daemon._gate_info(), daemon._speed_facts()))
-    return 0
 
 
 def get_cost(args) -> int:
@@ -51,26 +41,19 @@ def get_cost(args) -> int:
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    d = cost_view.data(cfg, store, board, args.period)
+    if args.overhead:
+        from koi import overhead
+
+        start = ops_cost.period_start(args.period)
+        d = overhead.report(store, board, start.isoformat(), repo=cfg.repo, work_branch=cfg.git.work_branch)
+        d = {"period": args.period, "since": ops_cost.shown_since(store, args.period, start), **d}
+        render = cost_view.overhead
+    else:
+        d, render = cost_view.data(cfg, store, board, args.period), cost_view.render
     if args.output:
         output.show(args.output, d)
     else:
-        print(cost_view.render(d, args.all))
-    return 0
-
-
-def describe_cost(args) -> int:
-    from koi import overhead
-    from koi.views import cost as cost_view
-
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    rep = overhead.report(store, board, ops_cost.period_start(args.period).isoformat(), repo=cfg.repo,
-                          work_branch=cfg.git.work_branch)
-    if args.output:
-        output.show(args.output, rep)
-    else:
-        print(cost_view.overhead(rep, args.all))
+        print(render(d, args.all))
     return 0
 
 
@@ -132,18 +115,15 @@ def get_release(args) -> int:
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    limit = max(1, args.limit)
+    limit = max(1, args.limit if args.limit is not None else 10 if args.decisions else 5)
     if args.output:
-        output.show(args.output, {**release_info(cfg, store, board), "decisions": ops_status.kind_decisions(store, "release", limit)})
-        return 0
-    print(release_waiting(cfg, store, board) + "\n")
-    print(release_text(store, limit))
-    return 0
-
-
-def describe_release(args) -> int:
-    store, _ = cli._stores(cli._cfg(args))
-    print(ops_status.decisions_text(store, None, max(1, args.limit), kind="release"))
+        decisions = ops_status.kind_decisions(store, "release", limit)
+        output.show(args.output, decisions if args.decisions else {**release_info(cfg, store, board), "decisions": decisions})
+    elif args.decisions:
+        print(ops_status.decisions_text(store, None, limit, kind="release"))
+    else:
+        print(release_waiting(cfg, store, board) + "\n")
+        print(release_text(store, limit))
     return 0
 
 
