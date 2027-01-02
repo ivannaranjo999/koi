@@ -83,7 +83,7 @@ More: [MCP servers](mcp.md), [project tools](project-tools.md), [workflow stages
 | `architecture_review.enabled` | `true` | weekly review of the whole code (uses tokens) |
 | `jobs.disabled` | `[]` | idle jobs that never run ([routines](routines.md)) |
 | `runs.keep_days` | `90` | days a run folder is kept; 0: forever |
-| `project.enabled` | `true` | false: koi skips this project |
+| `project.enabled` | `true` | false: koi starts nothing for this project |
 | `project.repo` | (required) | the git repository (required) |
 | **This computer (`koi.yaml`)** | | |
 | `max_agents_total` | `null` | agents at once across all projects; null: no cap |
@@ -123,9 +123,15 @@ koi get config [KEY] --path                         # where the files are
 - `koi set config` without arguments opens a menu in a terminal. Every change is validated, comments stay, and the old file is copied to `state/config-backups/` (newest 20 per file).
 - The first hit wins: project file, then `defaults:`, then the built-in default. Secrets: environment, then the project's `.env`, then the shared one. Secret values are never printed.
 - `billing.reserve_for_me` and `billing.pace` are for the whole computer only, because your Claude usage is one pool for all projects. `koi set config billing.pace burst` writes them to `defaults:`, also inside a repository folder; with `-p NAME` it is refused. A value an earlier version left in a project file does nothing (that project now gets the machine-wide value, or the built-in default); `koi doctor` names the file and key. `billing.max_parallel`, `billing.mode` and the USD caps stay per project; the projects on your subscription together run at most as many agents as the largest of their `max_parallel`.
-- A running koi applies project settings at once. Settings of `koi.yaml` (except `backup_secrets`, `billing.reserve_for_me` and `billing.pace`), secrets, `project.repo` and `runner.kind` need `koi down`, then `koi up`.
+- A running koi applies project settings without a restart. A run or command already going keeps what it started with; the next one uses the new values (`runner.cpus`, `runner.memory`, `runner.image` and the rest). A new `billing.mode` changes the budget at once and ends a wait the old one caused (`koi pause` stays). A new `git.work_branch` is created before the next run.
+- `project.enabled: false`: no new run starts. Running agents finish and their work is kept, then koi leaves the project out; tickets stay where they are. `true` brings it back.
+- Settings of `koi.yaml` (except `backup_secrets`, `billing.reserve_for_me` and `billing.pace`), secrets, `project.repo` and `runner.kind` need `koi down`, then `koi up`.
 - `project.repo`, `project.enabled`, `runner.kind`, `commands.deploy` and `data.remote` cannot be set under `defaults:`. koi runs the last two on your computer with your keys, so only you write them.
 - A key that a section does not know is an error that names it. A file shape koi cannot edit safely is refused; use `koi edit config`.
+
+## CPU and memory of agents
+
+`runner.cpus` limits CPU time, but `nproc` and `os.cpu_count()` inside a container still show every core of the computer. koi therefore tells agent runs and test containers the limit: `PYTEST_XDIST_AUTO_NUM_WORKERS` (so `pytest -n auto` starts that many workers), `OMP_NUM_THREADS` (`nproc` follows it), `PYTHON_CPU_COUNT`, `GOMAXPROCS`, `CARGO_BUILD_JOBS`, `RAYON_NUM_THREADS` and `CMAKE_BUILD_PARALLEL_LEVEL`. A value your project sets itself wins (`ENV` in its image, or in the command). The agent's prompt names the CPU and memory limit. The `local` runner has no limit.
 
 ## The six places
 

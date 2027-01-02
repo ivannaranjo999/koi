@@ -57,7 +57,7 @@ class FakeDocker:
             self.containers[name]["labels"] = dict(pairs)
         if "-d" in args:
             return self._out(args, out="id\n")
-        if args[-1] in self.slow:
+        if args[-1].splitlines()[-1] in self.slow:  # the command, after the CPU limit exports
             assert gone.wait(20), "nobody stopped the command"
             return self._out(args, 137)
         with self.lock:

@@ -80,7 +80,7 @@ GROUPS: dict[str, dict[str, str]] = {
         "architecture_review.enabled": "weekly review of the whole code (uses tokens)",
         "jobs.disabled": "idle jobs that never run ([routines](routines.md))",
         "runs.keep_days": "days a run folder is kept; 0: forever",
-        "project.enabled": "false: koi skips this project",
+        "project.enabled": "false: koi starts nothing for this project",
         "project.repo": "the git repository (required)",
     },
     "This computer (`koi.yaml`)": {
