@@ -32,7 +32,7 @@ few minutes. There is one session for all projects; two terminals show the same 
 
 `koi init` in a terminal asks for the project's AI tool, registers the project, then opens a new chat in its own tmux window, named after the
 project. The chat starts with a prompt (`src/koi/kai/setup_prompt.md`) that names the project, its path and
-whether it is empty, and for [an existing project](getting-started.md#an-existing-project) that only small changes
+whether it is empty, and for [an existing project](getting-started-existing.md) that only small changes
 are wanted, so kAI does not propose to modernise it, nor auto-merge, a dev branch or releases by koi unless you ask. Older chats stay: `/resume` lists them. With several
 chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux keys, such as opening a plain shell, are off.
 
@@ -58,7 +58,7 @@ your yes. It can also show you the rules agents propose (`koi get todo`) and acc
 To change the steps a ticket goes through, see [Change the workflow](#change-the-workflow). To turn the OK for design changes on or off
 later, say "ask me before a design merges" or "stop asking me about designs". If you have a workflow of your own, kAI changes only that step in it.
 
-If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
+If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started-init.md) instead.
 
 ### Skills
 
