@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from koi import (
     config as config_mod, deploy_config, executors, remote_data_config, settings_models, role_defaults,
-    config_secrets,
+    config_secrets, machine_billing,
 )
 from koi.settings_schema import Setting, _default
 from koi.settings_sections import _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, LIVE_GLOBAL, RESTART_KEYS
@@ -73,6 +73,11 @@ REGISTRY: dict[str, Setting] = _build_registry()
 
 def all_settings(group: str | None = None) -> list[Setting]:
     return [s for s in REGISTRY.values() if group is None or s.group == group]
+
+
+def listed_without_project(s: Setting) -> bool:
+    """Whether `s` has a value when no project is named: the one rule of the list and the menu of `koi` settings."""
+    return s.scope in ("global", "secret_shared") or s.key in machine_billing.KEYS
 
 
 def find(key: str) -> Setting:

@@ -6,7 +6,7 @@ import json
 import textwrap
 from typing import Any
 
-from koi import yamledit
+from koi import machine_billing, yamledit
 from koi.settings_registry import all_settings
 from koi.settings_schema import GROUPS, Setting
 from koi.settings_values import machine_wide_ok
@@ -44,7 +44,7 @@ def _allowed(s: Setting) -> str:
 def _where(s: Setting) -> str:
     if s.secret:
         return "project .env, shared .env" if s.scope == "secret_shared" else "project .env"
-    if s.scope == "global":
+    if s.scope == "global" or s.key in machine_billing.KEYS:
         return "machine-wide"
     return "project and machine-wide" if machine_wide_ok(s) else "project"
 

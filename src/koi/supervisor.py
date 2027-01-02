@@ -28,7 +28,7 @@ import threading
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import fixed_values, gone, parity, run_control, run_load, shared_budget, tool_offer
+from koi import fixed_values, gone, machine_billing, parity, run_control, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RestartMixin, _run_smoke
@@ -55,6 +55,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self._restart_since: float | None = None  # when the restart that waits for merge tests was asked for
         self._smoke_failed_head: str | None = None  # checkout HEAD whose update failed the smoke test
         self.sub_budget: budget_mod.SubscriptionBudget | None = None
+        self.billing_stamp = machine_billing.stamp()  # koi.yaml as last followed, before any project is loaded
         self.stop_event = threading.Event()
         self.activity: str | None = None  # what the loop is doing now (shown by the dashboard while a step blocks)
         self.heartbeat_seconds = HEARTBEAT_SECONDS

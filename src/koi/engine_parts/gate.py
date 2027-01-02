@@ -136,7 +136,8 @@ class GateMixin:
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if quiet_events.event(self.store, "budget", f"{gate.allowed}: {quiet_events.without_numbers(gate.reason)}",
                               gate.reason):
-            text = speed.gate_text(speed.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
+            billing = getattr(getattr(self.budget, "cfg", None), "billing", self.cfg.billing)  # may be shared
+            text = speed.gate_text(speed.gate_info_of(gate, billing.max_parallel, self.running_for_gate()),
                                  with_resume=False, with_setting=False, raw=True)
             self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
         self._note_timing()

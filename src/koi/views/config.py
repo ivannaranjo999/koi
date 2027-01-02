@@ -64,7 +64,7 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
             pass
     out, skipped, written = [], False, _init_keys()
     for s in settings_registry.all_settings(group):
-        if project is None and s.scope not in ("global", "secret_shared"):
+        if project is None and not settings_registry.listed_without_project(s):
             skipped = True
             continue
         info = settings.resolve(project, s.key)

@@ -28,5 +28,5 @@ def drop(sup) -> None:
             except Exception as err:
                 print(f"[koi] {name}: while leaving: {type(err).__name__}: {err}", file=sys.stderr, flush=True)
         del sup.engines[name]
-        shared_budget.left(sup, name, e.cfg)
+        shared_budget.left(sup, name)
         print(f"[koi] {name}: left out, {reason}; the other projects go on", file=sys.stderr, flush=True)

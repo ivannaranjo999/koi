@@ -21,7 +21,8 @@ and never appear in error messages.
 
 A running koi re-reads a project's file when it changes (Engine.reload_config), so project settings apply
 live (`restart=False`). Machine-wide settings, secrets, `project.repo` and `runner.kind` are fixed at start
-(`restart=True`): a change applies the next time koi starts, except LIVE_GLOBAL, which jobs read when they run.
+(`restart=True`): a change applies the next time koi starts, except LIVE_GLOBAL, which jobs read when they run, and
+the billing keys of the whole computer (`machine_billing.py`), which a running koi follows.
 
 `python3 -m koi.settings --markdown` prints the settings table that docs/settings.md embeds.
 """
@@ -35,7 +36,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, config_secrets, envedit, filewrite, mounts, paths, yamledit
+from koi import config as config_mod, config_secrets, envedit, filewrite, machine_billing, mounts, paths, yamledit
 from koi.settings_registry import find
 from koi.settings_schema import RESET, SECRET_SCOPES, Setting
 from koi.settings_page import markdown
@@ -97,7 +98,8 @@ def get(scope: str, name: str | None, key: str) -> dict:
     if not present:
         value = default
     return {"key": s.key, "value": value, "default": default, "is_default": value == default,
-            "set": present, "restart": s.restart or scope == "global_default"}
+            "set": present,  # the billing keys of the whole computer are followed by a running koi
+            "restart": s.restart or (scope == "global_default" and s.key not in machine_billing.KEYS)}
 
 
 def check_text(scope: str, name: str | None, text: str) -> None:
@@ -200,7 +202,10 @@ def resolve(name: str | None, key: str) -> dict:
                 "project_value": None, "machine_value": g["value"] if g["set"] else None, "default": s.default,
                 "set_in_project": False, "set_in_machine": g["set"]}
     mach = get("global_default", None, key) if machine_wide_ok(s) else None
-    proj = get("project", name, key)
+    if s.key in machine_billing.KEYS:  # no project level, and no project needed
+        proj = {"set": False, "value": None, "default": s.default}
+    else:
+        proj = get("project", name, key)
     in_machine = bool(mach and mach["set"])
     origin = "project" if proj["set"] else "machine-wide" if in_machine else "built-in default"
     value = proj["value"] if proj["set"] else mach["value"] if in_machine else proj["default"]
