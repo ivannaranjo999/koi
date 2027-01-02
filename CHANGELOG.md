@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.1.0 (2027-01-02)
+
 - New setting `git.version_scheme`: `semantic` (default, changelog words) or `linux` (a feature raises the second number, fixes and chores the third, only `--version` the first) ([docs](docs/merging.md#version-numbers)) (T-712).
 - Docs: shorter README and design page, getting started split into short pages, and a new docs index.
 - `CHANGELOG.md` has one short line per change, so old versions are quick to read (T-690).
