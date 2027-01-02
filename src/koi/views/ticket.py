@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import re
 
-from koi import gates, gitops, needs, paths, proof, risk, sent_back, ticket_times, times
+from koi import gates, gitops, needs, next_release, paths, proof, risk, sent_back, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
 from koi.textfmt import _wrap, duration, human, kv, plain, section, table, usd, when, width
@@ -171,7 +171,11 @@ def release_info(cfg, store, board) -> dict:
         last_date = gitops.tag_date(cfg.repo, last) if last else None
     except Exception:  # the repo is missing or unreadable
         last, last_date = None, None
-    return {"unreleased": unreleased, "last_tag": last, "last_date": last_date, "mode": cfg.git.release,
+    try:
+        coming = next_release.preview(cfg, board, [str(i) for i in ids] if isinstance(ids, list) else [])
+    except Exception:  # noqa: BLE001 - the repository is missing or unreadable
+        coming = None
+    return {"unreleased": unreleased, "next_version": coming and f"v{coming}", "last_tag": last, "last_date": last_date, "mode": cfg.git.release,
             "blocked_since": store.get("release_blocked_since") or None, "failed": store.get("release_failed_msg")}
 
 
@@ -180,7 +184,7 @@ def release_waiting(cfg, store, board) -> str:
     info = release_info(cfg, store, board)
     last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
     return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),
-               ("Last release", last or "-"), ("Mode", info["mode"]),
+               ("Next version", info["next_version"]), ("Last release", last or "-"), ("Mode", info["mode"]),
                ("Held up since", info["blocked_since"] and when(info["blocked_since"])),
                ("Last failure", info["failed"] or None)])
 

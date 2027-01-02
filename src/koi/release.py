@@ -168,8 +168,15 @@ def bump_kind(lines: list[str]) -> str:
     return "patch"
 
 
-def next_version(changelog_text: str, last_tag: str | None, override: str | None = None) -> str:
-    """The version to release (without the `v`). First release is 0.1.0; `override` must be greater."""
+def linux_kind(kinds: list[str]) -> str:
+    """`git.version_scheme: linux`: a feature raises the second number, all else the third; never the first."""
+    return "minor" if "feature" in kinds else "patch"
+
+
+def next_version(changelog_text: str, last_tag: str | None, override: str | None = None,
+                 kinds: list[str] | None = None) -> str:
+    """The version to release (without the `v`). First release is 0.1.0; `override` must be greater.
+    With `kinds` (the ticket kinds of the release, linux scheme) they decide, else the changelog words."""
     last = parse_version(last_tag)
     if override:
         wanted = parse_version(override)
@@ -181,7 +188,7 @@ def next_version(changelog_text: str, last_tag: str | None, override: str | None
     if not last:
         return "0.1.0"
     major, minor, patch = last
-    kind = bump_kind(unreleased_lines(changelog_text))
+    kind = bump_kind(unreleased_lines(changelog_text)) if kinds is None else linux_kind(kinds)
     if kind == "major":
         return f"{major + 1}.0.0"
     if kind == "minor":

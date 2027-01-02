@@ -91,7 +91,7 @@ LABELS = {
     "runner.package_cache_gb": "Package cache (GB)", "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches",
-    "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
+    "git.release": "Release mode", "git.version_scheme": "Version numbers", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
     "commands.verify": "Verify command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "OPENAI_API_KEY": "OpenAI API key for codex", "COPILOT_GITHUB_TOKEN": "GitHub token for copilot",
