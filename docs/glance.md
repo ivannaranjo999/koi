@@ -320,37 +320,6 @@ setting  billing.pace (even)
 change   koi set config billing.pace VALUE
 ```
 
-### koi get usage
-
-```text w80
-         USED                        PACE  NOW    RESETS
-session  ███|████░░░░░░░░░░░░░  36%   +23  slow   02:59
-week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok     Tue
-| = even pace, ends at your stop line
-
-setting  billing.reserve_for_me (0.3)
-         billing.pace (even)
-change   koi set config KEY VALUE
-```
-
-While koi is paused or slowed down, one line above the table says why (`Paused until 14:10 · week pace`,
-`1 of 2 agents · session pace`). While a window holds koi, the table also says when [koi starts again](glance-more.md#the-usage-table):
-
-```text w80
-Paused until 14:10 · week pace
-
-      USED                        PACE  NOW    STARTS AGAIN  RESETS
-week  ██████|██████░░░░░░░░  60%   +30  stop   14:10             Tue
-| = even pace, ends at your stop line
-```
-
-```text w120
-         USED                        TARGET  PACE  NOW    AGENTS  RESETS
-session  ███|████░░░░░░░░░░░░░  36%     13%   +23  slow   1 of 2  today 02:59
-week     █░░|░░░░░░░░░░░░░░░░░   3%     14%   -11  ok     2 of 2  Tue 23:07
-| = even pace, ends at your stop line
-```
-
 ### koi get config
 
 Changed settings first; defaults are counted, `-a` lists them.
